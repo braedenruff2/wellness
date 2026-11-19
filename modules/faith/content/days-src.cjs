@@ -580,7 +580,7 @@ module.exports = {
         '“The LORD will keep your going out and your coming in.” Every walk with the stroller, every trip out, every coming home. Nothing in your day is outside his keeping.'
       ],
       sitWith: 'Lift your eyes to the window or the sky. Ask quietly: Where does my help come from? Then answer: From the Lord.',
-      prayer: 'Lord, maker of heaven and earth, you never sleep. Watch over {child} when I can’t, and over my wife, and over me. Keep our going out and our coming in, today and always. Amen.',
+      prayer: 'Lord, maker of heaven and earth, you never sleep. Watch over {child|my daughter} when I can’t, and over my wife, and over me. Keep our going out and our coming in, today and always. Amen.',
       practice: 'When you lay {child} down to sleep today, pray over her: “The LORD will keep you from all evil. He will keep your soul.”',
       journal: 'What do you find hardest to leave in God’s keeping?'
     },
@@ -958,7 +958,7 @@ module.exports = {
         'This was first spoken to the people of Israel. Christians have long heard it as God’s word to them too, because of Jesus. Hear it as spoken to you today, by name.'
       ],
       sitWith: 'Hear your own name, said gently. Then the words: You are mine. Let them sit.',
-      prayer: 'Lord, you know my name. Thank you that I belong to you. When I pass through deep water, be with me, as you promised. And keep {child}, whom I named and love, as yours too. Amen.',
+      prayer: 'Lord, you know my name. Thank you that I belong to you. When I pass through deep water, be with me, as you promised. And keep {child|my daughter}, whom I named and love, as yours too. Amen.',
       practice: 'When you say {child}’s name today, remember that God knows yours, with even more love.',
       journal: 'What “waters” are you passing through right now? What would it mean that God is with you in them?'
     },
@@ -1532,7 +1532,7 @@ module.exports = {
         'Faith spreads through households. {child} will learn what prayer looks like by watching you, long before she understands any words. Your midnight prayers have more listeners than you know.'
       ],
       sitWith: 'Pray for each person in your household by name. Ask God to make your home a place of faith.',
-      prayer: 'Lord Jesus, I believe; help my unbelief. Bless my household: my wife, {child}, and me. Let our home be a place where you are known and loved. Amen.',
+      prayer: 'Lord Jesus, I believe; help my unbelief. Bless my household: my wife, {child|my daughter}, and me. Let our home be a place where you are known and loved. Amen.',
       practice: 'Pray out loud over {child} today, even briefly. Let her hear your voice praying.',
       journal: 'What do you hope {child} learns about faith from watching you?'
     },
@@ -1560,7 +1560,7 @@ module.exports = {
         '“Walk in love, even as Christ also loved us and gave himself up for us.” The pattern is Jesus. Watch how he loved in the Gospels you’ve read, and copy that, one small step at a time.'
       ],
       sitWith: 'Picture a small child copying a parent’s smile. Then picture yourself as God’s beloved child, learning his ways the same way.',
-      prayer: 'Father, I am your beloved child. Help me watch you and copy you, especially in how I love. And may {child} see in me something worth copying. Amen.',
+      prayer: 'Father, I am your beloved child. Help me watch you and copy you, especially in how I love. And may {child|my daughter} see in me something worth copying. Amen.',
       practice: 'Make a point of smiling at {child} today and watching her copy you. Thank God for being your Father the same way.',
       journal: 'What do you most want to “copy” from Jesus? What do you hope {child} copies from you?'
     },
@@ -1574,7 +1574,7 @@ module.exports = {
         '“Behold, children are a heritage of the LORD.” {child} is a gift entrusted to you, not a project you have to perfect. God is building this home with you.'
       ],
       sitWith: 'Let your shoulders drop. Pray: You are building this house, Lord. I can rest.',
-      prayer: 'Lord, build our home. I work hard, and I worry, but I can’t build it without you. Thank you for {child}, your gift. Give us the sleep you give your loved ones, as much as a baby allows. Amen.',
+      prayer: 'Lord, build our home. I work hard, and I worry, but I can’t build it without you. Thank you for {child|my daughter}, your gift. Give us the sleep you give your loved ones, as much as a baby allows. Amen.',
       practice: 'When you get a chance to rest today, take it without guilt, as a gift from God.',
       journal: 'What are you trying to hold together by sheer effort? What would it mean to let God build it?'
     },
@@ -1588,7 +1588,7 @@ module.exports = {
         'This week: one body, meeting together, a household coming to faith, faith woven into daily life, children who imitate, a home God builds. Faith isn’t only private. It lives in families and communities.'
       ],
       sitWith: 'Picture your own table, now or in years to come. Ask God to bless everyone who will sit around it.',
-      prayer: 'Lord, bless our home and our table. Let {child} grow like an olive shoot, strong and slow and deep-rooted. Bless my wife and me, and let us see your goodness all the days of our lives. Amen.',
+      prayer: 'Lord, bless our home and our table. Let {child|my daughter} grow like an olive shoot, strong and slow and deep-rooted. Bless my wife and me, and let us see your goodness all the days of our lives. Amen.',
       practice: 'At a meal today, say a short grace out loud, even a single line of thanks.',
       journal: 'What blessing do you most want for your family?'
     },
@@ -1686,7 +1686,7 @@ module.exports = {
         '“Make his face to shine on you.” Think of how your face lights up when {child} smiles at you. The Bible uses that image for how God looks at his people.'
       ],
       sitWith: 'Receive the blessing slowly, line by line, as spoken over you. Then imagine speaking it over {child}.',
-      prayer: 'Lord, bless me and keep me. Make your face shine on me, and be gracious to me. Turn your face toward me, and give me peace. And bless {child} the same way, all her life. Amen.',
+      prayer: 'Lord, bless me and keep me. Make your face shine on me, and be gracious to me. Turn your face toward me, and give me peace. And bless {child|my daughter} the same way, all her life. Amen.',
       practice: 'Tonight, speak this blessing over {child} as she sleeps. You could make it a habit for years.',
       journal: 'What blessing would you most like to speak over your family?'
     },
