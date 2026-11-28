@@ -1,5 +1,17 @@
 # Cloud log
 
+## 2026-11-28 15:20-16:20 AST (same run; APK 0.1.20261128.2018, real key, cert 6795e499...)
+- Done 509 (e2e-restore-safe), 510, 511, 512, 516, 517 (JS part), 518; 513 checked (already right). Plan 516-519 added.
+- bug: a restore that ran out of phone space part way said "Backup restored" with some parts never written / cause: lsSet returned false silently inside restoreText / fixed: check every part first, then write; on a failed write put every part back and say "Not enough space ... Nothing was changed" / test: e2e-restore-safe (fails on the old shell.js).
+- bug: notes for the autopilot were cut silently at 1,200 characters / fixed: 4,000, maxlength on the box and "N characters left" from 500 left / test: notes unit + e2e-notes-draft.
+- bug: Journal own words "Show all" drew 650 rows at once (~360 ms at CPU 4x) / fixed: 100 more per tap ("Show more (N left)") / test: e2e-perf.
+- bug: back in Calm minutes after an interval mark, the soft bell rang at once / fixed: a mark passed over 5 s ago is skipped, the next rings on time / test: unit-sit, e2e-dark (its old expectation changed).
+- bug: "bins every thursday tomorrow" repeated on Sundays; "every day at midnight" started at the midnight already gone / fixed / test: todo unit.
+- flaky: e2e-shell dark cover Enter + inert check raced the 10 ms re-arm on a loaded machine / fixed: one evaluate.
+- New: Home card when an app update has been downloaded a day but not installed (Update now / Allow updates); the sync file's device block carries `update` {waiting, allowed, error} so a run can see why updates don't reach the phone.
+- Tested: full suite (135 suites, none skipped); APK verified (apksigner, 16 KB aligned).
+- Check on the phone: Settings > App updates installs; a day after a download Home shows "An app update is waiting".
+
 ## 2026-11-28 14:42-15:20 AST (run after the usage reset; APK 0.1.20261128.1915, real key, cert 6795e499...: includes Gemini 490-505)
 - Cross-review of Gemini 490-505 (newestDataDay fields, forget clears answersReadDay, stuckLines calendar yesterday, a11y, tests): read the diffs, no real bugs. No gemini-work branch. Drive: no new notes or requests; the phone's sync file still has no `device` block (its app is older than 0.1.20261128.1431).
 - Done 506 (checked: every list row on 20 screens is >= 44 px at text 1.0 and 1.3 with 40 days of data; new tests/e2e-a11y-lists.cjs sweeps them, verified it fails on a thin row), 507 (run-all also runs sync, cloud-answer and dates in Halifax and Manila time), 508 (to-do quick add fuzz: modules/todo/tests/unit-fuzz.cjs).
