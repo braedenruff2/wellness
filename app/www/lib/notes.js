@@ -107,6 +107,14 @@
     if (target && target.isConnected && target.focus) try { target.focus(); } catch (e) {}
   }
 
+  /* A long note shows its first 300 characters and "more" (the saved list stays easy to scan); "more" shows it all. */
+  var SHORT = 300;
+  function noteText(n) {
+    if (n.text.length <= SHORT + 40) return '<p>' + esc(n.text) + '</p>';
+    return '<p class="wl-note-text"><span class="wl-note-short">' + esc(n.text.slice(0, SHORT).replace(/\s+\S*$/, '')) + '… </span>' +
+      '<span class="wl-note-full" hidden>' + esc(n.text) + ' </span>' +
+      '<button class="link wl-note-more" type="button" aria-expanded="false">more</button></p>';
+  }
   function listHtml() {
     if (!S.notes.length) return '';
     var ur = unseenReplies(S).length;
@@ -115,7 +123,7 @@
       S.notes.slice(0, 30).map(function (n) {
         var d = !isNaN(Date.parse(n.at)) ? new Date(n.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
         var rd = n.read && !isNaN(Date.parse(n.read)) ? new Date(n.read).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
-        return '<li class="entry"><span class="kind">' + esc(n.tag) + '</span> <span class="when">' + esc(d + (n.where ? ' · ' + n.where : '')) + '</span><p>' + esc(n.text) + '</p>' +
+        return '<li class="entry"><span class="kind">' + esc(n.tag) + '</span> <span class="when">' + esc(d + (n.where ? ' · ' + n.where : '')) + '</span>' + noteText(n) +
           '<p class="meta wl-note-state">' + (rd ? '✓ Read by the autopilot (' + esc(rd) + ')' : 'Waiting for the next autopilot run') + '</p>' +
           (n.reply ? '<p class="wl-note-reply"><b>Autopilot:</b> ' + esc(n.reply) + '</p>' : '') +
           '<button class="link wl-note-del" type="button" data-id="' + esc(n.id) + '" aria-label="Delete note">Delete</button></li>';
@@ -170,6 +178,13 @@
           var b = det.querySelector('summary .wl-reply-badge');
           if (b) b.remove();
         }
+      });
+      $$('.wl-note-more', wrap).forEach(function (b) {
+        b.onclick = function () {
+          var p = b.parentNode, open = b.getAttribute('aria-expanded') !== 'true';
+          p.querySelector('.wl-note-short').hidden = open; p.querySelector('.wl-note-full').hidden = !open;
+          b.setAttribute('aria-expanded', String(open)); b.textContent = open ? 'less' : 'more';
+        };
       });
       $$('.wl-note-del', wrap).forEach(function (b) {
         b.onclick = function () {
