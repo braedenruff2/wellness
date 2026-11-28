@@ -102,7 +102,8 @@
     var m, d;
     if ((m = /\s+(today|tonight|this evening)$/i.exec(t))) return { due: today, rest: t.slice(0, m.index), evening: !/^today$/i.test(m[1]) };
     if ((m = /\s+(tomorrow|tmrw)$/i.exec(t))) return { due: addDays(today, 1), rest: t.slice(0, m.index) };
-    if ((m = new RegExp('\\s+(on |next |this )?' + WD + '$', 'i').exec(t))) {
+    // ("last friday" alone is a day gone by: left as text, never "last" + next Friday)
+    if ((m = new RegExp('\\s+(on |next |this )?' + WD + '$', 'i').exec(t)) && !/\slast$/i.test(t.slice(0, m.index))) {
       d = (wdIndex(m[2]) - now.getDay() + 7) % 7;
       if (!d && !/^this/i.test(m[1] || '')) d = 7;            // "bins fri" on a Friday: next week; "this fri" on a Friday: today
       return { due: addDays(today, d), rest: t.slice(0, m.index) };

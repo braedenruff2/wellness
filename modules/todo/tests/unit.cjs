@@ -28,6 +28,10 @@ t('quickParse: dates and repeats at the end of the line', () => {
   assert.strictEqual(T.quickParse('call 911', wed).due, null); assert.strictEqual(T.quickParse('the 3rd man', wed).due, null);
   { const st = T.defaults(), k = T.add(st, 'x every 31st', null, wed); assert.strictEqual(k.due, '2026-11-30'); assert.strictEqual(k.mday, 31);
     T.complete(st, k.id, new Date(2026, 10, 30, 10), k.due); assert.strictEqual(k.due, '2026-12-31', 'back to the 31st'); }
+  // 543: "last friday" without "every" / "of the month" stays text (it was "x last", due next Friday)
+  assert.deepStrictEqual(T.quickParse('call the plumber we saw last friday', wed), { text: 'call the plumber we saw last friday', due: null, repeat: null, at: null });
+  assert.strictEqual(T.quickParse('pay every last friday', wed).repeat, 'monthly');
+  assert.strictEqual(T.quickParse('x the last friday of the month', wed).due, '2026-11-27');
   assert.strictEqual(T.quickParse('bins every friday tomorrow at midnight', new Date(2026, 10, 26, 9)).due, '2026-11-28', 'Friday from tomorrow, at midnight = the night after Friday');
   // 530: "every last friday" and "last day of the month"
   assert.deepStrictEqual(T.quickParse('review every last friday', wed), { text: 'review', due: '2026-11-27', repeat: 'monthly', at: null, lastWd: 5 });
