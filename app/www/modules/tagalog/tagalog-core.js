@@ -26,6 +26,26 @@
       } else if (Array.isArray(v)) v.forEach(function (x, i) { walk(x, at + '[' + i + ']'); });
       else if (v && typeof v === 'object') Object.keys(v).forEach(function (k) { walk(v[k], at ? at + '.' + k : k); });
     })(p, '');
+    // 529: the weekly pack's shape (from week 3 on; the first two weeks were written before it): 7 lessons, 6-11 words,
+    // a 4-6 line dialogue, one grammar point with examples, a family/culture tip, 5-9 exercises using all four kinds,
+    // and every typed answer with an accept list
+    if (p && p.week >= 3) {
+      if (!p.focus || typeof p.focus !== 'string') e.push('focus missing (one line)');
+      if (!Array.isArray(p.lessons) || p.lessons.length !== 7) e.push('a week has 7 lessons');
+      ((p && p.lessons) || []).forEach(function (l, i) {
+        var w = 'lesson ' + (i + 1) + ': ', n = function (a) { return Array.isArray(a) ? a.length : 0; };
+        if (n(l.words) < 6 || n(l.words) > 11) e.push(w + '6-11 words (has ' + n(l.words) + ')');
+        if (n(l.dialogue) < 4 || n(l.dialogue) > 6) e.push(w + 'a 4-6 line dialogue (has ' + n(l.dialogue) + ')');
+        var g = l.grammar;
+        if (!g || !g.title || !g.explain || n(g.examples) < 1) e.push(w + 'one grammar point with title, explain and examples');
+        if (typeof l.culture !== 'string' || !l.culture.trim()) e.push(w + 'a family/culture tip');
+        var xs = l.exercises || [];
+        if (xs.length < 5 || xs.length > 9) e.push(w + '5-9 exercises (has ' + xs.length + ')');
+        var kinds = {}; xs.forEach(function (x) { if (x) kinds[x.type] = 1; });
+        ['mc', 'listen', 'build', 'type'].forEach(function (k) { if (!kinds[k]) e.push(w + 'no ' + k + ' exercise (mix all four)'); });
+        xs.forEach(function (x, j) { if (x && x.type === 'type' && (!Array.isArray(x.accept) || !x.accept.length)) e.push(w + 'exercise ' + (j + 1) + ': a type exercise needs an accept list of reasonable variants'); });
+      });
+    }
     ((p && p.lessons) || []).forEach(function (l, i) {
       ((l && l.exercises) || []).forEach(function (x, j) {
         if (!x || typeof x.prompt !== 'string' || typeof x.answer !== 'string') return;
