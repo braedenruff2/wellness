@@ -764,4 +764,21 @@ t('502: lintPack refuses any placeholder other than {child}, anywhere in the pac
   assert.ok(e.some((x) => /\{ child \}/.test(x)) && e.some((x) => /\{name\}/.test(x)) && e.some((x) => /options\[1\].*\{kid\}/.test(x)));
   assert.strictEqual(T.checkPack(bad).some((x) => /placeholder/.test(x)), false, 'phones (checkPack) are not stricter');
 });
+t('529: the weekly pack shape is enforced from week 3 on', () => {
+  const base = require('../packs/2026-11-25.json');
+  const p3 = JSON.parse(JSON.stringify(base)); p3.week = 3; p3.id = '2026-12-02';
+  const ok = T.lintPack(p3); if (ok.length) throw new Error('week 2 shape as week 3 should pass: ' + ok.join('; '));
+  const bad = JSON.parse(JSON.stringify(p3));
+  bad.lessons[0].words = bad.lessons[0].words.slice(0, 4);
+  bad.lessons[1].dialogue = bad.lessons[1].dialogue.slice(0, 2);
+  delete bad.lessons[2].culture;
+  bad.lessons[3].exercises = bad.lessons[3].exercises.filter((x) => x.type !== 'listen');
+  const ty = bad.lessons[4].exercises.find((x) => x.type === 'type'); delete ty.accept;
+  bad.lessons.pop(); delete bad.focus;
+  const errs = T.lintPack(bad).join('\n');
+  for (const want of ['focus missing', '7 lessons', 'lesson 1: 6-11 words', 'lesson 2: a 4-6 line dialogue', 'lesson 3: a family/culture tip', 'lesson 4: no listen', 'needs an accept list'])
+    if (!errs.includes(want)) throw new Error('529 lint should say "' + want + '":\n' + errs);
+  const old = require('../packs/2026-11-18.json');
+  if (T.lintPack(old).some((x) => /no type exercise|6-11|dialogue/.test(x))) throw new Error('week 1 is not held to the new shape');
+});
 console.log(n + ' tagalog unit tests passed');
