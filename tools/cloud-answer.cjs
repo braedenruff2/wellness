@@ -145,7 +145,8 @@ function stuckLines(sync, csvFile, now) {
   if (!d || !d.answersSheet || !d.answersReadDay || !csvFile || !fs.existsSync(csvFile)) return [];
   now = now || new Date();
   const day = (t) => { const x = new Date(t); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
-  if (d.answersReadDay !== day(now) && d.answersReadDay !== day(now.getTime() - 864e5)) return [];
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (d.answersReadDay !== day(now) && d.answersReadDay !== day(yesterday)) return [];
   const acked = new Set(Array.isArray(sync.acked) ? sync.acked : []);
   return C.parseCsv(fs.readFileSync(csvFile, 'utf8'))
     .filter((r, i) => !(i === 0 && String(r[0]).trim().toLowerCase() === 'id'))
