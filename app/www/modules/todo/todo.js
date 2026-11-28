@@ -121,7 +121,7 @@
       var btn = this;
       if (btn.dataset.armed) {
         // focus goes to the ⋯ of the task that took its place (or the new-task box), not the top of the page
-        var back = trigger && trigger.isConnected ? WL.keepRowFocus(trigger, '[data-more]', '#td-new', true) : null;
+        var back = trigger && trigger.isConnected ? WL.keepRowFocus(trigger, '[data-more]', 'h1', true) : null;
         clearTimeout(delTimer); T.remove(S, t.id); save(); render(); if (back) back(); WL.toast('Deleted'); return;
       }
       btn.dataset.armed = 1; btn.textContent = 'Tap again to delete';

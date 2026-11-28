@@ -53,6 +53,15 @@ const W = require('./lib/web.cjs');
     await page.click('#wl-upd-allow');
     assert.strictEqual(await page.evaluate(() => window.__calls[window.__calls.length - 1]), 'allow');
   });
+  await t.step('allowed in Android, back in the app: the card turns into Update now (FCUpdateState), and the button works again', async () => {
+    await page.evaluate(() => { Object.assign(window.__u, { allowed: true }); sessionStorage.setItem('__u', JSON.stringify(window.__u)); window.FCUpdateState(); });
+    assert.ok(await page.$('#wl-upd-now'), 'Update now shown');
+    assert.ok(!(await page.isDisabled('#wl-upd-now')));
+    await page.click('#wl-upd-now');
+    assert.ok(await page.isDisabled('#wl-upd-now'));
+    await page.evaluate(() => window.FCUpdateState()); // the install was cancelled: Android says so
+    assert.ok(!(await page.isDisabled('#wl-upd-now')), 'enabled again after a cancelled install');
+  });
   await t.step('installed: Android says so (FCUpdateState) and the card goes at once', async () => {
     await page.evaluate(() => { Object.assign(window.__u, { ready: false, readyName: '', allowed: true, version: '0.1.20261129.0100' }); sessionStorage.setItem('__u', JSON.stringify(window.__u)); window.FCUpdateState(); });
     assert.strictEqual(await page.$('#wl-upd-nudge'), null);

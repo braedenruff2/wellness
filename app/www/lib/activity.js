@@ -205,7 +205,7 @@
         at: n.at,
         part: 'app',
         kind: 'autopilot-note',
-        text: cut((n.tag ? '[' + n.tag + '] ' : '') + (n.where ? '(' + n.where + ') ' : '') + n.text, 1200),
+        text: cut((n.tag ? '[' + n.tag + '] ' : '') + (n.where ? '(' + n.where + ') ' : '') + n.text, 4200), // a whole 4,000-character note (510) + its tag and place
         data: { where: n.where || '', tag: n.tag || 'Idea', read: okDate(n.read) ? n.read : null, nid: String(n.id) }
       });
     });
