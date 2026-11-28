@@ -115,6 +115,20 @@ t('childName reads Parenting setup; junk or nothing gives ""', () => {
   assert.strictEqual(P.childName({ getItem: () => { throw new Error('blocked'); } }), '');
 });
 
+t('503: childName keeps the name until the Parenting store changes, and is quick on a big store', () => {
+  let raw = JSON.stringify({ child: { name: 'Ana' }, history: Array.from({ length: 4000 }, (_, i) => ({ id: 'h' + i, text: 'x'.repeat(200) })) });
+  const st = { getItem: () => raw };
+  assert.strictEqual(P.childName(st), 'Ana');
+  const parse = JSON.parse; let parses = 0; JSON.parse = function () { parses++; return parse.apply(this, arguments); };
+  try { for (let i = 0; i < 200; i++) P.childName(st); } finally { JSON.parse = parse; }
+  assert.strictEqual(parses, 0, 'same text: no parse');
+  raw = JSON.stringify({ child: { name: 'Bea' } });
+  assert.strictEqual(P.childName(st), 'Bea', 'a renamed child shows at once');
+  raw = null; assert.strictEqual(P.childName(st), '', 'setup cleared');
+  raw = JSON.stringify({ child: { name: 'Ana' } }); assert.strictEqual(P.childName(st), 'Ana');
+  raw = '{bad'; assert.strictEqual(P.childName(st), '', 'junk after a good name gives ""');
+});
+
 t('the shipped content uses {child} (and every {child...} token is well formed)', () => {
   const content = fs.readFileSync(path.join(ROOT, 'app/www/modules/faith/content.js'), 'utf8');
   const packs = fs.readFileSync(path.join(ROOT, 'app/www/modules/tagalog/tl-packs.js'), 'utf8');
