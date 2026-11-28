@@ -70,7 +70,7 @@ const { simulate } = require('./lib/year.cjs');
   });
   await t.step('each part opens in under 500 ms', async () => {
     const times = {};
-    for (const h of ['#calm', '#workout', '#workout/history', '#tagalog', '#tagalog/words', '#faith', '#faith/journal', '#faith/pray', '#todo', '#coach', '#me', '#journal', '#cook', '#cook/week', '#cook/log', '#cook/pantry', '#settings']) {
+    for (const h of ['#calm', '#workout', '#workout/history', '#tagalog', '#tagalog/words', '#faith', '#faith/journal', '#faith/pray', '#todo', '#coach', '#me', '#journal', '#journal/wisdom', '#journal/awe', '#journal/gratitude', '#cook', '#cook/week', '#cook/log', '#cook/pantry', '#settings']) {
       times[h] = await page.evaluate((h) => {
         history.replaceState(null, '', '#home'); window.dispatchEvent(new HashChangeEvent('hashchange'));
         history.replaceState(null, '', h);
@@ -81,6 +81,25 @@ const { simulate } = require('./lib/year.cjs');
     console.log('   pages (ms): ' + Object.entries(times).map(([k, v]) => k + ' ' + v.toFixed(0)).join(', '));
     const slow = Object.entries(times).filter(([, v]) => v > 500);
     assert.deepStrictEqual(slow, [], 'slow pages');
+  });
+  await t.step('511: Journal > Your words with quick answers > Show all, with a year of own words: 100 at a time, each under 200 ms', async () => {
+    await page.goto(base + '#journal'); await page.waitForSelector('#j-words');
+    const r = await page.evaluate(() => {
+      document.getElementById('j-words').open = true;
+      const b = document.getElementById('j-words-all'); if (!b) return null;
+      const label = b.textContent;
+      const t0 = performance.now(); b.click();
+      const ms = performance.now() - t0, rows = document.querySelectorAll('#j-words-list li').length;
+      let clicks = 1;
+      while (document.getElementById('j-words-all') && clicks < 50) { document.getElementById('j-words-all').click(); clicks++; }
+      return { ms, rows, clicks, label, all: document.querySelectorAll('#j-words-list li').length };
+    });
+    assert.ok(r, 'a year of own words has more than 30 (Show all is there)');
+    console.log('   Journal Show all: ' + r.ms.toFixed(0) + ' ms for ' + r.rows + ' rows; all ' + r.all + ' after ' + r.clicks + ' taps');
+    assert.strictEqual(r.rows, 130, '100 more per tap');
+    assert.ok(/^Show more \(\d+ left\)$/.test(r.label), r.label);
+    assert.ok(r.all > 600 && r.clicks === Math.ceil((r.all - 30) / 100), 'Show more until all are shown, then the button goes: ' + JSON.stringify(r));
+    assert.ok(r.ms < 200, 'took ' + r.ms.toFixed(0) + ' ms');
   });
   await t.step('Drive sync of a heavy year: Home first draw stays under 200 ms at CPU 4x and 30-min throttle skips repeats', async () => {
     const p2 = await page.context().newPage();

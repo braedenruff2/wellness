@@ -123,7 +123,7 @@
     return '<details class="card ui" id="j-words"><summary>Your words with quick answers (' + w.length + ')</summary>' +
       '<p class="meta">What you wrote in the “In your own words” boxes, newest first. Edit them where you wrote them.</p><ul class="list" id="j-words-list">' +
       show.map(ownWordLi).join('') + '</ul>' +
-      (w.length > show.length ? '<button class="link" type="button" id="j-words-all">Show all (' + w.length + ')</button>' : '') + '</details>';
+      (w.length > show.length ? '<button class="link" type="button" id="j-words-all">' + (w.length - show.length > 100 ? 'Show more (' + (w.length - show.length) + ' left)' : 'Show all (' + w.length + ')') + '</button>' : '') + '</details>';
   }
 
   function screen(tab, sub) {
@@ -404,13 +404,15 @@
     if (jwa) jwa.onclick = function () {
       var list = $('#j-words-list', view);
       if (list) {
-        var rest = ownWords().slice(30);
+        // 100 more at a time: a year of own words (600+) drawn at once took ~400 ms on a slow phone
+        var all = ownWords(), prevLen = list.children.length, rest = all.slice(prevLen, prevLen + 100);
         if (rest.length) {
-          var prevLen = list.children.length;
           list.insertAdjacentHTML('beforeend', rest.map(ownWordLi).join(''));
           var first = list.children[prevLen];
           if (first) { first.tabIndex = -1; try { first.focus(); } catch (e) {} }
         }
+        var left = all.length - list.children.length;
+        if (left > 0) { jwa.textContent = 'Show more (' + left + ' left)'; return; }
       }
       jwa.remove();
     };
