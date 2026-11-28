@@ -337,6 +337,30 @@ const W = require('../../../tests/lib/web.cjs');
     assert.strictEqual(await page.locator('#j-words-list > li').count(), 36);
     assert.ok((await page.textContent('#j-words-list')).includes('Own word note #1'), 'oldest note revealed');
   });
+  await t.step('511/519: with 150+ own words, "Show more (N left)" adds 100 a tap, focus goes to the first new row, 44 px', async () => {
+    await page.evaluate(() => {
+      const me = JSON.parse(localStorage.getItem('wl.me.v1'));
+      for (let i = 35; i <= 150; i++) {
+        const ts = new Date(2026, 8, 1, 12, 0, i).toISOString();
+        me.feedback.push({ id: 'faith/after/day:m' + i, at: ts, part: 'faith', kind: 'after', about: 'day:m' + i, a: { felt: 'Peaceful' }, note: 'More note #' + i });
+      }
+      localStorage.setItem('wl.me.v1', JSON.stringify(me));
+    });
+    await page.goto(base + '#journal'); await page.reload(); await page.waitForSelector('#j-words');
+    await page.click('#j-words summary'); await page.waitForSelector('#j-words-all');
+    const total = await page.evaluate(() => +document.querySelector('#j-words summary').textContent.match(/\((\d+)\)/)[1]);
+    assert.ok(total > 130, 'total ' + total);
+    assert.strictEqual((await page.textContent('#j-words-all')).trim(), 'Show more (' + (total - 30) + ' left)');
+    assert.ok(await page.evaluate(() => document.getElementById('j-words-all').getBoundingClientRect().height >= 44), '44 px');
+    await page.click('#j-words-all');
+    assert.strictEqual(await page.locator('#j-words-list > li').count(), 130);
+    assert.strictEqual(await page.evaluate(() => [...document.querySelectorAll('#j-words-list > li')].indexOf(document.activeElement)), 30, 'focus on the first new row');
+    assert.strictEqual((await page.textContent('#j-words-all')).trim(), 'Show more (' + (total - 130) + ' left)');
+    await page.focus('#j-words-all'); await page.keyboard.press('Enter');
+    assert.strictEqual(await page.locator('#j-words-list > li').count(), total);
+    assert.strictEqual(await page.$('#j-words-all'), null, 'gone once all are shown');
+    assert.strictEqual(await page.evaluate(() => [...document.querySelectorAll('#j-words-list > li')].indexOf(document.activeElement)), 130);
+  });
   await t.step('no overflow, no errors', async () => {
     await t.noOverflow(['#journal', '#journal/journal', '#journal/awe', '#journal/gratitude', '#journal/wisdom/zoom', '#journal/wisdom/decisions', '#journal/wisdom/principles']);
     assert.deepStrictEqual(t.errors, []);
