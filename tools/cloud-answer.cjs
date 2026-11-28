@@ -135,13 +135,29 @@ function phoneLine(sync) {
   return 'PHONE: ' + bits.join('; ');
 }
 
-module.exports = { prepare, rows, ackNotes, pending, phoneLine, HEADER };
+/* 496: sheet rows the phone should have taken by now but hasn't acked, although it says it reads the sheet fine:
+   a parse/merge bug on the phone to chase (not "he hasn't chosen the sheet"). One line per row, [] when none. */
+function stuckLines(sync, csvFile, now) {
+  const d = sync && sync.device;
+  if (!d || !d.answersSheet || !d.answersReadDay || !csvFile || !fs.existsSync(csvFile)) return [];
+  now = now || new Date();
+  const day = (t) => { const x = new Date(t); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+  if (d.answersReadDay !== day(now) && d.answersReadDay !== day(now.getTime() - 864e5)) return [];
+  const acked = new Set(Array.isArray(sync.acked) ? sync.acked : []);
+  return C.parseCsv(fs.readFileSync(csvFile, 'utf8'))
+    .filter((r, i) => !(i === 0 && String(r[0]).trim().toLowerCase() === 'id'))
+    .filter((r) => r[0] && String(r[1]).trim() !== 'notes-ack' && !acked.has(String(r[0]).trim()) && Date.parse(r[3]) < now.getTime() - 864e5)
+    .map((r) => 'STUCK ' + String(r[0]).trim() + ' (' + String(r[1]).trim() + ', in the sheet since ' + r[3] + '): the phone reads the sheet (last ' + d.answersReadDay + ') but has not taken it');
+}
+
+module.exports = { prepare, rows, ackNotes, pending, phoneLine, stuckLines, HEADER };
 
 if (require.main === module) {
   const [cmd, syncFile, work, csv] = process.argv.slice(2); // ack-notes: the 4th is an optional replies JSON file
   if (cmd === 'prepare' && syncFile && work) {
     const l = prepare(syncFile, work, csv);
     console.log(phoneLine(readSync(syncFile)));
+    for (const x of stuckLines(readSync(syncFile), csv)) console.log(x);
     if (!l.length) console.log('No requests waiting.');
     for (const x of l) console.log(x.id + '  ' + x.task + '  ' + (x.error ? 'ERROR ' + x.error : path.join(work, x.prompt)) + (x.tools ? '  (web: ' + x.tools + ')' : ''));
   } else if (cmd === 'ack-notes' && syncFile && work) {

@@ -168,4 +168,18 @@ test('493: phoneLine says plainly whether the phone can receive cloud answers', 
   const yes = T.phoneLine({ device: { version: 'v', answersSheet: true, answersError: 'Drive refused the export', answersReadDay: '2026-11-28', waiting: 0 } });
   assert.match(yes, /chosen, last read 2026-11-28/); assert.match(yes, /answers error: Drive refused/); assert.doesNotMatch(yes, /waiting/);
 });
+test('496: stuckLines names sheet rows the phone reads but never takes, only when it says it reads the sheet', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stuck-')), csv = path.join(dir, 's.csv');
+  fs.writeFileSync(csv, 'id,task,answer-json,at\r\nr-old,weekly-plan,"{""task"":""weekly-plan""}",2026-11-26T10:00:00Z\r\n'
+    + 'r-new,advice,"{}",2026-11-28T09:00:00Z\r\nr-acked,advice,"{}",2026-11-25T09:00:00Z\r\nnotes-ack-1,notes-ack,"{}",2026-11-20T09:00:00Z\r\n');
+  const now = new Date(2026, 10, 28, 12, 0);
+  const sync = (dv) => ({ app: 'wellness', stores: {}, acked: ['r-acked'], device: dv });
+  const l = T.stuckLines(sync({ answersSheet: true, answersReadDay: '2026-11-28' }), csv, now);
+  assert.strictEqual(l.length, 1, l.join('\n')); assert.match(l[0], /^STUCK r-old \(weekly-plan/);
+  assert.strictEqual(T.stuckLines(sync({ answersSheet: true, answersReadDay: '2026-11-27' }), csv, now).length, 1, 'read yesterday: still counts');
+  assert.deepStrictEqual(T.stuckLines(sync({ answersSheet: true, answersReadDay: '2026-11-20' }), csv, now), [], 'not read lately: not a parse bug');
+  assert.deepStrictEqual(T.stuckLines(sync({ answersSheet: false, answersReadDay: null }), csv, now), [], 'sheet not chosen: phoneLine says so');
+  assert.deepStrictEqual(T.stuckLines({ app: 'wellness', stores: {} }, csv, now), [], 'old app');
+  assert.deepStrictEqual(T.stuckLines(sync({ answersSheet: true, answersReadDay: '2026-11-28' }), path.join(dir, 'none.csv'), now), []);
+});
 console.log(n + ' cloud-answer tests passed');
