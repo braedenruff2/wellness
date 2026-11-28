@@ -25,8 +25,14 @@ for (const m of fs.readdirSync(path.join(ROOT, 'modules')).sort()) {
     }
   }
 }
+const TZ_SHELL = ['sync.cjs', 'cloud-answer.cjs', 'dates.cjs'];
 for (const f of fs.readdirSync(__dirname).filter((f) => f.endsWith('.cjs') && f !== 'run-all.cjs').sort()) {
   suites.push(['shell ' + f.replace('.cjs', ''), path.join('tests', f), f.startsWith('e2e') ? 'playwright' : null]);
+  // Local-day logic (backup age, newest data day, stuck sheet rows, date helpers) also east and west of UTC (task 507)
+  if (TZ_SHELL.includes(f)) {
+    suites.push(['shell ' + f.replace('.cjs', '') + ' (Halifax time)', path.join('tests', f), null, { TZ: 'America/Halifax' }]);
+    suites.push(['shell ' + f.replace('.cjs', '') + ' (Manila time)', path.join('tests', f), null, { TZ: 'Asia/Manila' }]);
+  }
 }
 let failed = 0, ran = 0;
 for (const [name, file, needs, env] of suites) {
