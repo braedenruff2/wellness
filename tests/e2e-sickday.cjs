@@ -244,5 +244,46 @@ const W = require('./lib/web.cjs');
     assert.deepStrictEqual(rs, { open: true, chips: ['Sick', 'Busy day', 'Sore', 'Tired', 'Planned rest'], primary: true });
     assert.deepStrictEqual(t.errors, []);
   });
+  await t.step('483: cross-check 452-454 on a sick day (Journal own words, Move archived PR + sick rest, reply badges)', async () => {
+    await page.evaluate(() => {
+      // Seed an unseen autopilot reply, a sick-day Calm sit with own words, and an archived-only Move PR
+      localStorage.setItem('wl.notes.v1', JSON.stringify({
+        notes: [{ id: 'sick-rep-1', at: '2026-12-10T10:00:00.000Z', where: '#home', tag: 'Idea', text: 'Sick day check', read: '2026-12-10T11:00:00.000Z', reply: 'Hope you feel better soon.' }]
+      }));
+      if (WL.notes && WL.notes.reload) WL.notes.reload();
+      const c = JSON.parse(localStorage.getItem('wl.calm.v1') || '{"sessions":[],"settings":{}}');
+      c.sessions.push({ id: 'count', date: '2026-12-10', at: '2026-12-10T12:00:00.000Z', rated: '2026-12-10T12:11:00.000Z', mins: 10, focus: 2, hind: ['Unwell'], note: 'Short sick-day sit still felt grounding.' });
+      localStorage.setItem('wl.calm.v1', JSON.stringify(c));
+      const w = JSON.parse(localStorage.getItem('wl.workout.v1') || '{"sessions":[],"history":[]}');
+      w.archive = { days: ['2026-01-15'], bests: { 'Pike Pushups': { val: 14, w: null, date: '2026-01-15' } } };
+      w.sessions = (w.sessions || []).map((x) => Object.assign({}, x, { sets: (x.sets || []).filter((st) => st.ex !== 'Pike Pushups') }));
+      w.history = (w.history || []).filter((h) => h.ex !== 'Pike Pushups');
+      localStorage.setItem('wl.workout.v1', JSON.stringify(w));
+      if (WL.modules.workout && WL.modules.workout.reload) WL.modules.workout.reload();
+      if (WL.modules.calm && WL.modules.calm.reload) WL.modules.calm.reload();
+    });
+    // Home on a sick day keeps .wl-reply-badge intact even across live Still unwell? redraws
+    await page.goto(base + '#home'); await page.waitForSelector('#wl-note-open .wl-reply-badge');
+    await page.click('#me-still-unwell [data-me-unwell][data-v="Yes"]');
+    await page.click('#me-still-unwell [data-me-unwell][data-v="Yes"]');
+    assert.strictEqual((await page.textContent('#wl-note-open .wl-reply-badge')).trim(), '1 reply');
+    assert.strictEqual((await page.textContent('#wl-bar-note .wl-reply-badge')).trim(), '1 reply');
+    // Move Progress on a sick day shows the archived-only PR card alongside 4-week sick rest history
+    await page.goto(base + '#workout/history'); await page.waitForSelector('.wo-ex[data-ex="Pike Pushups"]');
+    assert.ok((await page.textContent('.wo-ex[data-ex="Pike Pushups"]')).includes('14 reps (2026-01-15) · archived'));
+    // Journal shows the sick-day sit's own words, and opening saved notes from #journal clears the reply badge live back on Home
+    await page.goto(base + '#journal'); await page.waitForSelector('#j-words');
+    await page.click('#j-words summary');
+    assert.ok((await page.textContent('#j-words-list')).includes('Short sick-day sit still felt grounding.'));
+    await page.click('#wl-bar-note'); await page.waitForSelector('#wl-note-list summary .wl-reply-badge');
+    await page.click('#wl-note-list summary');
+    await page.waitForFunction(() => !document.querySelector('.wl-reply-badge'));
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => { location.hash = '#home'; });
+    await page.waitForSelector('#wl-note-open');
+    assert.strictEqual(await page.$('#wl-note-open .wl-reply-badge'), null);
+    assert.strictEqual(await page.$('#wl-bar-note .wl-reply-badge'), null);
+    assert.deepStrictEqual(t.errors, []);
+  });
   await t.close('sick stretch');
 })().catch((e) => { console.error(String(e && e.stack || e).slice(0, 3000)); process.exit(1); });
