@@ -84,6 +84,40 @@ const W = require('./lib/web.cjs');
     await at(20); await page.goto(base + '#home'); await page.reload(); await page.waitForSelector('#wl-today');
     assert.strictEqual(await page.$('#wl-backup'), null, 'saved 9 days ago: no nudge');
   });
+  await t.step('522: Home draw writes since and nudged field-level without overwriting newer theme/textSize in storage', async () => {
+    const p2 = await page.context().newPage();
+    await p2.clock.install({ time: new Date(2026, 10, 1, 10, 0) });
+    await p2.addInitScript(() => {
+      if (sessionStorage.getItem('s522')) return;
+      localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1 }));
+      sessionStorage.setItem('s522', '1');
+    });
+    // Start on #todo so Home hasn't drawn yet and SH in memory has no `since`
+    await p2.goto(base + '#todo'); await p2.waitForSelector('#td-new');
+    await p2.evaluate(() => {
+      localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'dark', textSize: 1.3 }));
+    });
+    await p2.goto(base + '#home'); await p2.waitForSelector('#wl-today');
+    const afterSince = await p2.evaluate(() => JSON.parse(localStorage.getItem('wl.shell.v1')));
+    assert.strictEqual(afterSince.theme, 'dark', 'backupDue preserved newer theme in storage');
+    assert.strictEqual(afterSince.textSize, 1.3, 'backupDue preserved newer textSize in storage');
+    assert.ok(afterSince.since, 'backupDue recorded since');
+
+    // Now advance 16 days, update theme/textSize in storage without reloading SH, and redraw Home -> backupNudge writes nudged
+    await p2.goto(base + '#todo'); await p2.waitForSelector('#td-new');
+    await p2.clock.setSystemTime(new Date(2026, 10, 17, 10, 0));
+    await p2.evaluate(() => {
+      const cur = JSON.parse(localStorage.getItem('wl.shell.v1'));
+      cur.theme = 'night'; cur.textSize = 1.15;
+      localStorage.setItem('wl.shell.v1', JSON.stringify(cur));
+    });
+    await p2.goto(base + '#home'); await p2.waitForSelector('#wl-backup');
+    const afterNudge = await p2.evaluate(() => JSON.parse(localStorage.getItem('wl.shell.v1')));
+    assert.strictEqual(afterNudge.theme, 'night', 'backupNudge preserved newer theme in storage');
+    assert.strictEqual(afterNudge.textSize, 1.15, 'backupNudge preserved newer textSize in storage');
+    assert.strictEqual(afterNudge.nudged, '2026-11-17', 'backupNudge recorded nudged');
+    await p2.close();
+  });
   await t.step('cancelling backup restore confirm resets #wl-import so picking the same file again works', async () => {
     await page.goto(base + '#settings');
     const payload = JSON.stringify({ app: 'wellness', stores: { 'wl.shell.v1': JSON.stringify({ theme: 'dark', textSize: 1.15 }) } });
