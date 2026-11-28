@@ -626,15 +626,26 @@
     var allowed = {}, skipped = []; allowed[SKEY] = 1;
     if (window.WLNotes) allowed[WLNotes.KEY] = 1;
     order.forEach(function (id) { (modules[id].storageKeys || []).forEach(function (k) { allowed[k] = 1; }); });
+    // check every part first, then write them all; if the phone runs out of space part way, put back what was there
+    // (a half-restored phone that says "Backup restored" is worse than a clear "nothing was changed")
+    var writes = [];
     Object.keys(o.stores).forEach(function (k) {
       if (!allowed[k] || typeof o.stores[k] !== 'string') return;
-      if (k === SKEY) { var sv = validateShell(o.stores[k]); if (sv != null) lsSet(k, sv); else skipped.push('Settings'); return; }
-      if (window.WLNotes && k === WLNotes.KEY) { var nv = WL.notes && WL.notes.validateRaw ? WL.notes.validateRaw(o.stores[k]) : null; if (nv != null) lsSet(k, nv); else skipped.push('Autopilot notes'); return; }
+      if (k === SKEY) { var sv = validateShell(o.stores[k]); if (sv != null) writes.push([k, sv]); else skipped.push('Settings'); return; }
+      if (window.WLNotes && k === WLNotes.KEY) { var nv = WL.notes && WL.notes.validateRaw ? WL.notes.validateRaw(o.stores[k]) : null; if (nv != null) writes.push([k, nv]); else skipped.push('Autopilot notes'); return; }
       var m = order.map(function (id) { return modules[id]; }).filter(function (m) { return (m.storageKeys || []).indexOf(k) >= 0; })[0];
       var val = o.stores[k];
       if (m && m.validate) val = m.validate(k, val); // each module checks its own data
-      if (val != null) lsSet(k, val); else if (m) skipped.push(m.title || m.id || k);
+      if (val != null) writes.push([k, val]); else if (m) skipped.push(m.title || m.id || k);
     });
+    var before = writes.map(function (w) { return [w[0], lsGet(w[0])]; });
+    for (var i = 0; i < writes.length; i++) {
+      if (lsSet(writes[i][0], writes[i][1])) continue;
+      for (var j = i; j >= 0; j--) {          // roll back (the failed one too: a failed setItem may leave it either way)
+        if (before[j][1] == null) { try { localStorage.removeItem(before[j][0]); } catch (e) {} } else lsSet(before[j][0], before[j][1]);
+      }
+      throw new Error('Not enough space on this phone to restore that backup. Nothing was changed.');
+    }
     SH = shellStore.load();
     if (WL.notes && WL.notes.reload) WL.notes.reload();
     order.forEach(function (id) { if (modules[id].reload) modules[id].reload(); });
