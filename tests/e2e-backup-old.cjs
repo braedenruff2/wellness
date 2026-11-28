@@ -77,4 +77,75 @@ const { simulate } = require('./lib/year.cjs');
     assert.deepStrictEqual(t.errors, []);
   });
   await t.close('older backup');
+
+  // Task 501: restore warning edge cases across Halifax (UTC-4) & Manila (UTC+8) timezones and missing `exported`
+  const dir501 = fs.mkdtempSync(path.join(os.tmpdir(), 'wl-501-'));
+  const writeBk = (name, obj) => { const p = path.join(dir501, name); fs.writeFileSync(p, JSON.stringify(obj, null, 1)); return p; };
+  const sampleStores = { 'wl.shell.v1': JSON.stringify({ theme: 'light', textSize: 1 }) };
+  // 2026-11-26T02:00:00Z = Nov 25 22:00 in Halifax (older than Nov 26), Nov 26 10:00 in Manila (same day as Nov 26)
+  const crossUtcFile = writeBk('cross-utc.json', { app: 'wellness', exported: '2026-11-26T02:00:00.000Z', stores: sampleStores });
+  // 2026-11-24T22:00:00Z = Nov 24 18:00 in Halifax, Nov 25 06:00 in Manila
+  const olderCrossFile = writeBk('older-cross.json', { app: 'wellness', exported: '2026-11-24T22:00:00.000Z', stores: sampleStores });
+  const noExportedFile = writeBk('no-exported.json', { app: 'wellness', stores: sampleStores });
+  const sameDayHalifaxFile = writeBk('same-halifax.json', { app: 'wellness', exported: '2026-11-26T14:00:00.000Z', stores: sampleStores });
+
+  async function checkTz(timezoneId, checks) {
+    const tzT = await W.open({ time: new Date('2026-11-28T16:00:00.000Z'), timezoneId });
+    const { page: p, base: b } = tzT;
+    await p.addInitScript(() => {
+      window.__confirms = [];
+      window.confirm = (m) => { window.__confirms.push(String(m)); return false; };
+    });
+    await tzT.step('501 (' + timezoneId + '): local-date warning, same-local-day normal prompt, and missing exported normal prompt', async () => {
+      await p.goto(b + '#settings'); await p.waitForSelector('#wl-import');
+      await p.evaluate(() => {
+        localStorage.setItem('wl.me.v1', JSON.stringify({ feedback: [], checkins: { '2026-11-26': { mood: 'Good', at: '2026-11-26T12:00:00.000Z' } }, plan: null, skipped: {} }));
+        if (window.WL && WL.modules.me) WL.modules.me.reload();
+      });
+      async function promptFor(f) {
+        const before = await p.evaluate(() => window.__confirms.length);
+        await p.setInputFiles('#wl-import', f);
+        await p.waitForFunction((n) => window.__confirms.length > n, before);
+        return p.evaluate(() => window.__confirms[window.__confirms.length - 1]);
+      }
+      await checks(p, promptFor);
+      assert.deepStrictEqual(tzT.errors, []);
+    });
+    await tzT.close('501 ' + timezoneId);
+  }
+
+  await checkTz('America/Halifax', async (p, promptFor) => {
+    const expCross = await p.evaluate(() => new Date('2026-11-26T02:00:00.000Z').toLocaleDateString());
+    const expOlder = await p.evaluate(() => new Date('2026-11-24T22:00:00.000Z').toLocaleDateString());
+    assert.ok(/\b25\b/.test(expCross), 'Halifax local date for 2026-11-26T02:00Z is day 25: ' + expCross);
+    assert.ok(/\b24\b/.test(expOlder), 'Halifax local date for 2026-11-24T22:00Z is day 24: ' + expOlder);
+
+    const mCross = await promptFor(crossUtcFile);
+    assert.ok(mCross.includes('This backup is from ' + expCross + '; days after it on this phone will be replaced.'), 'Halifax warns with local Nov 25: ' + mCross);
+
+    const mOlder = await promptFor(olderCrossFile);
+    assert.ok(mOlder.includes('This backup is from ' + expOlder + '; days after it on this phone will be replaced.'), 'Halifax warns with local Nov 24: ' + mOlder);
+
+    const mSame = await promptFor(sameDayHalifaxFile);
+    assert.strictEqual(mSame, 'Replace what is on this phone with the backup from that file?', 'same local day gets normal prompt');
+
+    const mNone = await promptFor(noExportedFile);
+    assert.strictEqual(mNone, 'Replace what is on this phone with the backup from that file?', 'no exported field gets normal prompt');
+  });
+
+  await checkTz('Asia/Manila', async (p, promptFor) => {
+    const expOlder = await p.evaluate(() => new Date('2026-11-24T22:00:00.000Z').toLocaleDateString());
+    assert.ok(/\b25\b/.test(expOlder), 'Manila local date for 2026-11-24T22:00Z is day 25: ' + expOlder);
+
+    // 2026-11-26T02:00Z is Nov 26 10:00 in Manila -> same local day as Nov 26 data -> normal prompt!
+    const mCross = await promptFor(crossUtcFile);
+    assert.strictEqual(mCross, 'Replace what is on this phone with the backup from that file?', 'Manila same local day gets normal prompt: ' + mCross);
+
+    // 2026-11-24T22:00Z is Nov 25 06:00 in Manila -> older than Nov 26 -> warning shows local Nov 25!
+    const mOlder = await promptFor(olderCrossFile);
+    assert.ok(mOlder.includes('This backup is from ' + expOlder + '; days after it on this phone will be replaced.'), 'Manila warns with local Nov 25: ' + mOlder);
+
+    const mNone = await promptFor(noExportedFile);
+    assert.strictEqual(mNone, 'Replace what is on this phone with the backup from that file?', 'no exported field gets normal prompt');
+  });
 })().catch((e) => { console.error(e); process.exit(1); });
