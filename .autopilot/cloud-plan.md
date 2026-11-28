@@ -634,5 +634,5 @@ NOTE 28 Nov 03:50 AST (Claude): 460-462.
 532. (done 28 Nov, Claude: e2e-sync) [any] Sync device block: keep `update.error` only when it's an install error ("install: ..."), so a flapping update-check error (GitHub timeouts) doesn't make every 30-min auto-sync write a new file; unit.
 533. (done 28 Nov, Gemini: added 35-min phone-call pause + Finish here e2e verifying 7-min sat count, lifted dark cover / dimScreen=false, cancelled calmAlarm, Interrupted pre-tick, and no dark cover re-arm; modules/calm/tests/e2e-callpause.cjs) [any] Calm "Finish here" after a long pause (a phone call, 30+ min): minutes counted = time sat before the pause, the dark cover lifted, the end alarm cancelled; e2e with the fake clock.
 534. [any] After a successful restore, Home's nudge cards use the restored Settings (nudged / syncLater / lastBackup) at once, without a reload; e2e.
-535. [any] Row focus (520) with a search filter on (Faith journal / prayers / Journal): focus goes to the next row still shown by the filter; e2e-row-focus.
+535. (done 28 Nov, Claude: already right; e2e-row-focus step) [any] Row focus (520) with a search filter on (Faith journal / prayers / Journal): focus goes to the next row still shown by the filter; e2e-row-focus.
 

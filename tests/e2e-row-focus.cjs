@@ -61,6 +61,27 @@ const { simulate } = require('./lib/year.cjs');
     });
     assert.ok(!r2.body && r2.tag !== 'INPUT' && r2.tag !== 'TEXTAREA', JSON.stringify(r2));
   });
+  await t.step('535: with a search filter on (#journal), focus goes to the next row the filter still shows', async () => {
+    await page.evaluate(() => {
+      const st = window.FC.state();
+      for (let i = 0; i < 12; i++) st.journal.unshift({ id: 'sx' + i, at: new Date(2026, 10, 26, 8, i).toISOString(), day: null, kind: 'journal', text: (i % 2 ? 'apple ' : 'pear ') + 'entry ' + i });
+      window.FC.save();
+    });
+    await page.goto(base + '#home'); await page.goto(base + '#journal'); await page.waitForSelector('#j-search');
+    const r = await page.evaluate(() => {
+      const js = document.getElementById('j-search');
+      const all = [...document.querySelectorAll('#view .del')].filter((e) => e.offsetParent !== null);
+      js.value = 'apple'; js.oninput();
+      const vis = () => [...document.querySelectorAll('#view .del')].filter((e) => e.offsetParent !== null);
+      const shown = vis().length, b = vis()[0]; b.focus(); b.click(); document.activeElement.click();
+      const a = document.activeElement;
+      return { all: all.length, shown, after: vis().length, idx: vis().indexOf(a), filter: document.getElementById('j-search').value, visible: a.offsetParent !== null };
+    });
+    assert.ok(r.shown > 1, JSON.stringify(r));
+    assert.strictEqual(r.filter, 'apple', 'the filter stays');
+    assert.strictEqual(r.after, r.shown - 1, JSON.stringify(r));
+    assert.ok(r.idx === 0 && r.visible, 'on the next shown row: ' + JSON.stringify(r));
+  });
   await t.step('#todo: Delete in a task\'s ⋯ sheet: focus on the ⋯ of the task that took its place', async () => {
     await page.goto(base + '#todo'); await page.waitForSelector('[data-more]');
     const r = await page.evaluate(() => {
