@@ -115,19 +115,23 @@
       '<span class="wl-note-full" hidden>' + esc(n.text) + ' </span>' +
       '<button class="link wl-note-more" type="button" aria-expanded="false">more</button></p>';
   }
-  function listHtml() {
+  function noteLi(n) {
+    var d = !isNaN(Date.parse(n.at)) ? new Date(n.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+    var rd = n.read && !isNaN(Date.parse(n.read)) ? new Date(n.read).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+    return '<li class="entry"><span class="kind">' + esc(n.tag) + '</span> <span class="when">' + esc(d + (n.where ? ' · ' + n.where : '')) + '</span>' + noteText(n) +
+      '<p class="meta wl-note-state">' + (rd ? '✓ Read by the autopilot (' + esc(rd) + ')' : 'Waiting for the next autopilot run') + '</p>' +
+      (n.reply ? '<p class="wl-note-reply"><b>Autopilot:</b> ' + esc(n.reply) + '</p>' : '') +
+      '<button class="link wl-note-del" type="button" data-id="' + esc(n.id) + '" aria-label="Delete note">Delete</button></li>';
+  }
+  function listHtml(limit) {
     if (!S.notes.length) return '';
+    var showN = limit > 30 ? limit : 30;
+    var shown = S.notes.slice(0, showN), left = S.notes.length - shown.length;
     var ur = unseenReplies(S).length;
     var badge = ur ? ' <span class="wl-reply-badge">' + ur + (ur === 1 ? ' reply' : ' replies') + '</span>' : '';
-    return '<details id="wl-note-list" style="margin-top:10px"><summary class="meta">Saved notes for autopilot (' + S.notes.length + ')' + badge + '</summary><ul class="list">' +
-      S.notes.slice(0, 30).map(function (n) {
-        var d = !isNaN(Date.parse(n.at)) ? new Date(n.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
-        var rd = n.read && !isNaN(Date.parse(n.read)) ? new Date(n.read).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
-        return '<li class="entry"><span class="kind">' + esc(n.tag) + '</span> <span class="when">' + esc(d + (n.where ? ' · ' + n.where : '')) + '</span>' + noteText(n) +
-          '<p class="meta wl-note-state">' + (rd ? '✓ Read by the autopilot (' + esc(rd) + ')' : 'Waiting for the next autopilot run') + '</p>' +
-          (n.reply ? '<p class="wl-note-reply"><b>Autopilot:</b> ' + esc(n.reply) + '</p>' : '') +
-          '<button class="link wl-note-del" type="button" data-id="' + esc(n.id) + '" aria-label="Delete note">Delete</button></li>';
-      }).join('') + '</ul></details>';
+    return '<details id="wl-note-list" style="margin-top:10px"><summary class="meta">Saved notes for autopilot (' + S.notes.length + ')' + badge + '</summary><ul class="list" id="wl-note-ul">' +
+      shown.map(noteLi).join('') + '</ul>' +
+      (left > 0 ? '<button class="link" type="button" id="wl-note-older">Show older (' + left + ')</button>' : '') + '</details>';
   }
 
   /* Where a note goes: with Drive sync or the PC link on, to the next autopilot run; otherwise it waits on the phone. */
@@ -169,17 +173,9 @@
     document.body.appendChild(wrap);
     if (window.WL && WL.trapTab) WL.trapTab(wrap);
 
-    function wireList() {
-      var det = $('#wl-note-list', wrap);
-      if (det) det.addEventListener('toggle', function () {
-        if (!det.open) return;
-        if (markRepliesSeen(S)) {
-          save();
-          var b = det.querySelector('summary .wl-reply-badge');
-          if (b) b.remove();
-        }
-      });
+    function wireRows() {
       $$('.wl-note-more', wrap).forEach(function (b) {
+        if (b._wired) return; b._wired = 1;
         b.onclick = function () {
           var p = b.parentNode, open = b.getAttribute('aria-expanded') !== 'true';
           p.querySelector('.wl-note-short').hidden = open; p.querySelector('.wl-note-full').hidden = !open;
@@ -187,6 +183,7 @@
         };
       });
       $$('.wl-note-del', wrap).forEach(function (b) {
+        if (b._wired) return; b._wired = 1;
         b.onclick = function () {
           // a note the autopilot hasn't read yet: a second tap deletes it (no system dialog)
           var n0 = S.notes.filter(function (x) { return x && x.id === b.dataset.id; })[0];
@@ -199,14 +196,43 @@
             }, 4000);
             return;
           }
+          var ul0 = $('#wl-note-ul', wrap), keepN = ul0 ? Math.max(30, ul0.children.length) : 30;
           remove(S, b.dataset.id); save();
           var lw = $('#wl-note-list-wrap', wrap);
-          if (lw) { lw.innerHTML = listHtml(); var det = $('#wl-note-list', lw); if (det) det.open = true; wireList(); }
+          if (lw) { lw.innerHTML = listHtml(keepN); var det = $('#wl-note-list', lw); if (det) det.open = true; wireList(); }
           if (window.WL && WL.refocus) WL.refocus(wrap, '.wl-note-del', '#wl-note-in');
           else { var ta2 = $('#wl-note-in', wrap); if (ta2 && ta2.focus) try { ta2.focus(); } catch (e) {} }
           WL.toast('Note removed');
         };
       });
+    }
+    function wireList() {
+      var det = $('#wl-note-list', wrap);
+      if (det) det.addEventListener('toggle', function () {
+        if (!det.open) return;
+        if (markRepliesSeen(S)) {
+          save();
+          var b = det.querySelector('summary .wl-reply-badge');
+          if (b) b.remove();
+        }
+      });
+      wireRows();
+      var older = $('#wl-note-older', wrap);
+      if (older) older.onclick = function () {
+        var ul = $('#wl-note-ul', wrap);
+        if (ul) {
+          var prevLen = ul.children.length, rest = S.notes.slice(prevLen, prevLen + 100);
+          if (rest.length) {
+            ul.insertAdjacentHTML('beforeend', rest.map(noteLi).join(''));
+            wireRows();
+            var first = ul.children[prevLen];
+            if (first) { first.tabIndex = -1; try { first.focus(); } catch (e) {} }
+          }
+          var leftN = S.notes.length - ul.children.length;
+          if (leftN > 0) { older.textContent = 'Show older (' + leftN + ')'; return; }
+        }
+        older.remove();
+      };
     }
     wireList();
 
@@ -223,7 +249,7 @@
     showLeft();
     ta0.oninput = function () { setDraft({ text: ta0.value, tag: pickedTag }); showLeft(); };
     var clr = $('#wl-note-clear', wrap);
-    if (clr) clr.onclick = function () { setDraft(null); ta0.value = ''; var dl = $('#wl-note-draft', wrap); if (dl) dl.remove(); ta0.focus(); };
+    if (clr) clr.onclick = function () { setDraft(null); ta0.value = ''; showLeft(); var dl = $('#wl-note-draft', wrap); if (dl) dl.remove(); ta0.focus(); };
     wrap.onclick = function (e) { if (e.target === wrap) close(trigger); };
     $('#wl-note-x', wrap).onclick = function () { close(trigger); };
     $('#wl-note-close', wrap).onclick = function () { close(trigger); };

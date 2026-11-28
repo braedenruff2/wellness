@@ -61,6 +61,12 @@ const W = require('./lib/web.cjs');
     await page.fill('#wl-note-in', 'y'.repeat(5000));
     assert.strictEqual((await page.inputValue('#wl-note-in')).length, 4000, 'the box stops at 4,000');
     assert.ok(/most one note holds/.test(await page.textContent('#wl-note-left')));
+    // Closing and reopening with a long draft, then clicking Clear it, clears the character-left notice too
+    await page.click('#wl-note-x');
+    await openSheet();
+    assert.ok(/most one note holds/.test(await page.textContent('#wl-note-left')));
+    await page.click('#wl-note-clear');
+    assert.strictEqual(await page.textContent('#wl-note-left'), '', 'Clear it clears the character counter');
     await page.fill('#wl-note-in', 'short');
     assert.strictEqual(await page.textContent('#wl-note-left'), '', 'no counter for a short note');
     await page.fill('#wl-note-in', '');
@@ -82,6 +88,62 @@ const W = require('./lib/web.cjs');
     const short = page.locator('#wl-note-list li').nth(1);
     assert.strictEqual(await short.locator('.wl-note-more').count(), 0, 'a short note has no more');
     assert.ok(await page.evaluate(() => [...document.querySelectorAll('.wl-note-more')].every((b) => b.getBoundingClientRect().height >= 44)), '44 px');
+    await page.keyboard.press('Escape');
+  });
+  await t.step('531: saved list shows newest 30 then "Show older (N)" (100 a tap, focus on first new row, >= 44 px, gone when all shown)', async () => {
+    await page.evaluate(() => {
+      const notes = [];
+      for (let i = 0; i < 155; i++) {
+        notes.push({
+          id: 'n' + i,
+          at: new Date(Date.UTC(2026, 10, 27, 10, 0) - i * 60000).toISOString(),
+          where: '#home',
+          tag: 'Idea',
+          read: new Date(Date.UTC(2026, 10, 27, 12, 0)).toISOString(),
+          text: i === 35 ? ('Older long note #' + i + ' ' + 'word '.repeat(85)) : ('Saved note #' + i)
+        });
+      }
+      localStorage.setItem('wl.notes.v1', JSON.stringify({ notes }));
+      WL.notes.reload();
+    });
+    await openSheet();
+    await page.click('#wl-note-list summary');
+    assert.strictEqual(await page.locator('#wl-note-ul > li').count(), 30, 'starts with newest 30');
+    assert.strictEqual(await page.textContent('#wl-note-older'), 'Show older (125)');
+    const olderH = await page.$eval('#wl-note-older', (b) => Math.round(b.getBoundingClientRect().height));
+    assert.ok(olderH >= 44, 'Show older height >= 44 px: ' + olderH);
+
+    // First tap (via Enter): loads 100 more -> 130 total, focuses row index 30
+    await page.focus('#wl-note-older');
+    await page.keyboard.press('Enter');
+    assert.strictEqual(await page.locator('#wl-note-ul > li').count(), 130, '100 more loaded');
+    assert.strictEqual(await page.textContent('#wl-note-older'), 'Show older (25)');
+    const focused1 = await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('#wl-note-ul > li')];
+      return { idx: rows.indexOf(document.activeElement), text: document.activeElement.textContent };
+    });
+    assert.strictEqual(focused1.idx, 30, 'focus moved to first newly added row');
+    assert.ok(focused1.text.includes('Saved note #30'), focused1.text);
+
+    // "more" works on newly appended long older notes too (index 35)
+    const olderLong = page.locator('#wl-note-ul > li').nth(35);
+    await olderLong.locator('.wl-note-more').click();
+    assert.ok(await olderLong.locator('.wl-note-full').isVisible(), 'more works on appended older note');
+
+    // Second tap: loads remaining 25 -> 155 total, focuses row index 130, button removed
+    await page.click('#wl-note-older');
+    assert.strictEqual(await page.locator('#wl-note-ul > li').count(), 155, 'all 155 loaded');
+    assert.strictEqual(await page.$('#wl-note-older'), null, 'button gone once all shown');
+    const focused2 = await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('#wl-note-ul > li')];
+      return { idx: rows.indexOf(document.activeElement), text: document.activeElement.textContent };
+    });
+    assert.strictEqual(focused2.idx, 130, 'focus moved to first row of second batch');
+    assert.ok(focused2.text.includes('Saved note #130'), focused2.text);
+
+    // Deleting an older note keeps the expanded list open instead of snapping back to 30
+    await page.locator('#wl-note-ul > li').nth(40).locator('.wl-note-del').click();
+    assert.strictEqual(await page.locator('#wl-note-ul > li').count(), 154, 'kept expanded count after delete');
     await page.keyboard.press('Escape');
   });
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
