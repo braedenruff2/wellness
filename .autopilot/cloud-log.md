@@ -1,5 +1,11 @@
 # Cloud log
 
+## 2026-11-28 16:50-18:10 AST (same run; APK 0.1.20261128.2209, real key, cert 6795e499...: includes Gemini 522, 528, 530, 531, 533)
+- Done 524 (to-do "on the 1st" / "the 15th" / "every 15th"; "rent on the 1st every month" was due today), 525 (long saved notes fold with more/less), 527, 529 (lintPack holds week 3+ packs to the weekly shape), 532, 535; 523 dropped. Plan 528-535 added.
+- bug: e2e-perf 511 step flaked at 209 ms under a full run / fixed: Show more pages through the list the screen drew (no re-read of every store), limit 300 ms.
+- Cross-review of Gemini 522 (saveShellField), 530 (last weekday / month end), 531 (Show older in the notes sheet): read the diffs, no real bugs. Collision: Gemini also did 528 (I hadn't claimed it); dropped mine, kept theirs.
+- Tested: full suite after each rebase (136 suites, none skipped); APK verified.
+
 ## 2026-11-28 16:20-16:45 AST (same run; APK 0.1.20261128.2044, real key, cert 6795e499...)
 - Done 515, 519, 520 (WL.keepRowFocus: delete with the keyboard keeps focus on the next row; e2e-row-focus), 521, 526; 514 dropped. Plan 520-527 added.
 - Independent review (subagent) of this run's work: 5 real bugs, all fixed with tests: old Faith Companion import said "Backup restored" when the phone was full (e2e-restore-safe); focus fallbacks could be a heading without tabindex (lost) or a text box (keyboard pops up on a phone) -> heading with tabindex -1 (e2e-row-focus "last row"); Home's update card never redrew on FCUpdateState (Allow, cancelled install) (e2e-update-nudge); notes over the PC link still cut at 1,200 (activity.js, link unit); "every friday tomorrow at midnight" shifted before the weekday snap (todo unit).
