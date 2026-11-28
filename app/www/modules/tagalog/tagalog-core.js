@@ -17,14 +17,23 @@
   /* Authoring checks for a new week (build-packs.cjs refuses a pack that fails them; phones never run these, so a
      week already out stays valid): a prompt like "How do you say 'bottle' in Tagalog?" whose answer is the question
      itself reads as asking for the word (he typed "bote po"): write "Ask an elder how to say 'bottle' in Tagalog". */
-  function lintPack(p) {
-    var e = [];
+  function lintPack(p, checkFn) {
+    var e = [], chk = typeof checkFn === 'function' ? checkFn : check;
     ((p && p.lessons) || []).forEach(function (l, i) {
       ((l && l.exercises) || []).forEach(function (x, j) {
         if (!x || typeof x.prompt !== 'string' || typeof x.answer !== 'string') return;
         var v = 'lesson ' + (i + 1) + ' exercise ' + (j + 1) + ': ';
         if (/^\s*how do (you|i) say\b/i.test(x.prompt) && /\?\s*$/.test(x.answer)) e.push(v + 'the prompt reads as asking for the word; write "Ask ... how to say \'X\' in Tagalog"');
         if (/\bto an elder\b/i.test(x.prompt) && !/\b(po|ho|opo|oho)\b/i.test(x.answer)) e.push(v + 'an answer to an elder needs po/ho');
+        if (x.type === 'type' && /[-‐‑]/.test(x.answer)) {
+          // a hyphenated word (mag-aral, araw-araw) must not need the hyphen (485)
+          var spaced = x.answer.replace(/[-‐‑]/g, ' ');
+          if (!chk(x, spaced)) e.push(v + 'hyphenated answer must pass without the hyphen ("' + spaced + '")');
+          var joined = x.answer.replace(/(^|[^A-Za-zÀ-ÿ])([A-Za-z]{1,6})[-‐‑]([aeiouAEIOU][A-Za-zÀ-ÿ]*)/g, function (m, pre, a, b) {
+            return b.toLowerCase().indexOf(a.toLowerCase()) === 0 ? m : pre + a + b;
+          });
+          if (joined !== x.answer && !chk(x, joined)) e.push(v + 'prefix-hyphenated answer must pass joined without the hyphen ("' + joined + '")');
+        }
       });
     });
     return e;
