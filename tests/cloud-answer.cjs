@@ -182,4 +182,13 @@ test('496: stuckLines names sheet rows the phone reads but never takes, only whe
   assert.deepStrictEqual(T.stuckLines({ app: 'wellness', stores: {} }, csv, now), [], 'old app');
   assert.deepStrictEqual(T.stuckLines(sync({ answersSheet: true, answersReadDay: '2026-11-28' }), path.join(dir, 'none.csv'), now), []);
 });
+test('499: rows drops sheet rows over 8 days old even when never acked, keeps younger ones', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'old-rows-')), csv = path.join(dir, 's.csv'), sf = path.join(dir, 'sync.json');
+  fs.writeFileSync(sf, JSON.stringify({ app: 'wellness', stores: {}, requests: [], acked: [] }));
+  fs.writeFileSync(csv, 'id,task,answer-json,at\r\nr-9d,advice,"{}",2026-11-19T09:00:00Z\r\nnotes-ack-old,notes-ack,"{}",2026-11-18T09:00:00Z\r\nr-2d,advice,"{""task"":""advice"",""answer"":{}}",2026-11-26T09:00:00Z\r\n');
+  const r = T.rows(sf, dir, csv, new Date('2026-11-28T12:00:00Z'));
+  assert.deepStrictEqual(r.rows.slice(1).filter((x) => x[0]).map((x) => x[0]), ['r-2d']);
+  assert.strictEqual(r.dropped, 2); assert.strictEqual(r.rows.length, 4, 'blank rows over the old ones');
+  assert.deepStrictEqual(r.problems, []);
+});
 console.log(n + ' cloud-answer tests passed');
