@@ -248,6 +248,41 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.waitForSelector('[data-hard="Pushups"][data-hard-step="1"]');
     await page.locator('[data-hard="Pushups"][data-hard-step="1"]').uncheck();
   });
+  await t.step('453: #workout/history still lists archived-only exercise all-time PRs and filters them by area', async () => {
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.workout.v1') || '{"sessions":[]}');
+      s.archive = {
+        days: ['2026-01-10'],
+        bests: { 'Pike Pushups': { val: 15, w: null, date: '2026-01-10' }, 'Single Leg RDL': { val: 12, w: 30, date: '2026-01-10' } }
+      };
+      // Ensure Pike Pushups has zero uncompacted sessions/history
+      s.sessions = (s.sessions || []).map((x) => Object.assign({}, x, { sets: (x.sets || []).filter((st) => st.ex !== 'Pike Pushups') }));
+      s.history = (s.history || []).filter((h) => h.ex !== 'Pike Pushups');
+      localStorage.setItem('wl.workout.v1', JSON.stringify(s));
+      if (WL.modules.workout && WL.modules.workout.reload) WL.modules.workout.reload();
+    });
+    await page.goto(base + '#workout/history');
+    await page.waitForSelector('.wo-ex[data-ex="Pike Pushups"]');
+    const archCard = await page.textContent('.wo-ex[data-ex="Pike Pushups"]');
+    assert.ok(/All-time best set: 15 reps \(2026-01-10\) · archived/.test(archCard), archCard);
+    // Filter by Push keeps archived Pike Pushups visible; filter by Legs hides it
+    await page.click('#wo-areas [data-area="push"]');
+    assert.strictEqual(await page.isVisible('.wo-ex[data-ex="Pike Pushups"]'), true);
+    await page.click('#wo-areas [data-area="legs"]');
+    assert.strictEqual(await page.isVisible('.wo-ex[data-ex="Pike Pushups"]'), false);
+    await page.click('#wo-areas [data-area=""]');
+    // Even if ONLY archived exercises exist (zero uncompacted sessions), #workout/history renders without crashing
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.workout.v1'));
+      s.sessions = []; s.history = [];
+      localStorage.setItem('wl.workout.v1', JSON.stringify(s));
+      if (WL.modules.workout && WL.modules.workout.reload) WL.modules.workout.reload();
+    });
+    await page.goto(base + '#workout'); await page.goto(base + '#workout/history');
+    await page.waitForSelector('.wo-ex[data-ex="Single Leg RDL"]');
+    assert.strictEqual(await page.$('#wo-chart-card'), null, 'no graph when no recent sessions');
+    assert.ok((await page.textContent('.wo-ex[data-ex="Single Leg RDL"]')).includes('30 lb'));
+  });
   await t.step('no overflow, no errors', async () => {
     await t.noOverflow(['#workout', '#workout/history', '#workout/settings']);
     assert.deepStrictEqual(t.errors, []);

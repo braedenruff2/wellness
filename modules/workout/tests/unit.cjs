@@ -739,4 +739,26 @@ t('451: sick rest tapped from check-in stays a rest day when check-in is edited 
   assert.deepStrictEqual(W.today(m, at(28, 10), { unwell: false }), { done: true, text: 'rest day (sick)' });
   assert.ok(/Rest until you’re better/.test(W.coach(m, at(28, 10), { unwell: false })));
 });
+t('453: 730-day compacted archive preserves archived-only exercise bestSet, weekStats, and validate round-trip', () => {
+  const s = W.defaults();
+  // Day 0: Day B exercise ("Pike Pushups", index 1 on Day B) logged only once > 180 days ago
+  const d0 = new Date(2026, 10, 18, 9, 0);
+  W.logSet(s, 'B', 1, 14, null, d0);
+  W.endSession(s, new Date(2026, 10, 18, 9, 30));
+  // 730 days of Day A sessions every 2 days (never Pike Pushups again)
+  for (let d = 2; d < 730; d += 2) {
+    const t0 = new Date(2026, 10, 18 + d, 9, 0);
+    W.logSet(s, 'A', 0, 12 + (d % 4), d === 10 ? 25 : 15, t0);
+    W.endSession(s, new Date(2026, 10, 18 + d, 9, 30));
+  }
+  const end = new Date(2026, 10, 18 + 729, 12, 0);
+  assert.strictEqual(W.performances(s, 'Pike Pushups').length, 0, 'Pike Pushups has no uncompacted sessions left');
+  assert.deepStrictEqual(W.bestSet(s, 'Pike Pushups'), { val: 14, w: null, date: '2026-11-18' }, 'archived-only PR kept');
+  assert.deepStrictEqual(W.bestSet(s, 'Bulgarian Split Squats'), { val: 14, w: 25, date: '2026-11-28' }, 'archived heavier PR beats recent lighter sets');
+  const wsBefore = W.weekStats(s, end);
+  const v = W.validate(JSON.parse(JSON.stringify(s)));
+  assert.deepStrictEqual(W.weekStats(v, end), wsBefore, 'weekStats identical after validate');
+  assert.deepStrictEqual(W.bestSet(v, 'Pike Pushups'), W.bestSet(s, 'Pike Pushups'));
+  assert.deepStrictEqual(W.bestSet(v, 'Bulgarian Split Squats'), W.bestSet(s, 'Bulgarian Split Squats'));
+});
 console.log(n + ' workout unit tests passed');
