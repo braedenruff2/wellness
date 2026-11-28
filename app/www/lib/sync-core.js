@@ -253,9 +253,103 @@
     };
   }
 
+  /* Newest calendar day (YYYY-MM-DD, local, bounded at today) with recorded user data across the app's stores,
+     or null when the phone has no saved data yet. Ignores future-scheduled due/review/plan dates. */
+  function newestDataDay(stores, now) {
+    var WLD = root.WLDates || (typeof require === 'function' ? require('./dates.js') : null);
+    if (!WLD || !stores || typeof stores !== 'object') return null;
+    var todayIso = WLD.iso(now || new Date()), best = null;
+    function take(v) {
+      if (typeof v !== 'string' || !v) return;
+      var d = null;
+      if (WLD.isDate(v)) d = v;
+      else { var t = Date.parse(v); if (!isNaN(t)) d = WLD.iso(new Date(t)); }
+      if (d && d <= todayIso && (!best || d > best)) best = d;
+    }
+    function parse(k) {
+      var raw = stores[k];
+      if (!raw) return null;
+      if (typeof raw === 'object') return raw;
+      try { return JSON.parse(raw); } catch (e) { return null; }
+    }
+    var fc = parse('fc.v1');
+    if (fc) {
+      Object.keys(fc.done || {}).forEach(function (k) { take(fc.done[k]); });
+      (fc.pastRounds || []).forEach(function (r) { Object.keys((r && r.done) || {}).forEach(function (k) { take(r.done[k]); }); });
+      (fc.journal || []).forEach(function (e) { if (e) take(e.at); });
+      (fc.prayers || []).forEach(function (p) { if (p) { take(p.at); take(p.answeredAt); } });
+      (fc.sessions || []).forEach(function (s) { if (s) take(s.at); });
+    }
+    var ca = parse('wl.calm.v1');
+    if (ca) {
+      (ca.sessions || []).forEach(function (s) { if (s) { take(s.date); take(s.at); } });
+      if (ca.archive) take(ca.archive.until);
+    }
+    var wk = parse('wl.workout.v1');
+    if (wk) {
+      (wk.sessions || []).forEach(function (s) { if (s) take(s.date); });
+      (wk.history || []).forEach(function (h) { if (h) take(h.date); });
+      Object.keys(wk.rest || {}).forEach(take);
+      Object.keys(wk.sore || {}).forEach(take);
+      if (wk.archive && Array.isArray(wk.archive.days)) wk.archive.days.forEach(take);
+    }
+    var tg = parse('wl.tagalog.v1');
+    if (tg) {
+      Object.keys(tg.done || {}).forEach(function (k) { take(tg.done[k]); });
+      (tg.answers || []).forEach(function (a) { if (a) take(a.at); });
+      (tg.reviews || []).forEach(function (r) { if (r) take(r.at); });
+      Object.keys(tg.listened || {}).forEach(take);
+    }
+    var td = parse('wl.todo.v1');
+    if (td) {
+      (td.tasks || []).forEach(function (x) { if (x) { take(x.created); take(x.done); } });
+    }
+    var co = parse('wl.coach.v1');
+    if (co) {
+      (co.history || []).forEach(function (h) { if (h) take(h.at); });
+      if (co.current) take(co.current.at);
+    }
+    var me = parse('wl.me.v1');
+    if (me) {
+      Object.keys(me.checkins || {}).forEach(take);
+      (me.feedback || []).forEach(function (f) { if (f) { take(f.at); take(f.edited); } });
+    }
+    var ck = parse('wl.cook.v1');
+    if (ck) {
+      (ck.logs || []).forEach(function (l) { if (l) { take(l.date); take(l.at); } });
+      (ck.pantry || []).forEach(function (p) { if (p) take(p.addedAt); });
+      var days = (ck.plan && ck.plan.days) || {};
+      Object.keys(days).forEach(function (d) {
+        var row = days[d] || {};
+        ['breakfast', 'lunch', 'dinner'].forEach(function (sl) {
+          var s = row[sl];
+          if (s && s.status && s.status !== 'planned') take(s.at || d);
+        });
+      });
+    }
+    var nt = parse('wl.notes.v1');
+    if (nt) (nt.notes || []).forEach(function (x) { if (x) take(x.at); });
+    var ws = parse('wl.wisdom.v1');
+    if (ws) {
+      (ws.zoomouts || []).forEach(function (x) { if (x) take(x.at); });
+      (ws.decisions || []).forEach(function (x) { if (x) take(x.at); });
+      (ws.principles || []).forEach(function (x) { if (x) take(x.at); });
+    }
+    return best;
+  }
+
+  function isOlderBackup(exportedIso, newestDay) {
+    var WLD = root.WLDates || (typeof require === 'function' ? require('./dates.js') : null);
+    if (!WLD || !exportedIso || !newestDay || !WLD.isDate(newestDay)) return false;
+    var t = Date.parse(exportedIso);
+    if (isNaN(t)) return false;
+    return WLD.iso(new Date(t)) < newestDay;
+  }
+
   var api = {
     AUTO_MS: AUTO_MS, unchanged: unchanged, defaults: defaults, autoDue: autoDue, enqueue: enqueue, cancelRequest: cancelRequest,
     parseCsv: parseCsv, rowsToAnswers: rowsToAnswers, describeBackup: describeBackup,
+    newestDataDay: newestDataDay, isOlderBackup: isOlderBackup,
     mergeRemote: mergeRemote, takeAnswer: takeAnswer, buildPayload: buildPayload, validate: validate
   };
   root.WLSyncCore = api;
