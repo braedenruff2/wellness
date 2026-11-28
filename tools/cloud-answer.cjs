@@ -122,12 +122,26 @@ function rows(syncFile, work, csvFile, now) {
   return { rows: out, kept: kept.length, added: fresh.length, dropped: oldData.filter((r) => r[0]).length - kept.length, problems };
 }
 
-module.exports = { prepare, rows, ackNotes, pending, HEADER };
+/* One plain line about the phone's side of the answers channel (493: sync files from newer apps carry `device`), so a
+   run sees at once why answers it wrote never got acked. */
+function phoneLine(sync) {
+  const d = sync && sync.device;
+  if (!d || typeof d !== 'object') return 'PHONE: no device info (app older than 0.1.20261128.13xx)';
+  const bits = ['app ' + (d.version || '?')];
+  if (!d.answersSheet) bits.push('answers sheet NOT chosen (Settings > Sync with Google Drive > Choose answers sheet): cloud answers cannot reach the phone');
+  else bits.push('answers sheet chosen, last read ' + (d.answersReadDay || 'never'));
+  if (d.answersError) bits.push('answers error: ' + d.answersError);
+  if (d.waiting) bits.push(d.waiting + ' request(s) waiting on the phone');
+  return 'PHONE: ' + bits.join('; ');
+}
+
+module.exports = { prepare, rows, ackNotes, pending, phoneLine, HEADER };
 
 if (require.main === module) {
   const [cmd, syncFile, work, csv] = process.argv.slice(2); // ack-notes: the 4th is an optional replies JSON file
   if (cmd === 'prepare' && syncFile && work) {
     const l = prepare(syncFile, work, csv);
+    console.log(phoneLine(readSync(syncFile)));
     if (!l.length) console.log('No requests waiting.');
     for (const x of l) console.log(x.id + '  ' + x.task + '  ' + (x.error ? 'ERROR ' + x.error : path.join(work, x.prompt)) + (x.tools ? '  (web: ' + x.tools + ')' : ''));
   } else if (cmd === 'ack-notes' && syncFile && work) {

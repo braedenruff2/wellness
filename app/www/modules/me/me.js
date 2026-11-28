@@ -261,10 +261,15 @@
   }
   // a cancelled plan isn't asked for again by itself today (the button still makes one)
   if (WL.pc && WL.pc.onCancel) WL.pc.onCancel(function (task) { if (task === 'weekly-plan') { S.planCancelled = today(); save(); redrawCard(); } });
-  if (WL.pc && WL.pc.onCloudAnswer) WL.pc.onCloudAnswer('weekly-plan', function (e, a) {
-    var p = e ? null : K.cleanPlan(a, new Date());
+  if (WL.pc && WL.pc.onCloudAnswer) WL.pc.onCloudAnswer('weekly-plan', function (e, a, meta, info) {
+    // 494: a cloud answer can come days after he asked (the phone hadn't synced, or the answers sheet wasn't chosen):
+    // the plan's week counts from when he asked, and a plan he made since (on the PC) is never replaced by it
+    var now = new Date(), asked = info && info.at ? new Date(info.at) : null;
+    if (!asked || isNaN(asked.getTime()) || asked > now) asked = now;
+    var newer = !!(S.plan && Date.parse(S.plan.at) > asked.getTime());
+    var p = e || newer ? null : K.cleanPlan(a, asked);
     S.planTried = today();
-    if (p) { S.plan = p; WL.toast('Your plan for this week is ready'); }
+    if (p) { S.plan = p; WL.toast(K.planFor(S, Object.keys(p.parts)[0] || 'home', now) || !Object.keys(p.parts).length ? 'Your plan for this week is ready' : 'A weekly plan arrived, but it was for an older week'); }
     save(); redrawCard();
     if (view && location.hash.indexOf('#me') === 0 && !$('#me-sheet') && !(document.activeElement && document.activeElement.id === 'me-ck-note')) route([], view);
   });

@@ -8,7 +8,7 @@
   var MAX_REQUESTS = 50;
 
   function defaults() {
-    return { requests: [], answers: {}, acked: [], lastSync: null, lastAuto: null, lastError: null, answersError: null };
+    return { requests: [], answers: {}, acked: [], lastSync: null, lastAuto: null, lastError: null, answersError: null, answersReadDay: null };
   }
 
   function newId(now) {
@@ -160,7 +160,21 @@
   }
 
   /* Build the Drive file JSON: same shape as "Save a backup" plus `requests` and `acked`. */
-  function buildPayload(backupObj, state, now, extraRequests) {
+  /* device (493): what a cloud run can't otherwise see about the phone's side of the channel: app version, whether
+     the answers sheet is chosen, its last read error and the (local) day it was last read fine. Day-level on purpose,
+     so an unchanged phone still skips identical writes (unchanged()) within a day. Nothing personal. */
+  function deviceInfo(device) {
+    if (!device || typeof device !== 'object') return null;
+    return {
+      version: typeof device.version === 'string' ? device.version.slice(0, 40) : '',
+      answersSheet: !!device.answersSheet,
+      answersError: typeof device.answersError === 'string' ? device.answersError.slice(0, 300) : '',
+      answersReadDay: typeof device.answersReadDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(device.answersReadDay) ? device.answersReadDay : null,
+      waiting: Math.max(0, Math.floor(+device.waiting || 0))
+    };
+  }
+
+  function buildPayload(backupObj, state, now, extraRequests, device) {
     now = now || new Date();
     var out = {
       app: (backupObj && backupObj.app) || 'wellness',
@@ -183,6 +197,8 @@
     (Array.isArray(extraRequests) ? extraRequests : []).forEach(addReq);
     out.requests = reqs;
     out.acked = (Array.isArray(state && state.acked) ? state.acked : []).slice(-MAX_ACKED);
+    var dv = deviceInfo(device);
+    if (dv) out.device = dv;
     return JSON.stringify(out, null, 1);
   }
 
@@ -229,6 +245,7 @@
     if (typeof raw.lastError === 'string' && raw.lastError) d.lastError = raw.lastError.slice(0, 300);
     if (typeof raw.answersError === 'string' && raw.answersError) d.answersError = raw.answersError.slice(0, 300);
     if (raw.lastSame === true) d.lastSame = true;
+    if (typeof raw.answersReadDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.answersReadDay)) d.answersReadDay = raw.answersReadDay;
     return d;
   }
 
@@ -350,7 +367,7 @@
     AUTO_MS: AUTO_MS, unchanged: unchanged, defaults: defaults, autoDue: autoDue, enqueue: enqueue, cancelRequest: cancelRequest,
     parseCsv: parseCsv, rowsToAnswers: rowsToAnswers, describeBackup: describeBackup,
     newestDataDay: newestDataDay, isOlderBackup: isOlderBackup,
-    mergeRemote: mergeRemote, takeAnswer: takeAnswer, buildPayload: buildPayload, validate: validate
+    mergeRemote: mergeRemote, takeAnswer: takeAnswer, buildPayload: buildPayload, deviceInfo: deviceInfo, validate: validate
   };
   root.WLSyncCore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
