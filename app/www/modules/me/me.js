@@ -320,7 +320,7 @@
     }
     var shownDays = Object.keys(S.checkins).filter(function (d) {
       var c = S.checkins[d];
-      return c && (K.CHECKIN.some(function (q) { return c[q.k]; }) || c.note);
+      return c && (K.CHECKIN.some(function (q) { return c[q.k]; }) || c.note || c.stillUnwell);
     }).sort().reverse().slice(0, 7);
     if (shownDays.length) h += '<div class="card ui"><h3>Last 7 check-ins</h3><ul class="me-g">' + shownDays.map(function (d) {
       var c = S.checkins[d];

@@ -35,6 +35,35 @@ const W = require('./lib/web.cjs');
     await page.goto(base + '#workout');
     assert.strictEqual(!!(await page.$('#wo-rest')), false, 'yesterday has a workout: no rest choice');
   });
+  await t.step('489: #wo-rest sick-first open state follows the picked earlier day, not real today', async () => {
+    await page.evaluate(() => {
+      const m = JSON.parse(localStorage.getItem('wl.me.v1') || '{"checkins":{},"feedback":[]}');
+      m.checkins = m.checkins || {};
+      m.checkins['2026-11-18'] = { note: 'we are all sick today', at: '2026-11-18T12:00:00.000Z' }; // real today is sick
+      m.checkins['2026-11-14'] = { note: 'felt sick with a fever', at: '2026-11-14T12:00:00.000Z' }; // earlier day was sick
+      delete m.checkins['2026-11-15']; // 2026-11-15 was fine
+      localStorage.setItem('wl.me.v1', JSON.stringify(m));
+      if (WL.modules.me && WL.modules.me.reload) WL.modules.me.reload();
+    });
+    // Logging for 2026-11-15 (fine day, while real today is sick): #wo-rest stays closed with Busy day first
+    await page.goto(base + '#home'); await page.selectOption('#wl-logday', '2026-11-15');
+    await page.goto(base + '#workout'); await page.waitForSelector('#wo-rest');
+    const fineState = await page.evaluate(() => ({ open: document.querySelector('#wo-rest').open, first: document.querySelector('#wo-rest [data-rest]').textContent }));
+    assert.deepStrictEqual(fineState, { open: false, first: 'Busy day' }, 'earlier fine day stays closed even when today is sick');
+    // Logging for 2026-11-14 (sick day): #wo-rest opens with Sick first and primary
+    await page.goto(base + '#home'); await page.selectOption('#wl-logday', '2026-11-14');
+    await page.goto(base + '#workout'); await page.waitForSelector('#wo-rest');
+    const sickState = await page.evaluate(() => ({ open: document.querySelector('#wo-rest').open, first: document.querySelector('#wo-rest [data-rest]').textContent, primary: document.querySelector('#wo-rest [data-rest="Sick"]').classList.contains('primary') }));
+    assert.deepStrictEqual(sickState, { open: true, first: 'Sick', primary: true }, 'earlier sick day opens with Sick first');
+    // Restore clean check-ins and logday for the remaining steps
+    await page.evaluate(() => {
+      const m = JSON.parse(localStorage.getItem('wl.me.v1') || '{"checkins":{},"feedback":[]}');
+      delete m.checkins['2026-11-18']; delete m.checkins['2026-11-14'];
+      localStorage.setItem('wl.me.v1', JSON.stringify(m));
+      if (WL.modules.me && WL.modules.me.reload) WL.modules.me.reload();
+    });
+    await page.goto(base + '#home'); await page.selectOption('#wl-logday', '2026-11-17');
+  });
   await t.step('a to-do ticked counts as done yesterday', async () => {
     await page.goto(base + '#todo');
     await page.fill('#td-new', 'call the bank'); await page.press('#td-new', 'Enter');

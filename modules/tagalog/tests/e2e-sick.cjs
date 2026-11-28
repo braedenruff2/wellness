@@ -87,5 +87,31 @@ const Wb = require('../../../tests/lib/web.cjs');
     const li = await tlToday(); assert.ok(li && /lesson 4/.test(li.text), JSON.stringify(li));
     assert.deepStrictEqual(t.errors, []);
   });
+  await t.step('489: sick day when all bundled lessons are done (nx === null) and review cards are due still offers Listen while resting and keeps today() done', async () => {
+    await page.clock.setSystemTime(new Date(2026, 10, 29, 9, 0));
+    await page.evaluate(() => {
+      const tl = JSON.parse(localStorage.getItem('wl.tagalog.v1') || '{"cards":{},"done":{},"answers":[],"reviews":[],"packs":{},"settings":{"slow":true}}');
+      tl.done = {};
+      (window.TL_PACKS || []).forEach((p, pi) => {
+        p.lessons.forEach((l, li) => {
+          tl.done[p.id + '/' + l.day] = new Date(2026, 10, 1 + pi * 7 + li, 10, 0).toISOString();
+        });
+      });
+      tl.cards = { salamat: { en: 'thank you', box: 1, due: '2026-11-20', seen: 2, right: 1, wrong: 1, from: '2026-11-18/1' } };
+      delete tl.listened;
+      localStorage.setItem('wl.tagalog.v1', JSON.stringify(tl));
+      const me = JSON.parse(localStorage.getItem('wl.me.v1') || '{"checkins":{},"feedback":[]}');
+      me.checkins['2026-11-29'] = { note: 'caught a cold', at: '2026-11-29T13:00:00.000Z' };
+      localStorage.setItem('wl.me.v1', JSON.stringify(me));
+    });
+    await page.goto(base + '#home'); await page.reload();
+    await page.waitForSelector('#tl-card-listen');
+    const td = await page.evaluate(() => WL.modules.tagalog.today());
+    assert.ok(td && td.done === true && /rest today/.test(td.label), 'review due does not leave Tagalog undone on a sick day: ' + JSON.stringify(td));
+    await page.goto(base + '#tagalog'); await page.waitForSelector('#tl-sick');
+    assert.ok(await page.$('#tl-sick-listen'), '#tagalog still offers Listen while resting when all lessons are done');
+    assert.strictEqual(await page.locator('#tl-sick a.link').count(), 0, 'no "Lesson N anyway" link when all lessons are done');
+    assert.deepStrictEqual(t.errors, []);
+  });
   await t.close('tagalog sick day');
 })().catch((e) => { console.error(String(e && e.stack || e).slice(0, 3000)); process.exit(1); });
