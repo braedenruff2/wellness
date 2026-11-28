@@ -32,8 +32,8 @@ t('add caps at 200 notes and truncates overly long text', () => {
   const s = N.defaults();
   for (let i = 0; i < 210; i++) N.add(s, 'note ' + i, '#home', 'Idea', new Date(2026, 10, 26, 12, 0, i));
   assert.strictEqual(s.notes.length, 200);
-  const big = N.add(s, 'x'.repeat(2000), '#home', 'Wording', new Date('2026-11-26T15:00:00Z'));
-  assert.strictEqual(big.text.length, 1200);
+  const big = N.add(s, 'x'.repeat(5000), '#home', 'Wording', new Date('2026-11-26T15:00:00Z'));
+  assert.strictEqual(big.text.length, N.MAX_TEXT); assert.strictEqual(N.MAX_TEXT, 4000, 'a long note fits (was cut at 1200)');
 });
 
 t('validate: keeps valid notes, drops junk, rejects non-object', () => {
