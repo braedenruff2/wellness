@@ -1,5 +1,9 @@
 # Cloud log
 
+## 2026-11-28 18:10-18:30 AST (same run; APK 0.1.20261128.2226, real key, cert 6795e499...)
+- Done 537 (to-do "(passed)" on a reminder time already gone today; e2e-remind), 543 ("last friday" alone stays text; todo unit); 540 checked (calm unit pins the settings round trip). Plan 536-543 added.
+- Tested: full suite (136 suites, none skipped); APK verified.
+
 ## 2026-11-28 16:50-18:10 AST (same run; APK 0.1.20261128.2209, real key, cert 6795e499...: includes Gemini 522, 528, 530, 531, 533)
 - Done 524 (to-do "on the 1st" / "the 15th" / "every 15th"; "rent on the 1st every month" was due today), 525 (long saved notes fold with more/less), 527, 529 (lintPack holds week 3+ packs to the weekly shape), 532, 535; 523 dropped. Plan 528-535 added.
 - bug: e2e-perf 511 step flaked at 209 ms under a full run / fixed: Show more pages through the list the screen drew (no re-read of every store), limit 300 ms.
