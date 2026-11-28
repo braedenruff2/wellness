@@ -670,4 +670,28 @@ t('436: compact archives sessions older than 365 days into per-practice counts/m
   const v = K.validate(JSON.parse(JSON.stringify(s)));
   assert.deepStrictEqual(v.archive, s.archive, 'archive survives validate() identically');
 });
+t('484: path tips rotate through 3 techniques on consecutive sits with the same obstacle and reset when broken', () => {
+  for (const [stage, obs] of [
+    ['count', 'Restless'], ['follow', 'Restless'], ['count', 'Sleepy'],
+    ['follow', 'Doubting it'], ['count', 'Interrupted'], ['count', 'Unwell']
+  ]) {
+    const s = K.defaults();
+    K.setStage(s, stage);
+    const got = [];
+    for (let d = 1; d <= 4; d++) {
+      K.rateSit(K.record(s, stage, 20, null, null, new Date(2026, 10, d, 8, 0)), 2, [obs]);
+      got.push(K.pathStatus(s, new Date(2026, 10, d, 12, 0)).tip);
+    }
+    assert.strictEqual(new Set(got.slice(0, 3)).size, 3, stage + '/' + obs + ' should have 3 distinct consecutive tips: ' + JSON.stringify(got));
+    assert.strictEqual(got[3], got[0], stage + '/' + obs + ' wraps cleanly on sit 4');
+    if (stage === 'count' && obs === 'Restless') {
+      got.forEach((line) => assert.ok(!/go back to counting/i.test(line), 'count stage never says go back to counting: ' + line));
+    }
+    // A sit without that obstacle resets the streak back to tip 0
+    K.rateSit(K.record(s, stage, 20, null, null, new Date(2026, 10, 5, 8, 0)), 3, ['Nothing much']);
+    assert.strictEqual(K.pathStatus(s, new Date(2026, 10, 5, 12, 0)).tip, null);
+    K.rateSit(K.record(s, stage, 20, null, null, new Date(2026, 10, 6, 8, 0)), 2, [obs]);
+    assert.strictEqual(K.pathStatus(s, new Date(2026, 10, 6, 12, 0)).tip, got[0], stage + '/' + obs + ' resets to first tip after a clear sit');
+  }
+});
 console.log(n + ' calm unit tests passed');

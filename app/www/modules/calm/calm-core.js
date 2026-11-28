@@ -187,15 +187,39 @@
   var FOCUS = ['Mostly lost in thought', 'Some steady stretches', 'Mostly steady'];
   var HIND = ['Sleepy', 'Restless', 'Doubting it', 'Interrupted', 'Unwell', 'Nothing much'];
   var HIND_TIP = {
-    Sleepy: 'Last time you were sleepy: sit more upright, eyes a little open, or try a time of day when you’re more awake.',
-    Restless: 'Last time you were restless: let the out-breath be longer, and go back to counting for a few minutes if it helps.',
-    'Doubting it': 'Last time you doubted it: that’s common. Judge it by weeks of practice, not one sit.',
-    Interrupted: 'Last time you were interrupted: a shorter sit when she’s asleep still counts.',
-    Unwell: 'Last time you felt unwell: rest comes first. A short sit when you’re better counts just the same.'
+    Sleepy: [
+      'Last time you were sleepy: sit more upright, eyes a little open, or try a time of day when you’re more awake.',
+      'Sleepy again: try standing for the first two minutes, or open your eyes slightly and soften your gaze on the floor.',
+      'Sleepy a few sits running: take three deeper breaths at the start, keep your back off the backrest, and notice the coolness of each breath in.'
+    ],
+    Restless: [
+      'Last time you were restless: let the out-breath be longer, and go back to counting for a few minutes if it helps.',
+      'Restless again: take a brief body check from shoulders to hands first, let them drop, then note “restless” once and return to the breath.',
+      'Restless a few sits running: count up to ten on the out-breath instead of rushing, or feel the weight of your feet and seat before following the breath.'
+    ],
+    'Doubting it': [
+      'Last time you doubted it: that’s common. Judge it by weeks of practice, not one sit.',
+      'Doubt came up again: treat it like any other thought—note “doubting” once and return to the breath.',
+      'Doubting it a few sits running: drop any goal for how a sit “should” feel; simply noticing a wandering mind is the whole exercise.'
+    ],
+    Interrupted: [
+      'Last time you were interrupted: a shorter sit when she’s asleep still counts.',
+      'Interrupted again: even ten quiet minutes counts; you can pause and pick up without starting over.',
+      'Interrupted a few sits running: try a quieter slot in the day if one exists, or let each interruption be a cue for one calm breath.'
+    ],
+    Unwell: [
+      'Last time you felt unwell: rest comes first. A short sit when you’re better counts just the same.',
+      'Still feeling unwell: lying down for a few slow breaths or skipping today both count as rest.',
+      'Unwell a few sits running: keep the bar at zero until you recover; gentle rest is the practice right now.'
+    ]
   };
-  // while he is still on counting breaths, "go back to counting" makes no sense: a shorter count does the same job
+  // while he is still on counting breaths, "go back to counting" makes no sense: counting-friendly variants do the same job
   var HIND_TIP_COUNT = {
-    Restless: 'Last time you were restless: let each out-breath be a little longer, and if ten feels far away, count to four and start again, as many times as you need.'
+    Restless: [
+      'Last time you were restless: let each out-breath be a little longer, and if ten feels far away, count to four and start again, as many times as you need.',
+      'Restless again: try a brief body check—drop your shoulders and unclench your jaw—before you start counting, then count slowly to ten.',
+      'Restless a few sits running: when the itch to move shows up, note “restless” once without fighting it and come back to breath one.'
+    ]
   };
 
   /* Other wordings for the guided scripts, so a practice doesn't sound the same every time. VARIANTS[id][i] lists
@@ -529,7 +553,16 @@
     var steady = rated.filter(function (s) { return s.focus === 3; }).length;
     var lastSit = all[all.length - 1] || null, hind = lastSit && Array.isArray(lastSit.hind) ? lastSit.hind : [];
     var tips = lastSit && lastSit.id === 'count' ? HIND_TIP_COUNT : {};
-    var tip = null; hind.some(function (h) { return tips[h] || HIND_TIP[h] ? (tip = tips[h] || HIND_TIP[h]) : false; });
+    var chosen = null; hind.some(function (h) { if (tips[h] || HIND_TIP[h]) { chosen = h; return true; } return false; });
+    var tip = null;
+    if (chosen) {
+      var list = tips[chosen] || HIND_TIP[chosen], streak = 0;
+      for (var k = all.length - 1; k >= 0; k--) {
+        if (Array.isArray(all[k].hind) && all[k].hind.indexOf(chosen) >= 0) streak++;
+        else break;
+      }
+      tip = Array.isArray(list) ? list[(Math.max(1, streak) - 1) % list.length] : list;
+    }
     var lost = rated.filter(function (s) { return s.focus === 1; }).length;
     var ab = archById(state, to);
     var archSits = ab && ab[id] ? (+ab[id].n || 0) : 0;
