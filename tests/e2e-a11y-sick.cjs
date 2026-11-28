@@ -21,6 +21,10 @@ const W = require('./lib/web.cjs');
     const c = JSON.parse(localStorage.getItem('wl.calm.v1') || '{"sessions":[],"settings":{}}');
     c.settings = Object.assign(c.settings || {}, { aim: 'train', sitMinutes: 20 });
     localStorage.setItem('wl.calm.v1', JSON.stringify(c));
+    const w = JSON.parse(localStorage.getItem('wl.workout.v1') || '{"sessions":[],"history":[],"rest":{}}');
+    w.rest = Object.assign({}, w.rest || {}, { '2026-11-27': { why: 'Sick', at: '2026-11-27T14:00:00.000Z', fromCheckin: true } });
+    w.archive = { days: ['2026-01-15'], bests: { 'Pike Pushups': { val: 14, w: null, date: '2026-01-15' } } };
+    localStorage.setItem('wl.workout.v1', JSON.stringify(w));
   });
   const small = (sel) => page.$$eval(sel, (els) => els.filter((e) => e.offsetParent !== null)
     .map((e) => ({ t: (e.textContent || e.getAttribute('aria-label') || e.id || '').trim().slice(0, 30), h: Math.round(e.getBoundingClientRect().height) })).filter((x) => x.h < 44));
@@ -74,6 +78,13 @@ const W = require('./lib/web.cjs');
       assert.deepStrictEqual((await contrast('#c-path')).filter((x) => x.r < min), [], theme + ' #c-path');
       await page.goto(base + '#calm/s/count'); await page.waitForSelector('#c-rough');
       assert.deepStrictEqual((await contrast('#c-rough')).filter((x) => x.r < min), [], theme + ' #c-rough');
+      await page.goto(base + '#workout'); await page.waitForSelector('#wo-rest[open] [data-rest="Sick"]');
+      assert.deepStrictEqual(await small('#wo-rest summary, #wo-rest [data-rest]'), [], '#wo-rest sick targets');
+      assert.ok((await overflow()) <= 2, '#workout sick overflow ' + (await overflow()));
+      assert.deepStrictEqual((await contrast('#wo-rest')).filter((x) => x.r < min), [], theme + ' #wo-rest');
+      await page.goto(base + '#workout/history'); await page.waitForSelector('.wo-ex-archived');
+      assert.ok((await overflow()) <= 2, '#workout/history archived overflow ' + (await overflow()));
+      assert.deepStrictEqual((await contrast('.wo-ex-archived')).filter((x) => x.r < min), [], theme + ' .wo-ex-archived');
       await page.goto(base + '#home');
     });
   }
