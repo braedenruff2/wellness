@@ -43,6 +43,16 @@
     if (iso(c) < today) c = new Date(now.getFullYear() + 1, mm - 1, dd);
     return c.getMonth() === mm - 1 ? iso(c) : null;   // 29/2 can be impossible next year
   }
+  /* The next date on day dd of a month (today counts); a month without it uses its last day ("the 31st" in November). */
+  function nextDom(dd, now, today) {
+    if (!(dd >= 1 && dd <= 31)) return null;
+    var y = now.getFullYear(), mo = now.getMonth();
+    for (var k = 0; k < 2; k++) {
+      var last = new Date(y, mo + k + 1, 0).getDate(), c = iso(new Date(y, mo + k, Math.min(dd, last)));
+      if (c >= today) return c;
+    }
+    return null;
+  }
   /* A repeat at the end ("every day", "every 2 weeks", "every monday"): {repeat, due, rest} or null. */
   function takeRepeat(t, now, today) {
     var m;
@@ -54,6 +64,9 @@
     if ((m = /\s+(every (?:2|two|other) months?|every other month|bimonthly)$/i.exec(t))) return { repeat: 'month2', due: today, rest: t.slice(0, m.index) };
     if ((m = /\s+(every (?:3|three) months?|quarterly)$/i.exec(t))) return { repeat: 'month3', due: today, rest: t.slice(0, m.index) };
     if ((m = /\s+(every year|yearly|annually)$/i.exec(t))) return { repeat: 'yearly', due: today, rest: t.slice(0, m.index) };
+    if ((m = /\s+every (\d{1,2})(?:st|nd|rd|th)(?: of the month| of every month)?$/i.exec(t)) && nextDom(+m[1], now, today)) {   // "rent every 1st"
+      return { repeat: 'monthly', due: nextDom(+m[1], now, today), rest: t.slice(0, m.index), mday: +m[1] };
+    }
     if ((m = new RegExp('\\s+every (?:other|2nd|second|2) ' + WD + 's?$', 'i').exec(t))) {   // "recycling every other friday"
       return { repeat: 'biweekly', due: addDays(today, (wdIndex(m[1]) - now.getDay() + 7) % 7), rest: t.slice(0, m.index), wd: wdIndex(m[1]) };
     }
@@ -82,6 +95,9 @@
       d = dayMonth(day, MONTHS.indexOf(mon.slice(0, 3).toLowerCase()) + 1, now, today);
       return d ? { due: d, rest: t.slice(0, m.index) } : null;
     }
+    if ((m = /\s+(?:on )?the (\d{1,2})(?:st|nd|rd|th)$/i.exec(t)) && nextDom(+m[1], now, today)) {   // "rent on the 1st" (needs "the" and st/nd/rd/th)
+      return { due: nextDom(+m[1], now, today), rest: t.slice(0, m.index), mday: +m[1] };
+    }
     if ((m = /\s+in\s+(\d{1,3}|an?|one|two|three|four|five|six|seven|eight|nine|ten)\s+(days?|weeks?)$/i.exec(t))) {
       var k = /^\d/.test(m[1]) ? +m[1] : NUMW[m[1].toLowerCase()], days = k * (/^w/i.test(m[2]) ? 7 : 1);
       if (!(k >= 1) || days > 366) return null;
@@ -96,13 +112,13 @@
   }
   function quickParse(text, now) {
     now = now || new Date();
-    var t = String(text || '').trim(), today = iso(now), due = null, dueExplicit = false, repeat = null, at = null, r, tm, bare = false, evening = false, night = false, twelve = false, wd = null;
+    var t = String(text || '').trim(), today = iso(now), due = null, dueExplicit = false, repeat = null, at = null, r, tm, bare = false, evening = false, night = false, twelve = false, wd = null, mday = null;
     // peel time, repeat and date off the end in any order (e.g. "rent every month on dec 1 at 9am", "take pills tomorrow at 8am every day")
     for (var pass = 0; pass < 3; pass++) {
       var changed = false;
       if (!at && (tm = takeTime(t))) { at = tm.at; bare = tm.bare; night = tm.night; twelve = tm.twelve; t = tm.rest; changed = true; }
-      if (!repeat && (r = takeRepeat(t, now, today))) { repeat = r.repeat; wd = r.wd != null ? r.wd : null; if (!dueExplicit) due = r.due; t = r.rest; changed = true; }
-      if (!dueExplicit && (r = takeDay(t, now, today))) { due = r.due; dueExplicit = true; evening = !!r.evening; t = r.rest; changed = true; }
+      if (!repeat && (r = takeRepeat(t, now, today))) { repeat = r.repeat; wd = r.wd != null ? r.wd : null; if (r.mday) mday = r.mday; if (!dueExplicit) due = r.due; t = r.rest; changed = true; }
+      if (!dueExplicit && (r = takeDay(t, now, today))) { due = r.due; dueExplicit = true; evening = !!r.evening; if (r.mday) mday = r.mday; t = r.rest; changed = true; }
       if (!changed) break;
     }
     if (at && bare && evening) at = pad(+at.slice(0, 2) % 12 + 12) + at.slice(2);   // "tonight at 7" = 19:00
@@ -112,7 +128,9 @@
     if (night && due) due = addDays(due, 1);                                       // "fri at midnight": the night after Friday (a repeat from then too)
     if (at && !due) { due = today; if (!repeat && at <= hm(now)) due = addDays(today, 1); }  // "3pm" already gone: tomorrow
     if (!t.trim()) return { text: String(text || '').trim(), due: null, repeat: null, at: null };
-    return { text: t.trim(), due: due, repeat: repeat, at: at };
+    var out = { text: t.trim(), due: due, repeat: repeat, at: at };
+    if (mday && MONTH_STEP[repeat]) out.mday = mday;   // "the 31st" monthly: back to the 31st after shorter months
+    return out;
   }
   function hm(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 
@@ -123,7 +141,7 @@
     var task = { id: id(now), text: q.text, due: opts.due !== undefined ? opts.due : q.due, done: null,
       created: (now || new Date()).toISOString(), repeat: opts.repeat || q.repeat || null, at: opts.at !== undefined ? opts.at : q.at };
     task.due = firstDue(task);
-    if (MONTH_STEP[task.repeat] && task.due) task.mday = +task.due.slice(8, 10);
+    if (MONTH_STEP[task.repeat] && task.due) task.mday = q.mday || +task.due.slice(8, 10);
     state.tasks.push(task);
     return task;
   }

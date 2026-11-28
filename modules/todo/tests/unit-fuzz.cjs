@@ -17,9 +17,9 @@ const TIMES = [['at 7pm', '19:00'], ['at 7:30 am', '07:30'], ['9am', '09:00'], [
   ['at 2', '14:00'], ['at 02:30', '02:30'], ['at 11.15pm', '23:15'], ['12pm', '12:00'], ['12am', '00:00']];
 const REPEATS = [['every day', 'daily'], ['daily', 'daily'], ['every weekday', 'weekdays'], ['weekly', 'weekly'],
   ['every other week', 'biweekly'], ['monthly', 'monthly'], ['every 3 months', 'month3'], ['every year', 'yearly'],
-  ['every thursday', 'weekly'], ['every other friday', 'biweekly']];
+  ['every thursday', 'weekly'], ['every other friday', 'biweekly'], ['every 15th', 'monthly'], ['every 31st', 'monthly']];
 const DAYS = [['tomorrow', 1], ['today', 0], ['fri', null], ['next tuesday', null], ['in 3 days', 3], ['in a week', 7],
-  ['next week', null], ['this weekend', null], ['dec 24', null], ['24/12', null], ['the 1st of march', null]];
+  ['next week', null], ['this weekend', null], ['dec 24', null], ['24/12', null], ['the 1st of march', null], ['on the 1st', null], ['the 30th', null]];
 const STRAY = /\s(at|on|every|next|in|the|this)$/i;
 // moments: every day of a year at awkward hours, plus the DST change days (Halifax / New York: 8 Mar, 1 Nov 2026)
 const moments = [];

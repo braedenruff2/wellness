@@ -19,6 +19,15 @@ t('quickParse: dates and repeats at the end of the line', () => {
   assert.strictEqual(T.quickParse('recycling every other friday next week', wed).due, '2026-11-27');
   assert.strictEqual(T.quickParse('lights fri at midnight every day', wed).due, '2026-11-21', 'the night after Friday');
   assert.strictEqual(T.quickParse('pills every day at midnight', wed).due, '2026-11-19', 'the coming midnight, not the one gone');
+  // 524: a day of the month ("on the 1st", "every 15th"), monthly keeping that day
+  assert.deepStrictEqual(T.quickParse('rent on the 1st every month', wed), { text: 'rent', due: '2026-12-01', repeat: 'monthly', at: null, mday: 1 });
+  assert.deepStrictEqual(T.quickParse('rent every month on the 1st', wed), { text: 'rent', due: '2026-12-01', repeat: 'monthly', at: null, mday: 1 });
+  assert.deepStrictEqual(T.quickParse('card every 18th', wed), { text: 'card', due: '2026-11-18', repeat: 'monthly', at: null, mday: 18 }, 'today counts');
+  assert.deepStrictEqual(T.quickParse('pay card on the 20th', wed), { text: 'pay card', due: '2026-11-20', repeat: null, at: null });
+  assert.strictEqual(T.quickParse('x on the 31st', wed).due, '2026-11-30', 'a month without the 31st: its last day');
+  assert.strictEqual(T.quickParse('call 911', wed).due, null); assert.strictEqual(T.quickParse('the 3rd man', wed).due, null);
+  { const st = T.defaults(), k = T.add(st, 'x every 31st', null, wed); assert.strictEqual(k.due, '2026-11-30'); assert.strictEqual(k.mday, 31);
+    T.complete(st, k.id, new Date(2026, 10, 30, 10), k.due); assert.strictEqual(k.due, '2026-12-31', 'back to the 31st'); }
   assert.strictEqual(T.quickParse('bins every friday tomorrow at midnight', new Date(2026, 10, 26, 9)).due, '2026-11-28', 'Friday from tomorrow, at midnight = the night after Friday');
   assert.strictEqual(T.quickParse('pay bill 3/12', wed).due, '2026-12-03', 'day/month');
   assert.strictEqual(T.quickParse('renew 10/11', wed).due, '2027-11-10', 'a past date means next year');
