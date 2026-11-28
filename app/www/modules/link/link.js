@@ -168,9 +168,14 @@
     });
   }
   // an answer from the cloud run (the PC wasn't answering) shows like the PC's
-  if (pc.onCloudAnswer) pc.onCloudAnswer('advice', function (e, a) {
+  if (pc.onCloudAnswer) pc.onCloudAnswer('advice', function (e, a, meta, info) {
+    // 495: an answer to an older ask never replaces advice to a newer ask (from the PC, or the cloud); compared by
+    // when each was asked (a PC answer comes back moments after its ask)
+    var asked = info && info.at ? Date.parse(info.at) : NaN, cur = pc.settings().advice;
+    if (!isNaN(asked) && cur && cur.answer && Date.parse(cur.asked || cur.at) > asked) { draw(); return; }
     if (!e) {
       var rec = { answer: a || {}, at: new Date().toISOString() };
+      if (!isNaN(asked)) rec.asked = new Date(asked).toISOString();
       var P = pc.settings(); P.advice = rec; pc.save();
       if (!adviceBusy) advice = rec;
     } else if (!adviceBusy) {
