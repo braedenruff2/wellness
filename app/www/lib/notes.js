@@ -7,6 +7,7 @@
   var KEY = 'wl.notes.v1';
   var TAGS = ['Idea', 'Feature', 'Bug', 'Wording'];
   var MAX_NOTES = 200;
+  var MAX_TEXT = 4000; // a long note fits (the box stops there and says so; nothing is cut silently)
 
   function defaults() { return { notes: [] }; }
 
@@ -14,7 +15,7 @@
   function newId(now) { return 'n' + (now ? now.getTime() : Date.now()).toString(36) + '-' + (++seq); }
 
   function add(state, text, where, tag, now) {
-    var t = String(text == null ? '' : text).trim().slice(0, 1200);
+    var t = String(text == null ? '' : text).trim().slice(0, MAX_TEXT);
     if (!t) return null;
     now = now || new Date();
     var w = String(where || '#home').trim().slice(0, 80) || '#home';
@@ -43,7 +44,7 @@
         at: new Date(x.at).toISOString(),
         where: String(x.where || '#home').slice(0, 80),
         tag: TAGS.indexOf(x.tag) >= 0 ? x.tag : 'Idea',
-        text: x.text.trim().slice(0, 1200)
+        text: x.text.trim().slice(0, MAX_TEXT)
       });
       if (typeof x.read === 'string' && !isNaN(Date.parse(x.read))) d.notes[d.notes.length - 1].read = new Date(x.read).toISOString();
       if (typeof x.reply === 'string' && x.reply.trim()) {
@@ -81,7 +82,7 @@
     return n;
   }
 
-  var api = { KEY: KEY, TAGS: TAGS, defaults: defaults, add: add, remove: remove, validate: validate, markRead: markRead, unread: unread, unseenReplies: unseenReplies, markRepliesSeen: markRepliesSeen };
+  var api = { KEY: KEY, TAGS: TAGS, MAX_TEXT: MAX_TEXT, defaults: defaults, add: add, remove: remove, validate: validate, markRead: markRead, unread: unread, unseenReplies: unseenReplies, markRepliesSeen: markRepliesSeen };
   root.WLNotes = api;
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
 
@@ -132,7 +133,7 @@
   /* A note typed but not saved (the app went to the background, Back, ✕) waits here and comes back next time. */
   var DRAFT = 'wl.notes.draft';
   function getDraft() { try { var d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); return d && typeof d.text === 'string' && d.text.trim() ? d : null; } catch (e) { return null; } }
-  function setDraft(d) { try { if (d && d.text && d.text.trim()) localStorage.setItem(DRAFT, JSON.stringify({ text: d.text.slice(0, 1200), tag: d.tag })); else localStorage.removeItem(DRAFT); } catch (e) {} }
+  function setDraft(d) { try { if (d && d.text && d.text.trim()) localStorage.setItem(DRAFT, JSON.stringify({ text: d.text.slice(0, MAX_TEXT), tag: d.tag })); else localStorage.removeItem(DRAFT); } catch (e) {} }
   function open(trigger, whereOverride) {
     close();
     var draft = getDraft();
@@ -152,7 +153,8 @@
         return '<button class="chip" type="button" data-ntag="' + esc(t) + '" aria-pressed="' + (t === pickedTag) + '">' + esc(t) + '</button>';
       }).join('') + '</div>' +
       '<label class="sr" for="wl-note-in">Your note for autopilot</label>' +
-      '<textarea id="wl-note-in" rows="3" placeholder="e.g. white noise during sits, exact timer, a new cooking idea...">' + (draft ? esc(draft.text) : '') + '</textarea>' +
+      '<textarea id="wl-note-in" rows="3" maxlength="' + MAX_TEXT + '" aria-describedby="wl-note-left" placeholder="e.g. white noise during sits, exact timer, a new cooking idea...">' + (draft ? esc(draft.text) : '') + '</textarea>' +
+      '<p class="meta" id="wl-note-left" aria-live="polite" style="margin:2px 0 0"></p>' +
       (draft ? '<p class="meta" id="wl-note-draft" style="margin:4px 0 0">Your unsaved note from last time. <button class="link" id="wl-note-clear" type="button">Clear it</button></p>' : '') +
       '<div class="row" style="margin-top:8px"><button class="primary" id="wl-note-save" type="button">Save note</button><button id="wl-note-close" type="button">Cancel</button></div>' +
       '<div id="wl-note-list-wrap">' + listHtml() + '</div></div>';
@@ -201,7 +203,10 @@
       };
     });
     var ta0 = $('#wl-note-in', wrap);
-    ta0.oninput = function () { setDraft({ text: ta0.value, tag: pickedTag }); };
+    var left = $('#wl-note-left', wrap);
+    function showLeft() { var n = MAX_TEXT - ta0.value.length; left.textContent = n <= 500 ? (n > 0 ? n + ' characters left' : 'That\u2019s the most one note holds: save it and start another') : ''; }
+    showLeft();
+    ta0.oninput = function () { setDraft({ text: ta0.value, tag: pickedTag }); showLeft(); };
     var clr = $('#wl-note-clear', wrap);
     if (clr) clr.onclick = function () { setDraft(null); ta0.value = ''; var dl = $('#wl-note-draft', wrap); if (dl) dl.remove(); ta0.focus(); };
     wrap.onclick = function (e) { if (e.target === wrap) close(trigger); };
