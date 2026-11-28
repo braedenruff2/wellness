@@ -1,5 +1,5 @@
 /* To-do logic (no DOM). Tasks: {id, text, due: 'YYYY-MM-DD'|null, at: 'HH:MM'|null (a reminder at that time on the due
-   day), done: ISO|null, created: ISO, repeat: null|'daily'|'weekdays'|'weekly'|'biweekly'|'monthly'|'month2'|'month3'|'yearly', mday (month-based: its day of the month)}.
+   day), done: ISO|null, created: ISO, repeat: null|'daily'|'weekdays'|'weekly'|'biweekly'|'monthly'|'month2'|'month3'|'yearly', mday (month-based: its day of the month), lastWd (0-6: last weekday of the month)}.
    Storage key 'wl.todo.v1'. Used by todo.js and by modules/todo/tests. */
 (function (root) {
   'use strict';
@@ -53,6 +53,21 @@
     }
     return null;
   }
+  /* The last weekday wd (0=Sun..6=Sat) in month (y, mo 0-11), and the next one on or after today. */
+  function lastWdInMonth(y, mo, wd) {
+    var last = new Date(y, mo + 1, 0);
+    var back = (last.getDay() - wd + 7) % 7;
+    return iso(new Date(y, mo, last.getDate() - back));
+  }
+  function nextLastWd(wd, now, today) {
+    if (typeof wd !== 'number' || !(wd >= 0 && wd <= 6)) return null;
+    var y = now.getFullYear(), mo = now.getMonth();
+    for (var k = 0; k < 2; k++) {
+      var c = lastWdInMonth(y, mo + k, wd);
+      if (c >= today) return c;
+    }
+    return null;
+  }
   /* A repeat at the end ("every day", "every 2 weeks", "every monday"): {repeat, due, rest} or null. */
   function takeRepeat(t, now, today) {
     var m;
@@ -60,13 +75,20 @@
     if ((m = /\s+(every weekday|weekdays)$/i.exec(t))) return { repeat: 'weekdays', due: today, rest: t.slice(0, m.index) };
     if ((m = /\s+(every week|weekly)$/i.exec(t))) return { repeat: 'weekly', due: today, rest: t.slice(0, m.index) };
     if ((m = /\s+(every (?:2|two|other) weeks?|every other week|fortnightly|biweekly)$/i.exec(t))) return { repeat: 'biweekly', due: today, rest: t.slice(0, m.index) };
+    if ((m = /\s+(?:every last day(?: of (?:the|every) month)?|(?:on )?(?:the )?last day of every month)$/i.exec(t))) {
+      return { repeat: 'monthly', due: nextDom(31, now, today), rest: t.slice(0, m.index), mday: 31 };
+    }
+    if ((m = new RegExp('\\s+(?:every last ' + WD + '(?: of (?:the|every) month)?|(?:on )?(?:the )?last ' + WD + ' of every month)$', 'i').exec(t))) {
+      var lw = wdIndex(m[1] || m[2]);
+      return { repeat: 'monthly', due: nextLastWd(lw, now, today), rest: t.slice(0, m.index), lastWd: lw };
+    }
+    if ((m = /\s+every (\d{1,2})(?:st|nd|rd|th)(?: of the month| of every month)?$/i.exec(t)) && nextDom(+m[1], now, today)) {   // "rent every 1st"
+      return { repeat: 'monthly', due: nextDom(+m[1], now, today), rest: t.slice(0, m.index), mday: +m[1] };
+    }
     if ((m = /\s+(every month|monthly)$/i.exec(t))) return { repeat: 'monthly', due: today, rest: t.slice(0, m.index) };
     if ((m = /\s+(every (?:2|two|other) months?|every other month|bimonthly)$/i.exec(t))) return { repeat: 'month2', due: today, rest: t.slice(0, m.index) };
     if ((m = /\s+(every (?:3|three) months?|quarterly)$/i.exec(t))) return { repeat: 'month3', due: today, rest: t.slice(0, m.index) };
     if ((m = /\s+(every year|yearly|annually)$/i.exec(t))) return { repeat: 'yearly', due: today, rest: t.slice(0, m.index) };
-    if ((m = /\s+every (\d{1,2})(?:st|nd|rd|th)(?: of the month| of every month)?$/i.exec(t)) && nextDom(+m[1], now, today)) {   // "rent every 1st"
-      return { repeat: 'monthly', due: nextDom(+m[1], now, today), rest: t.slice(0, m.index), mday: +m[1] };
-    }
     if ((m = new RegExp('\\s+every (?:other|2nd|second|2) ' + WD + 's?$', 'i').exec(t))) {   // "recycling every other friday"
       return { repeat: 'biweekly', due: addDays(today, (wdIndex(m[1]) - now.getDay() + 7) % 7), rest: t.slice(0, m.index), wd: wdIndex(m[1]) };
     }
@@ -95,6 +117,13 @@
       d = dayMonth(day, MONTHS.indexOf(mon.slice(0, 3).toLowerCase()) + 1, now, today);
       return d ? { due: d, rest: t.slice(0, m.index) } : null;
     }
+    if ((m = /\s+(?:on )?(?:the )?last day of (?:the|this) month$/i.exec(t))) {
+      return { due: nextDom(31, now, today), rest: t.slice(0, m.index), mday: 31 };
+    }
+    if ((m = new RegExp('\\s+(?:on )?(?:the )?last ' + WD + ' of (?:the|this) month$', 'i').exec(t))) {
+      var lw = wdIndex(m[1]);
+      return { due: nextLastWd(lw, now, today), rest: t.slice(0, m.index), lastWd: lw };
+    }
     if ((m = /\s+(?:on )?the (\d{1,2})(?:st|nd|rd|th)$/i.exec(t)) && nextDom(+m[1], now, today)) {   // "rent on the 1st" (needs "the" and st/nd/rd/th)
       return { due: nextDom(+m[1], now, today), rest: t.slice(0, m.index), mday: +m[1] };
     }
@@ -112,13 +141,13 @@
   }
   function quickParse(text, now) {
     now = now || new Date();
-    var t = String(text || '').trim(), today = iso(now), due = null, dueExplicit = false, repeat = null, at = null, r, tm, bare = false, evening = false, night = false, twelve = false, wd = null, mday = null;
+    var t = String(text || '').trim(), today = iso(now), due = null, dueExplicit = false, repeat = null, at = null, r, tm, bare = false, evening = false, night = false, twelve = false, wd = null, mday = null, lastWd = null;
     // peel time, repeat and date off the end in any order (e.g. "rent every month on dec 1 at 9am", "take pills tomorrow at 8am every day")
     for (var pass = 0; pass < 3; pass++) {
       var changed = false;
       if (!at && (tm = takeTime(t))) { at = tm.at; bare = tm.bare; night = tm.night; twelve = tm.twelve; t = tm.rest; changed = true; }
-      if (!repeat && (r = takeRepeat(t, now, today))) { repeat = r.repeat; wd = r.wd != null ? r.wd : null; if (r.mday) mday = r.mday; if (!dueExplicit) due = r.due; t = r.rest; changed = true; }
-      if (!dueExplicit && (r = takeDay(t, now, today))) { due = r.due; dueExplicit = true; evening = !!r.evening; if (r.mday) mday = r.mday; t = r.rest; changed = true; }
+      if (!repeat && (r = takeRepeat(t, now, today))) { repeat = r.repeat; wd = r.wd != null ? r.wd : null; if (r.mday) mday = r.mday; if (r.lastWd != null) lastWd = r.lastWd; if (!dueExplicit) due = r.due; t = r.rest; changed = true; }
+      if (!dueExplicit && (r = takeDay(t, now, today))) { due = r.due; dueExplicit = true; evening = !!r.evening; if (r.mday) mday = r.mday; if (r.lastWd != null) lastWd = r.lastWd; t = r.rest; changed = true; }
       if (!changed) break;
     }
     if (at && bare && evening) at = pad(+at.slice(0, 2) % 12 + 12) + at.slice(2);   // "tonight at 7" = 19:00
@@ -129,7 +158,8 @@
     if (at && !due) { due = today; if (!repeat && at <= hm(now)) due = addDays(today, 1); }  // "3pm" already gone: tomorrow
     if (!t.trim()) return { text: String(text || '').trim(), due: null, repeat: null, at: null };
     var out = { text: t.trim(), due: due, repeat: repeat, at: at };
-    if (mday && MONTH_STEP[repeat]) out.mday = mday;   // "the 31st" monthly: back to the 31st after shorter months
+    if (lastWd != null && MONTH_STEP[repeat]) out.lastWd = lastWd;                 // "every last friday": last Friday of each month
+    else if (mday && MONTH_STEP[repeat]) out.mday = mday;                          // "the 31st" / "last day of the month": back to month end
     return out;
   }
   function hm(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
@@ -141,7 +171,11 @@
     var task = { id: id(now), text: q.text, due: opts.due !== undefined ? opts.due : q.due, done: null,
       created: (now || new Date()).toISOString(), repeat: opts.repeat || q.repeat || null, at: opts.at !== undefined ? opts.at : q.at };
     task.due = firstDue(task);
-    if (MONTH_STEP[task.repeat] && task.due) task.mday = q.mday || +task.due.slice(8, 10);
+    var lw = opts.lastWd !== undefined ? opts.lastWd : q.lastWd;
+    if (MONTH_STEP[task.repeat] && task.due) {
+      if (typeof lw === 'number' && isFinite(lw) && lw >= 0 && lw <= 6) task.lastWd = Math.floor(lw);
+      else task.mday = q.mday || +task.due.slice(8, 10);
+    }
     state.tasks.push(task);
     return task;
   }
@@ -155,8 +189,14 @@
     if (task.repeat === 'biweekly') { d = addDays(task.due || today, 14); while (d <= today) d = addDays(d, 14); return d; }
     if (MONTH_STEP[task.repeat]) {
       // the same day each month (or every 2 / 3 / 12 months): the 31st falls on the last day of shorter months, then
-      // back to the 31st; a yearly Feb 29 is Feb 28 in other years
-      var from = task.due || today, md = task.mday || +from.slice(8, 10), y = +from.slice(0, 4), mo = +from.slice(5, 7) - 1, guard = 0, step = MONTH_STEP[task.repeat];
+      // back to the 31st; a yearly Feb 29 is Feb 28 in other years; lastWd keeps the last weekday of each month
+      var from = task.due || today, y = +from.slice(0, 4), mo = +from.slice(5, 7) - 1, guard = 0, step = MONTH_STEP[task.repeat];
+      if (typeof task.lastWd === 'number' && isFinite(task.lastWd) && task.lastWd >= 0 && task.lastWd <= 6) {
+        var lw = Math.floor(task.lastWd);
+        do { mo += step; while (mo > 11) { mo -= 12; y++; } d = lastWdInMonth(y, mo, lw); } while (d <= today && guard++ < 1200);
+        return d;
+      }
+      var md = task.mday || +from.slice(8, 10);
       do { mo += step; while (mo > 11) { mo -= 12; y++; } d = iso(new Date(y, mo, Math.min(md, new Date(y, mo + 1, 0).getDate()))); } while (d <= today && guard++ < 1200);
       return d;
     }
@@ -258,12 +298,12 @@
       if (t.done || !t.at || !t.due) return;
       var d = t.due, guard = 0, today = iso(now), skip = 0;
       // a repeating task left unticked for weeks: walk past the old days first, or the 40 steps run out on them
-      while (t.repeat && d < today && skip++ < 5000) { var n0 = nextDue({ due: d, repeat: t.repeat, mday: t.mday }, d); if (!n0 || n0 <= d) break; d = n0; }
+      while (t.repeat && d < today && skip++ < 5000) { var n0 = nextDue({ due: d, repeat: t.repeat, mday: t.mday, lastWd: t.lastWd }, d); if (!n0 || n0 <= d) break; d = n0; }
       while (d <= end && guard++ < 40) {
         var w = when(d, t.at);
         if (w > t0) out.push({ id: t.id + '@' + d, when: w, text: t.text });
         if (!t.repeat) break;
-        var nx = nextDue({ due: d, repeat: t.repeat, mday: t.mday }, d); if (!nx || nx <= d) break; d = nx;
+        var nx = nextDue({ due: d, repeat: t.repeat, mday: t.mday, lastWd: t.lastWd }, d); if (!nx || nx <= d) break; d = nx;
       }
     });
     out.sort(function (a, b) { return a.when - b.when; });
@@ -305,11 +345,13 @@
   function validate(s) {
     if (!s || !Array.isArray(s.tasks)) return null;
     return { tasks: s.tasks.filter(function (t) { return t && typeof t.text === 'string' && t.text.trim(); }).map(function (t) {
+      var lw = typeof t.lastWd === 'number' && isFinite(t.lastWd) && t.lastWd >= 0 && t.lastWd <= 6 ? Math.floor(t.lastWd) : undefined;
       return { id: String(t.id || id()), text: t.text, due: isDate(t.due) ? t.due : null,
         done: t.done && !isNaN(new Date(t.done).getTime()) ? new Date(t.done).toISOString() : null,
         created: t.created && !isNaN(new Date(t.created).getTime()) ? new Date(t.created).toISOString() : new Date().toISOString(),
         repeat: ['daily', 'weekdays', 'weekly', 'biweekly', 'monthly', 'month2', 'month3', 'yearly'].indexOf(t.repeat) >= 0 ? t.repeat : null,
-        mday: t.mday >= 1 && t.mday <= 31 ? Math.floor(t.mday) : undefined,
+        mday: lw === undefined && typeof t.mday === 'number' && isFinite(t.mday) && t.mday >= 1 && t.mday <= 31 ? Math.floor(t.mday) : undefined,
+        lastWd: lw,
         fromRepeat: typeof t.fromRepeat === 'string' ? t.fromRepeat : undefined,
         at: /^([01]\d|2[0-3]):[0-5]\d$/.test(t.at) ? t.at : null };
     }) };

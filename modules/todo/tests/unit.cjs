@@ -29,6 +29,42 @@ t('quickParse: dates and repeats at the end of the line', () => {
   { const st = T.defaults(), k = T.add(st, 'x every 31st', null, wed); assert.strictEqual(k.due, '2026-11-30'); assert.strictEqual(k.mday, 31);
     T.complete(st, k.id, new Date(2026, 10, 30, 10), k.due); assert.strictEqual(k.due, '2026-12-31', 'back to the 31st'); }
   assert.strictEqual(T.quickParse('bins every friday tomorrow at midnight', new Date(2026, 10, 26, 9)).due, '2026-11-28', 'Friday from tomorrow, at midnight = the night after Friday');
+  // 530: "every last friday" and "last day of the month"
+  assert.deepStrictEqual(T.quickParse('review every last friday', wed), { text: 'review', due: '2026-11-27', repeat: 'monthly', at: null, lastWd: 5 });
+  assert.deepStrictEqual(T.quickParse('review every last friday of the month at 5pm', wed), { text: 'review', due: '2026-11-27', repeat: 'monthly', at: '17:00', lastWd: 5 });
+  assert.deepStrictEqual(T.quickParse('review on the last friday of every month', wed), { text: 'review', due: '2026-11-27', repeat: 'monthly', at: null, lastWd: 5 });
+  assert.strictEqual(T.quickParse('review every last friday', new Date(2026, 10, 27, 9)).due, '2026-11-27', 'today counts when today is the last Friday');
+  assert.strictEqual(T.quickParse('review every last friday', new Date(2026, 10, 28, 9)).due, '2026-12-25', 'day after Nov last Friday moves to Dec last Friday');
+  assert.strictEqual(T.quickParse('review every last friday', new Date(2026, 11, 28, 9)).due, '2027-01-29', 'rolls across year end to Jan last Friday');
+  assert.deepStrictEqual(T.quickParse('report last day of the month', wed), { text: 'report', due: '2026-11-30', repeat: null, at: null });
+  assert.deepStrictEqual(T.quickParse('report on the last day of the month every month', wed), { text: 'report', due: '2026-11-30', repeat: 'monthly', at: null, mday: 31 });
+  assert.deepStrictEqual(T.quickParse('report every last day of the month', wed), { text: 'report', due: '2026-11-30', repeat: 'monthly', at: null, mday: 31 });
+  assert.deepStrictEqual(T.quickParse('report last day of every month', wed), { text: 'report', due: '2026-11-30', repeat: 'monthly', at: null, mday: 31 });
+  assert.deepStrictEqual(T.quickParse('close books on the last friday of the month every 3 months', wed), { text: 'close books', due: '2026-11-27', repeat: 'month3', at: null, lastWd: 5 });
+  assert.strictEqual(T.quickParse('plan the last day', wed).due, null, 'plain "the last day" without "of the month" stays text');
+  {
+    const st = T.defaults(), f = T.add(st, 'review every last friday at 5pm', null, wed);
+    assert.strictEqual(f.due, '2026-11-27'); assert.strictEqual(f.lastWd, 5); assert.strictEqual(f.mday, undefined);
+    const seq = [];
+    for (let i = 0; i < 6; i++) {
+      T.complete(st, f.id, new Date(f.due + 'T18:00'), f.due);
+      seq.push(f.due);
+    }
+    assert.deepStrictEqual(seq, ['2026-12-25', '2027-01-29', '2027-02-26', '2027-03-26', '2027-04-30', '2027-05-28']);
+    // reminders walk lastWd monthly too
+    const rem = T.reminders(st, new Date(2027, 4, 25, 9), 40).map((x) => x.id.split('@')[1]);
+    assert.deepStrictEqual(rem, ['2027-05-28', '2027-06-25'], 'reminders advance by last Friday: ' + rem.join(','));
+    // validate round-trips lastWd and rejects invalid values
+    const v = T.validate(JSON.parse(JSON.stringify({ tasks: [f, { id: 'bad', text: 'x', lastWd: null }, { id: 'bad2', text: 'y', lastWd: 9 }] })));
+    assert.strictEqual(v.tasks[0].lastWd, 5); assert.strictEqual(v.tasks[0].mday, undefined);
+    assert.strictEqual(v.tasks[1].lastWd, undefined); assert.strictEqual(v.tasks[2].lastWd, undefined);
+    // last day of the month ticks across 30/31/28/29 day months
+    const ld = T.add(st, 'report every last day of the month', null, new Date(2028, 0, 10, 9));
+    assert.strictEqual(ld.due, '2028-01-31'); assert.strictEqual(ld.mday, 31);
+    const lseq = [];
+    for (let i = 0; i < 4; i++) { T.complete(st, ld.id, new Date(ld.due + 'T12:00'), ld.due); lseq.push(ld.due); }
+    assert.deepStrictEqual(lseq, ['2028-02-29', '2028-03-31', '2028-04-30', '2028-05-31'], 'leap Feb 29 included');
+  }
   assert.strictEqual(T.quickParse('pay bill 3/12', wed).due, '2026-12-03', 'day/month');
   assert.strictEqual(T.quickParse('renew 10/11', wed).due, '2027-11-10', 'a past date means next year');
   assert.strictEqual(T.quickParse('x 31/2', wed).due, null, 'impossible date is left as text');

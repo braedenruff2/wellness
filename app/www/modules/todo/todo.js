@@ -34,6 +34,9 @@
       var p = t.due.split('-');
       return (t.repeat === 'weekly' ? 'every ' : 'every other ') + WDN[new Date(+p[0], +p[1] - 1, +p[2]).getDay()];
     }
+    if (t.repeat === 'monthly' && typeof t.lastWd === 'number' && t.lastWd >= 0 && t.lastWd <= 6) {
+      return 'last ' + WDN[t.lastWd] + ' of the month';
+    }
     return REP[t.repeat] || '';
   }
 
@@ -99,7 +102,13 @@
         var now0 = new Date(), hm0 = ('0' + now0.getHours()).slice(-2) + ':' + ('0' + now0.getMinutes()).slice(-2);
         d0 = !rep && at && at <= hm0 ? T.addDays(today, 1) : today;
       }
-      t.text = txt; t.due = d0 || null; t.repeat = rep || null; t.at = at; t.due = T.firstDue(t); if (T.MONTH_STEP[t.repeat] && t.due) t.mday = +t.due.slice(8, 10); else delete t.mday; save(); render();
+      var dueChanged = (d0 || null) !== t.due;
+      t.text = txt; t.due = d0 || null; t.repeat = rep || null; t.at = at; t.due = T.firstDue(t);
+      if (T.MONTH_STEP[t.repeat] && t.due) {
+        if (typeof t.lastWd === 'number' && !dueChanged) delete t.mday;
+        else { delete t.lastWd; t.mday = +t.due.slice(8, 10); }
+      } else { delete t.mday; delete t.lastWd; }
+      save(); render();
       if (at) WL.toast('Reminder at ' + T.fmtTime(at) + ', ' + fmtDue(t.due));
     };
     $('#td-notime').onclick = function () { $('#td-time').value = ''; };
@@ -148,7 +157,7 @@
     var due = T.firstDue(q), parts = [];
     if (due) parts.push(fmtDue(due));
     if (q.at) parts.push('🔔 ' + T.fmtTime(q.at));
-    if (q.repeat) parts.push('↻ ' + repLabel({ due: due, repeat: q.repeat }));
+    if (q.repeat) parts.push('↻ ' + repLabel({ due: due, repeat: q.repeat, lastWd: q.lastWd }));
     pv.textContent = 'Will add: “' + q.text + '” · ' + parts.join(' ');
     pv.hidden = false;
   }
