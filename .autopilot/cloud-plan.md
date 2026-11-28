@@ -635,4 +635,12 @@ NOTE 28 Nov 03:50 AST (Claude): 460-462.
 533. (done 28 Nov, Gemini: added 35-min phone-call pause + Finish here e2e verifying 7-min sat count, lifted dark cover / dimScreen=false, cancelled calmAlarm, Interrupted pre-tick, and no dark cover re-arm; modules/calm/tests/e2e-callpause.cjs) [any] Calm "Finish here" after a long pause (a phone call, 30+ min): minutes counted = time sat before the pause, the dark cover lifted, the end alarm cancelled; e2e with the fake clock.
 534. [any] After a successful restore, Home's nudge cards use the restored Settings (nudged / syncLater / lastBackup) at once, without a reload; e2e.
 535. (done 28 Nov, Claude: already right; e2e-row-focus step) [any] Row focus (520) with a search filter on (Faith journal / prayers / Journal): focus goes to the next row still shown by the filter; e2e-row-focus.
+536. [any] Drive sync on a year of data: building the 3.6 MB payload and the unchanged() compare run on the main thread when the app opens or goes to the background; measure at CPU 4x in e2e-perf and, if over 100 ms, defer it (requestIdleCallback / after first paint).
+537. [any] To-do: a task with a reminder time already gone today ("call mom today at 9am" typed at 10am) shows "🔔 9:00 (passed)" instead of looking upcoming, and no reminder is armed for it; e2e.
+538. [any] Journal own words cache (511): editing an own-words note elsewhere, then coming back to #journal, shows the new text (the list is rebuilt on each draw); e2e.
+539. [any] Workout: "Rest today (sick)" tapped at 23:59 counts for that day; a check-in note edited after midnight doesn't move the sick day; unit.
+540. [any] Calm settings round trip: Quiet sit, interval bells, noise kind + volume, dark screen survive Save a backup -> Restore (validate keeps them); unit.
+541. [any] Notes sheet Delete: focus goes to the next note's Delete (WL.keepRowFocus like 520), not the first one in the list; e2e.
+542. [any] Update: Settings' App updates card and Home's card agree (version, button state); tapping Update now on either asks Android once (no second install while one is running); e2e.
+543. [any] To-do "last friday" typed alone (no "every") leaves "last" in the text ("x last", due next Friday): read it as the last Friday of this month (or next, if passed), or leave the whole phrase as text; unit.
 
