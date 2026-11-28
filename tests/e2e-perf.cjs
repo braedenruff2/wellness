@@ -101,6 +101,29 @@ const { simulate } = require('./lib/year.cjs');
     assert.ok(r.all > 600 && r.clicks === Math.ceil((r.all - 30) / 100), 'Show more until all are shown, then the button goes: ' + JSON.stringify(r));
     assert.ok(r.ms < 200, 'took ' + r.ms.toFixed(0) + ' ms');
   });
+  await t.step('527: Settings with 120 hidden "not for me" items and 200 notes for the autopilot (+ a year): under 500 ms at CPU 4x', async () => {
+    const ms = await page.evaluate(() => {
+      const me = JSON.parse(localStorage.getItem('wl.me.v1'));
+      for (let i = 0; i < 120; i++) me.feedback.push({ id: 'workout/notfit/ex:Ex' + i + '/1', at: new Date(Date.now() - i * 60000).toISOString(), part: 'workout', about: 'ex:Ex' + i, kind: 'notfit', a: { reasons: [] } });
+      localStorage.setItem('wl.me.v1', JSON.stringify(me));
+      const nt = { notes: [] };
+      for (let i = 0; i < 200; i++) nt.notes.push({ id: 'n' + i, at: new Date(Date.now() - i * 3600e3).toISOString(), where: '#home', tag: 'Idea', text: 'A note for the autopilot number ' + i + ' '.repeat(1) + 'with some words '.repeat(i % 3 ? 3 : 40) });
+      localStorage.setItem('wl.notes.v1', JSON.stringify(nt));
+      Object.keys(WL.modules).forEach((k) => { if (WL.modules[k].reload) WL.modules[k].reload(); });
+      if (WL.notes && WL.notes.reload) WL.notes.reload();
+      const one = () => {
+        history.replaceState(null, '', '#home'); window.dispatchEvent(new HashChangeEvent('hashchange'));
+        history.replaceState(null, '', '#settings');
+        const t0 = performance.now(); window.dispatchEvent(new HashChangeEvent('hashchange'));
+        return performance.now() - t0;
+      };
+      one(); const xs = [one(), one(), one()].sort((a, b) => a - b);
+      return xs[1];
+    });
+    console.log('   Settings with 120 hidden + 200 notes: ' + ms.toFixed(0) + ' ms');
+    assert.ok(ms < 500, 'took ' + ms.toFixed(0) + ' ms');
+    assert.ok(await page.$('#me-hidden'), 'the hidden list is there');
+  });
   await t.step('Drive sync of a heavy year: Home first draw stays under 200 ms at CPU 4x and 30-min throttle skips repeats', async () => {
     const p2 = await page.context().newPage();
     const cdp2 = await p2.context().newCDPSession(p2);
