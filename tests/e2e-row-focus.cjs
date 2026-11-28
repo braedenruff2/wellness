@@ -46,6 +46,21 @@ const { simulate } = require('./lib/year.cjs');
       assert.strictEqual(r2.idx, last - 1, 'the last one: focus on the one before: ' + JSON.stringify(r2));
     });
   }
+  await t.step('the last row of a list: focus on the list\'s heading or a button, never a text box (no keyboard popping up)', async () => {
+    await page.goto(base + '#cook/log'); await page.waitForTimeout(150);
+    const r = await page.evaluate(() => {
+      const ae = () => document.activeElement;
+      let b; while ((b = [...document.querySelectorAll('#view .ck-log-del')].filter((e) => e.offsetParent !== null)[0])) { b.focus(); b.click(); }
+      return { tag: ae().tagName, body: ae() === document.body, text: /^(INPUT|TEXTAREA)$/.test(ae().tagName) };
+    });
+    assert.ok(!r.body && !r.text, JSON.stringify(r));
+    await page.goto(base + '#faith/prayers'); await page.waitForSelector('.pdel');
+    const r2 = await page.evaluate(() => {
+      let b, n = 0; while ((b = [...document.querySelectorAll('#view .pdel')].filter((e) => e.offsetParent !== null)[0]) && n++ < 50) { b.focus(); b.click(); document.activeElement.click(); }
+      const a = document.activeElement; return { id: a.id, tag: a.tagName, body: a === document.body };
+    });
+    assert.ok(!r2.body && r2.tag !== 'INPUT' && r2.tag !== 'TEXTAREA', JSON.stringify(r2));
+  });
   await t.step('#todo: Delete in a task\'s ⋯ sheet: focus on the ⋯ of the task that took its place', async () => {
     await page.goto(base + '#todo'); await page.waitForSelector('[data-more]');
     const r = await page.evaluate(() => {

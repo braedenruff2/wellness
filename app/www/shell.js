@@ -501,7 +501,12 @@
   }
   function redrawUpdate() {
     var el = $('#wl-update'); if (el) { el.outerHTML = updateHtml(); wireUpdate(); }
-    var hn = $('#wl-upd-nudge'); if (hn && !updateNudge()) hn.remove();
+    // Home's card follows too: gone once installed, new text/button after "Allow updates" or a cancelled install
+    var hn = $('#wl-upd-nudge'); if (hn) { var nh = updateNudge(); if (!nh) hn.remove(); else { hn.outerHTML = nh; wireUpdNudge(); } }
+  }
+  function wireUpdNudge() {
+    var un = $('#wl-upd-now'); if (un) un.onclick = function () { un.disabled = true; try { native.updateInstall(); } catch (e) {} };
+    var ua = $('#wl-upd-allow'); if (ua) ua.onclick = function () { try { native.updateAllow(); } catch (e) {} };
   }
   window.FCUpdateState = redrawUpdate;
 
@@ -695,8 +700,7 @@
       b.onclick = function () { var v = b.dataset.val; setLook(b.dataset.look, isNaN(+v) ? v : +v); route(); };
     });
     wireUpdate(); wireVoice(); wireSync();
-    var un = $('#wl-upd-now'); if (un) un.onclick = function () { un.disabled = true; try { native.updateInstall(); } catch (e) {} };
-    var ua = $('#wl-upd-allow'); if (ua) ua.onclick = function () { try { native.updateAllow(); } catch (e) {} };
+    wireUpdNudge();
     var sl = $('#wl-sync-later'); if (sl) sl.onclick = function () { SH.syncLater = new Date().toISOString(); shellStore.save(SH); var c = $('#wl-sync-nudge'); if (c) c.remove(); };
     var ld = $('#wl-logday'); if (ld) ld.onchange = function () { setLogDay(ld.value || null); toast(ld.value ? 'Logging for ' + dayLabel(ld.value) : 'Logging for today'); };
     var ex = $('#wl-export'); if (ex) ex.onclick = function () {
@@ -829,6 +833,9 @@
       var root1 = document.getElementById('view') || document, all = shown(), el = null;
       if (all.length) el = all[Math.max(0, Math.min(i, all.length - 1))];
       if (!el && fallback) { try { el = root1.querySelector(fallback); } catch (e) { el = null; } }
+      if (!el) el = root1.querySelector('h1, h2');
+      // a heading takes focus only with a tabindex (and never a text box here: on a phone that pops the keyboard up)
+      if (el && !el.matches('a[href], button, input, select, textarea, [tabindex]')) el.tabIndex = -1;
       if (el && el.focus) try { el.focus(); } catch (e) {}
       return el;
     };

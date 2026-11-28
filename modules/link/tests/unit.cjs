@@ -240,6 +240,9 @@ t('autopilot notes (wl.notes.v1) and cooking logs (wl.cook.v1) emit activity eve
   assert.strictEqual(ev[0].data.read, null);
   N.markRead(ns, [ns.notes[0].id], '2026-11-27T01:00:00.000Z');
   const e2 = A.collect({ 'wl.notes.v1': ns }, {}, now)[0];
+  // review 28 Nov: a 4,000-character note reaches the PC whole (it was cut at 1,200)
+  const nl = N.defaults(); N.add(nl, 'z'.repeat(4000), '#calm', 'Idea', now);
+  assert.ok(A.collect({ 'wl.notes.v1': nl }, {}, now)[0].text.endsWith('z'.repeat(4000)), 'whole note in the event');
   assert.strictEqual(e2.id, ev[0].id + '/r'); assert.strictEqual(e2.data.read, '2026-11-27T01:00:00.000Z'); assert.strictEqual(e2.data.nid, ns.notes[0].id);
 });
 t('a "not for me" brought back is sent as removed (fb/<id>/x) so the PC drops the old mark', () => {

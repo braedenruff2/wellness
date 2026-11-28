@@ -35,7 +35,7 @@ const { simulate } = require('./lib/year.cjs');
   };
   const seedPhone = async () => {
     await page.goto(base + '#settings'); await page.waitForSelector('#wl-import');
-    await page.evaluate((p) => { localStorage.clear(); for (const [k, v] of Object.entries(p)) localStorage.setItem(k, v); }, PHONE);
+    await page.evaluate((p) => { localStorage.clear(); for (const [k, v] of Object.entries(p)) localStorage.setItem(k, v); if (window.FC) window.FC.reload(); }, PHONE);
     await page.reload(); await page.waitForSelector('#wl-import');
   };
   const snapshot = () => page.evaluate(() => { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^(wl\.|fc\.)/.test(k)) o[k] = localStorage.getItem(k); } return o; });
@@ -84,6 +84,26 @@ const { simulate } = require('./lib/year.cjs');
     });
   }
 
+  await t.step('an old Faith Companion file with the phone full: "Nothing was changed", Faith as it was', async () => {
+    await seedPhone();
+    // (FC.reload: Faith saves what it holds when the page unloads, which would put the old data back)
+    await page.evaluate(() => { localStorage.setItem('fc.v1', JSON.stringify({ done: { 1: '2026-11-20' }, journal: [], prayers: [], settings: { minutes: 5 } })); window.FC.reload(); });
+    await page.reload(); await page.waitForSelector('#wl-import');
+    const before = await snapshot();
+    const old = write('faith-old.json', { app: 'faith-companion', state: { done: { 1: '2026-11-01', 2: '2026-11-02', 3: '2026-11-03' }, journal: [], prayers: [], settings: { minutes: 10 } } });
+    await page.evaluate(() => {
+      const real = Storage.prototype.setItem;
+      window.__unfull = () => { Storage.prototype.setItem = real; };
+      Storage.prototype.setItem = function (k, v) { if (k === 'fc.v1') { const e = new Error('QuotaExceededError'); e.name = 'QuotaExceededError'; throw e; } return real.call(this, k, v); };
+    });
+    await page.setInputFiles('#wl-import', old);
+    await page.waitForFunction(() => /Nothing was changed|restored/.test(document.getElementById('toast').textContent));
+    await page.evaluate(() => window.__unfull());
+    assert.ok(/Nothing was changed/.test(await toastText()), await toastText());
+    assert.deepStrictEqual(await snapshot(), before);
+    await page.goto(base + '#faith/path'); await page.waitForTimeout(100);
+    assert.deepStrictEqual(await page.evaluate(() => window.FC.state().done), { 1: '2026-11-20' }, 'Faith in memory as it was too');
+  });
   await t.step('with space, the same backup restores fully (from Drive)', async () => {
     await seedPhone();
     await page.evaluate((txt) => window.FCSyncRestore(true, txt, 'wellness-sync.json'), goodText);

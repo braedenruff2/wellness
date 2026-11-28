@@ -540,7 +540,7 @@
     [].forEach.call(document.querySelectorAll('.del'), function (b) {
       b.onclick = function () {
         if (b.dataset.armed) {
-          var q = $('#j-search') ? $('#j-search').value : '', back = WL.keepRowFocus(b, '.del', '#j-search, #new-entry');
+          var q = $('#j-search') ? $('#j-search').value : '', back = WL.keepRowFocus(b, '.del', 'h1, h2');
           C.removeEntry(S, b.dataset.id); save(); route();
           var js = $('#j-search');
           if (q && js) { js.value = q; js.oninput(); }
@@ -602,7 +602,7 @@
     });
     [].forEach.call(document.querySelectorAll('.pdel'), function (b) {
       b.onclick = function () {
-        if (b.dataset.armed) { var back = WL.keepRowFocus(b, '.pdel', '#new-prayer'); S.prayers = S.prayers.filter(function (x) { return x.id !== b.dataset.id; }); save(); routeKeepPrayerSearch(); back(); return; }
+        if (b.dataset.armed) { var back = WL.keepRowFocus(b, '.pdel', '#add-prayer'); S.prayers = S.prayers.filter(function (x) { return x.id !== b.dataset.id; }); save(); routeKeepPrayerSearch(); back(); return; }
         b.dataset.armed = 1; b.textContent = 'Tap again';
         setTimeout(function () { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Delete'; } }, 4000);
       };
@@ -654,7 +654,8 @@
     today: function () { var t = C.finishedToday(S), n = C.currentDay(S, TOTAL); return t ? { label: 'Faith: day ' + t + ' done', done: true, href: '#faith/today' } : day(n) && window.WLMe && WLMe.unwell && WLMe.unwell() ? { label: 'Faith: a sick day, rest counts (a short prayer if you like)', done: true, href: '#faith/today' } : day(n) ? { label: 'Faith: day ' + n + ' (about ' + (+S.settings.minutes) + ' min)', done: false, href: '#faith/today' } : null; },
     pause: function () { var pp = view && view.querySelector('#pp'); if (pp && pp.dataset.state === 'playing') pp.click(); },
     validate: function (k, raw) { try { return JSON.stringify(C.importData(JSON.stringify({ app: 'faith-companion', state: JSON.parse(raw) }))); } catch (e) { return null; } },
-    importOld: function (text) { S = C.importData(text); save(); },
+    // an old Faith Companion file: if the phone can't save it (full), say so and keep what was there (like 509)
+    importOld: function (text) { var next = C.importData(text); if (!store.save(next)) { S = store.load(); throw new Error('Not enough space on this phone to restore that backup. Nothing was changed.'); } S = next; },
     reload: function () { S = store.load(); syncContent(); }
   });
   window.FC = { state: function () { return S; }, save: save, dayTitle: function (n) { var d = day(+n); return d ? d.title : ''; }, reload: function () { S = store.load(); syncContent(); } };

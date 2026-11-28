@@ -19,6 +19,7 @@ t('quickParse: dates and repeats at the end of the line', () => {
   assert.strictEqual(T.quickParse('recycling every other friday next week', wed).due, '2026-11-27');
   assert.strictEqual(T.quickParse('lights fri at midnight every day', wed).due, '2026-11-21', 'the night after Friday');
   assert.strictEqual(T.quickParse('pills every day at midnight', wed).due, '2026-11-19', 'the coming midnight, not the one gone');
+  assert.strictEqual(T.quickParse('bins every friday tomorrow at midnight', new Date(2026, 10, 26, 9)).due, '2026-11-28', 'Friday from tomorrow, at midnight = the night after Friday');
   assert.strictEqual(T.quickParse('pay bill 3/12', wed).due, '2026-12-03', 'day/month');
   assert.strictEqual(T.quickParse('renew 10/11', wed).due, '2027-11-10', 'a past date means next year');
   assert.strictEqual(T.quickParse('x 31/2', wed).due, null, 'impossible date is left as text');
