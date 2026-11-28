@@ -199,6 +199,12 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.waitForSelector('#wo-rough-rest');
     assert.strictEqual((await page.textContent('#wo-rough-rest')).trim(), 'Rest today (sick)');
     assert.ok(await page.$('#co-sick'), 'Parenting card shows sick-day pause');
+    // 489: a day where only "Still unwell?" was tapped (no chips or note) still appears in #me Last 7 check-ins
+    await page.goto(base + '#me');
+    await page.waitForSelector('#me-checkin-card');
+    assert.ok(/2026-11-21\s+Still unwell: Yes/.test(await page.textContent('#view')), 'Last 7 check-ins includes stillUnwell-only day');
+    await page.goto(base + '#home');
+    await page.waitForSelector('#me-still-unwell');
     // Finish the rest of today's check-in (no note typed) -> For you shows sick guidance
     for (const [k, v] of [['sleep', '7 h+'], ['wakes', '0'], ['energy', 'OK'], ['mood', 'Good'], ['day', 'Good']]) {
       await page.click(`[data-me-ck][data-k="${k}"][data-v="${v}"]`);

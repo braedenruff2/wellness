@@ -99,15 +99,14 @@
       h += '<div class="card done-banner ui" id="tl-done-today"><h3 style="margin:.2em 0">\u2713 Lesson done for today</h3>' +
         '<p class="meta" style="margin-bottom:4px">That\u2019s enough for one day. Come back tomorrow' + (nx ? ' for lesson ' + nx.lesson.day + ' (' + esc(nx.lesson.title) + ')' : '') + '.</p>' +
         (nx ? '<div class="row"><a class="link" id="tl-ahead" href="#tagalog/l/' + nx.pack.id + '/' + nx.lesson.day + '">Want to go ahead? Lesson ' + nx.lesson.day + '</a></div>' : '') + '</div>';
-    } else if (nx && sick()) {
+    } else if (sick() && T.restLesson(S, all)) {
       var r = T.restLesson(S, all);
+      var anyLink = nx ? '<a class="link" href="#tagalog/l/' + nx.pack.id + '/' + nx.lesson.day + '">Lesson ' + nx.lesson.day + ' anyway</a>' : '';
       if (T.listenedOn(S, todayIso)) h += '<div class="card ui done-banner" id="tl-sick"><h3 style="margin:.2em 0">\u2713 Listened while resting</h3>' +
-        '<p class="meta">That counts for today. Rest well.</p><div class="row"><a class="btn" id="tl-sick-listen" href="' + restHref(r) + '">🎧 Listen again</a>' +
-        '<a class="link" href="#tagalog/l/' + nx.pack.id + '/' + nx.lesson.day + '">Lesson ' + nx.lesson.day + ' anyway</a></div></div>';
+        '<p class="meta">That counts for today. Rest well.</p><div class="row"><a class="btn" id="tl-sick-listen" href="' + restHref(r) + '">🎧 Listen again</a>' + anyLink + '</div></div>';
       else h += '<div class="card ui" id="tl-sick"><h3 style="margin:.2em 0">Sick today: no lesson needed</h3>' +
         '<p class="meta">Rest comes first, and a day off never counts against you. If you like, listen to ' + (r.done ? 'the words and conversation of a lesson you’ve done' : 'the words and conversation') + ' (lesson ' + r.lesson.day + ', ' + esc(r.lesson.title) + '): no typing, no questions.</p>' +
-        '<div class="row"><a class="btn primary" id="tl-sick-listen" href="' + restHref(r) + '">🎧 Listen while resting</a>' +
-        '<a class="link" href="#tagalog/l/' + nx.pack.id + '/' + nx.lesson.day + '">Lesson ' + nx.lesson.day + ' anyway</a></div></div>';
+        '<div class="row"><a class="btn primary" id="tl-sick-listen" href="' + restHref(r) + '">🎧 Listen while resting</a>' + anyLink + '</div></div>';
     } else if (nx) {
       h += '<div class="card"><div class="meta ui">Week ' + esc(nx.pack.week || '') + ' · ' + esc(nx.pack.title) + ' · lesson ' + nx.lesson.day + ' of ' + nx.pack.lessons.length + '</div>' +
         '<h3 style="margin:.2em 0">' + esc(nx.lesson.title) + '</h3><p class="meta ui">' + esc(nx.lesson.intro) + '</p>' +
@@ -454,14 +453,14 @@
         '<p class="meta ui">' + (nx ? 'Next tomorrow: Lesson ' + nx.lesson.day + ' (' + esc(nx.lesson.title) + '). ' : '') + st.known + ' words known well</p>' +
         '<div class="row ui">' + (st.due ? '<a class="btn primary" href="#tagalog/review">Review (' + st.due + ')</a>' : '') + '<a class="btn" href="#tagalog">Open</a></div>';
     }
-    if (nx && sick()) {
-      var r = T.restLesson(S, all);
+    var restL = sick() ? T.restLesson(S, all) : null;
+    if (restL) {
       if (T.listenedOn(S, todayIso)) return '<div class="meta ui">Tagalog</div><h3>\u2713 Listened while resting</h3>' +
         '<p class="meta ui" id="tl-card-listened">That counts for today. Rest well.</p>' +
-        '<div class="row ui"><a class="btn" id="tl-card-listen" href="' + restHref(r) + '">🎧 Listen again</a><a class="btn" href="#tagalog">Open</a></div>';
+        '<div class="row ui"><a class="btn" id="tl-card-listen" href="' + restHref(restL) + '">🎧 Listen again</a><a class="btn" href="#tagalog">Open</a></div>';
       return '<div class="meta ui">Tagalog</div><h3>Sick today: no lesson needed</h3>' +
         '<p class="meta ui" id="tl-card-sick">Rest comes first. Listening is optional: no typing, no questions.</p>' +
-        '<div class="row ui"><a class="btn primary" id="tl-card-listen" href="' + restHref(r) + '">🎧 Listen while resting</a><a class="btn" href="#tagalog">Open</a></div>';
+        '<div class="row ui"><a class="btn primary" id="tl-card-listen" href="' + restHref(restL) + '">🎧 Listen while resting</a><a class="btn" href="#tagalog">Open</a></div>';
     }
     return '<div class="meta ui">Tagalog</div><h3>' + (nx ? 'Lesson ' + nx.lesson.day + ': ' + esc(nx.lesson.title) : 'All lessons done') + '</h3>' +
       '<p class="meta ui">' + (st.due ? st.due + ' word' + (st.due === 1 ? '' : 's') + ' to review · ' : '') + st.known + ' words known well</p>' +
@@ -476,9 +475,9 @@
       var d = T.iso(new Date()), lessonToday = Object.keys(S.done).some(function (k) { return T.iso(new Date(S.done[k])) === d; });
       var st = T.stats(S), nx = T.nextLesson(S, packs());
       if (lessonToday) return { label: 'Tagalog: lesson done' + (st.due ? ' (' + st.due + ' to review, optional)' : ''), done: true, href: '#tagalog' };
-      // a sick day is a rest day here too: nothing left undone on Home (listening stays one tap away)
-      if (nx && sick() && T.listenedOn(S, d)) return { label: 'Tagalog: listened while resting', done: true, href: '#tagalog' };
-      if (nx && sick()) return { label: 'Tagalog: rest today (listening is optional)', done: true, href: '#tagalog' }; // the page offers the listening; a ticked item never starts audio by itself
+      // a sick day is a rest day here too: nothing left undone on Home (listening stays one tap away), even when all lessons are done
+      if ((nx || st.due) && sick() && T.listenedOn(S, d)) return { label: 'Tagalog: listened while resting', done: true, href: '#tagalog' };
+      if ((nx || st.due) && sick()) return { label: 'Tagalog: rest today (listening is optional)', done: true, href: '#tagalog' }; // the page offers the listening; a ticked item never starts audio by itself
       if (nx) return { label: 'Tagalog: lesson ' + nx.lesson.day + (st.due ? ' + ' + st.due + ' to review' : ''), done: false, href: '#tagalog/l/' + nx.pack.id + '/' + nx.lesson.day };
       return st.due ? { label: 'Tagalog: ' + st.due + ' to review', done: false, href: '#tagalog/review' } : null;
     },
