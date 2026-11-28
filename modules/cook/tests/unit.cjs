@@ -702,4 +702,76 @@ t('445: restoreSlot puts a swapped dinner back exactly, only while the soup is s
   assert.strictEqual(K.restoreSlot(s, '2026-12-25', 'dinner', prev, 'tinola'), null);
   assert.strictEqual(K.restoreSlot(s, day, 'brunch', prev, 'lentil-soup'), null);
 });
+t('492: weekDays, shoppingList/toggleBought, pantry expiry, and 7-day nutrition averages across DST transitions and late-evening local timestamps', () => {
+  // Spring-forward Sunday (8 Mar 2026, 23-hour day in Halifax/New York) & late evening (next UTC day in west-of-UTC zones)
+  const springLate = new Date(2026, 2, 8, 23, 45);
+  const springWeek = K.weekDays(springLate);
+  assert.deepStrictEqual(springWeek, ['2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05', '2026-03-06', '2026-03-07', '2026-03-08']);
+  assert.deepStrictEqual(K.weekDays(new Date(2026, 2, 9, 0, 15)), ['2026-03-09', '2026-03-10', '2026-03-11', '2026-03-12', '2026-03-13', '2026-03-14', '2026-03-15']);
+
+  // Fall-back Sunday (1 Nov 2026, 25-hour day in Halifax/New York) at 00:30, 01:30, and 23:45 local time
+  const fallExpected = ['2026-10-26', '2026-10-27', '2026-10-28', '2026-10-29', '2026-10-30', '2026-10-31', '2026-11-01'];
+  assert.deepStrictEqual(K.weekDays(new Date(2026, 10, 1, 0, 30)), fallExpected);
+  assert.deepStrictEqual(K.weekDays(new Date(2026, 10, 1, 1, 30)), fallExpected);
+  const fallLate = new Date(2026, 10, 1, 23, 45);
+  assert.deepStrictEqual(K.weekDays(fallLate), fallExpected);
+  assert.deepStrictEqual(K.weekDays(new Date(2026, 10, 2, 0, 15)), ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07', '2026-11-08']);
+
+  // Shopping list + toggleBought + pantry expiry on late-evening DST days use local calendar day, not UTC next day
+  for (const [dt, monIso, sunIso, exp4] of [
+    [springLate, '2026-03-02', '2026-03-08', '2026-03-12'],
+    [fallLate, '2026-10-26', '2026-11-01', '2026-11-05']
+  ]) {
+    const s = K.defaults();
+    K.ensureWeekPlan(s, dt);
+    assert.strictEqual(s.plan.week, monIso);
+    K.swapSlot(s, sunIso, 'breakfast', 'eggs-toast', dt);
+    K.markSlot(s, sunIso, 'lunch', 'skipped', '', dt);
+    K.markSlot(s, sunIso, 'dinner', 'skipped', '', dt);
+    const list = K.shoppingList(s, dt);
+    const spin = list.find((x) => x.name === 'spinach');
+    assert.ok(spin, 'Sunday late evening still includes Sunday breakfast on shopping list: ' + sunIso);
+    assert.strictEqual(K.toggleBought(s, spin, dt), true);
+    assert.strictEqual(s.bought[monIso] && s.bought[monIso].spinach, true, 'bought keyed to local week Monday ' + monIso);
+    const pSpin = s.pantry.find((x) => x.name === 'spinach');
+    assert.strictEqual(pSpin.expires, exp4, '4-day expiry counts whole calendar days across DST');
+    assert.strictEqual(K.daysUntilExpiry(pSpin, dt), 4);
+  }
+
+  // 7-day nutrition averages across spring-forward (window 2026-03-04..2026-03-10)
+  const sSpr = K.defaults();
+  const sprNow = new Date(2026, 2, 10, 23, 45);
+  K.logMe(sSpr, { meal: 'dinner', text: 'Outside window', nutri: { kcal: 900, pro: 50, carb: 80, fat: 30 } }, new Date(2026, 2, 3, 23, 45));
+  const sprEdge = K.logMe(sSpr, { meal: 'dinner', text: 'Window start', nutri: { kcal: 300, pro: 20, carb: 30, fat: 10 } }, new Date(2026, 2, 4, 23, 45));
+  const sprDst = K.logMe(sSpr, { meal: 'dinner', text: 'DST night', nutri: { kcal: 600, pro: 40, carb: 60, fat: 20 } }, springLate);
+  const sprEnd = K.logMe(sSpr, { meal: 'dinner', text: 'Window end', nutri: { kcal: 900, pro: 60, carb: 90, fat: 30 } }, sprNow);
+  assert.deepStrictEqual([sprEdge.date, sprDst.date, sprEnd.date], ['2026-03-04', '2026-03-08', '2026-03-10'], 'late-evening logs stay on local calendar dates');
+  const spr7 = K.dailyNutrition(sSpr, 'me', sprNow, { range: '7d' });
+  assert.strictEqual(spr7.date, '2026-03-10');
+  assert.strictEqual(spr7.days, 3, '2026-03-03 excluded; 03-04, 03-08, 03-10 included');
+  assert.strictEqual(spr7.totals.kcal, 600, '(300 + 600 + 900) / 3 across spring-forward');
+  assert.strictEqual(spr7.totals.pro, 40);
+
+  // 7-day nutrition averages & 14-day childSummary across fall-back (window 2026-10-28..2026-11-03)
+  const sFall = K.defaults();
+  const fallNow = new Date(2026, 10, 3, 23, 45);
+  K.logMe(sFall, { meal: 'dinner', text: 'Outside window', nutri: { kcal: 1200, pro: 80, carb: 100, fat: 40 } }, new Date(2026, 9, 27, 23, 45));
+  const f1 = K.logMe(sFall, { meal: 'dinner', text: 'Window start', nutri: { kcal: 400, pro: 30, carb: 40, fat: 12 } }, new Date(2026, 9, 28, 23, 45));
+  const f2 = K.logMe(sFall, { meal: 'dinner', text: 'Fall-back night', nutri: { kcal: 500, pro: 30, carb: 50, fat: 18 } }, fallLate);
+  const f3 = K.logMe(sFall, { meal: 'dinner', text: 'Window end', nutri: { kcal: 600, pro: 60, carb: 60, fat: 15 } }, fallNow);
+  assert.deepStrictEqual([f1.date, f2.date, f3.date], ['2026-10-28', '2026-11-01', '2026-11-03']);
+  const fall7 = K.dailyNutrition(sFall, 'me', fallNow, { range: '7d' });
+  assert.strictEqual(fall7.date, '2026-11-03');
+  assert.strictEqual(fall7.days, 3, '2026-10-27 excluded; 10-28, 11-01, 11-03 included');
+  assert.strictEqual(fall7.totals.kcal, 500, '(400 + 500 + 600) / 3 across fall-back');
+  assert.strictEqual(fall7.totals.pro, 40);
+
+  // 14-day childSummary across fall-back (2026-10-21..2026-11-03)
+  K.logChild(sFall, { meal: 'lunch', offered: 'Too old pear', ate: 'Most of it' }, new Date(2026, 9, 20, 23, 45));
+  K.logChild(sFall, { meal: 'lunch', offered: 'Edge avocado', ate: 'Most of it' }, new Date(2026, 9, 21, 23, 45));
+  K.logChild(sFall, { meal: 'dinner', offered: 'DST banana', ate: 'All + more' }, fallLate);
+  const ch = K.childSummary(sFall, fallNow);
+  assert.strictEqual(ch.count, 2);
+  assert.deepStrictEqual(ch.liked.sort(), ['DST banana', 'Edge avocado']);
+});
 console.log(n + ' cook unit tests passed');
