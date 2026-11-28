@@ -754,4 +754,14 @@ t('485: lintPack asserts hyphenated type answers (mag-aral, araw-araw) pass with
   // Non-type exercises (e.g. build) are not checked for hyphenless typing
   assert.deepStrictEqual(T.lintPack(mk({ type: 'build', prompt: 'Every day.', answer: 'Araw-araw.', words: ['Araw-araw.'] }), strictHyphen), []);
 });
+t('502: lintPack refuses any placeholder other than {child}, anywhere in the pack; bundled weeks pass', () => {
+  for (const p of packs) assert.deepStrictEqual(T.lintPack(p), [], p.id);
+  const bad = { title: 'Week', lessons: [{ intro: 'Talking with {Child}', words: [{ tl: 'anak', en: 'child', note: 'for { child }' }], dialogue: [{ tl: 'Si {name}', en: '{child}' }],
+    tip: 'Ask {child} first', exercises: [{ type: 'mc', prompt: 'Who is {child}?', answer: 'a', options: ['a', '{kid}'] }] }] };
+  const e = T.lintPack(bad);
+  assert.strictEqual(e.length, 4, e.join('\n'));
+  assert.ok(e.some((x) => /lessons\[0\]\.intro: unknown placeholder \{Child\}/.test(x)));
+  assert.ok(e.some((x) => /\{ child \}/.test(x)) && e.some((x) => /\{name\}/.test(x)) && e.some((x) => /options\[1\].*\{kid\}/.test(x)));
+  assert.strictEqual(T.checkPack(bad).some((x) => /placeholder/.test(x)), false, 'phones (checkPack) are not stricter');
+});
 console.log(n + ' tagalog unit tests passed');
