@@ -52,6 +52,28 @@ const W = require('../../../tests/lib/web.cjs');
     await t.noOverflow(['#settings']);
     assert.deepStrictEqual(t.errors, []);
   });
+  await t.step('515: 120 hidden items: 50 shown + Show all; Bring back on the last keeps focus in the list; 44 px buttons', async () => {
+    await page.evaluate(() => {
+      const me = JSON.parse(localStorage.getItem('wl.me.v1'));
+      for (let i = 0; i < 120; i++) me.feedback.push({ id: 'workout/notfit/ex:Ex' + i + '/1', at: new Date(Date.now() - i * 60000).toISOString(), part: 'workout', about: 'ex:Ex' + i, kind: 'notfit', a: { reasons: [] } });
+      localStorage.setItem('wl.me.v1', JSON.stringify(me));
+    });
+    await page.reload(); await page.goto(base + '#settings');
+    await page.click('#me-hidden summary');
+    const n = await page.evaluate(() => +document.querySelector('#me-hidden summary').textContent.match(/\((\d+)\)/)[1]);
+    assert.ok(n >= 120, n);
+    assert.strictEqual(await page.locator('#me-hidden li:not([hidden])').count(), 50);
+    await page.click('#me-hidden-all');
+    assert.strictEqual(await page.locator('#me-hidden li:not([hidden])').count(), n);
+    const small = await page.$$eval('#me-hidden [data-me-unfit]', (bs) => bs.filter((b) => b.getBoundingClientRect().height < 44).length);
+    assert.strictEqual(small, 0, 'Bring back buttons 44 px');
+    await page.focus('#me-hidden li:last-child [data-me-unfit]'); await page.keyboard.press('Enter');
+    assert.strictEqual(await page.locator('#me-hidden li').count(), n - 1);
+    assert.ok(await page.evaluate(() => !!document.activeElement.closest('#me-hidden') && document.activeElement.matches('[data-me-unfit]')), 'focus on the item before');
+    await page.focus('#me-hidden li:first-child [data-me-unfit]'); await page.keyboard.press('Enter');
+    assert.ok(await page.evaluate(() => document.activeElement === document.querySelector('#me-hidden li:first-child [data-me-unfit]')), 'focus on the next item');
+    assert.ok(/\(' + (n - 2) + '\)/.test(await page.textContent('#me-hidden summary')) || (await page.textContent('#me-hidden summary')).includes('(' + (n - 2) + ')'));
+  });
   await t.step('items saved without their words get a readable name', async () => {
     await page.evaluate(() => {
       const me = JSON.parse(localStorage.getItem('wl.me.v1'));

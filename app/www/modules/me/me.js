@@ -381,12 +381,17 @@
     if (!b) return;
     K.unFit(S, b.dataset.part, b.dataset.about, new Date()); save();
     var li = b.closest('li'), box = b.closest('#me-hidden');
+    // keyboard / screen reader: focus moves to the next item's Bring back (or the one before, or the heading),
+    // not lost to the top of the page when the row goes
+    var nextLi = li && (li.nextElementSibling || li.previousElementSibling);
     if (li) li.remove();
     if (box) {
       var left = box.querySelectorAll('li').length, sm = box.querySelector('summary');
       var more = box.querySelector('li[data-me-more][hidden]'); if (more) { more.hidden = false; more.removeAttribute('data-me-more'); }
       var sa = box.querySelector('#me-hidden-all'); if (sa && !box.querySelector('li[hidden]')) sa.remove(); else if (sa) sa.textContent = 'Show all (' + left + ')';
       if (!left) box.remove(); else if (sm) sm.textContent = 'Hidden as “not for me” (' + left + ')';
+      var nb = left && nextLi && !nextLi.hidden ? nextLi.querySelector('[data-me-unfit]') : null;
+      try { if (nb) nb.focus(); else if (left && sm) sm.focus(); } catch (e3) {}
     }
     WL.toast('Brought back');
     try { document.dispatchEvent(new CustomEvent('wl-notfit', { detail: { part: b.dataset.part, about: b.dataset.about, undo: true } })); } catch (e2) {}
