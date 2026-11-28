@@ -1,5 +1,13 @@
 # Cloud log
 
+## 2026-11-28 14:42-15:20 AST (run after the usage reset; APK 0.1.20261128.1915, real key, cert 6795e499...: includes Gemini 490-505)
+- Cross-review of Gemini 490-505 (newestDataDay fields, forget clears answersReadDay, stuckLines calendar yesterday, a11y, tests): read the diffs, no real bugs. No gemini-work branch. Drive: no new notes or requests; the phone's sync file still has no `device` block (its app is older than 0.1.20261128.1431).
+- Done 506 (checked: every list row on 20 screens is >= 44 px at text 1.0 and 1.3 with 40 days of data; new tests/e2e-a11y-lists.cjs sweeps them, verified it fails on a thin row), 507 (run-all also runs sync, cloud-answer and dates in Halifax and Manila time), 508 (to-do quick add fuzz: modules/todo/tests/unit-fuzz.cjs).
+- bug: tests/sync.cjs 486/505 failed east of UTC+12 / cause: UTC timestamps that are the next local day there / fixed: local times / test: TZ=Pacific/Kiritimati passes.
+- bug: "call mom this sat" typed on a Saturday was due next Saturday / cause: weekday match treated this/on/next alike (same day = +7) / fixed: "this <today>" = today; "on"/"next"/bare stay next week / test: todo unit + unit-fuzz.
+- Plan 508-515 added. Tested: full suite (129 suites, none skipped) + unit-fuzz in 4 zones; APK verified (apksigner, 16 KB aligned).
+- Check on the phone: To-do "x this <today's weekday>" lands on today.
+
 ## 2026-11-28 09:42-10:35 AST (run after the usage reset; APK 0.1.20261128.1431, real key, cert 6795e499...: includes Gemini 452-454, 483-489)
 - Cross-review of Gemini 452-454, 483-489 (Calm tip rotation, restore warning, coach follow-up dates, 489's sick-day fixes): read the diffs, no real bugs found. No gemini-work branch. Drive: no new notes or requests; the two answers in the sheet are still not acked by the phone.
 - Done 493 (the sync file now carries `device`: app version, answers sheet chosen, last good read day, read error, requests waiting; cloud-answer prepare prints a PHONE line), 494 (a weekly plan answered days late counts its week from the ask and never replaces a plan made since), 495 (same for Home advice, compared by ask time), 496 (STUCK lines for sheet rows the phone reads but never takes), 497, 499 (sheet rows over 8 days old are dropped), 502 (lintPack: only {child} placeholders), 503 (perf: WLPersonal.childName parsed the whole Parenting store for every {child} filled in: #cook/week 370-620 -> 15 ms at CPU 4x on the year fixture, Home 78 -> 46 ms; e2e-perf had flaked on it). 498/504 checked, 500 dropped. Plan 495-504 added.
