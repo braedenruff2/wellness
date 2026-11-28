@@ -46,6 +46,13 @@
 
   var shellStore = store(SKEY, function () { return { theme: null, textSize: null }; });
   var SH = shellStore.load();
+  /* Write one field onto what's currently stored (and mirror on SH), so a draw-time or action write never puts back
+     an older theme or text size from a stale in-memory SH (522). */
+  function saveShellField(k, v) {
+    var cur = shellStore.load();
+    if (v == null) { delete cur[k]; delete SH[k]; } else { cur[k] = v; SH[k] = v; }
+    shellStore.save(cur);
+  }
 
   function $(sel, el) { return (el || document).querySelector(sel); }
   function $$(sel, el) { return [].slice.call((el || document).querySelectorAll(sel)); }
@@ -76,7 +83,7 @@
     document.documentElement.style.setProperty('--size', look().textSize || 1);
     if (native && native.setDark) try { native.setDark(theme !== 'light'); } catch (e) {}
   }
-  function setLook(k, v) { look()[k] = v; shellStore.save(SH); applyLook(); }
+  function setLook(k, v) { look(); saveShellField(k, v); applyLook(); }
   setInterval(function () { if (look().theme === 'auto') applyLook(); }, 60000);
 
   /* ---- speech: the phone's own voice through the Android bridge, else the browser's ---- */
@@ -276,7 +283,7 @@
      Settings, and on Home at most one day a week. */
   function backupDue(now) {
     now = now || new Date();
-    if (!SH.since) { SH.since = now.toISOString(); shellStore.save(SH); }
+    if (!SH.since) { var cur = shellStore.load(); if (cur.since) SH.since = cur.since; else saveShellField('since', now.toISOString()); }
     var last = Date.parse(SH.lastBackup || SH.since);
     // Drive sync writes the same backup to Drive, so a recent sync counts as a backup
     var ds = driveState(), synced = ds && ds.configured && ds.lastSync ? Date.parse(ds.lastSync) : 0;
@@ -307,8 +314,7 @@
      aren't allowed yet): one card on Home with the button, so the fixes made for him reach the phone. */
   function updateNudge(now) {
     now = now || new Date();
-    // only this one field is written (onto what's stored), so a Home draw never puts back older settings
-    var keep = function (v) { var cur = shellStore.load(); if (v) cur.updSeen = v; else delete cur.updSeen; shellStore.save(cur); if (v) SH.updSeen = v; else delete SH.updSeen; };
+    var keep = function (v) { saveShellField('updSeen', v || null); };
     var u = updateState(); if (!u || !u.ready || !u.readyName) { if (SH.updSeen) keep(null); return ''; }
     if (!SH.updSeen || SH.updSeen.name !== u.readyName || isNaN(Date.parse(SH.updSeen.at))) keep({ name: u.readyName, at: now.toISOString() });
     var since = Date.parse(SH.updSeen.at);
@@ -327,7 +333,7 @@
     var today = isoDate(now);
     var sinceNudge = SH.nudged ? Date.parse(today) - Date.parse(SH.nudged) : NaN;
     if (SH.nudged && SH.nudged !== today && sinceNudge > 0 && sinceNudge < 7 * 864e5) return '';
-    if (SH.nudged !== today) { SH.nudged = today; shellStore.save(SH); }
+    if (SH.nudged !== today) saveShellField('nudged', today);
     // Drive sync worked before and has stopped: say when it last worked (newer than any backup file he saved)
     var ds = driveState(), synced = ds && ds.configured && ds.lastSync ? Date.parse(ds.lastSync) : 0;
     var days = function (t) { return Math.floor((now.getTime() - t) / 864e5); };
@@ -701,11 +707,11 @@
     });
     wireUpdate(); wireVoice(); wireSync();
     wireUpdNudge();
-    var sl = $('#wl-sync-later'); if (sl) sl.onclick = function () { SH.syncLater = new Date().toISOString(); shellStore.save(SH); var c = $('#wl-sync-nudge'); if (c) c.remove(); };
+    var sl = $('#wl-sync-later'); if (sl) sl.onclick = function () { saveShellField('syncLater', new Date().toISOString()); var c = $('#wl-sync-nudge'); if (c) c.remove(); };
     var ld = $('#wl-logday'); if (ld) ld.onchange = function () { setLogDay(ld.value || null); toast(ld.value ? 'Logging for ' + dayLabel(ld.value) : 'Logging for today'); };
     var ex = $('#wl-export'); if (ex) ex.onclick = function () {
       if (saveFile('wellness-backup-' + isoDate() + '.json', backupText())) {
-        SH.lastBackup = new Date().toISOString(); shellStore.save(SH); route();
+        saveShellField('lastBackup', new Date().toISOString()); route();
       }
     };
     var im = $('#wl-import');
