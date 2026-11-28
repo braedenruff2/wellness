@@ -19,6 +19,13 @@
      itself reads as asking for the word (he typed "bote po"): write "Ask an elder how to say 'bottle' in Tagalog". */
   function lintPack(p, checkFn) {
     var e = [], chk = typeof checkFn === 'function' ? checkFn : check;
+    // 502: {child} is the only placeholder the phone fills in; {Child}, { child }, {name} would show as typed
+    (function walk(v, at) {
+      if (typeof v === 'string') {
+        (v.match(/\{[^{}]*\}/g) || []).forEach(function (m) { if (m !== '{child}') e.push(at + ': unknown placeholder ' + m + ' (only {child})'); });
+      } else if (Array.isArray(v)) v.forEach(function (x, i) { walk(x, at + '[' + i + ']'); });
+      else if (v && typeof v === 'object') Object.keys(v).forEach(function (k) { walk(v[k], at ? at + '.' + k : k); });
+    })(p, '');
     ((p && p.lessons) || []).forEach(function (l, i) {
       ((l && l.exercises) || []).forEach(function (x, j) {
         if (!x || typeof x.prompt !== 'string' || typeof x.answer !== 'string') return;
