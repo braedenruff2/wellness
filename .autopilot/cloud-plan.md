@@ -636,7 +636,7 @@ NOTE 28 Nov 03:50 AST (Claude): 460-462.
 534. [any] After a successful restore, Home's nudge cards use the restored Settings (nudged / syncLater / lastBackup) at once, without a reload; e2e.
 535. (done 28 Nov, Claude: already right; e2e-row-focus step) [any] Row focus (520) with a search filter on (Faith journal / prayers / Journal): focus goes to the next row still shown by the filter; e2e-row-focus.
 536. [any] Drive sync on a year of data: building the 3.6 MB payload and the unchanged() compare run on the main thread when the app opens or goes to the background; measure at CPU 4x in e2e-perf and, if over 100 ms, defer it (requestIdleCallback / after first paint).
-537. [any] To-do: a task with a reminder time already gone today ("call mom today at 9am" typed at 10am) shows "🔔 9:00 (passed)" instead of looking upcoming, and no reminder is armed for it; e2e.
+537. (done 28 Nov, Claude: the alarm part was already right; the list now says "(passed)"; e2e-remind) [any] To-do: a task with a reminder time already gone today ("call mom today at 9am" typed at 10am) shows "🔔 9:00 (passed)" instead of looking upcoming, and no reminder is armed for it; e2e.
 538. [any] Journal own words cache (511): editing an own-words note elsewhere, then coming back to #journal, shows the new text (the list is rebuilt on each draw); e2e.
 539. [any] Workout: "Rest today (sick)" tapped at 23:59 counts for that day; a check-in note edited after midnight doesn't move the sick day; unit.
 540. [any] Calm settings round trip: Quiet sit, interval bells, noise kind + volume, dark screen survive Save a backup -> Restore (validate keeps them); unit.

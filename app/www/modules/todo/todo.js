@@ -40,11 +40,17 @@
     return REP[t.repeat] || '';
   }
 
+  /* Today's reminder time has already gone (typed after it, or ticked late): say so; no alarm is armed for it (537). */
+  function atPassed(t) {
+    if (!t.at || t.done || !t.due) return false;
+    var now = new Date(), hm = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
+    return t.due === T.iso(now) && t.at <= hm;
+  }
   function item(t, overdue) {
     return '<li class="task' + (t.done ? ' is-done' : '') + '" data-id="' + esc(t.id) + '">' +
       '<button class="tick-box" data-tick="' + esc(t.id) + '" aria-label="' + (t.done ? 'Not done' : 'Done') + ': ' + esc(t.text) + '">' + (t.done ? '✓' : '') + '</button>' +
       '<span class="grow"><span class="task-text">' + esc(t.text) + '</span>' +
-      ((t.due || t.repeat) && !t.done ? '<span class="meta ui' + (overdue ? ' late' : '') + '"> ' + esc(fmtDue(t.due)) + (t.at ? ' 🔔 ' + esc(T.fmtTime(t.at)) : '') + (t.repeat ? ' ↻ ' + esc(repLabel(t)) : '') + '</span>' : '') + '</span>' +
+      ((t.due || t.repeat) && !t.done ? '<span class="meta ui' + (overdue ? ' late' : '') + '"> ' + esc(fmtDue(t.due)) + (t.at ? ' 🔔 ' + esc(T.fmtTime(t.at)) + (atPassed(t) ? ' (passed)' : '') : '') + (t.repeat ? ' ↻ ' + esc(repLabel(t)) : '') + '</span>' : '') + '</span>' +
       '<button class="link small" data-more="' + esc(t.id) + '" aria-label="Options for ' + esc(t.text) + '">⋯</button></li>';
   }
 

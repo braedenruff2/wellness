@@ -98,6 +98,15 @@ const W = require('../../../tests/lib/web.cjs');
     await page.evaluate((id) => { window.__ticked = Date.now() + '\t' + id + '\n'; window.FCTodoTicked(); }, bins);
     assert.strictEqual((await page.evaluate(() => window.__todo)).length, before + 1, 'repeating reminders topped up even when tap was a no-op');
   });
+  await t.step('537: a time already gone today shows "(passed)" and arms no reminder', async () => {
+    await page.goto(base + '#todo');
+    await page.fill('#td-new', 'thank Lola today at 9am'); await page.press('#td-new', 'Enter');
+    const row = await page.textContent('li:has-text("thank Lola")');
+    assert.ok(/🔔 9 am \(passed\)/.test(row), row);
+    assert.ok(!(await last()).some((x) => x.endsWith('\tthank Lola')), 'no alarm for a time gone');
+    await page.fill('#td-new', 'lock up today at 11pm'); await page.press('#td-new', 'Enter');
+    assert.ok(!/\(passed\)/.test(await page.textContent('li:has-text("lock up")')), 'a later one is not passed');
+  });
   await t.step('no console errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('to-do reminders');
 })().catch((e) => { console.error(e); process.exit(1); });
