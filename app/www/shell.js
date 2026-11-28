@@ -303,6 +303,22 @@
       : '<b>Answers sheet: not set.</b> One more step for cloud answers: choose the <b>wellness-answers</b> sheet in Sync with Google Drive.') + '</p>' +
       '<div class="row"><a class="btn primary" href="#settings/sync" id="wl-sync-nudge-go">Set it up</a>' + (waiting ? '' : '<button class="link" id="wl-sync-later">Not now</button>') + '</div></div>';
   }
+  /* An app update downloaded but not installed for a day (Android didn't install it when he left the app, or updates
+     aren't allowed yet): one card on Home with the button, so the fixes made for him reach the phone. */
+  function updateNudge(now) {
+    now = now || new Date();
+    // only this one field is written (onto what's stored), so a Home draw never puts back older settings
+    var keep = function (v) { var cur = shellStore.load(); if (v) cur.updSeen = v; else delete cur.updSeen; shellStore.save(cur); if (v) SH.updSeen = v; else delete SH.updSeen; };
+    var u = updateState(); if (!u || !u.ready || !u.readyName) { if (SH.updSeen) keep(null); return ''; }
+    if (!SH.updSeen || SH.updSeen.name !== u.readyName || isNaN(Date.parse(SH.updSeen.at))) keep({ name: u.readyName, at: now.toISOString() });
+    var since = Date.parse(SH.updSeen.at);
+    if (now.getTime() - since < 864e5) return '';
+    return '<div class="card ui" id="wl-upd-nudge"><p><b>An app update is waiting</b> (version ' + esc(u.readyName) + ', downloaded ' +
+      esc(new Date(since).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) + '). ' +
+      (u.allowed ? 'It installs when you leave the app, but hasn’t yet.' : 'Android needs your OK once before Wellness can install its own updates.') + '</p>' +
+      '<div class="row">' + (u.allowed ? '<button class="primary" id="wl-upd-now" type="button">Update now (the app restarts)</button>'
+        : '<button class="primary" id="wl-upd-allow" type="button">Allow updates</button>') + '</div></div>';
+  }
   function backupNudge(now) {
     now = now || new Date();
     if (!backupDue(now)) return '';
@@ -355,7 +371,7 @@
       '<a class="chip" href="#journal">✎ Journal</a>' +
       (modules.cook ? '<a class="chip" href="#cook">🍳 Cook</a>' : '') +
       '<button class="chip" id="wl-note-open" data-wl-note="#home" type="button">💡 Note for autopilot' + noteReplyBadge() + '</button></div>' +
-      saveFailHtml('wl-savefail') + todayList() + weekCard() + (syncNudge() || backupNudge());
+      saveFailHtml('wl-savefail') + todayList() + weekCard() + (updateNudge() || syncNudge() || backupNudge());
     order.forEach(function (id) {
       var m = modules[id];
       if (!m.card) return;
@@ -481,7 +497,10 @@
     var a = $('#wl-allow'); if (a) a.onclick = function () { native.updateAllow(); };
     var i = $('#wl-install'); if (i) i.onclick = function () { i.disabled = true; native.updateInstall(); };
   }
-  function redrawUpdate() { var el = $('#wl-update'); if (el) { el.outerHTML = updateHtml(); wireUpdate(); } }
+  function redrawUpdate() {
+    var el = $('#wl-update'); if (el) { el.outerHTML = updateHtml(); wireUpdate(); }
+    var hn = $('#wl-upd-nudge'); if (hn && !updateNudge()) hn.remove();
+  }
   window.FCUpdateState = redrawUpdate;
 
   /* Google Drive sync (lib/sync.js + Android Sync.java): one-time SAF file pick, automatic sync on open & background. */
@@ -674,6 +693,8 @@
       b.onclick = function () { var v = b.dataset.val; setLook(b.dataset.look, isNaN(+v) ? v : +v); route(); };
     });
     wireUpdate(); wireVoice(); wireSync();
+    var un = $('#wl-upd-now'); if (un) un.onclick = function () { un.disabled = true; try { native.updateInstall(); } catch (e) {} };
+    var ua = $('#wl-upd-allow'); if (ua) ua.onclick = function () { try { native.updateAllow(); } catch (e) {} };
     var sl = $('#wl-sync-later'); if (sl) sl.onclick = function () { SH.syncLater = new Date().toISOString(); shellStore.save(SH); var c = $('#wl-sync-nudge'); if (c) c.remove(); };
     var ld = $('#wl-logday'); if (ld) ld.onchange = function () { setLogDay(ld.value || null); toast(ld.value ? 'Logging for ' + dayLabel(ld.value) : 'Logging for today'); };
     var ex = $('#wl-export'); if (ex) ex.onclick = function () {
