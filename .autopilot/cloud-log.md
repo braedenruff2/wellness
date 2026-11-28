@@ -1,5 +1,10 @@
 # Cloud log
 
+## 2026-11-28 16:20-16:45 AST (same run; APK 0.1.20261128.2044, real key, cert 6795e499...)
+- Done 515, 519, 520 (WL.keepRowFocus: delete with the keyboard keeps focus on the next row; e2e-row-focus), 521, 526; 514 dropped. Plan 520-527 added.
+- Independent review (subagent) of this run's work: 5 real bugs, all fixed with tests: old Faith Companion import said "Backup restored" when the phone was full (e2e-restore-safe); focus fallbacks could be a heading without tabindex (lost) or a text box (keyboard pops up on a phone) -> heading with tabindex -1 (e2e-row-focus "last row"); Home's update card never redrew on FCUpdateState (Allow, cancelled install) (e2e-update-nudge); notes over the PC link still cut at 1,200 (activity.js, link unit); "every friday tomorrow at midnight" shifted before the weekday snap (todo unit).
+- Tested: full suite (136 suites, none skipped); APK verified.
+
 ## 2026-11-28 15:20-16:20 AST (same run; APK 0.1.20261128.2018, real key, cert 6795e499...)
 - Done 509 (e2e-restore-safe), 510, 511, 512, 516, 517 (JS part), 518; 513 checked (already right). Plan 516-519 added.
 - bug: a restore that ran out of phone space part way said "Backup restored" with some parts never written / cause: lsSet returned false silently inside restoreText / fixed: check every part first, then write; on a failed write put every part back and say "Not enough space ... Nothing was changed" / test: e2e-restore-safe (fails on the old shell.js).
