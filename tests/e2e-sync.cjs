@@ -469,6 +469,53 @@ const FAKE_DRIVE = `
     await page.goto(base + '#settings'); await page.setInputFiles('#wl-import', f);
     await page.waitForFunction((w) => window.__drive.writes > w && window.__drive.content.includes('from the backup file'), w0, { timeout: 5000 });
   });
+  await t.step('491: Restore from Drive warns when Drive backup is older than phone data (Cancel keeps data), and uses normal prompt on an empty phone', async () => {
+    const oldDriveBackup = JSON.stringify({
+      app: 'wellness',
+      exported: '2026-11-20T15:00:00Z',
+      stores: {
+        'wl.todo.v1': JSON.stringify({
+          tasks: [{ id: 'old1', text: 'older Drive backup task', due: '2026-11-20', done: null, repeat: null, at: null, created: '2026-11-20T14:00:00Z' }]
+        })
+      },
+      requests: [],
+      acked: []
+    });
+    await page.goto(base + '#settings');
+    await page.evaluate((b) => {
+      localStorage.setItem('wl.me.v1', JSON.stringify({ checkins: { '2026-11-22': { mood: 'Good', at: '2026-11-22T00:05:00.000Z' } }, feedback: [], plan: null, skipped: {} }));
+      localStorage.setItem('wl.todo.v1', JSON.stringify({ tasks: [{ id: 'new1', text: 'newer phone task', due: '2026-11-22', done: null, repeat: null, at: null, created: '2026-11-22T00:05:00.000Z' }] }));
+      if (WL.modules.me) WL.modules.me.reload();
+      if (WL.modules.todo) WL.modules.todo.reload();
+      window.__drive.restoreContent = b;
+      window.__drive.restoreName = 'wellness-sync.json';
+      window.__confirmPrompt = '';
+      window.__confirmReply = false;
+      window.confirm = function (msg) { window.__confirmPrompt = String(msg); return window.__confirmReply; };
+    }, oldDriveBackup);
+
+    // Older Drive backup against newer phone data -> warning prompt; Cancel leaves newer data intact
+    await page.click('#wl-sync-restore');
+    await page.waitForFunction(() => !!window.__confirmPrompt);
+    const warnMsg = await page.evaluate(() => window.__confirmPrompt);
+    assert.ok(/^This backup is from .+; days after it on this phone will be replaced\. \(wellness-sync\.json\) Restore anyway\?$/.test(warnMsg), 'expected older-backup warning, got: ' + warnMsg);
+    assert.ok((await page.evaluate(() => localStorage.getItem('wl.todo.v1'))).includes('newer phone task'), 'Cancel kept newer phone task');
+    assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('wl.me.v1')).checkins['2026-11-22'].mood), 'Good', 'Cancel kept newer check-in');
+
+    // Empty phone (no saved user data) -> normal Drive restore prompt, no older-backup warning
+    await page.evaluate(() => {
+      Object.keys(localStorage).forEach((k) => { if (/^(wl|fc)\./.test(k)) localStorage.removeItem(k); });
+      Object.keys(WL.modules).forEach((id) => { if (WL.modules[id].reload) WL.modules[id].reload(); });
+      window.__confirmPrompt = '';
+      window.__confirmReply = true;
+    });
+    await page.click('#wl-sync-restore');
+    await page.waitForFunction(() => !!window.__confirmPrompt);
+    const normalMsg = await page.evaluate(() => window.__confirmPrompt);
+    assert.ok(/^Replace what is on this phone with the Drive backup from .+ \(wellness-sync\.json\)\?$/.test(normalMsg), 'expected normal Drive prompt on empty phone, got: ' + normalMsg);
+    assert.ok(!/days after it on this phone will be replaced/.test(normalMsg), 'empty phone does not show older-backup warning');
+    await page.waitForFunction(() => (localStorage.getItem('wl.todo.v1') || '').includes('older Drive backup task'));
+  });
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('drive sync browser');
 })().catch((e) => { console.error(e); process.exit(1); });
