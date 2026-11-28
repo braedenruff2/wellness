@@ -174,4 +174,25 @@ t('440: unchanged: an auto-sync whose payload differs from Drive\'s file only in
   const t0 = Date.now(); assert.strictEqual(C.unchanged(big, big2), true); assert.ok(Date.now() - t0 < 100, 'took ' + (Date.now() - t0) + ' ms');
 });
 
+t('486: newestDataDay finds newest recorded day across stores, ignores future due/plan dates, and isOlderBackup compares local dates', () => {
+  const now = new Date(2026, 10, 28, 12, 0);
+  assert.strictEqual(C.newestDataDay({}, now), null, 'empty phone');
+  // Future due dates in to-do or future planned slots in Cooking never count as recorded data
+  assert.strictEqual(C.newestDataDay({
+    'wl.todo.v1': JSON.stringify({ tasks: [{ id: 't1', text: 'Rent', due: '2026-12-15', created: '2026-11-20T12:00:00.000Z' }] }),
+    'wl.cook.v1': JSON.stringify({ plan: { days: { '2026-12-05': { dinner: { status: 'planned' } } } }, logs: [], pantry: [] })
+  }, now), '2026-11-20');
+  // Picks newest across modules (bounded at today)
+  assert.strictEqual(C.newestDataDay({
+    'fc.v1': JSON.stringify({ done: { 1: '2026-11-21' }, journal: [] }),
+    'wl.workout.v1': JSON.stringify({ sessions: [{ date: '2026-11-25' }], rest: { '2026-11-27': { why: 'Sick' } } }),
+    'wl.me.v1': JSON.stringify({ checkins: { '2026-11-26': { mood: 'OK' } }, feedback: [] })
+  }, now), '2026-11-27');
+  assert.strictEqual(C.isOlderBackup('2026-11-20T15:00:00.000Z', '2026-11-27'), true);
+  assert.strictEqual(C.isOlderBackup('2026-11-27T15:00:00.000Z', '2026-11-27'), false, 'same day is not older');
+  assert.strictEqual(C.isOlderBackup('2026-11-28T15:00:00.000Z', '2026-11-27'), false, 'newer day is not older');
+  assert.strictEqual(C.isOlderBackup(null, '2026-11-27'), false);
+  assert.strictEqual(C.isOlderBackup('2026-11-20T15:00:00.000Z', null), false);
+});
+
 console.log(n + ' sync tests passed');

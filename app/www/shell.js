@@ -529,13 +529,27 @@
     var ds = window.WL && WL.driveSync;
     try { if (ds && ds.status().configured) ds.sync({ auto: false }).catch(function () {}); } catch (e) {}
   }
+  /* Confirmation message before restoring a backup file or Drive backup: warns plainly when the backup is older
+     than the newest day of data already on this phone (486). */
+  function restoreConfirmMsg(text, name, fromDrive) {
+    var sc = window.WLSyncCore;
+    var info = sc && sc.describeBackup ? sc.describeBackup(text) : null;
+    var newest = sc && sc.newestDataDay ? sc.newestDataDay(backupObj().stores, new Date()) : null;
+    if (info && info.exported && newest && sc.isOlderBackup && sc.isOlderBackup(info.exported, newest)) {
+      return 'This backup is from ' + new Date(info.exported).toLocaleDateString() +
+        '; days after it on this phone will be replaced.' + (name ? ' (' + name + ')' : '') + ' Restore anyway?';
+    }
+    if (fromDrive) {
+      return 'Replace what is on this phone with the Drive backup' +
+        (info && info.exported ? ' from ' + new Date(info.exported).toLocaleDateString() : '') +
+        (name ? ' (' + name + ')' : '') + '?';
+    }
+    return 'Replace what is on this phone with the backup from that file?';
+  }
   function handleDriveRestore(ok, text, name) {
     if (!ok) { toast(text || 'Could not read that Google Drive file'); return; }
     try {
-      var info = window.WLSyncCore && WLSyncCore.describeBackup ? WLSyncCore.describeBackup(text) : null;
-      var msg = 'Replace what is on this phone with the Drive backup' +
-        (info && info.exported ? ' from ' + new Date(info.exported).toLocaleDateString() : '') +
-        (name ? ' (' + name + ')' : '') + '?';
+      var msg = restoreConfirmMsg(text, name, true);
       if (!window.confirm || window.confirm(msg)) {
         var bad = restoreText(text) || []; applyLook();
         toast(bad.length ? 'Backup restored, except ' + bad.join(', ') + ' (unreadable there; kept as it was)' : 'Backup restored from Google Drive');
@@ -662,8 +676,9 @@
       var r = new FileReader();
       r.onload = function () {
         try {
-          if (!window.confirm || window.confirm('Replace what is on this phone with the backup from that file?')) {
-            var bad = restoreText(String(r.result)) || []; applyLook();
+          var raw = String(r.result), msg = restoreConfirmMsg(raw, '', false);
+          if (!window.confirm || window.confirm(msg)) {
+            var bad = restoreText(raw) || []; applyLook();
             toast(bad.length ? 'Backup restored, except ' + bad.join(', ') + ' (unreadable there; kept as it was)' : 'Backup restored'); route(); syncAfterRestore();
           }
         } catch (e) { toast(e.message || 'Could not read that file'); }

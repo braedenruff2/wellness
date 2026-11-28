@@ -25,15 +25,31 @@ const { simulate } = require('./lib/year.cjs');
   fs.writeFileSync(file, JSON.stringify({ app: 'wellness', exported: '2026-11-20T10:00:00.000Z', stores }, null, 1));
   const t = await W.open({ time: new Date(2026, 10, 28, 18, 0) });
   const { page, base } = t;
-  await page.addInitScript(() => { window.confirm = () => true; });
-  await t.step('an older backup restores with nothing called unreadable', async () => {
+  await page.addInitScript(() => {
+    window.__confirms = [];
+    window.__confirmReply = true;
+    window.confirm = (m) => { window.__confirms.push(String(m)); return window.__confirmReply; };
+  });
+  await t.step('486: restoring an older backup asks first with the backup date; Cancel keeps newer data on the phone', async () => {
     await page.goto(base + '#settings'); await page.waitForSelector('#wl-import');
-    // the phone already has Cooking logs and a note: a backup without those parts leaves them as they are
+    // the phone already has Cooking logs and a note from 27 Nov (newer than the 20 Nov backup)
     await page.evaluate(() => {
       localStorage.setItem('wl.cook.v1', JSON.stringify({ pantry: [], plan: null, bought: {}, logs: [{ id: 'lm1', at: '2026-11-27T12:00:00.000Z', date: '2026-11-27', who: 'me', meal: 'lunch', text: 'rice and egg', portion: 'Regular', tags: [] }], aiRecipes: {}, lastPhoto: null }));
       localStorage.setItem('wl.notes.v1', JSON.stringify({ notes: [{ id: 'n1', at: '2026-11-27T12:00:00.000Z', where: '#home', tag: 'Idea', text: 'keep this' }] }));
+      localStorage.setItem('wl.me.v1', JSON.stringify({ feedback: [], checkins: { '2026-11-27': { mood: 'Good', at: '2026-11-27T14:00:00.000Z' } }, plan: null, skipped: {} }));
+      window.__confirms = []; window.__confirmReply = false; // Cancel first
     });
     await page.reload(); await page.waitForSelector('#wl-import');
+    await page.evaluate(() => { window.__confirms = []; window.__confirmReply = false; });
+    await page.setInputFiles('#wl-import', file);
+    await page.waitForFunction(() => window.__confirms.length === 1);
+    const msg = await page.evaluate(() => window.__confirms[0]);
+    assert.ok(/^This backup is from .+days after it on this phone will be replaced/.test(msg), 'older-backup warning shown: ' + msg);
+    assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('wl.me.v1')).checkins['2026-11-27'].mood), 'Good', 'Cancel left phone data untouched');
+    assert.strictEqual(await page.evaluate(() => localStorage.getItem('wl.tagalog.v1')), null, 'Cancel did not restore backup');
+  });
+  await t.step('an older backup restores with nothing called unreadable when confirmed', async () => {
+    await page.evaluate(() => { window.__confirms = []; window.__confirmReply = true; });
     await page.setInputFiles('#wl-import', file);
     await page.waitForFunction(() => /Backup restored/.test(document.body.textContent), null, { timeout: 10000 });
     assert.ok(!/except/.test(await page.textContent('body')), await page.textContent('body'));
@@ -44,6 +60,14 @@ const { simulate } = require('./lib/year.cjs');
     const ck = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.cook.v1')));
     assert.deepStrictEqual(ck.logs.map((x) => x.text), ['rice and egg'], 'Cooking kept (not in that backup)');
     assert.deepStrictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('wl.notes.v1')).notes.map((x) => x.text)), ['keep this']);
+    // A newer/same-day backup gets the normal confirm prompt (not the older-backup warning)
+    const freshFile = path.join(path.dirname(file), 'wellness-backup-2026-11-28.json');
+    fs.writeFileSync(freshFile, JSON.stringify({ app: 'wellness', exported: '2026-11-28T17:00:00.000Z', stores: { 'wl.shell.v1': JSON.stringify({ theme: 'light', textSize: 1 }) } }, null, 1));
+    await page.evaluate(() => { window.__confirms = []; window.__confirmReply = false; });
+    await page.setInputFiles('#wl-import', freshFile);
+    await page.waitForFunction(() => window.__confirms.length === 1);
+    const msg2 = await page.evaluate(() => window.__confirms[0]);
+    assert.ok(!/days after it on this phone will be replaced/.test(msg2), 'same-day backup uses normal prompt: ' + msg2);
   });
   await t.step('the app works with it: Home and each part open without errors', async () => {
     for (const h of ['#home', '#calm', '#workout', '#tagalog', '#tagalog/words', '#faith', '#todo', '#coach', '#me', '#cook', '#cook/week', '#cook/log', '#cook/pantry', '#journal']) {
