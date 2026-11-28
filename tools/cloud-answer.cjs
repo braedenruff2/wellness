@@ -110,7 +110,10 @@ function rows(syncFile, work, csvFile, now) {
     fresh.push([id, tasks[id], JSON.stringify(cell), at]);
   }
   const freshIds = new Set(fresh.map((r) => r[0]));
-  const kept = oldData.filter((r) => r[0] && !acked.has(String(r[0]).trim()) && !freshIds.has(String(r[0]).trim()))
+  // 499: rows over 8 days old go even if never acked: the phone drops answers over a week old that it isn't waiting
+  // for (pc.js deliver; a request itself expires after 7 days), so they could only pile up while the sheet isn't chosen
+  const tooOld = (now || new Date()).getTime() - 8 * 864e5;
+  const kept = oldData.filter((r) => r[0] && !acked.has(String(r[0]).trim()) && !freshIds.has(String(r[0]).trim()) && !(Date.parse(r[3]) < tooOld))
     .map((r) => [0, 1, 2, 3].map((i) => String(r[i] == null ? '' : r[i])));
   const out = [HEADER].concat(kept, fresh);
   while (out.length < oldData.length + 1) out.push(['', '', '', '']);
