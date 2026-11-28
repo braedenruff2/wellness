@@ -1112,6 +1112,53 @@ const W = require('./lib/web.cjs');
       assert.strictEqual(await page.$('#j-words-all'), null);
       assert.deepStrictEqual(await bad('#j-words'), [], theme + ' #j-words expanded');
       assert.ok((await ov()) <= 2, '#journal #j-words expanded overflow ' + (await ov()));
+      // Task 490: #coach Past practice with dated real-advice follow-up (488) and #calm #c-path-tip rotated repeated-obstacle tips (484)
+      await page.evaluate(() => {
+        const co = JSON.parse(localStorage.getItem('wl.coach.v1') || '{}');
+        co.history = (co.history || []).concat([{
+          id: 'real-488', kind: 'real', at: '2026-11-19T14:00:00.000Z', age: '15 months',
+          title: 'Bedtime stalling and tears', situation: 'She stalls at bedtime every night.',
+          advice: { summary: 'Keep the routine predictable.', steps: ['Name the feeling', 'Keep lights dim'], say: ['Time for sleep now.'], avoid: ['Long debates'], why: 'Short calm steps help.', help: 'Check with your doctor if sleep stays very hard.', sources: [] }
+        }]);
+        localStorage.setItem('wl.coach.v1', JSON.stringify(co));
+        const m = JSON.parse(localStorage.getItem('wl.me.v1') || '{"feedback":[],"checkins":{}}');
+        m.feedback = (m.feedback || []).concat([{
+          id: 'coach/after/real:real-488', at: '2026-11-21T15:00:00.000Z', date: '2026-11-21',
+          part: 'coach', kind: 'after', about: 'real:real-488', a: { tried: 'It worked' },
+          note: 'Dimming lights early helped right away.'
+        }]);
+        localStorage.setItem('wl.me.v1', JSON.stringify(m));
+        const ca = JSON.parse(localStorage.getItem('wl.calm.v1') || '{"sessions":[],"settings":{}}');
+        ca.settings = Object.assign(ca.settings || {}, { aim: 'train', stage: 'count' });
+        ca.sessions = [
+          { id: 'count', date: '2026-11-25', at: '2026-11-25T15:00:00.000Z', mins: 15, focus: 2, hind: ['Restless'] },
+          { id: 'count', date: '2026-11-26', at: '2026-11-26T15:00:00.000Z', mins: 15, focus: 2, hind: ['Restless'] }
+        ];
+        localStorage.setItem('wl.calm.v1', JSON.stringify(ca));
+        if (window.WL && WL.modules) Object.keys(WL.modules).forEach((k) => { if (WL.modules[k].reload) WL.modules[k].reload(); });
+      });
+      await page.goto(base + '#coach'); await page.waitForSelector('#co-hist-list');
+      const histText = await page.textContent('#co-hist-list');
+      assert.ok(/your situation · It worked \(Nov 21\)/.test(histText), '488 dated follow-up shown: ' + histText);
+      assert.deepStrictEqual(await small('#co-hist-list a, #co-hist-search, #co-hist-more'), [], '#co-hist 488 targets');
+      assert.deepStrictEqual(await bad('#co-hist'), [], theme + ' #co-hist 488');
+      assert.ok((await ov()) <= 2, '#coach #co-hist 488 overflow ' + (await ov()));
+      await page.goto(base + '#calm'); await page.waitForSelector('#c-path-tip');
+      const tip2 = await page.textContent('#c-path-tip');
+      assert.ok(/^Restless again:/.test(tip2), '484 2nd rotated tip shown: ' + tip2);
+      assert.deepStrictEqual(await bad('#c-path'), [], theme + ' #c-path-tip (2nd rotated)');
+      assert.ok((await ov()) <= 2, '#calm #c-path-tip (2nd) overflow ' + (await ov()));
+      await page.evaluate(() => {
+        const ca = JSON.parse(localStorage.getItem('wl.calm.v1'));
+        ca.sessions.push({ id: 'count', date: '2026-11-27', at: '2026-11-27T15:00:00.000Z', mins: 15, focus: 2, hind: ['Restless'] });
+        localStorage.setItem('wl.calm.v1', JSON.stringify(ca));
+        if (window.WL && WL.modules.calm) WL.modules.calm.reload();
+      });
+      await page.goto(base + '#home'); await page.goto(base + '#calm'); await page.waitForSelector('#c-path-tip');
+      const tip3 = await page.textContent('#c-path-tip');
+      assert.ok(/^Restless a few sits running:/.test(tip3), '484 3rd rotated tip shown: ' + tip3);
+      assert.deepStrictEqual(await bad('#c-path'), [], theme + ' #c-path-tip (3rd rotated)');
+      assert.ok((await ov()) <= 2, '#calm #c-path-tip (3rd) overflow ' + (await ov()));
     });
   }
   await page.setViewportSize({ width: 360, height: 760 });
