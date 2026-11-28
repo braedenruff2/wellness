@@ -816,6 +816,23 @@
     if (el && el.focus) try { el.focus(); } catch (e) {}
     return el;
   }
+  /* After a row is removed and the screen redrawn (520): put focus on the same kind of button in the row that took
+     its place (selector, index), or the one before, else the fallback (a heading, search box or add button), so a
+     keyboard or screen-reader user isn't sent back to the top of the page. Call before the redraw: it returns a
+     function to call after it. */
+  function keepRowFocus(btn, selector, fallback, always) {
+    var shown = function () { var r = document.getElementById('view') || document; return Array.prototype.filter.call(r.querySelectorAll(selector), function (e) { return e.offsetParent !== null; }); };
+    var was = always || (btn && btn === document.activeElement); // (always: the button was in a sheet the redraw closes)
+    var i = shown().indexOf(btn);
+    return function () {
+      if (!was) return null;
+      var root1 = document.getElementById('view') || document, all = shown(), el = null;
+      if (all.length) el = all[Math.max(0, Math.min(i, all.length - 1))];
+      if (!el && fallback) { try { el = root1.querySelector(fallback); } catch (e) { el = null; } }
+      if (el && el.focus) try { el.focus(); } catch (e) {}
+      return el;
+    };
+  }
   function trapTab(modal) {
     modal.addEventListener('keydown', function (ev) {
       if (ev.key !== 'Tab') return;
@@ -826,7 +843,7 @@
     });
   }
   window.WL = {
-    focusKey: focusKey, refocus: refocus, trapTab: trapTab,
+    focusKey: focusKey, refocus: refocus, keepRowFocus: keepRowFocus, trapTab: trapTab,
     register: register, start: start, route: route, logNow: logNow, logDay: getLogDay, setLogDay: setLogDay, store: store, $: $, $$: $$, esc: esc, toast: toast, isoDate: isoDate,
     speech: speech, bell: bell, softBell: softBell, tick: tick, keepAwake: keepAwake, dimScreen: dimScreen, darkScreen: darkScreen, wordsSeconds: wordsSeconds, applyLook: applyLook, themeNow: themeNow,
     refreshToday: refreshToday, saveFile: saveFile, native: native, modules: modules, backupObj: backupObj, backupText: backupText, restoreText: restoreText

@@ -540,10 +540,11 @@
     [].forEach.call(document.querySelectorAll('.del'), function (b) {
       b.onclick = function () {
         if (b.dataset.armed) {
-          var q = $('#j-search') ? $('#j-search').value : '';
+          var q = $('#j-search') ? $('#j-search').value : '', back = WL.keepRowFocus(b, '.del', '#j-search, #new-entry');
           C.removeEntry(S, b.dataset.id); save(); route();
           var js = $('#j-search');
           if (q && js) { js.value = q; js.oninput(); }
+          back();
           return;
         }
         b.dataset.armed = 1; b.textContent = 'Tap again to delete';
@@ -601,7 +602,7 @@
     });
     [].forEach.call(document.querySelectorAll('.pdel'), function (b) {
       b.onclick = function () {
-        if (b.dataset.armed) { S.prayers = S.prayers.filter(function (x) { return x.id !== b.dataset.id; }); save(); routeKeepPrayerSearch(); return; }
+        if (b.dataset.armed) { var back = WL.keepRowFocus(b, '.pdel', '#new-prayer'); S.prayers = S.prayers.filter(function (x) { return x.id !== b.dataset.id; }); save(); routeKeepPrayerSearch(); back(); return; }
         b.dataset.armed = 1; b.textContent = 'Tap again';
         setTimeout(function () { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Delete'; } }, 4000);
       };

@@ -695,7 +695,7 @@
           if (log) askNutriEstimate(log);
         };
       });
-      $$('.ck-log-del', view).forEach(function (b) { b.onclick = function () { K.removeLog(S, b.dataset.id); save(); render(); }; });
+      $$('.ck-log-del', view).forEach(function (b) { b.onclick = function () { var back = WL.keepRowFocus(b, '.ck-log-del', 'h2, h3'); K.removeLog(S, b.dataset.id); save(); render(); back(); }; });
     } else if (curTab === 'pantry') {
       $$('[data-pquick]', view).forEach(function (b) {
         b.onclick = function () {
@@ -736,7 +736,7 @@
         b.onclick = function () { var p = b.dataset.pst.split('|'); K.updatePantryStatus(S, p[0], p[1], d); save(); render(); };
       });
       $$('[data-pdel]', view).forEach(function (b) {
-        b.onclick = function () { K.removePantryItem(S, b.dataset.pdel); save(); render(); };
+        b.onclick = function () { var back = WL.keepRowFocus(b, '[data-pdel]', 'h2, h3'); K.removePantryItem(S, b.dataset.pdel); save(); render(); back(); };
       });
       var ph = $('#ck-photo-in', view);
       if (ph) ph.onchange = function () {
