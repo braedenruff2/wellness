@@ -741,4 +741,17 @@ t('437: lintPack (new weeks only): a "How do you say ..." prompt whose answer is
   assert.deepStrictEqual(T.lintPack(null), []);
   assert.deepStrictEqual(T.checkPack(packs[1]).length, 0, 'checkPack (what phones run) is unchanged');
 });
+t('485: lintPack asserts hyphenated type answers (mag-aral, araw-araw) pass without the hyphen', () => {
+  const mk = (x) => ({ lessons: [{ exercises: [x] }] });
+  const magAral = { type: 'type', prompt: 'I want to study Tagalog.', answer: 'Gusto kong mag-aral ng Tagalog.' };
+  const araw = { type: 'type', prompt: 'Every day.', answer: 'Araw-araw.' };
+  assert.deepStrictEqual(T.lintPack(mk(magAral)), []);
+  assert.deepStrictEqual(T.lintPack(mk(araw)), []);
+  // If a future norm() change ever required hyphens, lintPack catches both spaced and joined variants
+  const strictHyphen = (ex, given) => ex.answer === given;
+  assert.strictEqual(T.lintPack(mk(magAral), strictHyphen).length, 2, 'flags both spaced and joined failures on mag-aral');
+  assert.strictEqual(T.lintPack(mk(araw), strictHyphen).length, 1, 'flags spaced failure on araw-araw (not joined)');
+  // Non-type exercises (e.g. build) are not checked for hyphenless typing
+  assert.deepStrictEqual(T.lintPack(mk({ type: 'build', prompt: 'Every day.', answer: 'Araw-araw.', words: ['Araw-araw.'] }), strictHyphen), []);
+});
 console.log(n + ' tagalog unit tests passed');
