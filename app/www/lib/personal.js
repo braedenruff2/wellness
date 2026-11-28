@@ -5,11 +5,17 @@
   'use strict';
   var KEY = 'wl.coach.v1', TOKEN = /\{child(?:\|([^{}]*))?\}/g;
 
+  /* The Parenting store holds months of history; parsing all of it for every filled-in string made Cooking's pages
+     slow (503). The name is kept until the store's text changes (one string compare per call). */
+  var lastRaw = null, lastName = '';
   function childName(storage) {
     try {
-      var raw = (storage || root.localStorage).getItem(KEY), s = raw ? JSON.parse(raw) : null;
+      var raw = (storage || root.localStorage).getItem(KEY);
+      if (raw !== null && raw === lastRaw) return lastName;
+      var s = raw ? JSON.parse(raw) : null;
       var n = s && s.child && typeof s.child.name === 'string' ? s.child.name.replace(/[{}<>\n\r\t]/g, '').trim() : '';
-      return n.slice(0, 40);
+      lastRaw = raw; lastName = n.slice(0, 40);
+      return lastName;
     } catch (e) { return ''; }
   }
 
