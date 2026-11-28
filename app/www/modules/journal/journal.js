@@ -117,8 +117,9 @@
     var d = Date.parse(x.at), when = isNaN(d) ? '' : new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     return '<li><span class="meta">' + esc(when) + (when ? ' · ' : '') + esc(x.where) + '</span><p style="margin:.2em 0 0">' + esc(x.text) + '</p></li>';
   }
+  var shownWords = null; // the list the screen was drawn from (Show more pages through it without reading every store again)
   function ownWordsHtml() {
-    var w = ownWords(); if (!w.length) return '';
+    var w = shownWords = ownWords(); if (!w.length) return '';
     var show = w.slice(0, 30);
     return '<details class="card ui" id="j-words"><summary>Your words with quick answers (' + w.length + ')</summary>' +
       '<p class="meta">What you wrote in the “In your own words” boxes, newest first. Edit them where you wrote them.</p><ul class="list" id="j-words-list">' +
@@ -407,7 +408,7 @@
       var list = $('#j-words-list', view);
       if (list) {
         // 100 more at a time: a year of own words (600+) drawn at once took ~400 ms on a slow phone
-        var all = ownWords(), prevLen = list.children.length, rest = all.slice(prevLen, prevLen + 100);
+        var all = shownWords || ownWords(), prevLen = list.children.length, rest = all.slice(prevLen, prevLen + 100);
         if (rest.length) {
           list.insertAdjacentHTML('beforeend', rest.map(ownWordLi).join(''));
           var first = list.children[prevLen];
