@@ -625,6 +625,6 @@ NOTE 28 Nov 03:50 AST (Claude): 460-462.
 523. [any] Calm interval bells with the screen locked: the end bell has a native alarm (calmAlarm), interval bells don't (timers sleep); add the marks to the native alarm (Java + CalmAlarm test) so a 5/10-min bell rings on time with the phone locked; the web bell skips those marks.
 524. [any] To-do quick add: "rent on the 1st every month" / "every 15th" / "every last friday": monthly on a day of the month or the last weekday; unit + fuzz parts.
 525. [any] Notes for the autopilot: a saved note over 300 characters shows its first lines with "more" in the saved list so the list stays easy to scan; e2e + a11y.
-526. [any] Update nudge (516): when Android's last install error says it's waiting for a tap, the Home card says "Tap the 'Wellness update ready' notification, or Update now here"; e2e.
+526. (done 28 Nov, Claude: e2e-update-nudge) [any] Update nudge (516): when Android's last install error says it's waiting for a tap, the Home card says "Tap the 'Wellness update ready' notification, or Update now here"; e2e.
 527. [any] e2e-perf: Settings with 120 hidden items, 200 notes for the autopilot and a year of data opens under 500 ms at CPU 4x.
 

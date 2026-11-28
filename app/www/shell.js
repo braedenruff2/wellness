@@ -315,7 +315,9 @@
     if (now.getTime() - since < 864e5) return '';
     return '<div class="card ui" id="wl-upd-nudge"><p><b>An app update is waiting</b> (version ' + esc(u.readyName) + ', downloaded ' +
       esc(new Date(since).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) + '). ' +
-      (u.allowed ? 'It installs when you leave the app, but hasn’t yet.' : 'Android needs your OK once before Wellness can install its own updates.') + '</p>' +
+      (!u.allowed ? 'Android needs your OK once before Wellness can install its own updates.'
+        : /waiting for a tap/.test(u.error || '') ? 'Android is waiting for your OK: tap the “Wellness update ready” notification, or Update now here.'
+        : 'It installs when you leave the app, but hasn’t yet.') + '</p>' +
       '<div class="row">' + (u.allowed ? '<button class="primary" id="wl-upd-now" type="button">Update now (the app restarts)</button>'
         : '<button class="primary" id="wl-upd-allow" type="button">Allow updates</button>') + '</div></div>';
   }

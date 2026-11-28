@@ -37,6 +37,11 @@ const W = require('./lib/web.cjs');
     assert.deepStrictEqual(await page.evaluate(() => window.__calls), ['install']);
     assert.ok(await page.isDisabled('#wl-upd-now'));
   });
+  await t.step('526: Android is waiting for a tap: the card says where to tap', async () => {
+    await setU({ error: 'install: waiting for a tap (notification)' }); await home();
+    assert.ok(/waiting for your OK: tap the “Wellness update ready” notification/.test(await page.textContent('#wl-upd-nudge')));
+    await setU({ error: '' });
+  });
   await t.step('a newer update replaces it: the day starts again', async () => {
     await setU({ readyName: '0.1.20261129.0100' }); await home();
     assert.strictEqual(await page.$('#wl-upd-nudge'), null);
