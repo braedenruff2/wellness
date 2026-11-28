@@ -255,10 +255,14 @@ const W = require('./lib/web.cjs');
       };
     });
     assert.deepStrictEqual(under, { inUnder: false, inert: [true, true, true], hidden: ['true', 'true', 'true'] }, JSON.stringify(under));
-    await page.focus('#tab-dark'); await page.keyboard.press('Enter');
-    assert.strictEqual(await page.$('#tab-dark'), null, 'Enter lights it');
-    const restored = await page.evaluate(() => ['view', 'tabs', 'logday'].map((id) => [document.getElementById(id).hasAttribute('inert'), document.getElementById(id).hasAttribute('aria-hidden')]));
-    assert.deepStrictEqual(restored, [[false, false], [false, false], [false, false]], 'restored on uncover');
+    // Enter and the check in one go: the cover re-arms after 10 ms, which a slow machine can pass between two calls
+    const after = await page.evaluate(() => {
+      const d = document.getElementById('tab-dark'); d.focus();
+      d.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      return { gone: !document.getElementById('tab-dark'), restored: ['view', 'tabs', 'logday'].map((id) => [document.getElementById(id).hasAttribute('inert'), document.getElementById(id).hasAttribute('aria-hidden')]) };
+    });
+    assert.strictEqual(after.gone, true, 'Enter lights it');
+    assert.deepStrictEqual(after.restored, [[false, false], [false, false], [false, false]], 'restored on uncover');
     await page.evaluate(() => window.WL.darkScreen.stop());
   });
   await t.step('WL.keepAwake in browser uses navigator.wakeLock, releases on false, re-requests on visibilitychange', async () => {
