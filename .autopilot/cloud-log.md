@@ -1,5 +1,12 @@
 # Cloud log
 
+## 2026-11-28 09:42-10:35 AST (run after the usage reset; APK 0.1.20261128.1431, real key, cert 6795e499...: includes Gemini 452-454, 483-489)
+- Cross-review of Gemini 452-454, 483-489 (Calm tip rotation, restore warning, coach follow-up dates, 489's sick-day fixes): read the diffs, no real bugs found. No gemini-work branch. Drive: no new notes or requests; the two answers in the sheet are still not acked by the phone.
+- Done 493 (the sync file now carries `device`: app version, answers sheet chosen, last good read day, read error, requests waiting; cloud-answer prepare prints a PHONE line), 494 (a weekly plan answered days late counts its week from the ask and never replaces a plan made since), 495 (same for Home advice, compared by ask time), 496 (STUCK lines for sheet rows the phone reads but never takes), 497, 499 (sheet rows over 8 days old are dropped), 502 (lintPack: only {child} placeholders), 503 (perf: WLPersonal.childName parsed the whole Parenting store for every {child} filled in: #cook/week 370-620 -> 15 ms at CPU 4x on the year fixture, Home 78 -> 46 ms; e2e-perf had flaked on it). 498/504 checked, 500 dropped. Plan 495-504 added.
+- bug: e2e-perf "#cook/week" over 500 ms under load / cause: childName JSON.parse of wl.coach.v1 per filled string / fixed: cached until the store text changes / test: privacy unit (no parse on the same text, rename shows at once).
+- Tested: full suite twice (122 suites, none skipped); APK verified (apksigner, 16 KB aligned .so).
+- Check on the phone: after this update, the next sync file has `device` (tells the cloud whether the answers sheet is chosen); Cooking's week page opens quickly.
+
 ## 2026-11-28 06:20-07:10 AST (same run; APK 0.1.20261128.1047, real key, cert 6795e499...)
 - Done 487 (Move's Not training today? opens with Sick first on a sick day), 477 (checked: sick day across midnight, no bug), 479 (Home's today list on a sick day: "A sick day: rest counts"), 480 (Faith today() rest counts on a sick day; to-dos "only what can't wait"), 482 (independent read: 473's keep-rules too wide; narrowed). 481 dropped. Plan 484-488 added.
 - The owner asked (live) for a much larger food database with vitamins and minerals, like Cronometer: proposed the Canadian Nutrient File (open licence, ~5,700 foods, 150+ nutrients; reachable from the PC) and USDA FoodData Central (its site answers 403 here); waiting for his OK to download.
