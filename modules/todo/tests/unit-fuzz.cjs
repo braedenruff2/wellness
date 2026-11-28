@@ -17,9 +17,11 @@ const TIMES = [['at 7pm', '19:00'], ['at 7:30 am', '07:30'], ['9am', '09:00'], [
   ['at 2', '14:00'], ['at 02:30', '02:30'], ['at 11.15pm', '23:15'], ['12pm', '12:00'], ['12am', '00:00']];
 const REPEATS = [['every day', 'daily'], ['daily', 'daily'], ['every weekday', 'weekdays'], ['weekly', 'weekly'],
   ['every other week', 'biweekly'], ['monthly', 'monthly'], ['every 3 months', 'month3'], ['every year', 'yearly'],
-  ['every thursday', 'weekly'], ['every other friday', 'biweekly'], ['every 15th', 'monthly'], ['every 31st', 'monthly']];
+  ['every thursday', 'weekly'], ['every other friday', 'biweekly'], ['every 15th', 'monthly'], ['every 31st', 'monthly'],
+  ['every last friday', 'monthly'], ['every last day of the month', 'monthly'], ['last day of every month', 'monthly']];
 const DAYS = [['tomorrow', 1], ['today', 0], ['fri', null], ['next tuesday', null], ['in 3 days', 3], ['in a week', 7],
-  ['next week', null], ['this weekend', null], ['dec 24', null], ['24/12', null], ['the 1st of march', null], ['on the 1st', null], ['the 30th', null]];
+  ['next week', null], ['this weekend', null], ['dec 24', null], ['24/12', null], ['the 1st of march', null], ['on the 1st', null], ['the 30th', null],
+  ['last day of the month', null], ['on the last friday of the month', null]];
 const STRAY = /\s(at|on|every|next|in|the|this)$/i;
 // moments: every day of a year at awkward hours, plus the DST change days (Halifax / New York: 8 Mar, 1 Nov 2026)
 const moments = [];
@@ -66,7 +68,7 @@ t('a repeating task ticked 400 times always moves forward and keeps its rule', (
     for (const now of [new Date(2026, 0, 31, 9), new Date(2026, 2, 7, 23, 59), new Date(2026, 9, 31, 23, 30), new Date(2026, 1, 28, 0, 1)]) {
       const st = T.defaults(), task = T.add(st, 'x ' + phrase, null, now);
       assert.strictEqual(task.repeat, rule, phrase);
-      const mday = task.mday;
+      const mday = task.mday, lastWd = task.lastWd;
       let prev = task.due, day = D.iso(now);
       for (let i = 0; i < 400; i++) {
         T.complete(st, task.id, new Date(prev + 'T10:00'), prev);
@@ -76,6 +78,10 @@ t('a repeating task ticked 400 times always moves forward and keeps its rule', (
         if (rule === 'weekly') assert.strictEqual(gap, 7, phrase);
         if (rule === 'biweekly') assert.strictEqual(gap, 14, phrase);
         if (rule === 'weekdays') { assert.ok(dt.getDay() >= 1 && dt.getDay() <= 5, phrase + ' on ' + task.due); assert.ok(gap >= 1 && gap <= 3, phrase); }
+        if (lastWd != null) {
+          assert.strictEqual(dt.getDay(), lastWd, phrase + ' keeps weekday ' + lastWd + ': ' + task.due);
+          assert.notStrictEqual(new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + 7).getMonth(), dt.getMonth(), phrase + ' is the last in its month: ' + task.due);
+        }
         if (mday) {
           const last = new Date(dt.getFullYear(), dt.getMonth() + 1, 0).getDate();
           assert.strictEqual(dt.getDate(), Math.min(mday, last), phrase + ' keeps day ' + mday + ': ' + task.due);
