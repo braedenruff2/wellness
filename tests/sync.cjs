@@ -195,4 +195,20 @@ t('486: newestDataDay finds newest recorded day across stores, ignores future du
   assert.strictEqual(C.isOlderBackup('2026-11-20T15:00:00.000Z', null), false);
 });
 
+t('493: buildPayload carries a small device block (version, answers sheet chosen, last read day) only when given', () => {
+  const st = C.defaults(), bk = { app: 'wellness', stores: {} };
+  assert.strictEqual(JSON.parse(C.buildPayload(bk, st, new Date('2026-11-28T05:00:00Z'))).device, undefined, 'old callers: no block');
+  const dv = { version: '0.1.20261128.1400', answersSheet: false, answersError: 'x'.repeat(500), answersReadDay: 'bad', waiting: 2.7, extra: 'dropped' };
+  const out = JSON.parse(C.buildPayload(bk, st, new Date('2026-11-28T05:00:00Z'), [], dv));
+  assert.deepStrictEqual(Object.keys(out.device), ['version', 'answersSheet', 'answersError', 'answersReadDay', 'waiting']);
+  assert.strictEqual(out.device.answersSheet, false); assert.strictEqual(out.device.answersError.length, 300);
+  assert.strictEqual(out.device.answersReadDay, null); assert.strictEqual(out.device.waiting, 2);
+  // the same device state later the same day: still an identical file, so the auto-sync skips the write
+  const d2 = { version: 'v', answersSheet: true, answersError: '', answersReadDay: '2026-11-28', waiting: 0 };
+  assert.strictEqual(C.unchanged(C.buildPayload(bk, st, new Date('2026-11-28T05:00:00Z'), [], d2), C.buildPayload(bk, st, new Date('2026-11-28T05:31:00Z'), [], d2)), true);
+  assert.strictEqual(C.unchanged(C.buildPayload(bk, st, new Date('2026-11-28T05:00:00Z'), [], d2), C.buildPayload(bk, st, new Date('2026-11-29T05:31:00Z'), [], Object.assign({}, d2, { answersReadDay: '2026-11-29' }))), false, 'a new read day: write once');
+  // answersReadDay survives validate (the phone's own wl.sync.v1)
+  assert.strictEqual(C.validate({ answersReadDay: '2026-11-28' }).answersReadDay, '2026-11-28');
+  assert.strictEqual(C.validate({ answersReadDay: 'x' }).answersReadDay, null);
+});
 console.log(n + ' sync tests passed');

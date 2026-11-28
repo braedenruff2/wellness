@@ -189,6 +189,10 @@ const FAKE_DRIVE = `
     const sent = await page.evaluate(() => JSON.parse(window.__drive.content));
     assert.strictEqual(sent.requests.length, 1);
     assert.strictEqual(sent.requests[0].id, 'req-42');
+    // 493: the cloud run can see the phone has no answers sheet yet and one request waiting
+    assert.strictEqual(sent.device.answersSheet, false, 'no answers sheet chosen yet');
+    assert.strictEqual(sent.device.waiting, 1);
+    assert.strictEqual(sent.device.answersReadDay, null);
 
     // Simulate cloud run writing answers into wellness-sync.json
     await page.evaluate(() => {
@@ -270,6 +274,9 @@ const FAKE_DRIVE = `
     assert.ok(after.drive.acked.includes('req-sheet-1'), 'sheet answer id acked in wellness-sync.json');
     assert.strictEqual(after.drive.requests.length, 0, 'answered request removed');
     assert.deepStrictEqual(after.got[0].fresh, ['req-sheet-1']);
+    assert.strictEqual(after.drive.device.answersSheet, true, '493: sheet chosen');
+    assert.strictEqual(after.drive.device.answersReadDay, '2026-11-21', '493: read fine today (local day)');
+    assert.strictEqual(after.drive.device.answersError, '');
 
     // If Drive refuses CSV export on the answers sheet, show the error plainly while backup still syncs
     await page.evaluate(() => {
@@ -280,6 +287,9 @@ const FAKE_DRIVE = `
     await page.waitForFunction((n) => window.__drive.writes === n + 1, w2);
     await page.waitForSelector('#wl-sync-ans-err');
     assert.ok((await page.textContent('#wl-sync-ans-err')).includes('refused to export'));
+    const dv = await page.evaluate(() => JSON.parse(window.__drive.content).device);
+    assert.ok(dv.answersError.includes('refused to export'), '493: the read error reaches the cloud run');
+    assert.strictEqual(dv.answersReadDay, '2026-11-21', 'last good read day kept');
     await page.evaluate(() => { window.__drive.failAnswers = null; });
   });
 

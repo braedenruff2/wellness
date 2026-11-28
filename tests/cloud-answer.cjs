@@ -161,4 +161,11 @@ test('ack-notes with replies: a one-line answer per note goes with the ack (also
   const long = N.validate({ notes: [{ id: 'x', at: '2026-11-22T10:00:00Z', text: 't', reply: 'y'.repeat(900) }] });
   assert.strictEqual(long.notes[0].reply.length, 300);
 });
+test('493: phoneLine says plainly whether the phone can receive cloud answers', () => {
+  assert.match(T.phoneLine({ app: 'wellness', stores: {} }), /no device info/);
+  const no = T.phoneLine({ device: { version: '0.1.20261128.1400', answersSheet: false, answersError: '', answersReadDay: null, waiting: 1 } });
+  assert.match(no, /app 0\.1\.20261128\.1400/); assert.match(no, /answers sheet NOT chosen/); assert.match(no, /1 request\(s\) waiting/);
+  const yes = T.phoneLine({ device: { version: 'v', answersSheet: true, answersError: 'Drive refused the export', answersReadDay: '2026-11-28', waiting: 0 } });
+  assert.match(yes, /chosen, last read 2026-11-28/); assert.match(yes, /answers error: Drive refused/); assert.doesNotMatch(yes, /waiting/);
+});
 console.log(n + ' cloud-answer tests passed');

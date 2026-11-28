@@ -474,6 +474,31 @@ const QUEUED_CLOUD = 'This will be answered by the next cloud run (within about 
       WL.modules.coach.reload();
     });
   });
+  await t.step('494: a late cloud plan counts its week from when he asked, and never replaces a plan he made since', async () => {
+    await page.goto(base + '#me');
+    // he asked 6 days ago (fake now: 21 Nov 10:00); the answer comes today
+    await page.evaluate(() => {
+      WLMe.state().plan = null;
+      WL.pc.settings().cloud = Object.assign(WL.pc.settings().cloud || {}, { 'late-1': { task: 'weekly-plan', at: new Date(2026, 10, 15, 9, 0).toISOString(), key: 'weekly-plan', meta: null } });
+      WL.pc.save();
+    });
+    await cloudAnswers({ 'late-1': { task: 'weekly-plan', answer: { headline: 'Late plan', parts: { home: { focus: 'Asked last week', why: 'w' } }, check: 'c' } } });
+    await page.waitForFunction(() => WLMe.state().plan && WLMe.state().plan.headline === 'Late plan');
+    const at = await page.evaluate(() => WLMe.state().plan.at);
+    assert.strictEqual(at, new Date(2026, 10, 15, 9, 0).toISOString(), 'the week counts from the ask, not the arrival');
+    assert.ok(await page.evaluate(() => !!WLMe.planFor('home')), 'still inside its 10 days');
+    // a plan made since (here: one that came in now, with no older ask) stays when an older ask's answer arrives later
+    await cloudAnswers({ 'fresh-1': { task: 'weekly-plan', answer: { headline: 'Fresh plan', parts: { home: { focus: 'Made today', why: 'w' } }, check: 'c' } } });
+    await page.waitForFunction(() => WLMe.state().plan.headline === 'Fresh plan');
+    await page.evaluate(() => {
+      WL.pc.settings().cloud['late-2'] = { task: 'weekly-plan', at: new Date(2026, 10, 18, 9, 0).toISOString(), key: 'weekly-plan', meta: null };
+      WL.pc.save();
+    });
+    await cloudAnswers({ 'late-2': { task: 'weekly-plan', answer: { headline: 'Older plan', parts: { home: { focus: 'old', why: 'w' } }, check: 'c' } } });
+    await page.waitForFunction(() => !(WL.driveSync.answers() || {})['late-2']);
+    assert.strictEqual(await page.evaluate(() => WLMe.state().plan.headline), 'Fresh plan', 'the newer plan stays');
+    assert.ok(!(await page.textContent('#view')).includes('Older plan'));
+  });
   await t.step('no PC and no Drive sync: buttons are off and the note says both ways to get answers', async () => {
     await page.evaluate(() => localStorage.setItem('test.drive.off', '1'));
     await page.reload();

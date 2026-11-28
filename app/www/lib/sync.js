@@ -101,6 +101,13 @@
 
   function available() { return !!nat(); }
 
+  /* For the cloud run reading wellness-sync.json (493): is the answers channel set up on this phone? */
+  function deviceInfo() {
+    var x = nat(), st = status(), v = '';
+    try { var u = x && x.updateStatus ? JSON.parse(x.updateStatus()) : null; v = u && u.version ? String(u.version) : ''; } catch (e) {}
+    return { version: v, answersSheet: !!st.answersConfigured, answersError: st.answersError || '', answersReadDay: S.answersReadDay || null, waiting: st.pendingRequests };
+  }
+
   function pick() {
     var x = nat(); if (!x || !x.syncPick) return;
     S.lastError = null; store.save(S);
@@ -170,6 +177,7 @@
         var m2 = C.mergeRemote(S, ansText);
         if (m2.fresh.length) fresh = fresh.concat(m2.fresh);
         S.answersError = null;
+        S.answersReadDay = window.WLDates ? WLDates.iso(new Date()) : null;
       }, function (ae) {
         if (myGen !== gen || myAnsGen !== answersGen) return;
         // Keep syncing backup + outgoing requests even if Drive refuses answers-sheet export; show the error plainly in Settings.
@@ -180,7 +188,7 @@
       // save received answers and acked ids locally BEFORE writing back to Drive
       store.save(S);
       var backupObj = WL.backupObj ? WL.backupObj() : JSON.parse(WL.backupText());
-      var payload = C.buildPayload(backupObj, S, new Date(), extraRequests());
+      var payload = C.buildPayload(backupObj, S, new Date(), extraRequests(), deviceInfo());
       if (opts.auto && C.unchanged(remote, payload)) return null; // nothing new: Drive already has it
       wrote = true;
       return callNative('syncWrite', payload);
