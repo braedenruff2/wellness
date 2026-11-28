@@ -282,6 +282,8 @@ const QUEUED_CLOUD = 'This will be answered by the next cloud run (within about 
       localStorage.setItem('test.pc.unpaired', '1');
       const f = JSON.parse(window.__drive.content); f.requests = []; localStorage.setItem('test.drive.content', JSON.stringify(f));
       const me = JSON.parse(localStorage.getItem('wl.me.v1')); me.plan = null; me.planTried = null; localStorage.setItem('wl.me.v1', JSON.stringify(me));
+      // the reload sets the fake clock back to its start: older saved advice would look newer than the new ask (495)
+      const pcs = JSON.parse(localStorage.getItem('wl.pc.v1')); delete pcs.advice; localStorage.setItem('wl.pc.v1', JSON.stringify(pcs));
     });
     await page.reload();
     await page.goto(base + '#coach');
@@ -498,6 +500,19 @@ const QUEUED_CLOUD = 'This will be answered by the next cloud run (within about 
     await page.waitForFunction(() => !(WL.driveSync.answers() || {})['late-2']);
     assert.strictEqual(await page.evaluate(() => WLMe.state().plan.headline), 'Fresh plan', 'the newer plan stays');
     assert.ok(!(await page.textContent('#view')).includes('Older plan'));
+  });
+  await t.step('495: a late cloud answer to an older advice ask never replaces newer advice', async () => {
+    await page.goto(base + '#home');
+    await cloudAnswers({ 'adv-new': { task: 'advice', answer: { headline: 'Newest advice', points: ['p'], next: 'n' } } });
+    await page.waitForFunction(() => /Newest advice/.test(document.querySelector('.home-card[data-module="link"]').textContent));
+    await page.evaluate(() => {
+      WL.pc.settings().cloud['adv-old'] = { task: 'advice', at: new Date(2026, 10, 19, 9, 0).toISOString(), key: 'advice', meta: null };
+      WL.pc.save();
+    });
+    await cloudAnswers({ 'adv-old': { task: 'advice', answer: { headline: 'Stale advice', points: ['p'], next: 'n' } } });
+    await page.waitForFunction(() => !(WL.driveSync.answers() || {})['adv-old']);
+    assert.strictEqual(await page.evaluate(() => WL.pc.settings().advice.answer.headline), 'Newest advice');
+    assert.ok(!(await page.textContent('#view')).includes('Stale advice'));
   });
   await t.step('no PC and no Drive sync: buttons are off and the note says both ways to get answers', async () => {
     await page.evaluate(() => localStorage.setItem('test.drive.off', '1'));
