@@ -378,6 +378,45 @@ const W = require('../../../tests/lib/web.cjs');
     await p2.close();
   });
 
+  await t.step('488: Parenting advice follow-up (day 2+) shows in Past practice with its date and goes with later requests', async () => {
+    // Seed a real-situation advice from 3 days ago and one from today (relative to the page clock)
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.coach.v1'));
+      s.current = null;
+      const now = Date.now();
+      s.history.push(
+        { id: 'real-old', at: new Date(now - 3 * 864e5).toISOString(), kind: 'real', title: 'Car seat tears', skill: 'Co-regulation', scenario: 'Cries in car seat', question: '', age: '11 months old', answer: '', result: null, advice: { summary: 'Keep calm', steps: ['Sing her favourite song while buckling'], say: [], avoid: [], why: '', watch: '', text: '', sources: [] } },
+        { id: 'real-new', at: new Date(now).toISOString(), kind: 'real', title: 'Bath splash', skill: 'Play & learning', scenario: 'Splashes water', question: '', age: '11 months old', answer: '', result: null, advice: { summary: 'Give a cup', steps: ['Hand her a pouring cup'], say: [], avoid: [], why: '', watch: '', text: '', sources: [] } }
+      );
+      localStorage.setItem('wl.coach.v1', JSON.stringify(s));
+      WL.modules.coach.reload();
+    });
+    // Day 0 advice does not ask follow-up yet
+    await page.goto(base + '#coach/h/real-new');
+    await page.waitForSelector('#co-practise');
+    assert.strictEqual(await page.locator('.me-ask[data-about="real:real-new"]').count(), 0, 'no follow-up on day 0');
+    // Day 2+ advice shows "Did you try it with her?" + own-words note
+    await page.goto(base + '#coach/h/real-old');
+    await page.waitForSelector('.me-ask[data-about="real:real-old"] [data-me-a][data-v="It worked"]');
+    await page.click('.me-ask[data-about="real:real-old"] [data-me-a][data-v="It worked"]');
+    await page.fill('.me-ask[data-about="real:real-old"] .me-ask-note', 'Singing calmed her right down');
+    await page.press('.me-ask[data-about="real:real-old"] .me-ask-note', 'Tab');
+    // Back on #coach Past practice: shows answer and date under that advice
+    await page.goto(base + '#coach');
+    await page.waitForSelector('#co-hist-list a[href="#coach/h/real-old"]');
+    const rowTxt = await page.locator('#co-hist-list li', { hasText: 'Car seat tears' }).textContent();
+    const expectedDate = await page.evaluate(() => new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
+    assert.ok(rowTxt.includes('your situation · It worked (' + expectedDate + ')'), 'Past practice shows tried answer and date: ' + rowTxt);
+    // Outgoing request includes the follow-up answer and own-words note in tipNotes
+    const reqs = await page.evaluate(() => {
+      const m = JSON.parse(localStorage.getItem('wl.me.v1'));
+      const c = JSON.parse(localStorage.getItem('wl.coach.v1'));
+      return CoachCore.tipNotes(c, m);
+    });
+    const hit = reqs.find((x) => /Car seat tears/.test(x.tip));
+    assert.ok(hit && hit.tried === 'It worked' && hit.note === 'Singing calmed her right down', 'sent in tipNotes: ' + JSON.stringify(reqs));
+  });
+
   await t.step('no overflow, no console errors', async () => {
     await t.noOverflow(['#coach', '#coach/setup', '#coach/h/h1', '#coach/h/h2']);
     assert.deepStrictEqual(t.errors, []);
