@@ -320,8 +320,10 @@
         var rs = f.a && Array.isArray(f.a.reasons) ? f.a.reasons.filter(function (r) { return typeof r === 'string'; }).slice(0, 5) : [];
         if (rs.length) o.reasons = rs;
         if (typeof f.note === 'string' && f.note.trim()) o.note = f.note.trim().slice(0, 600);
-      } else if (f.kind === 'after' && f.a && typeof f.a.tried === 'string' && f.a.tried !== 'Not yet') o.tried = f.a.tried;
-      else return;
+      } else if (f.kind === 'after' && f.a && typeof f.a.tried === 'string' && f.a.tried !== 'Not yet') {
+        o.tried = f.a.tried;
+        if (typeof f.note === 'string' && f.note.trim()) o.note = f.note.trim().slice(0, 600);
+      } else return;
       var t = Date.parse(f.edited || f.at || '');
       rows.push({ o: o, _t: isNaN(t) ? 0 : t, _i: idx });
     });

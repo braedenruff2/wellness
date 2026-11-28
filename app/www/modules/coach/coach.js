@@ -209,10 +209,15 @@
     return input;
   }
   function askable() { return pc.canAsk ? pc.canAsk() : pc.ready(); }
-  // his "Did you try it" answer on advice he asked for, for the Past practice list
+  // his "Did you try it" answer on advice he asked for, with the date he answered, for the Past practice list (488)
   function realTried(id) {
-    var a = window.WLMe && WLMe.answers ? WLMe.answers('coach', 'real:' + id) : null;
-    return a && a.tried && a.tried !== 'Not yet' ? ' · ' + esc(a.tried) : '';
+    var st = window.WLMe && WLMe.state ? WLMe.state() : null;
+    var f = st && Array.isArray(st.feedback) ? st.feedback.filter(function (x) { return x && x.id === 'coach/after/real:' + id; })[0] : null;
+    var tr = f && f.a && f.a.tried;
+    if (!tr || tr === 'Not yet') return '';
+    var ms = Date.parse(f.edited || f.at || '');
+    var when = isNaN(ms) ? '' : ' (' + new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ')';
+    return ' · ' + esc(tr + when);
   }
   function mainHtml() {
     var can = K.canText(S);
