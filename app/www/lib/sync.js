@@ -107,7 +107,8 @@
     try {
       var u = x && x.updateStatus ? JSON.parse(x.updateStatus()) : null; v = u && u.version ? String(u.version) : '';
       // 517: why updates may not be reaching the phone (one downloaded but not installed, not allowed, an install error)
-      if (u) up = { waiting: u.ready && u.readyName ? String(u.readyName) : '', allowed: u.allowed !== false, error: u.error ? String(u.error) : '' };
+      // only install errors (532): a check error that comes and goes (a GitHub timeout) would make every auto-sync write anew
+      if (u) up = { waiting: u.ready && u.readyName ? String(u.readyName) : '', allowed: u.allowed !== false, error: /^install:/.test(String(u.error || '')) ? String(u.error) : '' };
     } catch (e) {}
     var out = { version: v, answersSheet: !!st.answersConfigured, answersError: st.answersError || '', answersReadDay: S.answersReadDay || null, waiting: st.pendingRequests };
     if (up) out.update = up;
@@ -251,6 +252,7 @@
     onState: function (fn) { if (typeof fn === 'function') stateListeners.push(fn); },
     onAnswers: function (fn) { if (typeof fn === 'function') answerListeners.push(fn); },
     onRestore: function (fn) { if (typeof fn === 'function') restoreListeners.push(fn); },
+    deviceInfo: deviceInfo, // what the sync file's device block will say (tests)
     setRequestsProvider: function (fn) { reqProvider = typeof fn === 'function' ? fn : null; }
   };
 })();

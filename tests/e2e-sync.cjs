@@ -196,6 +196,9 @@ const FAKE_DRIVE = `
     assert.strictEqual(sent.device.answersReadDay, null);
     // 517: and that an update is downloaded but can't install (not allowed), with the last install error
     assert.deepStrictEqual(sent.device.update, { waiting: '0.1.20261128.1915', allowed: false, error: 'install: waiting for a tap (notification)' });
+    // 532: a passing update-check error isn't carried (it would change the file every 30 min)
+    const dev2 = await page.evaluate(() => { const o = window.FCAndroid.updateStatus; window.FCAndroid.updateStatus = () => JSON.stringify({ version: 'v', ready: false, allowed: true, error: 'GitHub: timeout' }); const d = WL.driveSync.deviceInfo ? WL.driveSync.deviceInfo() : null; window.FCAndroid.updateStatus = o; return d; });
+    assert.strictEqual(dev2.update.error, '', 'check errors left out');
     assert.strictEqual(sent.device.version, '0.1.20261127.1924');
 
     // Simulate cloud run writing answers into wellness-sync.json
