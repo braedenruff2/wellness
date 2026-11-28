@@ -294,7 +294,7 @@
       Object.keys(fc.done || {}).forEach(function (k) { take(fc.done[k]); });
       (fc.pastRounds || []).forEach(function (r) { Object.keys((r && r.done) || {}).forEach(function (k) { take(r.done[k]); }); });
       (fc.journal || []).forEach(function (e) { if (e) take(e.at); });
-      (fc.prayers || []).forEach(function (p) { if (p) { take(p.at); take(p.answeredAt); } });
+      (fc.prayers || []).forEach(function (p) { if (p) { take(p.at); take(p.answered); take(p.answeredAt); } });
       (fc.sessions || []).forEach(function (s) { if (s) take(s.at); });
     }
     var ca = parse('wl.calm.v1');
@@ -334,7 +334,7 @@
     var ck = parse('wl.cook.v1');
     if (ck) {
       (ck.logs || []).forEach(function (l) { if (l) { take(l.date); take(l.at); } });
-      (ck.pantry || []).forEach(function (p) { if (p) take(p.addedAt); });
+      (ck.pantry || []).forEach(function (p) { if (p) { take(p.added); take(p.updated); take(p.addedAt); } });
       var days = (ck.plan && ck.plan.days) || {};
       Object.keys(days).forEach(function (d) {
         var row = days[d] || {};
@@ -349,7 +349,7 @@
     var ws = parse('wl.wisdom.v1');
     if (ws) {
       (ws.zoomouts || []).forEach(function (x) { if (x) take(x.at); });
-      (ws.decisions || []).forEach(function (x) { if (x) take(x.at); });
+      (ws.decisions || []).forEach(function (x) { if (x) { take(x.at); if (x.review) { take(x.review.at); take(x.review.date); } } });
       (ws.principles || []).forEach(function (x) { if (x) take(x.at); });
     }
     return best;

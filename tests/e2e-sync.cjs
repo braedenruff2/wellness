@@ -365,6 +365,7 @@ const FAKE_DRIVE = `
     await page.waitForFunction(() => typeof window.__drive.releaseWrite === 'function');
     await page.click('#wl-sync-ans-forget');
     await page.waitForFunction(() => !window.__drive.answersConfigured);
+    assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('wl.sync.v1')).answersReadDay), null, '505: forgetting answers sheet clears stale answersReadDay');
     assert.ok((await page.textContent('#wl-sync')).includes('Choose answers sheet'));
     await page.click('#wl-sync-forget');
     assert.ok((await page.textContent('#wl-sync-forget')).includes('Tap again'));
@@ -384,6 +385,8 @@ const FAKE_DRIVE = `
     assert.strictEqual(res.r.skipped, true, 'in-flight sync aborted cleanly after forget');
     assert.strictEqual(res.raw.lastError, null, 'no stale lastError written after forget');
     assert.strictEqual(res.raw.lastSync, null, 'no stale lastSync written after forget');
+    assert.strictEqual(res.raw.answersReadDay, null, '505: no stale answersReadDay after forget');
+    assert.strictEqual(!!res.raw.lastSame, false, '505: lastSame reset after forget');
     assert.strictEqual(!!(await page.$('#wl-sync-err')), false, 'unconfigured card shows no stale error');
     assert.ok((await page.textContent('#wl-sync')).includes('Choose Google Drive folder'));
   });

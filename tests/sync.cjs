@@ -211,4 +211,17 @@ t('493: buildPayload carries a small device block (version, answers sheet chosen
   assert.strictEqual(C.validate({ answersReadDay: '2026-11-28' }).answersReadDay, '2026-11-28');
   assert.strictEqual(C.validate({ answersReadDay: 'x' }).answersReadDay, null);
 });
+
+t('505: newestDataDay picks up Faith prayer answered, Cooking pantry added/updated, and Wisdom decision review timestamps', () => {
+  const now = new Date(2026, 10, 28, 12, 0);
+  assert.strictEqual(C.newestDataDay({
+    'fc.v1': JSON.stringify({ prayers: [{ id: 'p1', at: '2026-11-10T12:00:00.000Z', text: 'Peace', answered: '2026-11-27T15:00:00.000Z' }] })
+  }, now), '2026-11-27', 'Faith answered prayer timestamp counted');
+  assert.strictEqual(C.newestDataDay({
+    'wl.cook.v1': JSON.stringify({ pantry: [{ id: 'c1', name: 'Milk', added: '2026-11-20T12:00:00.000Z', updated: '2026-11-26T15:00:00.000Z' }], logs: [], plan: null })
+  }, now), '2026-11-26', 'Cooking pantry added/updated timestamps counted');
+  assert.strictEqual(C.newestDataDay({
+    'wl.wisdom.v1': JSON.stringify({ zoomouts: [], principles: [], decisions: [{ id: 'd1', at: '2026-11-01T12:00:00.000Z', review: { at: '2026-11-28T10:00:00.000Z', date: '2026-11-28', outcome: 'As expected' } }] })
+  }, now), '2026-11-28', 'Wisdom decision review timestamp counted');
+});
 console.log(n + ' sync tests passed');

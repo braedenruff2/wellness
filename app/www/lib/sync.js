@@ -128,7 +128,7 @@
   function forgetAnswers() {
     answersGen++;
     var x = nat();
-    S.answersError = null; store.save(S);
+    S.answersError = null; S.answersReadDay = null; store.save(S);
     if (x && x.syncForgetAnswers) x.syncForgetAnswers();
     else emitState();
   }
@@ -136,7 +136,7 @@
   function forget() {
     gen++; answersGen++;
     var x = nat();
-    S.lastSync = null; S.lastAuto = null; S.lastError = null; S.answersError = null; store.save(S);
+    S.lastSync = null; S.lastAuto = null; S.lastError = null; S.answersError = null; S.answersReadDay = null; S.lastSame = false; store.save(S);
     if (x && x.syncForget) x.syncForget();
     else emitState();
   }

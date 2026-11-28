@@ -181,6 +181,11 @@ test('496: stuckLines names sheet rows the phone reads but never takes, only whe
   assert.deepStrictEqual(T.stuckLines(sync({ answersSheet: false, answersReadDay: null }), csv, now), [], 'sheet not chosen: phoneLine says so');
   assert.deepStrictEqual(T.stuckLines({ app: 'wellness', stores: {} }, csv, now), [], 'old app');
   assert.deepStrictEqual(T.stuckLines(sync({ answersSheet: true, answersReadDay: '2026-11-28' }), path.join(dir, 'none.csv'), now), []);
+  // 505: DST fall-back day late evening (25-hour day in Halifax: 23:30 minus 24h is still today, not yesterday)
+  const dstCsv = path.join(dir, 'dst.csv');
+  fs.writeFileSync(dstCsv, 'id,task,answer-json,at\r\nr-dst,advice,"{}",2026-10-30T10:00:00Z\r\n');
+  const dstLate = new Date(2026, 10, 1, 23, 30);
+  assert.strictEqual(T.stuckLines(sync({ answersSheet: true, answersReadDay: '2026-10-31' }), dstCsv, dstLate).length, 1, '505: yesterday still counts at 23:30 on DST fall-back day');
 });
 test('499: rows drops sheet rows over 8 days old even when never acked, keeps younger ones', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'old-rows-')), csv = path.join(dir, 's.csv'), sf = path.join(dir, 'sync.json');
