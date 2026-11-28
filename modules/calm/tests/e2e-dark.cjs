@@ -161,7 +161,10 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.clock.setSystemTime(nowMs + 17 * 60000);
     await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
     await page.clock.runFor(1000);
-    assert.strictEqual(await oscs() - o2, 1, 'one bell for the 15-min mark (the 5 and 10 passed while away)');
+    // 512: marks passed while away (5, 10, 15) ring no late bell on return; the next one (20) rings on time
+    assert.strictEqual(await oscs() - o2, 0, 'no late bell for the marks passed while away');
+    await page.clock.runFor(3 * 60000);
+    assert.strictEqual(await oscs() - o2, 1, 'the 20-min mark rings on time');
     await page.click('#c-end'); await page.waitForSelector('#c-today');
   });
 
