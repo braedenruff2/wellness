@@ -293,6 +293,18 @@ const FAKE_DRIVE = `
     await page.evaluate(() => { window.__drive.failAnswers = null; });
   });
 
+  await t.step('497: the next local day, a good sheet read moves answersReadDay and waiting follows the queue', async () => {
+    await page.clock.setSystemTime(new Date(2026, 10, 22, 0, 10));
+    const w = await page.evaluate(() => window.__drive.writes);
+    await page.click('#wl-sync-now');
+    await page.waitForFunction((n) => window.__drive.writes === n + 1, w);
+    const dv = await page.evaluate(() => JSON.parse(window.__drive.content).device);
+    assert.strictEqual(dv.answersReadDay, '2026-11-22', 'local day after midnight');
+    assert.strictEqual(dv.answersError, '', 'the old read error is gone');
+    assert.strictEqual(dv.waiting, await page.evaluate(() => WL.driveSync.status().pendingRequests));
+    assert.strictEqual(dv.answersSheet, true);
+  });
+
   await t.step('non-auto sync called while a write is in flight coalesces and runs a follow-up sync so queued/cancelled requests are not dropped', async () => {
     const writesBefore = await page.evaluate(() => window.__drive.writes);
     await page.evaluate(() => {
