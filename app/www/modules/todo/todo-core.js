@@ -55,10 +55,10 @@
     if ((m = /\s+(every (?:3|three) months?|quarterly)$/i.exec(t))) return { repeat: 'month3', due: today, rest: t.slice(0, m.index) };
     if ((m = /\s+(every year|yearly|annually)$/i.exec(t))) return { repeat: 'yearly', due: today, rest: t.slice(0, m.index) };
     if ((m = new RegExp('\\s+every (?:other|2nd|second|2) ' + WD + 's?$', 'i').exec(t))) {   // "recycling every other friday"
-      return { repeat: 'biweekly', due: addDays(today, (wdIndex(m[1]) - now.getDay() + 7) % 7), rest: t.slice(0, m.index) };
+      return { repeat: 'biweekly', due: addDays(today, (wdIndex(m[1]) - now.getDay() + 7) % 7), rest: t.slice(0, m.index), wd: wdIndex(m[1]) };
     }
     if ((m = new RegExp('\\s+every ' + WD + 's?$', 'i').exec(t))) {   // "bins every thursday": weekly from the next one (today counts)
-      return { repeat: 'weekly', due: addDays(today, (wdIndex(m[1]) - now.getDay() + 7) % 7), rest: t.slice(0, m.index) };
+      return { repeat: 'weekly', due: addDays(today, (wdIndex(m[1]) - now.getDay() + 7) % 7), rest: t.slice(0, m.index), wd: wdIndex(m[1]) };
     }
     return null;
   }
@@ -96,18 +96,20 @@
   }
   function quickParse(text, now) {
     now = now || new Date();
-    var t = String(text || '').trim(), today = iso(now), due = null, dueExplicit = false, repeat = null, at = null, r, tm, bare = false, evening = false, night = false, twelve = false;
+    var t = String(text || '').trim(), today = iso(now), due = null, dueExplicit = false, repeat = null, at = null, r, tm, bare = false, evening = false, night = false, twelve = false, wd = null;
     // peel time, repeat and date off the end in any order (e.g. "rent every month on dec 1 at 9am", "take pills tomorrow at 8am every day")
     for (var pass = 0; pass < 3; pass++) {
       var changed = false;
       if (!at && (tm = takeTime(t))) { at = tm.at; bare = tm.bare; night = tm.night; twelve = tm.twelve; t = tm.rest; changed = true; }
-      if (!repeat && (r = takeRepeat(t, now, today))) { repeat = r.repeat; if (!dueExplicit) due = r.due; t = r.rest; changed = true; }
+      if (!repeat && (r = takeRepeat(t, now, today))) { repeat = r.repeat; wd = r.wd != null ? r.wd : null; if (!dueExplicit) due = r.due; t = r.rest; changed = true; }
       if (!dueExplicit && (r = takeDay(t, now, today))) { due = r.due; dueExplicit = true; evening = !!r.evening; t = r.rest; changed = true; }
       if (!changed) break;
     }
     if (at && bare && evening) at = pad(+at.slice(0, 2) % 12 + 12) + at.slice(2);   // "tonight at 7" = 19:00
     if (at && twelve && evening) { at = '00' + at.slice(2); night = true; }          // "tonight at 12" = midnight, not noon
-    if (night && due && !repeat) due = addDays(due, 1);                              // "fri at midnight": the night after Friday
+    if (night && due) due = addDays(due, 1);                                       // "fri at midnight": the night after Friday (a repeat from then too)
+    // "bins every thursday from tomorrow": a weekday repeat keeps its weekday, from the first one on/after the date given
+    if (wd != null && dueExplicit && due) due = addDays(due, (wd - parse(due).getDay() + 7) % 7);
     if (at && !due) { due = today; if (!repeat && at <= hm(now)) due = addDays(today, 1); }  // "3pm" already gone: tomorrow
     if (!t.trim()) return { text: String(text || '').trim(), due: null, repeat: null, at: null };
     return { text: t.trim(), due: due, repeat: repeat, at: at };
