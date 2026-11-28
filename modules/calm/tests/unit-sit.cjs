@@ -165,6 +165,12 @@ t('usesAlarm, darkOn, scheduleDark/lightUp, intervalEvery/ringInterval, roughDay
   assert.strictEqual(run.iv, 3);
   assert.strictEqual(Sit.ringInterval(run, 5, 1180), false, 'none in last 30 s');
   assert.strictEqual(calls.softBell, 2);
+  // 512: back from the background 4 min after the 10-min mark: no late bell; the 15-min mark rings on time
+  const r2 = { iv: 1, paused: false, total: 1800 };
+  assert.strictEqual(Sit.ringInterval(r2, 5, 840), false, 'no late bell for a mark passed 4 min ago');
+  assert.strictEqual(r2.iv, 2, 'that mark counts as passed');
+  assert.strictEqual(Sit.ringInterval(r2, 5, 900.5), true, 'the next mark rings');
+  assert.strictEqual(calls.softBell, 3);
 
   assert.strictEqual(Sit.roughDay(s, pCount), false);
   setRough(true);

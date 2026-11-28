@@ -61,13 +61,16 @@
   }
   function lightUp() { if (root.WL && root.WL.darkScreen) root.WL.darkScreen.stop(); }
 
-  /* Interval bells during sits and the quiet timer (0 = off; none in the last 30 s). */
+  /* Interval bells during sits and the quiet timer (0 = off; none in the last 30 s; none late, after the app slept past a mark). */
   function intervalEvery(S, p) { return usesAlarm(p) ? S.settings.interval || 0 : 0; }
   function ringInterval(run, every, elapsedSec) {
     var K = root.CalmCore;
     var k = every && run && !run.paused ? K.intervalBell(every, elapsedSec, run.total) : 0;
     if (k > run.iv) {
       run.iv = k;
+      // back in the app well after a mark (timers sleep while the app is in the background): no late bell, it would
+      // ring at a moment that means nothing; the next mark rings on time
+      if (elapsedSec - k * every * 60 > 5) return false;
       if (root.WL && root.WL.softBell) root.WL.softBell();
       return true;
     }
