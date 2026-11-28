@@ -135,6 +135,12 @@ function phoneLine(sync) {
   else bits.push('answers sheet chosen, last read ' + (d.answersReadDay || 'never'));
   if (d.answersError) bits.push('answers error: ' + d.answersError);
   if (d.waiting) bits.push(d.waiting + ' request(s) waiting on the phone');
+  const u = d.update;
+  if (u && typeof u === 'object') {
+    if (u.waiting) bits.push('UPDATE ' + u.waiting + ' downloaded but not installed' + (u.allowed === false ? ' (installing updates is NOT allowed on the phone: Settings > App updates > Allow updates)' : ''));
+    else if (u.allowed === false) bits.push('installing updates is NOT allowed on the phone');
+    if (u.error) bits.push('update error: ' + u.error);
+  }
   return 'PHONE: ' + bits.join('; ');
 }
 

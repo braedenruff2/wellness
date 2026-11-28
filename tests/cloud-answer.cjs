@@ -168,6 +168,11 @@ test('493: phoneLine says plainly whether the phone can receive cloud answers', 
   const yes = T.phoneLine({ device: { version: 'v', answersSheet: true, answersError: 'Drive refused the export', answersReadDay: '2026-11-28', waiting: 0 } });
   assert.match(yes, /chosen, last read 2026-11-28/); assert.match(yes, /answers error: Drive refused/); assert.doesNotMatch(yes, /waiting/);
 });
+test('517: phoneLine names an app update that is waiting to install, and whether the phone allows it', () => {
+  const l = T.phoneLine({ device: { version: 'v1', answersSheet: true, answersReadDay: '2026-11-28', waiting: 0, update: { waiting: 'v2', allowed: false, error: 'install: waiting for a tap (notification)' } } });
+  assert.match(l, /UPDATE v2 downloaded but not installed/); assert.match(l, /NOT allowed/); assert.match(l, /update error: install: waiting for a tap/);
+  assert.doesNotMatch(T.phoneLine({ device: { version: 'v1', answersSheet: true, update: { waiting: '', allowed: true, error: '' } } }), /UPDATE|update error|NOT allowed/);
+});
 test('496: stuckLines names sheet rows the phone reads but never takes, only when it says it reads the sheet', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stuck-')), csv = path.join(dir, 's.csv');
   fs.writeFileSync(csv, 'id,task,answer-json,at\r\nr-old,weekly-plan,"{""task"":""weekly-plan""}",2026-11-26T10:00:00Z\r\n'

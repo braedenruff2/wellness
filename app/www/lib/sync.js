@@ -103,9 +103,15 @@
 
   /* For the cloud run reading wellness-sync.json (493): is the answers channel set up on this phone? */
   function deviceInfo() {
-    var x = nat(), st = status(), v = '';
-    try { var u = x && x.updateStatus ? JSON.parse(x.updateStatus()) : null; v = u && u.version ? String(u.version) : ''; } catch (e) {}
-    return { version: v, answersSheet: !!st.answersConfigured, answersError: st.answersError || '', answersReadDay: S.answersReadDay || null, waiting: st.pendingRequests };
+    var x = nat(), st = status(), v = '', up = null;
+    try {
+      var u = x && x.updateStatus ? JSON.parse(x.updateStatus()) : null; v = u && u.version ? String(u.version) : '';
+      // 517: why updates may not be reaching the phone (one downloaded but not installed, not allowed, an install error)
+      if (u) up = { waiting: u.ready && u.readyName ? String(u.readyName) : '', allowed: u.allowed !== false, error: u.error ? String(u.error) : '' };
+    } catch (e) {}
+    var out = { version: v, answersSheet: !!st.answersConfigured, answersError: st.answersError || '', answersReadDay: S.answersReadDay || null, waiting: st.pendingRequests };
+    if (up) out.update = up;
+    return out;
   }
 
   function pick() {

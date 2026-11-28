@@ -212,6 +212,16 @@ t('493: buildPayload carries a small device block (version, answers sheet chosen
   assert.strictEqual(C.validate({ answersReadDay: 'x' }).answersReadDay, null);
 });
 
+t('517: the device block says when an app update is downloaded but not installed, if installing is allowed, and the last error', () => {
+  const st = C.defaults(), bk = { app: 'wellness', stores: {} };
+  const dv = { version: '0.1.20261127.1924', answersSheet: true, answersError: '', answersReadDay: '2026-11-28', waiting: 0, update: { waiting: '0.1.20261128.1915', allowed: false, error: 'install: waiting for a tap (notification)' + 'x'.repeat(300), other: 1 } };
+  const out = JSON.parse(C.buildPayload(bk, st, new Date('2026-11-28T05:00:00Z'), [], dv));
+  assert.deepStrictEqual(Object.keys(out.device.update), ['waiting', 'allowed', 'error']);
+  assert.strictEqual(out.device.update.waiting, '0.1.20261128.1915'); assert.strictEqual(out.device.update.allowed, false);
+  assert.strictEqual(out.device.update.error.length, 200);
+  assert.strictEqual(JSON.parse(C.buildPayload(bk, st, new Date(), [], { version: 'v' })).device.update, undefined, 'none given: none written');
+});
+
 t('505: newestDataDay picks up Faith prayer answered, Cooking pantry added/updated, and Wisdom decision review timestamps', () => {
   const now = new Date(2026, 10, 28, 12, 0);
   const L = (m, d, h) => new Date(2026, m - 1, d, h).toISOString(); // local times: the same day in every zone
