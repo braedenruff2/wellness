@@ -128,6 +128,38 @@ const FAKE = `
     await page.waitForFunction(() => !document.getElementById('wl-sync-when').textContent.includes('not read yet'));
     await page.keyboard.press('Escape');
   });
+  await t.step('454: opening saved notes from #journal or #cook clears .wl-reply-badge live on the footer bar and Home #wl-note-open without reload', async () => {
+    for (const [screen, noteId, ackId, replyText] of [
+      ['#cook', 'n-cook-1', 'notes-ack-cook', 'Cook screen reply received.'],
+      ['#journal', 'n-jour-1', 'notes-ack-jour', 'Journal screen reply received.']
+    ]) {
+      await page.goto(base + screen);
+      await page.waitForSelector('#wl-bar-note');
+      await page.evaluate(([id, aid, rep]) => {
+        const s = JSON.parse(localStorage.getItem('wl.notes.v1') || '{"notes":[]}');
+        s.notes = [{ id, at: '2026-11-27T17:00:00.000Z', where: location.hash, tag: 'Idea', text: 'Cross-screen note ' + id }];
+        localStorage.setItem('wl.notes.v1', JSON.stringify(s));
+        WL.notes.reload();
+        const f = JSON.parse(window.__drive.content || '{}');
+        f.answers = Object.assign(f.answers || {}, { [aid]: { task: 'notes-ack', answer: { ids: [id], at: '2026-11-27T18:00:00.000Z', replies: { [id]: rep } } } });
+        window.__drive.content = JSON.stringify(f);
+        return WL.driveSync.sync();
+      }, [noteId, ackId, replyText]);
+      await page.waitForSelector('#wl-bar-note .wl-reply-badge');
+      assert.strictEqual((await page.textContent('#wl-bar-note .wl-reply-badge')).trim(), '1 reply', screen + ' footer shows 1 reply');
+      await page.click('#wl-bar-note');
+      await page.waitForSelector('#wl-note-list summary .wl-reply-badge');
+      await page.click('#wl-note-list summary');
+      await page.waitForFunction(() => !document.querySelector('.wl-reply-badge'));
+      assert.strictEqual(await page.$('#wl-bar-note .wl-reply-badge'), null, screen + ' footer badge cleared live');
+      await page.keyboard.press('Escape');
+      // Navigate back to #home via hash (no reload) and verify both #wl-note-open and #wl-bar-note stay clear
+      await page.evaluate(() => { location.hash = '#home'; });
+      await page.waitForSelector('#wl-note-open');
+      assert.strictEqual(await page.$('#wl-note-open .wl-reply-badge'), null, 'Home #wl-note-open badge clear after ' + screen);
+      assert.strictEqual(await page.$('#wl-bar-note .wl-reply-badge'), null, 'Home footer badge clear after ' + screen);
+    }
+  });
   await t.step('with neither Drive sync nor the PC link, the sheet says the note waits on the phone', async () => {
     const p2 = await t.ctx.newPage();
     await p2.goto(base + '#home'); await p2.waitForSelector('.home-card');
