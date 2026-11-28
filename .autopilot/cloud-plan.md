@@ -626,5 +626,5 @@ NOTE 28 Nov 03:50 AST (Claude): 460-462.
 524. (done 28 Nov, Claude: "on the 1st", "the 15th", "every 15th"; monthly keeps that day (31st -> last day -> back); "rent on the 1st every month" was due today; "last friday" not done) [any] To-do quick add: "rent on the 1st every month" / "every 15th" / "every last friday": monthly on a day of the month or the last weekday; unit + fuzz parts.
 525. (done 28 Nov, Claude: e2e-notes-draft) [any] Notes for the autopilot: a saved note over 300 characters shows its first lines with "more" in the saved list so the list stays easy to scan; e2e + a11y.
 526. (done 28 Nov, Claude: e2e-update-nudge) [any] Update nudge (516): when Android's last install error says it's waiting for a tap, the Home card says "Tap the 'Wellness update ready' notification, or Update now here"; e2e.
-527. [any] e2e-perf: Settings with 120 hidden items, 200 notes for the autopilot and a year of data opens under 500 ms at CPU 4x.
+527. (done 28 Nov, Claude: ~6 ms at CPU 4x) [any] e2e-perf: Settings with 120 hidden items, 200 notes for the autopilot and a year of data opens under 500 ms at CPU 4x.
 
