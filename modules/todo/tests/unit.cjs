@@ -13,6 +13,12 @@ t('quickParse: dates and repeats at the end of the line', () => {
   assert.strictEqual(T.quickParse('groceries this Wednesday', wed).due, '2026-11-18', '"this wednesday" on a Wednesday = today (508)');
   assert.strictEqual(T.quickParse('groceries next wed', wed).due, '2026-11-25');
   assert.strictEqual(T.quickParse('groceries this fri', wed).due, '2026-11-20');
+  // 518: a weekday repeat with a start date keeps its weekday; midnight with a repeat is the coming night
+  assert.deepStrictEqual(T.quickParse('bins every thursday tomorrow', wed), { text: 'bins', due: '2026-11-19', repeat: 'weekly', at: null });
+  assert.strictEqual(T.quickParse('bins every thursday fri', wed).due, '2026-11-26', 'from Friday on: the next Thursday');
+  assert.strictEqual(T.quickParse('recycling every other friday next week', wed).due, '2026-11-27');
+  assert.strictEqual(T.quickParse('lights fri at midnight every day', wed).due, '2026-11-21', 'the night after Friday');
+  assert.strictEqual(T.quickParse('pills every day at midnight', wed).due, '2026-11-19', 'the coming midnight, not the one gone');
   assert.strictEqual(T.quickParse('pay bill 3/12', wed).due, '2026-12-03', 'day/month');
   assert.strictEqual(T.quickParse('renew 10/11', wed).due, '2027-11-10', 'a past date means next year');
   assert.strictEqual(T.quickParse('x 31/2', wed).due, null, 'impossible date is left as text');
