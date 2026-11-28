@@ -119,7 +119,11 @@
     $('#td-cancel').onclick = close;
     $('#td-del').onclick = function () {
       var btn = this;
-      if (btn.dataset.armed) { clearTimeout(delTimer); T.remove(S, t.id); save(); render(); WL.toast('Deleted'); return; }
+      if (btn.dataset.armed) {
+        // focus goes to the ⋯ of the task that took its place (or the new-task box), not the top of the page
+        var back = trigger && trigger.isConnected ? WL.keepRowFocus(trigger, '[data-more]', '#td-new', true) : null;
+        clearTimeout(delTimer); T.remove(S, t.id); save(); render(); if (back) back(); WL.toast('Deleted'); return;
+      }
       btn.dataset.armed = 1; btn.textContent = 'Tap again to delete';
       clearTimeout(delTimer);
       delTimer = setTimeout(function () { if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = 'Delete'; } }, 4000);

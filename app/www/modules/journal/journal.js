@@ -334,7 +334,7 @@
       b.onclick = function () {
         if (b.dataset.armed) {
           var p = b.dataset.wdel.split('|'), kind = p[0], id = p[1];
-          var q = $('#w-p-search', view) ? $('#w-p-search', view).value : '';
+          var q = $('#w-p-search', view) ? $('#w-p-search', view).value : '', back = WL.keepRowFocus(b, '[data-wdel]', '#w-p-search, h2');
           if (kind === 'zoom') WC.removeZoomOut(W, id);
           else if (kind === 'decision') WC.removeDecision(W, id);
           else if (kind === 'principle') WC.removePrinciple(W, id);
@@ -342,6 +342,7 @@
           route(['wisdom', wisdomMode]);
           var ps2 = $('#w-p-search', view);
           if (q && ps2) { ps2.value = q; ps2.oninput(); }
+          back();
           return;
         }
         b.dataset.armed = 1; b.textContent = 'Tap again to delete';
@@ -384,10 +385,11 @@
     $$('.del', view).forEach(function (b) {
       b.onclick = function () {
         if (b.dataset.armed) {
-          var q = $('#j-search', view) ? $('#j-search', view).value : '';
+          var q = $('#j-search', view) ? $('#j-search', view).value : '', back = WL.keepRowFocus(b, '.del', '#j-search, #new-entry');
           C.removeEntry(state(), b.dataset.id); save(); route([lastTab]);
           var js2 = $('#j-search', view);
           if (q && js2) { js2.value = q; js2.oninput(); }
+          back();
           return;
         }
         b.dataset.armed = 1; b.textContent = 'Tap again to delete';
