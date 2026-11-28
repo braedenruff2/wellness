@@ -162,7 +162,8 @@
   /* Build the Drive file JSON: same shape as "Save a backup" plus `requests` and `acked`. */
   /* device (493): what a cloud run can't otherwise see about the phone's side of the channel: app version, whether
      the answers sheet is chosen, its last read error and the (local) day it was last read fine. Day-level on purpose,
-     so an unchanged phone still skips identical writes (unchanged()) within a day. Nothing personal. */
+     so an unchanged phone still skips identical writes (unchanged()) within a day. Nothing personal.
+     update (517): an app update downloaded but not installed, whether Android allows installing, the last install error. */
   function deviceInfo(device) {
     if (!device || typeof device !== 'object') return null;
     return {
@@ -170,7 +171,12 @@
       answersSheet: !!device.answersSheet,
       answersError: typeof device.answersError === 'string' ? device.answersError.slice(0, 300) : '',
       answersReadDay: typeof device.answersReadDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(device.answersReadDay) ? device.answersReadDay : null,
-      waiting: Math.max(0, Math.floor(+device.waiting || 0))
+      waiting: Math.max(0, Math.floor(+device.waiting || 0)),
+      update: device.update && typeof device.update === 'object' ? {
+        waiting: typeof device.update.waiting === 'string' ? device.update.waiting.slice(0, 40) : '',
+        allowed: device.update.allowed !== false,
+        error: typeof device.update.error === 'string' ? device.update.error.slice(0, 200) : ''
+      } : undefined
     };
   }
 

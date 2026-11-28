@@ -27,6 +27,7 @@ const FAKE_DRIVE = `
       failRestore: null
     };
     window.FCAndroid = {
+      updateStatus: function () { return JSON.stringify({ version: '0.1.20261127.1924', ready: true, readyName: '0.1.20261128.1915', allowed: false, error: 'install: waiting for a tap (notification)', checked: 0 }); },
       syncStatus: function () {
         return JSON.stringify({
           configured: d.configured, name: d.name, lastSync: d.lastSync, error: d.error, busy: false,
@@ -193,6 +194,9 @@ const FAKE_DRIVE = `
     assert.strictEqual(sent.device.answersSheet, false, 'no answers sheet chosen yet');
     assert.strictEqual(sent.device.waiting, 1);
     assert.strictEqual(sent.device.answersReadDay, null);
+    // 517: and that an update is downloaded but can't install (not allowed), with the last install error
+    assert.deepStrictEqual(sent.device.update, { waiting: '0.1.20261128.1915', allowed: false, error: 'install: waiting for a tap (notification)' });
+    assert.strictEqual(sent.device.version, '0.1.20261127.1924');
 
     // Simulate cloud run writing answers into wellness-sync.json
     await page.evaluate(() => {
