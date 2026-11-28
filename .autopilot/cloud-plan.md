@@ -639,7 +639,7 @@ NOTE 28 Nov 03:50 AST (Claude): 460-462.
 537. (done 28 Nov, Claude: the alarm part was already right; the list now says "(passed)"; e2e-remind) [any] To-do: a task with a reminder time already gone today ("call mom today at 9am" typed at 10am) shows "🔔 9:00 (passed)" instead of looking upcoming, and no reminder is armed for it; e2e.
 538. [any] Journal own words cache (511): editing an own-words note elsewhere, then coming back to #journal, shows the new text (the list is rebuilt on each draw); e2e.
 539. [any] Workout: "Rest today (sick)" tapped at 23:59 counts for that day; a check-in note edited after midnight doesn't move the sick day; unit.
-540. [any] Calm settings round trip: Quiet sit, interval bells, noise kind + volume, dark screen survive Save a backup -> Restore (validate keeps them); unit.
+540. (checked 28 Nov, Claude: all kept; calm unit pins it) [any] Calm settings round trip: Quiet sit, interval bells, noise kind + volume, dark screen survive Save a backup -> Restore (validate keeps them); unit.
 541. [any] Notes sheet Delete: focus goes to the next note's Delete (WL.keepRowFocus like 520), not the first one in the list; e2e.
 542. [any] Update: Settings' App updates card and Home's card agree (version, button state); tapping Update now on either asks Android once (no second install while one is running); e2e.
 543. (done 28 Nov, Claude: left as text; todo unit) [any] To-do "last friday" typed alone (no "every") leaves "last" in the text ("x last", due next Friday): read it as the last Friday of this month (or next, if passed), or leave the whole phrase as text; unit.

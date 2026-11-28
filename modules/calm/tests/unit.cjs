@@ -694,4 +694,10 @@ t('484: path tips rotate through 3 techniques on consecutive sits with the same 
     assert.strictEqual(K.pathStatus(s, new Date(2026, 10, 6, 12, 0)).tip, got[0], stage + '/' + obs + ' resets to first tip after a clear sit');
   }
 });
+t('540: every Calm setting survives a backup round trip (validate keeps them)', () => {
+  const d = K.defaults();
+  Object.assign(d.settings, { sitQuiet: true, interval: 10, noise: 'fan', noiseVol: 'soft', dark: false, tick: true, aim: 'train', stage: 'follow', sitMinutes: 30, rate: 1.1, voice: false, dailyGoal: 15 });
+  const v = K.validate(JSON.parse(JSON.stringify(d)));
+  assert.deepStrictEqual(v.settings, d.settings);
+});
 console.log(n + ' calm unit tests passed');
