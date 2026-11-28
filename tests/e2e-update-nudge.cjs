@@ -77,6 +77,56 @@ const W = require('./lib/web.cjs');
     assert.ok(h >= 44, 'button ' + h);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2), 'no sideways scroll');
   });
+  await t.step('528: Home shows at most one nudge card (update > Drive sync > backup) and Not now works with an update waiting', async () => {
+    const p2 = await page.context().newPage();
+    await p2.clock.install({ time: new Date(2026, 10, 28, 9, 0) });
+    await p2.addInitScript(() => {
+      if (!sessionStorage.getItem('s528')) {
+        localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1, since: '2026-11-01T12:00:00.000Z' }));
+        sessionStorage.setItem('s528', '1');
+      }
+      window.__u2 = { version: '0.1.20261127.1924', code: 1, ready: true, readyName: '0.1.20261201.0100', allowed: true, checked: Date.now(), error: '' };
+      window.FCAndroid = {
+        updateStatus: () => JSON.stringify(window.__u2),
+        updateCheck: () => {}, updateAllow: () => {}, updateInstall: () => {},
+        syncStatus: () => JSON.stringify({ configured: false, name: '', lastSync: 0, error: '', busy: false, answersConfigured: false, answersName: '', answersError: '' }),
+        syncPick: () => {}, syncRead: () => {}, syncWrite: () => {}
+      };
+    });
+    const goHome = async () => { await p2.goto(base + '#settings'); await p2.goto(base + '#home'); await p2.waitForSelector('#wl-today'); };
+    const shown = () => p2.evaluate(() => ['#wl-upd-nudge', '#wl-sync-nudge', '#wl-backup'].filter((s) => !!document.querySelector(s)));
+
+    // Day 0: update downloaded (< 24 h), Drive sync unconfigured, backup overdue -> sync nudge shows; Not now hides it without clobbering updSeen
+    await goHome();
+    assert.deepStrictEqual(await shown(), ['#wl-sync-nudge'], 'first day of update: sync nudge beats backup');
+    await p2.click('#wl-sync-later');
+    assert.strictEqual(await p2.$('#wl-sync-nudge'), null, 'Not now hides sync nudge');
+    const sh1 = await p2.evaluate(() => JSON.parse(localStorage.getItem('wl.shell.v1')));
+    assert.ok(sh1.syncLater && sh1.updSeen && sh1.updSeen.name === '0.1.20261201.0100', 'Not now kept updSeen: ' + JSON.stringify(sh1));
+
+    // Next Home draw still on Day 0 (sync deferred): backup nudge shows alone
+    await goHome();
+    assert.deepStrictEqual(await shown(), ['#wl-backup'], 'backup nudge shows once sync is deferred');
+
+    // Advance 8 days so syncLater (7 d) and backup nudged (7 d) expire and ALL THREE nudges are due at once -> only update nudge shows
+    const day0Nudged = await p2.evaluate(() => JSON.parse(localStorage.getItem('wl.shell.v1')).nudged);
+    await p2.clock.fastForward(8 * 864e5);
+    await goHome();
+    assert.deepStrictEqual(await shown(), ['#wl-upd-nudge'], 'all three due: only update nudge shows');
+    // Update won, so backup nudge did not advance SH.nudged
+    assert.strictEqual(await p2.evaluate(() => JSON.parse(localStorage.getItem('wl.shell.v1')).nudged), day0Nudged, 'backup nudged not stamped while hidden by update');
+
+    // Update finishes -> now sync & backup are both due -> only sync nudge shows
+    await p2.evaluate(() => { Object.assign(window.__u2, { ready: false, readyName: '', version: '0.1.20261201.0100' }); });
+    await goHome();
+    assert.deepStrictEqual(await shown(), ['#wl-sync-nudge'], 'after update installed: sync nudge beats backup');
+
+    // Defer sync again -> backup nudge shows alone
+    await p2.click('#wl-sync-later');
+    await goHome();
+    assert.deepStrictEqual(await shown(), ['#wl-backup'], 'after sync deferred: backup nudge shows alone');
+    await p2.close();
+  });
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('update nudge');
 })().catch((e) => { console.error(String(e && e.stack || e).slice(0, 3000)); process.exit(1); });
