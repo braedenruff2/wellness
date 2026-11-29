@@ -73,7 +73,8 @@
   function entryHtml(e) {
     var kinds = { journal: e.day ? 'Faith Day ' + e.day : 'Note', awe: 'Awe moment', gratitude: 'Thanks' };
     return '<li class="entry"><span class="kind">' + esc(kinds[e.kind] || e.kind) + '</span> <span class="when">' +
-      esc(new Date(e.at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })) + '</span><p>' + esc(e.text) + '</p>' +
+      esc(new Date(e.at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })) + (e.edited ? ' · edited' : '') + '</span><p>' + esc(e.text) + '</p>' +
+      '<button class="link edit" data-id="' + esc(e.id) + '" aria-label="Edit">Edit</button>' +
       '<button class="link del" data-id="' + esc(e.id) + '" aria-label="Delete">Delete</button></li>';
   }
 
@@ -395,6 +396,23 @@
         }
         b.dataset.armed = 1; b.textContent = 'Tap again to delete';
         setTimeout(function () { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Delete'; } }, 4000);
+      };
+    });
+    // 546: edit an old entry where it is; the search filter and the place in the list stay
+    $$('#j-list .edit', view).forEach(function (b) {
+      b.onclick = function () {
+        var id = b.dataset.id, e = (state().journal || []).filter(function (x) { return x && x.id === id; })[0];
+        if (!e) return;
+        WL.editInPlace(b.closest('li'), e.text, function (v) {
+          var q = $('#j-search', view) ? $('#j-search', view).value : '';
+          if (C.editEntry(state(), id, v, realNow())) save();
+          route([lastTab]);
+          var js2 = $('#j-search', view);
+          if (q && js2) { js2.value = q; js2.oninput(); }
+          var again = $('#j-list .edit[data-id="' + id + '"]', view);
+          if (again) try { again.focus(); } catch (x) {}
+          WL.toast('Saved');
+        });
       };
     });
     var lbd = $('#j-lb-dismiss', view);

@@ -317,7 +317,8 @@
     var items = S.journal.filter(function (e) { return tab === 'all' || e.kind === tab; });
     if (items.length > 5) h += '<div class="ui" style="margin:8px 0"><label class="sr" for="j-search">Search your journal</label><input type="search" id="j-search" placeholder="Search your journal" autocomplete="off"><span class="meta" id="j-found"></span></div>';
     h += items.length ? '<ul class="list card" id="j-list">' + items.map(function (e) {
-      return entryHtml(e).replace('</li>', '<button class="link del" data-id="' + esc(e.id) + '" aria-label="Delete">Delete</button></li>');
+      return entryHtml(e).replace('</span><p>', (e.edited ? ' · edited' : '') + '</span><p>').replace('</li>', '<button class="link edit" data-id="' + esc(e.id) + '" aria-label="Edit">Edit</button>' +
+        '<button class="link del" data-id="' + esc(e.id) + '" aria-label="Delete">Delete</button></li>');
     }).join('') + '</ul>' : '<p class="meta ui">Nothing here yet.</p>';
     return h;
   }
@@ -549,6 +550,23 @@
         }
         b.dataset.armed = 1; b.textContent = 'Tap again to delete';
         setTimeout(function () { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Delete'; } }, 4000);
+      };
+    });
+    // 546: edit an old entry where it is (as in Journal)
+    [].forEach.call(document.querySelectorAll('#j-list .edit'), function (b) {
+      b.onclick = function () {
+        var id = b.dataset.id, e = S.journal.filter(function (x) { return x && x.id === id; })[0];
+        if (!e) return;
+        WL.editInPlace(b.closest('li'), e.text, function (v) {
+          var q = $('#j-search') ? $('#j-search').value : '';
+          if (C.editEntry(S, id, v, new Date())) save();
+          route();
+          var js = $('#j-search');
+          if (q && js) { js.value = q; js.oninput(); }
+          var again = document.querySelector('#j-list .edit[data-id="' + id + '"]');
+          if (again) try { again.focus(); } catch (x) {}
+          toast('Saved');
+        });
       };
     });
     on('#add-prayer', function (el) { {

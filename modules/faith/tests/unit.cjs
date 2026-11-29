@@ -517,4 +517,27 @@ t('dark screen late at night: on by default, Off kept through export/import', ()
   assert.strictEqual(C.importData(C.exportData(j)).settings.darkPray, true, 'junk: the default');
 });
 
+t('546: editEntry changes an old entry\'s text, keeps its day/kind/place, marks edited; refuses empty; same text is no edit', () => {
+  const s = C.defaults();
+  const a = C.addEntry(s, 'awe', 'first', null, new Date(2026, 10, 20, 9));
+  const b = C.addEntry(s, 'journal', 'second', 4, new Date(2026, 10, 21, 9));
+  const at = new Date(2026, 10, 28, 20, 5);
+  const e = C.editEntry(s, a.id, '  first, fixed  ', at);
+  assert.strictEqual(e.text, 'first, fixed'); assert.strictEqual(e.kind, 'awe'); assert.strictEqual(e.at, a.at); assert.strictEqual(e.edited, at.toISOString());
+  assert.deepStrictEqual(s.journal.map((x) => x.id), [b.id, a.id], 'same place in the list');
+  assert.strictEqual(C.editEntry(s, a.id, '   ', at), null); assert.strictEqual(s.journal[1].text, 'first, fixed', 'empty refused');
+  assert.strictEqual(C.editEntry(s, 'nope', 'x', at), null);
+  assert.strictEqual(C.editEntry(s, b.id, 'second', at).edited, undefined, 'same text: not marked edited');
+  // a day answer edited in the journal is what the day screen shows
+  const d = C.setDayJournal(s, 7, 'day seven', new Date(2026, 10, 22, 9));
+  C.editEntry(s, d.id, 'day seven, more', at);
+  assert.strictEqual(C.dayJournal(s, 7), 'day seven, more');
+  // survives a backup round trip
+  const v = C.importData(C.exportData(s));
+  assert.strictEqual(v.journal.filter((x) => x.id === a.id)[0].edited, at.toISOString());
+  // 549: the text export says it was edited (local date), unedited ones don't
+  const txt = C.journalText(s, null, at);
+  assert.ok(txt.includes('· Awe moment (edited 2026-11-28)\nfirst, fixed'), txt);
+  assert.ok(/· Day 4\nsecond/.test(txt), 'unedited: no mark');
+});
 console.log(n + ' unit tests passed');

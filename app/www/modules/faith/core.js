@@ -174,6 +174,21 @@
     return '';
   }
 
+  /* Editing an old journal entry (546): new text, same day and kind; `edited` says when. Empty text is refused (Delete
+     removes an entry); the same text changes nothing. */
+  function editEntry(state, id, text, when) {
+    text = String(text == null ? '' : text).trim();
+    if (!text || !Array.isArray(state.journal)) return null;
+    for (var k = 0; k < state.journal.length; k++) {
+      var e = state.journal[k];
+      if (e && e.id === id) {
+        if (e.text !== text) { e.text = text; e.edited = (when || new Date()).toISOString(); }
+        return e;
+      }
+    }
+    return null;
+  }
+
   function removeEntry(state, id) {
     state.journal = state.journal.filter(function (e) { return e.id !== id; });
   }
@@ -441,7 +456,8 @@
     if (!items.length) out.push('(No entries yet.)', '');
     items.forEach(function (e) {
       var label = KIND[e.kind] || (e.day ? 'Day ' + e.day + (dayTitle && dayTitle(e.day) ? ': ' + dayTitle(e.day) : '') : 'Journal');
-      out.push(when(e.at) + ' · ' + label, String(e.text || '').replace(/\r\n?/g, '\n'), '');
+      var ed = e.edited && when(e.edited) ? ' (edited ' + when(e.edited).slice(0, 10) + ')' : ''; // 549
+      out.push(when(e.at) + ' · ' + label + ed, String(e.text || '').replace(/\r\n?/g, '\n'), '');
     });
     var open = (state.prayers || []).filter(function (p) { return !p.answered; }), done = (state.prayers || []).filter(function (p) { return p.answered; });
     if (open.length || done.length) {
@@ -465,7 +481,7 @@
     journalText: journalText,
     defaults: defaults, makeStore: makeStore, isoDate: isoDate, currentDay: currentDay, finishDay: finishDay,
     unfinishDay: unfinishDay, walkAgain: walkAgain, earlierDayJournal: earlierDayJournal, daysShowedUp: daysShowedUp, finishedToday: finishedToday, doneInLast: doneInLast, addEntry: addEntry,
-    setDayJournal: setDayJournal, dayJournal: dayJournal, removeEntry: removeEntry, addPrayer: addPrayer, logSession: logSession, practicesThisWeek: practicesThisWeek,
+    setDayJournal: setDayJournal, dayJournal: dayJournal, editEntry: editEntry, removeEntry: removeEntry, addPrayer: addPrayer, logSession: logSession, practicesThisWeek: practicesThisWeek,
     lookBack: lookBack, soundsHeavy: soundsHeavy, scaleScript: scaleScript, scriptLength: scriptLength,
     wordsSeconds: wordsSeconds, dayScript: dayScript, PRACTICE_LINES: PRACTICE_LINES, practiceVariants: practiceVariants, practiceScript: practiceScript, practiceTimes: practiceTimes, Player: Player, exportData: exportData, importData: importData,
     themeFor: themeFor, nightHours: nightHours
