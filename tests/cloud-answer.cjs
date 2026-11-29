@@ -192,6 +192,19 @@ test('496: stuckLines names sheet rows the phone reads but never takes, only whe
   const dstLate = new Date(2026, 10, 1, 23, 30);
   assert.strictEqual(T.stuckLines(sync({ answersSheet: true, answersReadDay: '2026-10-31' }), dstCsv, dstLate).length, 1, '505: yesterday still counts at 23:30 on DST fall-back day');
 });
+test('545: phoneLine and stuckLines say when the phone reads a plain file (wellness-answers.csv) instead of the sheet', () => {
+  const dv = { version: 'v', answersSheet: true, answersName: 'wellness-answers.csv', answersPlain: true, answersRows: 0, answersReadDay: '2026-11-28', waiting: 1 };
+  const l = T.phoneLine({ device: dv });
+  assert.match(l, /WRONG ANSWERS FILE/); assert.match(l, /wellness-answers\.csv/); assert.match(l, /0 answer row\(s\)/);
+  // an app that sends the name but not the flag (or the flag only): either one is enough
+  assert.match(T.phoneLine({ device: Object.assign({}, dv, { answersPlain: false }) }), /WRONG ANSWERS FILE/);
+  const ok = T.phoneLine({ device: Object.assign({}, dv, { answersName: 'wellness-answers', answersPlain: false, answersRows: 3 }) });
+  assert.doesNotMatch(ok, /WRONG/); assert.match(ok, /\(wellness-answers\), last read 2026-11-28, 3 answer row/);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plain-')), csv = path.join(dir, 's.csv');
+  fs.writeFileSync(csv, 'id,task,answer-json,at\r\nr-old,weekly-plan,"{}",2026-11-26T10:00:00Z\r\n');
+  const s = T.stuckLines({ app: 'wellness', stores: {}, acked: [], device: dv }, csv, new Date(2026, 10, 28, 12, 0));
+  assert.strictEqual(s.length, 1); assert.match(s[0], /plain file "wellness-answers\.csv", not this sheet/);
+});
 test('499: rows drops sheet rows over 8 days old even when never acked, keeps younger ones', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'old-rows-')), csv = path.join(dir, 's.csv'), sf = path.join(dir, 'sync.json');
   fs.writeFileSync(sf, JSON.stringify({ app: 'wellness', stores: {}, requests: [], acked: [] }));

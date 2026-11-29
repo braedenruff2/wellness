@@ -94,6 +94,7 @@
       answersSupported: !!(x && x.syncPickAnswers && x.syncReadAnswers),
       answersConfigured: !!ns.answersConfigured,
       answersName: ns.answersConfigured ? (ns.answersName || 'wellness-answers') : '',
+      answersPlain: !!ns.answersConfigured && C.plainAnswersFile(ns.answersName),
       answersError: S.answersError || ns.answersError || '',
       restoreSupported: !!(x && x.syncPickRestore)
     };
@@ -110,7 +111,8 @@
       // only install errors (532): a check error that comes and goes (a GitHub timeout) would make every auto-sync write anew
       if (u) up = { waiting: u.ready && u.readyName ? String(u.readyName) : '', allowed: u.allowed !== false, error: /^install:/.test(String(u.error || '')) ? String(u.error) : '' };
     } catch (e) {}
-    var out = { version: v, answersSheet: !!st.answersConfigured, answersError: st.answersError || '', answersReadDay: S.answersReadDay || null, waiting: st.pendingRequests };
+    var out = { version: v, answersSheet: !!st.answersConfigured, answersError: st.answersError || '', answersReadDay: S.answersReadDay || null, waiting: st.pendingRequests,
+      answersName: st.answersName || '', answersPlain: !!st.answersPlain, answersRows: st.answersConfigured && S.answersRows != null ? S.answersRows : null };
     if (up) out.update = up;
     return out;
   }
@@ -128,14 +130,14 @@
 
   function pickAnswers() {
     var x = nat(); if (!x || !x.syncPickAnswers) return;
-    S.answersError = null; store.save(S);
+    S.answersError = null; S.answersRows = null; store.save(S);
     x.syncPickAnswers();
   }
 
   function forgetAnswers() {
     answersGen++;
     var x = nat();
-    S.answersError = null; S.answersReadDay = null; store.save(S);
+    S.answersError = null; S.answersReadDay = null; S.answersRows = null; store.save(S);
     if (x && x.syncForgetAnswers) x.syncForgetAnswers();
     else emitState();
   }
@@ -143,7 +145,7 @@
   function forget() {
     gen++; answersGen++;
     var x = nat();
-    S.lastSync = null; S.lastAuto = null; S.lastError = null; S.answersError = null; S.answersReadDay = null; S.lastSame = false; store.save(S);
+    S.lastSync = null; S.lastAuto = null; S.lastError = null; S.answersError = null; S.answersReadDay = null; S.answersRows = null; S.lastSame = false; store.save(S);
     if (x && x.syncForget) x.syncForget();
     else emitState();
   }
@@ -184,6 +186,7 @@
         var m2 = C.mergeRemote(S, ansText);
         if (m2.fresh.length) fresh = fresh.concat(m2.fresh);
         S.answersError = null;
+        S.answersRows = m2.total || 0;
         S.answersReadDay = window.WLDates ? WLDates.iso(new Date()) : null;
       }, function (ae) {
         if (myGen !== gen || myAnsGen !== answersGen) return;

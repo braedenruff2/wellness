@@ -299,10 +299,19 @@
   function syncNudge(now) {
     now = now || new Date();
     var st = driveState(); if (!st) return '';
-    var step = !st.configured ? 'file' : st.answersSupported && !st.answersConfigured ? 'sheet' : '';
+    var step = !st.configured ? 'file' : st.answersSupported && !st.answersConfigured ? 'sheet'
+      : st.answersSupported && st.answersPlain ? 'plain' : '';
     if (!step) return '';
     // questions already waiting for the cloud can't come back without the sheet: then the card stays (no "Not now")
-    var waiting = step === 'sheet' ? st.pendingRequests || 0 : 0;
+    var waiting = step !== 'file' ? st.pendingRequests || 0 : 0;
+    if (step === 'plain') {
+      // 545: a plain file next to the sheet (wellness-answers.csv) reads fine but never gets an answer
+      if (!waiting && SH.syncLater && now.getTime() - Date.parse(SH.syncLater) < 7 * 864e5 && now.getTime() >= Date.parse(SH.syncLater)) return '';
+      return '<div class="card ui" id="wl-sync-nudge"><p><b>Answers: wrong file chosen.</b> This phone reads <b>' + esc(st.answersName) +
+        '</b>, a plain file that never gets answers. Cloud answers go to the Google Sheet <b>wellness-answers</b> (no .csv, green sheet icon)' +
+        (waiting ? ', and ' + waiting + (waiting === 1 ? ' question is' : ' questions are') + ' waiting for it' : '') + '.</p>' +
+        '<div class="row"><a class="btn primary" href="#settings/sync" id="wl-sync-nudge-go">Fix it</a>' + (waiting ? '' : '<button class="link" id="wl-sync-later">Not now</button>') + '</div></div>';
+    }
     if (!waiting && SH.syncLater && now.getTime() - Date.parse(SH.syncLater) < 7 * 864e5 && now.getTime() >= Date.parse(SH.syncLater)) return '';
     return '<div class="card ui" id="wl-sync-nudge"><p>' + (step === 'file'
       ? 'Let Claude answer from the cloud when your PC isn’t around, and keep a live backup: turn on <b>Sync with Google Drive</b> and pick your private Wellness folder.'
@@ -548,6 +557,7 @@
         h += '<div class="row"><button id="wl-sync-ans-pick">Choose answers sheet</button></div>';
       } else {
         h += '<p class="meta" id="wl-sync-ans" style="margin-top:10px">Answers sheet: <b>' + esc(s.answersName) + '</b> (checked on each sync).</p>';
+        if (s.answersPlain) h += '<p class="no" id="wl-sync-ans-plain">That’s a plain file, not the Google Sheet, so no answers will come through it. Tap Change answers sheet and pick <b>wellness-answers</b> (the green sheet icon, no .csv at the end).</p>';
         if (s.answersError) h += '<p class="no" id="wl-sync-ans-err">' + esc(s.answersError) + '</p>';
         h += '<div class="row"><button id="wl-sync-ans-pick">Change answers sheet</button><button class="link" id="wl-sync-ans-forget">Remove sheet</button></div>';
       }
@@ -846,6 +856,40 @@
       return el;
     };
   }
+  /* Edit a list entry where it is (546: old journal entries): the entry's text turns into a box with Save / Cancel;
+     Escape cancels. onSave(text) gets the trimmed text and redraws; empty text is refused with a plain line. */
+  var editSeq = 0;
+  function editInPlace(li, text, onSave) {
+    if (!li || li.querySelector('.wl-edit')) return null;
+    // one box at a time (552): another row's open box closes as if Cancel was tapped
+    Array.prototype.forEach.call(document.querySelectorAll('.wl-edit .wl-edit-cancel'), function (c) { c.click(); });
+    var p = li.querySelector('p'), id = 'wl-edit-' + (++editSeq);
+    var hide = Array.prototype.filter.call(li.children, function (c) { return c.tagName === 'P' || c.tagName === 'BUTTON'; });
+    var opener = document.activeElement && li.contains(document.activeElement) ? document.activeElement : null;
+    var box = document.createElement('div');
+    box.className = 'wl-edit';
+    box.innerHTML = '<label class="sr" for="' + id + '">Edit this entry</label><textarea id="' + id + '" class="wl-edit-ta"></textarea>' +
+      '<div class="row" style="margin-top:6px"><button class="primary wl-edit-save" type="button">Save</button><button class="wl-edit-cancel" type="button">Cancel</button></div>' +
+      '<p class="meta wl-edit-msg" aria-live="polite"></p>';
+    hide.forEach(function (c) { c.hidden = true; });
+    if (p && p.nextSibling) li.insertBefore(box, p.nextSibling); else li.appendChild(box);
+    var ta = box.querySelector('textarea');
+    ta.value = String(text == null ? '' : text);
+    function cancel() {
+      box.remove(); hide.forEach(function (c) { c.hidden = false; });
+      if (opener && opener.focus) try { opener.focus(); } catch (e) {}
+    }
+    function save() {
+      var v = ta.value.trim();
+      if (!v) { box.querySelector('.wl-edit-msg').textContent = 'Write something, or use Delete to remove it.'; ta.focus(); return; }
+      onSave(v);
+    }
+    box.querySelector('.wl-edit-save').onclick = save;
+    box.querySelector('.wl-edit-cancel').onclick = cancel;
+    ta.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { ev.preventDefault(); cancel(); } });
+    try { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) {}
+    return box;
+  }
   function trapTab(modal) {
     modal.addEventListener('keydown', function (ev) {
       if (ev.key !== 'Tab') return;
@@ -856,7 +900,7 @@
     });
   }
   window.WL = {
-    focusKey: focusKey, refocus: refocus, keepRowFocus: keepRowFocus, trapTab: trapTab,
+    focusKey: focusKey, refocus: refocus, keepRowFocus: keepRowFocus, editInPlace: editInPlace, trapTab: trapTab,
     register: register, start: start, route: route, logNow: logNow, logDay: getLogDay, setLogDay: setLogDay, store: store, $: $, $$: $$, esc: esc, toast: toast, isoDate: isoDate,
     speech: speech, bell: bell, softBell: softBell, tick: tick, keepAwake: keepAwake, dimScreen: dimScreen, darkScreen: darkScreen, wordsSeconds: wordsSeconds, applyLook: applyLook, themeNow: themeNow,
     refreshToday: refreshToday, saveFile: saveFile, native: native, modules: modules, backupObj: backupObj, backupText: backupText, restoreText: restoreText

@@ -8,7 +8,7 @@
   var MAX_REQUESTS = 50;
 
   function defaults() {
-    return { requests: [], answers: {}, acked: [], lastSync: null, lastAuto: null, lastError: null, answersError: null, answersReadDay: null };
+    return { requests: [], answers: {}, acked: [], lastSync: null, lastAuto: null, lastError: null, answersError: null, answersReadDay: null, answersRows: null };
   }
 
   function newId(now) {
@@ -119,12 +119,12 @@
     var raw = String(remoteText || '');
     if (raw.charCodeAt(0) === 0xFEFF) raw = raw.slice(1);
     raw = raw.trim();
-    if (!raw) return { fresh: [], badRemote: false };
+    if (!raw) return { fresh: [], badRemote: false, total: 0 };
     var ans = null;
     if (raw.charAt(0) === '{') {
       var remote;
-      try { remote = JSON.parse(raw); } catch (e) { return { fresh: [], badRemote: true }; }
-      if (!remote || typeof remote !== 'object') return { fresh: [], badRemote: true };
+      try { remote = JSON.parse(raw); } catch (e) { return { fresh: [], badRemote: true, total: 0 }; }
+      if (!remote || typeof remote !== 'object') return { fresh: [], badRemote: true, total: 0 };
       ans = {};
       if (remote.answers && typeof remote.answers === 'object' && !Array.isArray(remote.answers)) {
         Object.assign(ans, remote.answers);
@@ -135,8 +135,9 @@
     } else {
       ans = rowsToAnswers(parseCsv(raw));
     }
-    var fresh = [];
+    var fresh = [], total = 0;
     if (ans && typeof ans === 'object' && !Array.isArray(ans)) {
+      total = Object.keys(ans).filter(function (id) { return id && ans[id] != null; }).length;
       Object.keys(ans).forEach(function (id) {
         if (!id || ans[id] == null) return;
         if (state.acked.indexOf(id) < 0) {
@@ -148,7 +149,14 @@
       });
       if (state.acked.length > MAX_ACKED) state.acked = state.acked.slice(-MAX_ACKED);
     }
-    return { fresh: fresh, badRemote: false };
+    return { fresh: fresh, badRemote: false, total: total };
+  }
+
+  /* The answers channel only works with the Google Sheet "wellness-answers" (cloud runs write its rows). Drive also
+     shows plain files next to it (an old wellness-answers.csv that never changes): picking one of those reads fine
+     but never brings an answer, so the app says so (545). A Google Sheet's name has no extension. */
+  function plainAnswersFile(name) {
+    return /\.(csv|tsv|json|txt|xlsx?|ods)$/i.test(String(name || '').trim());
   }
 
   /* Take (and remove) a stored cloud answer once it has been shown. */
@@ -172,6 +180,11 @@
       answersError: typeof device.answersError === 'string' ? device.answersError.slice(0, 300) : '',
       answersReadDay: typeof device.answersReadDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(device.answersReadDay) ? device.answersReadDay : null,
       waiting: Math.max(0, Math.floor(+device.waiting || 0)),
+      // 545: which file the phone reads answers from and how many answers it held last time, so a run can tell
+      // "reads the wrong file" (a plain .csv, 0 rows) from "reads the sheet but doesn't take them"
+      answersName: typeof device.answersName === 'string' ? device.answersName.slice(0, 80) : '',
+      answersPlain: !!device.answersPlain,
+      answersRows: device.answersRows == null || isNaN(+device.answersRows) ? null : Math.max(0, Math.floor(+device.answersRows)),
       update: device.update && typeof device.update === 'object' ? {
         waiting: typeof device.update.waiting === 'string' ? device.update.waiting.slice(0, 40) : '',
         allowed: device.update.allowed !== false,
@@ -252,6 +265,7 @@
     if (typeof raw.answersError === 'string' && raw.answersError) d.answersError = raw.answersError.slice(0, 300);
     if (raw.lastSame === true) d.lastSame = true;
     if (typeof raw.answersReadDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.answersReadDay)) d.answersReadDay = raw.answersReadDay;
+    if (typeof raw.answersRows === 'number' && raw.answersRows >= 0) d.answersRows = Math.floor(raw.answersRows);
     return d;
   }
 
@@ -373,7 +387,7 @@
     AUTO_MS: AUTO_MS, unchanged: unchanged, defaults: defaults, autoDue: autoDue, enqueue: enqueue, cancelRequest: cancelRequest,
     parseCsv: parseCsv, rowsToAnswers: rowsToAnswers, describeBackup: describeBackup,
     newestDataDay: newestDataDay, isOlderBackup: isOlderBackup,
-    mergeRemote: mergeRemote, takeAnswer: takeAnswer, buildPayload: buildPayload, deviceInfo: deviceInfo, validate: validate
+    mergeRemote: mergeRemote, plainAnswersFile: plainAnswersFile, takeAnswer: takeAnswer, buildPayload: buildPayload, deviceInfo: deviceInfo, validate: validate
   };
   root.WLSyncCore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

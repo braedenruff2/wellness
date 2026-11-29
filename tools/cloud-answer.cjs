@@ -132,7 +132,10 @@ function phoneLine(sync) {
   if (!d || typeof d !== 'object') return 'PHONE: no device info (app older than 0.1.20261128.13xx)';
   const bits = ['app ' + (d.version || '?')];
   if (!d.answersSheet) bits.push('answers sheet NOT chosen (Settings > Sync with Google Drive > Choose answers sheet): cloud answers cannot reach the phone');
-  else bits.push('answers sheet chosen, last read ' + (d.answersReadDay || 'never'));
+  else bits.push('answers sheet chosen' + (d.answersName ? ' (' + d.answersName + ')' : '') + ', last read ' + (d.answersReadDay || 'never') +
+    (d.answersRows != null ? ', ' + d.answersRows + ' answer row(s) in it' : ''));
+  // 545: a plain file next to the sheet (wellness-answers.csv) reads fine and never changes: answers can't arrive
+  if (d.answersSheet && (d.answersPlain || C.plainAnswersFile(d.answersName))) bits.push('WRONG ANSWERS FILE: the phone reads the plain file ' + JSON.stringify(d.answersName) + ', not the Google Sheet wellness-answers (Settings > Sync with Google Drive > Change answers sheet)');
   if (d.answersError) bits.push('answers error: ' + d.answersError);
   if (d.waiting) bits.push(d.waiting + ' request(s) waiting on the phone');
   const u = d.update;
@@ -149,6 +152,7 @@ function phoneLine(sync) {
 function stuckLines(sync, csvFile, now) {
   const d = sync && sync.device;
   if (!d || !d.answersSheet || !d.answersReadDay || !csvFile || !fs.existsSync(csvFile)) return [];
+  const plain = !!d.answersPlain || C.plainAnswersFile(d.answersName);
   now = now || new Date();
   const day = (t) => { const x = new Date(t); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
@@ -157,7 +161,8 @@ function stuckLines(sync, csvFile, now) {
   return C.parseCsv(fs.readFileSync(csvFile, 'utf8'))
     .filter((r, i) => !(i === 0 && String(r[0]).trim().toLowerCase() === 'id'))
     .filter((r) => r[0] && String(r[1]).trim() !== 'notes-ack' && !acked.has(String(r[0]).trim()) && Date.parse(r[3]) < now.getTime() - 864e5)
-    .map((r) => 'STUCK ' + String(r[0]).trim() + ' (' + String(r[1]).trim() + ', in the sheet since ' + r[3] + '): the phone reads the sheet (last ' + d.answersReadDay + ') but has not taken it');
+    .map((r) => 'STUCK ' + String(r[0]).trim() + ' (' + String(r[1]).trim() + ', in the sheet since ' + r[3] + ')' + (plain ? ': the phone reads the plain file ' + JSON.stringify(d.answersName) + ', not this sheet (wrong file chosen)'
+      : ': the phone reads the sheet (last ' + d.answersReadDay + ') but has not taken it'));
 }
 
 module.exports = { prepare, rows, ackNotes, pending, phoneLine, stuckLines, HEADER };

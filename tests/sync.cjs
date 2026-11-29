@@ -30,8 +30,8 @@ t('enqueue, mergeRemote (answers -> kept until taken, acked written, answered re
   assert.strictEqual(r1.id, 'req-1'); assert.strictEqual(r2.task, 'advice');
 
   // empty brand-new file or junk JSON never breaks merge
-  assert.deepStrictEqual(C.mergeRemote(s, ''), { fresh: [], badRemote: false });
-  assert.deepStrictEqual(C.mergeRemote(s, '{not json'), { fresh: [], badRemote: true });
+  assert.deepStrictEqual(C.mergeRemote(s, ''), { fresh: [], badRemote: false, total: 0 });
+  assert.deepStrictEqual(C.mergeRemote(s, '{not json'), { fresh: [], badRemote: true, total: 0 });
   assert.strictEqual(s.requests.length, 2);
 
   // cloud answers req-1
@@ -40,7 +40,7 @@ t('enqueue, mergeRemote (answers -> kept until taken, acked written, answered re
     answers: { 'req-1': { at: '2026-11-21T12:00:00Z', answer: { title: 'Bedtime', scenario: 'S' } } }
   });
   const m = C.mergeRemote(s, remote);
-  assert.deepStrictEqual(m, { fresh: ['req-1'], badRemote: false });
+  assert.deepStrictEqual(m, { fresh: ['req-1'], badRemote: false, total: 1 });
   assert.deepStrictEqual(s.acked, ['req-1']);
   assert.deepStrictEqual(s.requests.map((r) => r.id), ['req-2'], 'answered request removed from queue');
   assert.strictEqual(s.answers['req-1'].answer.title, 'Bedtime', 'answer kept until shown');
@@ -52,7 +52,7 @@ t('enqueue, mergeRemote (answers -> kept until taken, acked written, answered re
 
   // if Drive still holds the old answer on the next read, it is NOT re-added
   const m2 = C.mergeRemote(s, remote);
-  assert.deepStrictEqual(m2, { fresh: [], badRemote: false });
+  assert.deepStrictEqual(m2, { fresh: [], badRemote: false, total: 1 });
   assert.strictEqual(s.answers['req-1'], undefined);
   assert.deepStrictEqual(s.acked, ['req-1']);
 });
@@ -111,7 +111,7 @@ t('parseCsv + rowsToAnswers + mergeRemote handle wellness-answers sheet CSV and 
     + 'req-bad,advice,"{broken json",2026-11-21T12:01:00Z\r\n'
     + 'req-b,coach-scenario,"{\n""error"":""Could not answer this one""\n}",2026-11-21T12:02:00Z\r\n';
   const m1 = C.mergeRemote(s, csv);
-  assert.deepStrictEqual(m1, { fresh: ['req-a', 'req-b'], badRemote: false });
+  assert.deepStrictEqual(m1, { fresh: ['req-a', 'req-b'], badRemote: false, total: 2 });
   assert.strictEqual(s.answers['req-a'].task, 'advice');
   assert.strictEqual(s.answers['req-a'].answer.headline, 'Steady, calm week');
   assert.strictEqual(s.answers['req-a'].at, '2026-11-21T12:00:00Z');
@@ -129,7 +129,7 @@ t('parseCsv + rowsToAnswers + mergeRemote handle wellness-answers sheet CSV and 
     ]
   });
   const m2 = C.mergeRemote(s, javaOut);
-  assert.deepStrictEqual(m2, { fresh: ['req-c'], badRemote: false });
+  assert.deepStrictEqual(m2, { fresh: ['req-c'], badRemote: false, total: 2 });
   assert.strictEqual(s.answers['req-c'].task, 'weekly-plan');
   assert.strictEqual(s.answers['req-c'].answer.headline, 'Rest first');
   assert.strictEqual(s.answers['req-a'].answer.headline, 'Steady, calm week', 'acked answer not overwritten');
@@ -200,7 +200,7 @@ t('493: buildPayload carries a small device block (version, answers sheet chosen
   assert.strictEqual(JSON.parse(C.buildPayload(bk, st, new Date('2026-11-28T05:00:00Z'))).device, undefined, 'old callers: no block');
   const dv = { version: '0.1.20261128.1400', answersSheet: false, answersError: 'x'.repeat(500), answersReadDay: 'bad', waiting: 2.7, extra: 'dropped' };
   const out = JSON.parse(C.buildPayload(bk, st, new Date('2026-11-28T05:00:00Z'), [], dv));
-  assert.deepStrictEqual(Object.keys(out.device), ['version', 'answersSheet', 'answersError', 'answersReadDay', 'waiting']);
+  assert.deepStrictEqual(Object.keys(out.device), ['version', 'answersSheet', 'answersError', 'answersReadDay', 'waiting', 'answersName', 'answersPlain', 'answersRows']);
   assert.strictEqual(out.device.answersSheet, false); assert.strictEqual(out.device.answersError.length, 300);
   assert.strictEqual(out.device.answersReadDay, null); assert.strictEqual(out.device.waiting, 2);
   // the same device state later the same day: still an identical file, so the auto-sync skips the write
@@ -234,5 +234,22 @@ t('505: newestDataDay picks up Faith prayer answered, Cooking pantry added/updat
   assert.strictEqual(C.newestDataDay({
     'wl.wisdom.v1': JSON.stringify({ zoomouts: [], principles: [], decisions: [{ id: 'd1', at: L(11, 1, 12), review: { at: L(11, 28, 10), date: '2026-11-28', outcome: 'As expected' } }] })
   }, now), '2026-11-28', 'Wisdom decision review timestamp counted');
+});
+t('545: plainAnswersFile spots a plain file picked instead of the Google Sheet; mergeRemote counts the answers it saw; device block carries them', () => {
+  ['wellness-answers.csv', 'wellness-answers.CSV', 'answers.json', 'x.txt', 'wellness-answers.xlsx', ' a.tsv '].forEach((nm) => assert.ok(C.plainAnswersFile(nm), nm));
+  ['wellness-answers', 'wellness-answers (1)', 'my csv answers', '', null].forEach((nm) => assert.ok(!C.plainAnswersFile(nm), String(nm)));
+  const st = C.defaults();
+  assert.strictEqual(C.mergeRemote(st, 'id,task,answer-json,at').total, 0, 'header only: 0');
+  assert.strictEqual(C.mergeRemote(st, '').total, 0);
+  const m = C.mergeRemote(st, 'id,task,answer-json,at\r\nr1,advice,"{""text"":""a""}",x\r\nr2,advice,"{""text"":""b""}",y\r\n');
+  assert.strictEqual(m.total, 2); assert.strictEqual(m.fresh.length, 2);
+  assert.strictEqual(C.mergeRemote(st, 'id,task,answer-json,at\r\nr1,advice,"{""text"":""a""}",x\r\n').total, 1, 'acked rows still count as seen');
+  assert.strictEqual(C.mergeRemote(st, '{"answers":{"a":{"task":"x","answer":{}}}}').total, 1);
+  const dv = C.deviceInfo({ version: 'v', answersSheet: true, answersName: 'wellness-answers.csv', answersPlain: true, answersRows: 0 });
+  assert.strictEqual(dv.answersName, 'wellness-answers.csv'); assert.strictEqual(dv.answersPlain, true); assert.strictEqual(dv.answersRows, 0);
+  assert.strictEqual(C.deviceInfo({ version: 'v' }).answersRows, null, 'unknown stays null');
+  assert.strictEqual(C.validate({ answersRows: 3 }).answersRows, 3);
+  assert.strictEqual(C.validate({ answersRows: -1 }).answersRows, null);
+  assert.strictEqual(C.validate({ answersRows: 'x' }).answersRows, null);
 });
 console.log(n + ' sync tests passed');

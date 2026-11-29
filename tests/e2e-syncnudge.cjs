@@ -149,6 +149,39 @@ const FAKE_DRIVE = `
     await page.goto(base + '#settings');
     assert.ok(/Answers sheet: wellness-answers/.test(await page.textContent('#wl-sync-ans')));
   });
+  await t.step('545: a plain file picked as the answers sheet (wellness-answers.csv): Home and Settings say so; the device block names it', async () => {
+    await page.evaluate(() => { window.__drive.answersName = 'wellness-answers.csv'; window.__drive.answersContent = 'id,task,answer-json,at'; });
+    await page.evaluate(() => WL.driveSync.sync({ auto: false }));
+    await page.goto(base + '#settings'); await page.goto(base + '#home');
+    const w = await page.textContent('#wl-sync-nudge');
+    assert.ok(/wrong file chosen/.test(w) && w.includes('wellness-answers.csv') && /Google Sheet wellness-answers/.test(w) && /1 question is waiting/.test(w), w);
+    assert.strictEqual(await page.$('#wl-sync-later'), null, 'a question waits: no Not now');
+    await page.click('#wl-sync-nudge-go');
+    await page.waitForSelector('#wl-sync-ans-plain');
+    assert.ok(/plain file, not the Google Sheet/.test(await page.textContent('#wl-sync-ans-plain')));
+    const dv = await page.evaluate(() => WL.driveSync.deviceInfo());
+    assert.strictEqual(dv.answersName, 'wellness-answers.csv'); assert.strictEqual(dv.answersPlain, true); assert.strictEqual(dv.answersRows, 0);
+    const synced = await page.evaluate(() => JSON.parse(window.__drive.content).device);
+    assert.strictEqual(synced.answersPlain, true, 'the sync file tells the cloud run'); assert.strictEqual(synced.answersName, 'wellness-answers.csv');
+    // the right sheet picked again: no card, no warning, and the row count is the sheet's
+    await page.evaluate(() => { window.__drive.answersName = 'wellness-answers'; window.__drive.answersContent = 'id,task,answer-json,at\r\nother-1,advice,"{""text"":""x""}",2026-11-21T09:00:00Z\r\n'; });
+    await page.click('#wl-sync-ans-pick');
+    await page.evaluate(() => WL.driveSync.sync({ auto: false }));
+    await page.goto(base + '#home');
+    assert.strictEqual(await page.$('#wl-sync-nudge'), null);
+    await page.goto(base + '#settings');
+    assert.strictEqual(await page.$('#wl-sync-ans-plain'), null);
+    const dv2 = await page.evaluate(() => WL.driveSync.deviceInfo());
+    assert.strictEqual(dv2.answersPlain, false); assert.strictEqual(dv2.answersRows, 1);
+    // without a waiting question the card has Not now
+    // (the earlier step's Not now still holds for a week: clear it)
+    await page.evaluate(() => { WL.driveSync.requests().forEach((r) => WL.driveSync.cancelRequest(r.id)); localStorage.setItem('test.drive.ansConfigured', '1'); const sh = JSON.parse(localStorage.getItem('wl.shell.v1')); delete sh.syncLater; localStorage.setItem('wl.shell.v1', JSON.stringify(sh)); });
+    await page.reload();
+    await page.evaluate(() => { window.__drive.answersName = 'old.json'; });
+    await page.goto(base + '#settings'); await page.goto(base + '#home');
+    assert.ok(await page.$('#wl-sync-later'), 'nothing waiting: Not now offered');
+    await page.evaluate(() => { window.__drive.answersName = 'wellness-answers'; });
+  });
   await t.step('a recent Drive sync counts as a backup: no backup nudge 20 days on while it syncs', async () => {
     await page.clock.fastForward(20 * 864e5);
     await page.evaluate(() => WL.driveSync.sync());
