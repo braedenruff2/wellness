@@ -11,7 +11,11 @@ const W = require(path.join(__dirname, '..', '..', '..', 'tests', 'lib', 'web.cj
   const { page, base } = t;
   const at = (d, h) => new Date(2026, 10, d, h, 0).toISOString();
   const fc = {
-    done: { 1: '2026-11-19' }, settings: {}, prayers: [], sessions: [],
+    done: { 1: '2026-11-19' }, settings: {}, sessions: [],
+    prayers: [
+      { id: 'p1', at: at(20, 9), text: 'Mom\'s health', answered: null, note: '' },
+      { id: 'p2', at: at(19, 9), text: 'a new job', answered: at(26, 9), note: 'it came' }
+    ],
     journal: [
       { id: 'e1', at: at(27, 21), day: null, kind: 'journal', text: 'tired but ok' },
       { id: 'e2', at: at(25, 20), day: null, kind: 'awe', text: 'her laugh at the snow' },
@@ -103,6 +107,20 @@ const W = require(path.join(__dirname, '..', '..', '..', 'tests', 'lib', 'web.cj
     assert.strictEqual((await stored()).filter((e) => e.id === 'e4')[0].text, 'coffee, and a quiet morning');
     assert.ok((await page.textContent('#j-list')).includes('coffee, and a quiet morning'));
     assert.strictEqual(await page.evaluate(() => document.activeElement.dataset.id), 'e4');
+  });
+  await t.step('548: Prayer list: Edit changes the words, keeps answered state and note; the row buttons step aside meanwhile', async () => {
+    await page.goto(base + '#faith/prayers'); await page.waitForSelector('.pedit');
+    await page.click('.pedit[data-id="p1"]');
+    assert.strictEqual(await page.inputValue('.wl-edit-ta'), 'Mom\'s health');
+    assert.strictEqual(await page.isVisible('.answered[data-id="p1"]'), false, 'row buttons hidden while editing');
+    await page.fill('.wl-edit-ta', 'Mom\'s health and her surgery');
+    await page.click('.wl-edit-save');
+    await page.waitForFunction(() => !document.querySelector('.wl-edit'));
+    const ps = await page.evaluate(() => JSON.parse(localStorage.getItem('fc.v1')).prayers);
+    assert.strictEqual(ps[0].text, 'Mom\'s health and her surgery'); assert.strictEqual(ps[0].answered, null);
+    assert.strictEqual(ps[1].note, 'it came', 'the answered one untouched');
+    assert.ok((await page.textContent('#p-open-card')).includes('her surgery'));
+    assert.strictEqual(await page.evaluate(() => document.activeElement.dataset.id), 'p1');
   });
   await t.step('no errors, nothing overflows (320 px, editing open)', async () => {
     await page.goto(base + '#journal'); await page.waitForSelector('#j-list .edit');

@@ -330,7 +330,7 @@
     if (S.prayers.length > 5) h += '<div class="ui" style="margin:8px 0"><label class="sr" for="p-search">Search your prayer list</label><input type="search" id="p-search" placeholder="Search your prayer list" autocomplete="off"><span class="meta" id="p-found"></span></div>';
     h += '<div class="card p-sec" id="p-open-card"><h2>Praying for</h2>' + (open.length ? '<ul class="list p-list">' + open.map(function (p) {
       return '<li class="entry"><p>' + esc(p.text) + '</p><div class="row ui"><span class="when grow">since ' + esc(new Date(p.at).toLocaleDateString()) +
-        '</span><button class="link answered" data-id="' + esc(p.id) + '">Answered / let go</button><button class="link pdel" data-id="' + esc(p.id) + '">Delete</button></div></li>';
+        '</span><button class="link answered" data-id="' + esc(p.id) + '">Answered / let go</button><button class="link pedit" data-id="' + esc(p.id) + '" aria-label="Edit">Edit</button><button class="link pdel" data-id="' + esc(p.id) + '">Delete</button></div></li>';
     }).join('') + '</ul>' : '<p class="meta ui">Nothing yet. People you love, worries, hopes: all of it can go here.</p>') + '</div>';
     if (answered.length) h += '<div class="card p-sec" id="p-ans-card"><h2>Looking back</h2><p class="meta ui">Prayers can be answered in ways we didn\u2019t expect, or not in ways we can see. Both are part of an honest faith.</p><ul class="list p-list">' +
       answered.map(function (p) {
@@ -616,6 +616,18 @@
       b.onclick = function () {
         var p = S.prayers.filter(function (x) { return x.id === b.dataset.id; })[0]; if (!p) return;
         p.answered = null; p.note = ''; save(); routeKeepPrayerSearch(); toast('Moved back to praying');
+      };
+    });
+    // 548: change a prayer's words where it is (answered state and note stay)
+    [].forEach.call(document.querySelectorAll('.pedit'), function (b) {
+      b.onclick = function () {
+        var id = b.dataset.id, p = S.prayers.filter(function (x) { return x.id === id; })[0]; if (!p) return;
+        WL.editInPlace(b.closest('li'), p.text, function (v) {
+          if (C.editPrayer(S, id, v)) save();
+          routeKeepPrayerSearch();
+          var again = document.querySelector('.pedit[data-id="' + id + '"]'); if (again) try { again.focus(); } catch (e) {}
+          toast('Saved');
+        });
       };
     });
     [].forEach.call(document.querySelectorAll('.pdel'), function (b) {
