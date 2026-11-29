@@ -187,6 +187,7 @@
           '<span class="kind">' + esc(p.tag || 'Principle') + '</span> <span class="when">' + esc(shortDate(p.date)) + '</span>' +
           '<p><b>' + esc(p.text) + '</b></p>' +
           (p.context ? '<p class="meta" style="margin-top:4px">' + esc(p.context) + '</p>' : '') +
+          '<button class="link w-pedit" type="button" data-id="' + esc(p.id) + '" aria-label="Edit principle">Edit</button>' +
           '<button class="link w-del" type="button" data-wdel="principle|' + esc(p.id) + '" aria-label="Delete principle">Delete</button></li>';
       }).join('') + '</ul>';
     } else {

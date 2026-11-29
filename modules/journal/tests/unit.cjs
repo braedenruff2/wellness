@@ -75,6 +75,11 @@ t('Personal Principles & exportText: tags, fromDecisionId, chronological order, 
   WC.addDecision(s, { choice: 'Test choice', expect: 'Good outcome', reviewDays: 30 }, now);
   const txt = WC.exportText(s, now);
   assert.ok(txt.includes('Personal Principles') && txt.includes('Never solve big problems') && txt.includes('Decision Log') && txt.includes('Zoom Out Reflections'), txt);
+  // 550: edit keeps tag, date and context; empty refused; 500 characters at most
+  const ed = WC.editPrinciple(s, p1.id, '  Pause before answering when tired  ');
+  assert.strictEqual(ed.text, 'Pause before answering when tired'); assert.strictEqual(ed.tag, 'Family'); assert.strictEqual(ed.date, p1.date);
+  assert.strictEqual(WC.editPrinciple(s, p1.id, '  '), null); assert.strictEqual(WC.editPrinciple(s, 'none', 'x'), null);
+  assert.strictEqual(WC.editPrinciple(s, p1.id, 'z'.repeat(600)).text.length, 500);
   assert.strictEqual(WC.removePrinciple(s, p2.id), true);
   assert.strictEqual(s.principles.length, 1);
 });
