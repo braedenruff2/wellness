@@ -1,5 +1,12 @@
 # Cloud log
 
+## 2026-11-28 21:20-21:55 AST (run after the usage reset; APK 0.1.20261129.0155, real key, cert 6795e499...)
+- Cross-review: no new Gemini commits since 534's claim; no gemini-work branch.
+- bug: no cloud answer ever reached the phone / cause: the phone's answers file is a plain wellness-answers.csv (header only) picked instead of the Google Sheet; it reads "fine" with 0 rows (Java XLSX + CSV parsing of the real sheet export checked fine) / fixed: WLSyncCore.plainAnswersFile; Home card "Answers: wrong file chosen" + Settings warning; the sync device block carries answersName/answersPlain/answersRows; cloud-answer PHONE says WRONG ANSWERS FILE and STUCK says why / test: sync unit, cloud-answer, e2e-syncnudge (545).
+- Done 546 (edit journal entries in place: Journal and Faith > Journal, WL.editInPlace, FCCore.editEntry), 547 + 541 (edit notes for the autopilot; an edited note goes unread again; Delete focuses the next note), 548 (Prayer list), 549 (text export marks edits), 550 (Wisdom principles), 551 (a11y sweep incl. #faith/journal + the open edit box at 320 px), 552 (one edit box at a time); 544 exists. Plan 544-552 added.
+- Tested: full suite (137 suites, none skipped); APK verified (apksigner, 16 KB aligned).
+- Check on the phone: Settings > Sync with Google Drive shows the plain-file warning until the Sheet is picked; Journal Edit / Save.
+
 ## 2026-11-28 18:10-18:30 AST (same run; APK 0.1.20261128.2226, real key, cert 6795e499...)
 - Done 537 (to-do "(passed)" on a reminder time already gone today; e2e-remind), 543 ("last friday" alone stays text; todo unit); 540 checked (calm unit pins the settings round trip). Plan 536-543 added.
 - Tested: full suite (136 suites, none skipped); APK verified.
