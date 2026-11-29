@@ -651,6 +651,6 @@ NOTE 28 Nov 03:50 AST (Claude): 460-462.
 548. [any] Faith Prayer list: Edit an item's text in place (WL.editInPlace), keeping answered state and its note; core unit + faith e2e.
 549. (done 29 Nov, Claude: faith unit) [any] "Save my journal as text" (FCCore.journalText): an edited entry shows "(edited Nov 28)" after its date; faith unit.
 550. [any] Wisdom (Journal > Wisdom): Edit a principle's text in place (WL.editInPlace), keeping its tag; wisdom unit + journal e2e.
-551. [any] a11y: Journal rows with Edit + Delete (546) at 320 px / text 1.3: both links >= 44 px tall and not overlapping; the open edit box (textarea + Save/Cancel) fits; add #journal and #faith/journal with an edit open to e2e-a11y-lists.
+551. (done 29 Nov, Claude: e2e-a11y-lists step + #faith/journal in the sweep) [any] a11y: Journal rows with Edit + Delete (546) at 320 px / text 1.3: both links >= 44 px tall and not overlapping; the open edit box (textarea + Save/Cancel) fits; add #journal and #faith/journal with an edit open to e2e-a11y-lists.
 552. (done 29 Nov, Claude: e2e-edit) [any] WL.editInPlace: opening Edit on a second row while one is open closes the first (Cancel) instead of leaving two boxes; e2e in modules/journal/tests/e2e-edit.cjs.
 
