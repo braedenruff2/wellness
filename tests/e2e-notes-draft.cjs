@@ -146,6 +146,39 @@ const W = require('./lib/web.cjs');
     assert.strictEqual(await page.locator('#wl-note-ul > li').count(), 154, 'kept expanded count after delete');
     await page.keyboard.press('Escape');
   });
+  await t.step('547 + 541: Edit a saved note in the sheet (unread again, reply kept); Delete puts focus on the next note\'s Delete', async () => {
+    await page.evaluate(() => {
+      const st = { notes: [0, 1, 2, 3].map((i) => ({ id: 'e' + i, at: new Date(2026, 10, 26, 9, i).toISOString(), where: '#home', tag: 'Idea', text: 'note ' + i,
+        read: new Date(2026, 10, 26, 12).toISOString(), reply: i === 1 ? 'Done in the app.' : undefined })) };
+      localStorage.setItem('wl.notes.v1', JSON.stringify(st));
+    });
+    await page.reload(); await page.waitForSelector('#wl-bar-note');
+    await openSheet();
+    await page.click('#wl-note-list summary');
+    await page.click('.wl-note-edit[data-id="e1"]');
+    assert.strictEqual(await page.inputValue('.wl-edit-ta'), 'note 1');
+    await page.press('.wl-edit-ta', 'Escape');
+    assert.ok(await page.isVisible('#wl-note-in'), 'Escape in the edit box cancels the edit, not the sheet');
+    assert.strictEqual(await page.$('.wl-edit'), null);
+    await page.click('.wl-note-edit[data-id="e1"]');
+    await page.fill('.wl-edit-ta', 'note 1, said better');
+    await page.click('.wl-edit-save');
+    await page.waitForFunction(() => !document.querySelector('.wl-edit'));
+    const st = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.notes.v1')).notes.filter((x) => x.id === 'e1')[0]);
+    assert.strictEqual(st.text, 'note 1, said better'); assert.ok(!st.read, 'unread again'); assert.strictEqual(st.reply, 'Done in the app.');
+    const li = await page.textContent('#wl-note-ul > li:nth-child(2)');
+    assert.ok(/edited/.test(li) && /Waiting for the next autopilot run/.test(li) && /said better/.test(li), li);
+    assert.ok(await page.isVisible('#wl-note-list'), 'list still open');
+    assert.strictEqual(await page.evaluate(() => document.activeElement.dataset.id), 'e1', 'focus back on its Edit');
+    // 541: delete the 2nd note (read, so one tap): focus on the note that took its place
+    await page.focus('.wl-note-del[data-id="e2"]');
+    await page.keyboard.press('Enter');
+    assert.strictEqual(await page.evaluate(() => document.activeElement.className + ' ' + document.activeElement.dataset.id), 'link wl-note-del e3');
+    await page.focus('.wl-note-del[data-id="e3"]');
+    await page.keyboard.press('Enter');
+    assert.strictEqual(await page.evaluate(() => document.activeElement.dataset.id), 'e1', 'the last one: the one before');
+    await page.keyboard.press('Escape');
+  });
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('note drafts');
 })().catch((e) => { console.error(e); process.exit(1); });

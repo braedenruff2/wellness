@@ -100,4 +100,22 @@ t('a reply cut at 300 characters never ends in a space, so a backup restores it 
   const v = N.validate({ notes: [{ id: 'n1', at: new Date(2026, 10, 28).toISOString(), where: '#home', tag: 'Idea', text: 'x', reply: '  two   spaces  ' }] });
   assert.strictEqual(v.notes[0].reply, 'two spaces');
 });
+t('547: edit changes a saved note\'s text, keeps id/tag/place, marks it edited and unread again (reply kept); empty refused; same text no change', () => {
+  const st = N.defaults();
+  const a = N.add(st, 'first idea', '#home', 'Idea', new Date(2026, 10, 27, 9));
+  const b = N.add(st, 'a bug', '#calm', 'Bug', new Date(2026, 10, 28, 9));
+  N.markRead(st, [a.id, b.id], new Date(2026, 10, 28, 10).toISOString(), { [a.id]: 'Done.' });
+  const at = new Date(2026, 10, 28, 20);
+  const e = N.edit(st, a.id, '  first idea, with more detail ', at);
+  assert.strictEqual(e.text, 'first idea, with more detail'); assert.strictEqual(e.tag, 'Idea'); assert.strictEqual(e.edited, at.toISOString());
+  assert.strictEqual(e.read, undefined, 'unread again'); assert.strictEqual(e.reply, 'Done.', 'old reply kept');
+  assert.deepStrictEqual(st.notes.map((x) => x.id), [b.id, a.id]);
+  assert.deepStrictEqual(N.unread(st).map((x) => x.id), [a.id]);
+  assert.strictEqual(N.edit(st, a.id, '  ', at), null);
+  assert.strictEqual(N.edit(st, 'nope', 'x', at), null);
+  assert.ok(N.edit(st, b.id, 'a bug', at).read, 'same text: still read');
+  assert.strictEqual(N.edit(st, b.id, 'y'.repeat(N.MAX_TEXT + 50), at).text.length, N.MAX_TEXT);
+  const v = N.validate(JSON.parse(JSON.stringify(st)));
+  assert.strictEqual(v.notes[1].edited, at.toISOString(), 'edited survives a backup');
+});
 console.log(n + ' notes unit tests passed');

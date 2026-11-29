@@ -47,6 +47,7 @@
         text: x.text.trim().slice(0, MAX_TEXT)
       });
       if (typeof x.read === 'string' && !isNaN(Date.parse(x.read))) d.notes[d.notes.length - 1].read = new Date(x.read).toISOString();
+      if (typeof x.edited === 'string' && !isNaN(Date.parse(x.edited))) d.notes[d.notes.length - 1].edited = new Date(x.edited).toISOString();
       if (typeof x.reply === 'string' && x.reply.trim()) {
         d.notes[d.notes.length - 1].reply = tidyReply(x.reply);
         if (typeof x.replySeen === 'string' && !isNaN(Date.parse(x.replySeen))) d.notes[d.notes.length - 1].replySeen = new Date(x.replySeen).toISOString();
@@ -57,6 +58,17 @@
 
   /* A cloud run's "notes-ack" answer: these notes were read by the autopilot (at = when), and optionally its one-line
      reply to some of them (replies: {id: text}; a later run's reply replaces an earlier one). Returns how many changed. */
+  /* Editing a saved note (547): new text, same id, tag and place; it goes unread again so the next autopilot run reads
+     the new words (an earlier reply stays until a new one comes). Empty text is refused; the same text changes nothing. */
+  function edit(state, id, text, now) {
+    var t = String(text == null ? '' : text).trim().slice(0, MAX_TEXT);
+    if (!t || !state || !Array.isArray(state.notes)) return null;
+    var x = state.notes.filter(function (n) { return n && n.id === id; })[0];
+    if (!x) return null;
+    if (x.text !== t) { x.text = t; x.edited = (now || new Date()).toISOString(); delete x.read; }
+    return x;
+  }
+
   /* A reply as kept: spaces tidied, at most 300 characters, never ending in a space (so a restore keeps it exactly). */
   function tidyReply(t) { return String(t).replace(/\s+/g, ' ').trim().slice(0, 300).trim(); }
   function markRead(state, ids, at, replies) {
@@ -82,7 +94,7 @@
     return n;
   }
 
-  var api = { KEY: KEY, TAGS: TAGS, MAX_TEXT: MAX_TEXT, defaults: defaults, add: add, remove: remove, validate: validate, markRead: markRead, unread: unread, unseenReplies: unseenReplies, markRepliesSeen: markRepliesSeen };
+  var api = { KEY: KEY, TAGS: TAGS, MAX_TEXT: MAX_TEXT, defaults: defaults, add: add, edit: edit, remove: remove, validate: validate, markRead: markRead, unread: unread, unseenReplies: unseenReplies, markRepliesSeen: markRepliesSeen };
   root.WLNotes = api;
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
 
@@ -118,9 +130,10 @@
   function noteLi(n) {
     var d = !isNaN(Date.parse(n.at)) ? new Date(n.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
     var rd = n.read && !isNaN(Date.parse(n.read)) ? new Date(n.read).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
-    return '<li class="entry"><span class="kind">' + esc(n.tag) + '</span> <span class="when">' + esc(d + (n.where ? ' · ' + n.where : '')) + '</span>' + noteText(n) +
+    return '<li class="entry"><span class="kind">' + esc(n.tag) + '</span> <span class="when">' + esc(d + (n.where ? ' · ' + n.where : '') + (n.edited ? ' · edited' : '')) + '</span>' + noteText(n) +
       '<p class="meta wl-note-state">' + (rd ? '✓ Read by the autopilot (' + esc(rd) + ')' : 'Waiting for the next autopilot run') + '</p>' +
       (n.reply ? '<p class="wl-note-reply"><b>Autopilot:</b> ' + esc(n.reply) + '</p>' : '') +
+      '<button class="link wl-note-edit" type="button" data-id="' + esc(n.id) + '" aria-label="Edit note">Edit</button>' +
       '<button class="link wl-note-del" type="button" data-id="' + esc(n.id) + '" aria-label="Delete note">Delete</button></li>';
   }
   function listHtml(limit) {
@@ -197,12 +210,35 @@
             return;
           }
           var ul0 = $('#wl-note-ul', wrap), keepN = ul0 ? Math.max(30, ul0.children.length) : 30;
+          var idx = $$('.wl-note-del', wrap).indexOf(b);
           remove(S, b.dataset.id); save();
-          var lw = $('#wl-note-list-wrap', wrap);
-          if (lw) { lw.innerHTML = listHtml(keepN); var det = $('#wl-note-list', lw); if (det) det.open = true; wireList(); }
-          if (window.WL && WL.refocus) WL.refocus(wrap, '.wl-note-del', '#wl-note-in');
-          else { var ta2 = $('#wl-note-in', wrap); if (ta2 && ta2.focus) try { ta2.focus(); } catch (e) {} }
+          redrawList(keepN);
+          // 541: focus the next note's Delete (the one before, at the end), not the first in the list
+          var dels = $$('.wl-note-del', wrap), to = dels.length ? dels[Math.max(0, Math.min(idx, dels.length - 1))] : $('#wl-note-in', wrap);
+          if (to && to.focus) try { to.focus(); } catch (e) {}
           WL.toast('Note removed');
+        };
+      });
+    }
+    function redrawList(keepN) {
+      var lw = $('#wl-note-list-wrap', wrap);
+      if (lw) { lw.innerHTML = listHtml(keepN); var det = $('#wl-note-list', lw); if (det) det.open = true; wireList(); }
+    }
+    function wireEdits() {
+      $$('.wl-note-edit', wrap).forEach(function (b) {
+        if (b._wired) return; b._wired = 1;
+        b.onclick = function () {
+          var id = b.dataset.id, n0 = S.notes.filter(function (x) { return x && x.id === id; })[0];
+          if (!n0 || !WL.editInPlace) return;
+          var box = WL.editInPlace(b.closest('li'), n0.text, function (v) {
+            var ul0 = $('#wl-note-ul', wrap), keepN = ul0 ? Math.max(30, ul0.children.length) : 30;
+            if (edit(S, id, v, new Date())) save();
+            redrawList(keepN);
+            var again = $('.wl-note-edit[data-id="' + id + '"]', wrap);
+            if (again) try { again.focus(); } catch (e) {}
+            WL.toast('Note saved');
+          });
+          var ta = box && box.querySelector('textarea'); if (ta) ta.maxLength = MAX_TEXT;
         };
       });
     }
@@ -216,7 +252,7 @@
           if (b) b.remove();
         }
       });
-      wireRows();
+      wireRows(); wireEdits();
       var older = $('#wl-note-older', wrap);
       if (older) older.onclick = function () {
         var ul = $('#wl-note-ul', wrap);
@@ -224,7 +260,7 @@
           var prevLen = ul.children.length, rest = S.notes.slice(prevLen, prevLen + 100);
           if (rest.length) {
             ul.insertAdjacentHTML('beforeend', rest.map(noteLi).join(''));
-            wireRows();
+            wireRows(); wireEdits();
             var first = ul.children[prevLen];
             if (first) { first.tabIndex = -1; try { first.focus(); } catch (e) {} }
           }
