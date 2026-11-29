@@ -23,6 +23,7 @@ Browser tests block the internet (tests/lib/web.cjs).
 Scratch dir OUTSIDE the repo (his data). Download wellness-sync.json and the `wellness-answers` sheet as text/csv, then:
 `TZ=America/Halifax node tools/cloud-answer.cjs prepare <sync.json> <work> <sheet.csv>` -> one <id>.prompt.md per unacked, unanswered request
 (same prompt the PC runs; it also prints a PHONE line: app version, whether the answers sheet is chosen and last read, and STUCK lines for sheet rows the phone reads but never takes); answer each as it says into <work>/answers/<id>.json (one JSON object, or {"error": "..."});
+If the PHONE line says WRONG ANSWERS FILE (545) the phone reads a plain file (an old wellness-answers.csv) instead of the Sheet: still write the sheet, and tell the owner (notification) to pick the Google Sheet wellness-answers. With an app older than 0.1.20261129, check Drive by hand: if wellness-answers.csv's viewedByMeTime matches the sync file's `exported`, that's the file the phone reads.
 `node tools/cloud-answer.cjs rows <sync.json> <work> <sheet.csv>` -> <work>/rows.json; write it with Sheets update_values
 on `Sheet1!A1:D<n>` (it prunes acked rows and blanks old ones). No PROBLEM lines allowed.
 After reading his notes for the autopilot (wl.notes.v1 in the sync file), run `node tools/cloud-answer.cjs ack-notes <sync.json> <work>`
@@ -643,4 +644,13 @@ NOTE 28 Nov 03:50 AST (Claude): 460-462.
 541. [any] Notes sheet Delete: focus goes to the next note's Delete (WL.keepRowFocus like 520), not the first one in the list; e2e.
 542. [any] Update: Settings' App updates card and Home's card agree (version, button state); tapping Update now on either asks Android once (no second install while one is running); e2e.
 543. (done 28 Nov, Claude: left as text; todo unit) [any] To-do "last friday" typed alone (no "every") leaves "last" in the text ("x last", due next Friday): read it as the last Friday of this month (or next, if passed), or leave the whole phrase as text; unit.
+544. (checked 29 Nov, Claude: exists: FCSyncState(true) after a pick runs sync({auto:false}) at once) [any] Settings > Sync with Google Drive: right after "Change answers sheet" picks a file, run one sync at once (not on the next app open) so the plain-file warning (545) or the waiting answers show straight away; e2e-syncnudge with the fake picker.
+545. (done 29 Nov, Claude: WLSyncCore.plainAnswersFile; device block answersName/answersPlain/answersRows; Home card "Answers: wrong file chosen" + Settings warning; cloud-answer PHONE "WRONG ANSWERS FILE" and STUCK say why; sync unit, cloud-answer, e2e-syncnudge) [any] The phone read a plain wellness-answers.csv (header only) picked instead of the Google Sheet: reads "fine", never an answer. Say so on Home/Settings and in the sync file.
+546. (done 29 Nov, Claude: FCCore.editEntry, WL.editInPlace; Edit on #journal and #faith/journal rows, "· edited", search kept; faith unit + modules/journal/tests/e2e-edit) [drive] From his note: edit old journal entries.
+547. [any] Notes for the autopilot (Notes sheet): Edit a saved note in place (WL.editInPlace); an edited note goes unread again (WLNotes) so the next run reads the new text, and the old reply stays until a new one; notes unit + e2e-notes-draft.
+548. [any] Faith Prayer list: Edit an item's text in place (WL.editInPlace), keeping answered state and its note; core unit + faith e2e.
+549. (done 29 Nov, Claude: faith unit) [any] "Save my journal as text" (FCCore.journalText): an edited entry shows "(edited Nov 28)" after its date; faith unit.
+550. [any] Wisdom (Journal > Wisdom): Edit a principle's text in place (WL.editInPlace), keeping its tag; wisdom unit + journal e2e.
+551. [any] a11y: Journal rows with Edit + Delete (546) at 320 px / text 1.3: both links >= 44 px tall and not overlapping; the open edit box (textarea + Save/Cancel) fits; add #journal and #faith/journal with an edit open to e2e-a11y-lists.
+552. (done 29 Nov, Claude: e2e-edit) [any] WL.editInPlace: opening Edit on a second row while one is open closes the first (Cancel) instead of leaving two boxes; e2e in modules/journal/tests/e2e-edit.cjs.
 
