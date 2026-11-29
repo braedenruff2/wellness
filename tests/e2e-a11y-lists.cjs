@@ -6,7 +6,7 @@ const assert = require('assert');
 const W = require('./lib/web.cjs');
 const { simulate } = require('./lib/year.cjs');
 const ROUTES = ['#home', '#coach', '#calm', '#calm/all', '#faith/today', '#faith/pray', '#faith/path', '#tagalog',
-  '#tagalog/review', '#tagalog/words', '#workout', '#workout/history', '#todo', '#me', '#journal', '#cook',
+  '#tagalog/review', '#tagalog/words', '#workout', '#workout/history', '#todo', '#me', '#journal', '#faith/journal', '#cook',
   '#cook/week', '#cook/pantry', '#cook/log', '#settings'];
 (async () => {
   const DAYS = 40;
@@ -42,6 +42,22 @@ const ROUTES = ['#home', '#coach', '#calm', '#calm/all', '#faith/today', '#faith
       assert.deepStrictEqual(bad.slice(0, 20), []);
     });
   }
+  await t.step('551: journal rows at 320 px / text 1.3: Edit and Delete don\'t overlap; the open edit box\'s Save/Cancel are >= 44 px and fit', async () => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    for (const r of ['#journal', '#faith/journal']) {
+      await page.goto(base + r); await page.waitForSelector('#j-list .edit');
+      const ov = await page.$$eval('#j-list li', (lis) => lis.slice(0, 15).map((li) => {
+        const a = li.querySelector('.edit').getBoundingClientRect(), b = li.querySelector('.del').getBoundingClientRect();
+        return a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5;
+      }));
+      assert.ok(ov.length && ov.every(Boolean), r + ' Edit/Delete overlap: ' + JSON.stringify(ov));
+      await page.click('#j-list .edit');
+      const bx = await page.$$eval('.wl-edit button, .wl-edit textarea', (els) => els.map((e) => { const q = e.getBoundingClientRect(); return { h: Math.round(q.height), r: Math.round(q.right) }; }));
+      assert.ok(bx.every((x) => x.h >= 44 && x.r <= 320), r + ' ' + JSON.stringify(bx));
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), r + ': the open edit box overflows');
+    }
+    await page.setViewportSize({ width: 412, height: 860 });
+  });
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('a11y of list rows');
 })().catch((e) => { console.error(String(e && e.stack || e).slice(0, 3000)); process.exit(1); });

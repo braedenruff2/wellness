@@ -104,10 +104,15 @@ const W = require(path.join(__dirname, '..', '..', '..', 'tests', 'lib', 'web.cj
     assert.ok((await page.textContent('#j-list')).includes('coffee, and a quiet morning'));
     assert.strictEqual(await page.evaluate(() => document.activeElement.dataset.id), 'e4');
   });
-  await t.step('no errors, nothing overflows (text size 1.3, editing open)', async () => {
+  await t.step('no errors, nothing overflows (320 px, editing open)', async () => {
     await page.goto(base + '#journal'); await page.waitForSelector('#j-list .edit');
-    await page.click('#j-list .edit[data-id="e1"]');
     await t.noOverflow(['#journal', '#faith/journal']);
+    await page.setViewportSize({ width: 320, height: 640 });
+    for (const r of ['#journal', '#faith/journal']) {
+      await page.goto(base + r); await page.waitForSelector('#j-list .edit');
+      await page.click('#j-list .edit[data-id="e1"]');
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), r + ': overflows with the edit box open');
+    }
     assert.deepStrictEqual(t.errors, []);
   });
   await t.close('journal edit browser');
