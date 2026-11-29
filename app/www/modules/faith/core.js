@@ -224,6 +224,16 @@
     return p;
   }
 
+  /* Editing a Prayer list item's words (548); answered / let go and its note stay as they are. */
+  function editPrayer(state, id, text) {
+    text = String(text == null ? '' : text).trim();
+    if (!text || !Array.isArray(state.prayers)) return null;
+    var p = state.prayers.filter(function (x) { return x && x.id === id; })[0];
+    if (!p) return null;
+    p.text = text;
+    return p;
+  }
+
   /* "A month ago you wrote..." : an entry from roughly 7, 30 or 90 days back (within a few days). */
   function lookBack(state, when) {
     var now = (when || new Date()).getTime();
@@ -481,7 +491,7 @@
     journalText: journalText,
     defaults: defaults, makeStore: makeStore, isoDate: isoDate, currentDay: currentDay, finishDay: finishDay,
     unfinishDay: unfinishDay, walkAgain: walkAgain, earlierDayJournal: earlierDayJournal, daysShowedUp: daysShowedUp, finishedToday: finishedToday, doneInLast: doneInLast, addEntry: addEntry,
-    setDayJournal: setDayJournal, dayJournal: dayJournal, editEntry: editEntry, removeEntry: removeEntry, addPrayer: addPrayer, logSession: logSession, practicesThisWeek: practicesThisWeek,
+    setDayJournal: setDayJournal, dayJournal: dayJournal, editEntry: editEntry, removeEntry: removeEntry, addPrayer: addPrayer, editPrayer: editPrayer, logSession: logSession, practicesThisWeek: practicesThisWeek,
     lookBack: lookBack, soundsHeavy: soundsHeavy, scaleScript: scaleScript, scriptLength: scriptLength,
     wordsSeconds: wordsSeconds, dayScript: dayScript, PRACTICE_LINES: PRACTICE_LINES, practiceVariants: practiceVariants, practiceScript: practiceScript, practiceTimes: practiceTimes, Player: Player, exportData: exportData, importData: importData,
     themeFor: themeFor, nightHours: nightHours

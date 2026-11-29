@@ -540,4 +540,12 @@ t('546: editEntry changes an old entry\'s text, keeps its day/kind/place, marks 
   assert.ok(txt.includes('· Awe moment (edited 2026-11-28)\nfirst, fixed'), txt);
   assert.ok(/· Day 4\nsecond/.test(txt), 'unedited: no mark');
 });
+t('548: editPrayer changes the words only; empty refused', () => {
+  const s = C.defaults();
+  const p = C.addPrayer(s, 'a friend', new Date(2026, 10, 20));
+  p.answered = new Date(2026, 10, 25).toISOString(); p.note = 'better';
+  assert.strictEqual(C.editPrayer(s, p.id, '  a friend and his family ').text, 'a friend and his family');
+  assert.strictEqual(s.prayers[0].answered, p.answered); assert.strictEqual(s.prayers[0].note, 'better');
+  assert.strictEqual(C.editPrayer(s, p.id, ' '), null); assert.strictEqual(C.editPrayer(s, 'x', 'y'), null);
+});
 console.log(n + ' unit tests passed');

@@ -864,7 +864,8 @@
     // one box at a time (552): another row's open box closes as if Cancel was tapped
     Array.prototype.forEach.call(document.querySelectorAll('.wl-edit .wl-edit-cancel'), function (c) { c.click(); });
     var p = li.querySelector('p'), id = 'wl-edit-' + (++editSeq);
-    var hide = Array.prototype.filter.call(li.children, function (c) { return c.tagName === 'P' || c.tagName === 'BUTTON'; });
+    // the text and the row's buttons (also a row of buttons in a div, as on the Prayer list) step aside while editing
+    var hide = Array.prototype.filter.call(li.children, function (c) { return c.tagName === 'P' || c.tagName === 'BUTTON' || (c.tagName === 'DIV' && c.querySelector('button')); });
     var opener = document.activeElement && li.contains(document.activeElement) ? document.activeElement : null;
     var box = document.createElement('div');
     box.className = 'wl-edit';
