@@ -208,6 +208,16 @@
     return rec;
   }
 
+  /* Editing a principle's words (550); its tag, date and context stay. */
+  function editPrinciple(state, id, text) {
+    var t = trim(text, 500);
+    if (!t || !state || !Array.isArray(state.principles)) return null;
+    var p = state.principles.filter(function (x) { return x && x.id === id; })[0];
+    if (!p) return null;
+    p.text = t;
+    return p;
+  }
+
   function removePrinciple(state, id) {
     if (!state || !Array.isArray(state.principles)) return false;
     var before = state.principles.length;
@@ -355,7 +365,7 @@
     addZoomOut: addZoomOut, setZoomOutFeedback: setZoomOutFeedback, removeZoomOut: removeZoomOut,
     addDecision: addDecision, dueDecisions: dueDecisions, reviewDecision: reviewDecision,
     snoozeDecision: snoozeDecision, removeDecision: removeDecision,
-    addPrinciple: addPrinciple, removePrinciple: removePrinciple,
+    addPrinciple: addPrinciple, editPrinciple: editPrinciple, removePrinciple: removePrinciple,
     exportText: exportText, validate: validate, iso: iso
   };
   root.WisdomCore = api;

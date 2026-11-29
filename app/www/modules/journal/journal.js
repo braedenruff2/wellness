@@ -331,6 +331,23 @@
       var pf = $('#w-p-found', view); if (pf) pf.textContent = q ? ' ' + n + ' found' : '';
     };
 
+    // 550: a principle's words edited where they are (tag, date and context stay)
+    $$('.w-pedit', view).forEach(function (b) {
+      b.onclick = function () {
+        var id = b.dataset.id, p = (W.principles || []).filter(function (x) { return x && x.id === id; })[0];
+        if (!p) return;
+        var box = WL.editInPlace(b.closest('li'), p.text, function (v) {
+          var q = $('#w-p-search', view) ? $('#w-p-search', view).value : '';
+          if (WC.editPrinciple(W, id, v)) saveW();
+          route(['wisdom', wisdomMode]);
+          var ps2 = $('#w-p-search', view);
+          if (q && ps2) { ps2.value = q; ps2.oninput(); }
+          var again = $('.w-pedit[data-id="' + id + '"]', view); if (again) try { again.focus(); } catch (e) {}
+          WL.toast('Saved');
+        });
+        var ta = box && box.querySelector('textarea'); if (ta) ta.maxLength = 500;
+      };
+    });
     // Two-tap delete (4 s disarm) for Zoom Outs, Decisions, Principles
     $$('.w-del', view).forEach(function (b) {
       b.onclick = function () {

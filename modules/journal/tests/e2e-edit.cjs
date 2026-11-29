@@ -25,11 +25,13 @@ const W = require(path.join(__dirname, '..', '..', '..', 'tests', 'lib', 'web.cj
       { id: 'e6', at: at(19, 9), day: null, kind: 'journal', text: 'first note' }
     ]
   };
-  await page.addInitScript((fc) => {
+  const wis = { zoomouts: [], decisions: [], principles: [{ id: 'w1', at: at(22, 9), date: '2026-11-22', text: 'Slow down at bedtime', context: 'after a rushed night', tag: 'Family' }] };
+  await page.addInitScript(([fc, wis]) => {
     if (sessionStorage.getItem('seeded')) return;
     localStorage.setItem('fc.v1', JSON.stringify(fc));
+    localStorage.setItem('wl.wisdom.v1', JSON.stringify(wis));
     sessionStorage.setItem('seeded', '1');
-  }, fc);
+  }, [fc, wis]);
   const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('fc.v1')).journal);
 
   await t.step('#journal: Edit opens a box with the text; Save changes it, keeps its place, marks it edited', async () => {
@@ -121,6 +123,18 @@ const W = require(path.join(__dirname, '..', '..', '..', 'tests', 'lib', 'web.cj
     assert.strictEqual(ps[1].note, 'it came', 'the answered one untouched');
     assert.ok((await page.textContent('#p-open-card')).includes('her surgery'));
     assert.strictEqual(await page.evaluate(() => document.activeElement.dataset.id), 'p1');
+  });
+  await t.step('550: Journal > Wisdom > Principles: Edit changes the words, keeps the tag and context', async () => {
+    await page.goto(base + '#journal/wisdom/principles'); await page.waitForSelector('.w-pedit');
+    await page.click('.w-pedit[data-id="w1"]');
+    assert.strictEqual(await page.inputValue('.wl-edit-ta'), 'Slow down at bedtime');
+    await page.fill('.wl-edit-ta', 'Slow down at bedtime, even when late');
+    await page.click('.wl-edit-save');
+    await page.waitForFunction(() => !document.querySelector('.wl-edit'));
+    const p = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.wisdom.v1')).principles[0]);
+    assert.strictEqual(p.text, 'Slow down at bedtime, even when late'); assert.strictEqual(p.tag, 'Family'); assert.strictEqual(p.context, 'after a rushed night');
+    assert.ok((await page.textContent('#w-p-list')).includes('even when late'));
+    assert.strictEqual(await page.evaluate(() => document.activeElement.dataset.id), 'w1');
   });
   await t.step('no errors, nothing overflows (320 px, editing open)', async () => {
     await page.goto(base + '#journal'); await page.waitForSelector('#j-list .edit');
