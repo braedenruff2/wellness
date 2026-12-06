@@ -1,7 +1,7 @@
 # Prompts for the app's Claude requests
 
 One file per task the phone can ask for (`coach-scenario`, `coach-grade`, `coach-advice`, `tagalog-check`, `advice`,
-`weekly-plan`, `cook-plan`, `cook-photo`, `cook-nutri`, `wisdom-check`), plus `rules.md`, which every prompt includes. The PC link (`pc/wellness_pc.py`, `prompt_for`) reads
+`weekly-plan`, `cook-plan`, `cook-photo`, `cook-nutri`, `cook-chat`, `wisdom-check`), plus `rules.md`, which every prompt includes. The PC link (`pc/wellness_pc.py`, `prompt_for`) reads
 them, fills each `{{name}}` from the phone's input and runs `claude -p` with it. Cloud runs answer queued requests
 with exactly the same text, so both paths give the same JSON shape.
 
@@ -12,6 +12,8 @@ with exactly the same text, so both paths give the same JSON shape.
 - `{{scenario}}`, `{{question}}`, `{{answer}}`, `{{situation}}`, `{{task}}`, `{{expected}}`: the input's text as a
   JSON string (quoted), `""` when missing.
 - `{{recent}}`, `{{avoid}}`: JSON lists (`[]` when missing).
+- `{{plandata}}` (cook-chat): the Cooking planner's input as JSON (today, people, the week with each meal's status, nutrition gaps,
+  pantry, workout, recent logs, the chat's messages); oldest messages dropped first past 30000 characters.
 - `{{phone}}`: `{"checkins": ..., "feedback": ...}` from the input, as JSON, cut at 20000 characters.
 - `{{can}}`: the "what she can already do" sentence (`can_do()` in wellness_pc.py), empty when the input has no `can`.
 - `{{tips}}` (coach prompts): his answers on earlier "try this week" tips (`tipNotes` from the phone: tip, tried it,

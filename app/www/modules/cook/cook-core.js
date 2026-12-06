@@ -486,6 +486,12 @@
   };
 
   function servingMode(state) {
+    // who's eating (the planner's people, Week › Who's eating) decides it once he has set them; else the old setting
+    var pl = state && state.planner;
+    if (pl && Array.isArray(pl.people) && pl.people.length) {
+      var adults = pl.people.filter(function (p) { return p && p.eats !== false && /^(adult-m|adult-f|teen)$/.test(p.kind); }).length;
+      return adults >= 3 ? '3+baby' : '2+baby';
+    }
     return state && state.prefs && state.prefs.servings === '3+baby' ? '3+baby' : '2+baby';
   }
   function servingScale(state) {
@@ -774,7 +780,7 @@
         blocks[meal].forEach(function (blk, bIdx) {
           var startIdx = blk[0], len = blk[1], startDay = days[startIdx];
           var curStart = state.plan.days[startDay] && state.plan.days[startDay][meal];
-          var keepStart = curStart && (!opts.force || curStart.status === 'made' || curStart.status === 'mama' || curStart.status === 'custom' || curStart.status === 'skipped');
+          var keepStart = curStart && (!opts.force || KEEP_ON_REFRESH.indexOf(curStart.status) >= 0);
           var pick = null;
           if (!keepStart) {
             // Mix: first block Filipino (for Mama), second non-Filipino, third alternates by week
@@ -791,7 +797,7 @@
           for (var k = 0; k < len; k++) {
             var d = days[startIdx + k];
             var cur = state.plan.days[d] = state.plan.days[d] || {};
-            if (cur[meal] && (!opts.force || cur[meal].status === 'made' || cur[meal].status === 'mama' || cur[meal].status === 'custom' || cur[meal].status === 'skipped')) continue;
+            if (cur[meal] && (!opts.force || KEEP_ON_REFRESH.indexOf(cur[meal].status) >= 0)) continue;
             if (!pick) {
               var baseSlot = state.plan.days[startDay] && state.plan.days[startDay][meal];
               pick = (baseSlot && recipeById(state, baseSlot.recipeId)) || allPool[(weekNo + bIdx) % allPool.length];
@@ -808,7 +814,7 @@
       var boostSoon = d >= todayIso && d <= addDays(todayIso, 2);
       MEALS.forEach(function (meal) {
         if (useBatch && meal !== 'breakfast' && cur[meal]) return;
-        if (cur[meal] && (!opts.force || cur[meal].status === 'made' || cur[meal].status === 'mama' || cur[meal].status === 'custom' || cur[meal].status === 'skipped')) return;
+        if (cur[meal] && (!opts.force || KEEP_ON_REFRESH.indexOf(cur[meal].status) >= 0)) return;
         var pool = RECIPES.filter(function (r) { return r.meal === meal; });
         pool.sort(function (a, b) {
           var sa = scoreRecipe(a, boostSoon ? soonNames : [], workoutDay, used);
@@ -824,12 +830,38 @@
     return state.plan;
   }
 
+  /* Slot statuses: planned (we cook it), made, mama (Mama cooks), custom, skipped, out (eating out / a party with
+     food), leftovers (an earlier meal again: its recipe is kept as `from`, so its food still counts). */
+  var SLOT_STATUS = ['planned', 'made', 'mama', 'custom', 'skipped', 'out', 'leftovers'];
+  var KEEP_ON_REFRESH = ['made', 'mama', 'custom', 'skipped', 'out', 'leftovers'];
+  /* The lunch or dinner before date|meal (back to a week) that was cooked at home (planned or made, with a title): what leftovers are. */
+  function leftoversFrom(state, date, meal) {
+    var days = (state.plan && state.plan.days) || {}, d = date, mi = MEALS.indexOf(meal);
+    for (var guard = 0; guard < 8; guard++) {
+      for (var i = mi - 1; i >= 1; i--) {   // a lunch or dinner before it (breakfast isn't leftovers)
+        var m = days[d] && days[d][MEALS[i]];
+        if (m && (m.status === 'planned' || m.status === 'made') && m.title) return { recipeId: m.recipeId || null, title: m.title.replace(/^Leftovers:\s*/i, ''), date: d, meal: MEALS[i] };
+      }
+      d = addDays(d, -1); mi = MEALS.length;
+      if (!days[d]) break;
+    }
+    return null;
+  }
   function markSlot(state, date, meal, status, note, now) {
     if (!isDate(date) || MEALS.indexOf(meal) < 0) return null;
-    if (['planned', 'made', 'mama', 'custom', 'skipped'].indexOf(status) < 0) return null;
+    if (SLOT_STATUS.indexOf(status) < 0) return null;
     ensureWeekPlan(state, now);
     var day = state.plan.days[date] = state.plan.days[date] || {};
     var cur = day[meal] || { recipeId: null, title: '', status: 'planned', note: '' };
+    // leaving leftovers goes back to what was planned before it
+    if (cur.status === 'leftovers' && status !== 'leftovers' && cur.was) { cur.recipeId = cur.was.recipeId; cur.title = cur.was.title; }
+    if (status !== 'leftovers') { delete cur.was; delete cur.from; }
+    if (status === 'leftovers' && cur.status !== 'leftovers') {
+      var src = leftoversFrom(state, date, meal);
+      if (!src) return null;
+      cur.was = { recipeId: cur.recipeId || null, title: cur.title || '' };
+      cur.recipeId = src.recipeId; cur.title = src.title; cur.from = src.date + '|' + src.meal;
+    }
     cur.status = status;
     if (note !== undefined) cur.note = String(note || '').trim().slice(0, 200);
     if (status === 'custom' && cur.note) { cur.title = cur.note; cur.recipeId = null; }
@@ -926,7 +958,7 @@
       MEALS.forEach(function (meal) {
         var m = d[meal];
         if (!usableMeal(m)) return;
-        if (curDay[meal] && (curDay[meal].status === 'made' || curDay[meal].status === 'mama' || curDay[meal].status === 'skipped')) return;
+        if (curDay[meal] && KEEP_ON_REFRESH.indexOf(curDay[meal].status) >= 0 && curDay[meal].status !== 'custom') return;
         if (typeof m === 'string' && m.trim()) {
           curDay[meal] = { recipeId: null, title: m.trim().slice(0, 120), status: 'planned', note: '' };
           return;
@@ -1089,6 +1121,7 @@
     var slot = state && state.plan && state.plan.days && state.plan.days[date] && state.plan.days[date][meal];
     if (!slot || slot.status === 'skipped') return null;
     if (slot.status === 'mama') return { text: slot.note || 'Mama’s cooking', tags: ['Mama cooked'] };
+    if (slot.status === 'out') return { text: slot.note || 'Ate out', tags: [] };
     if (!slot.title) return null;
     return { text: slot.title, recipeId: slot.status === 'made' && slot.recipeId ? slot.recipeId : undefined, tags: [] };
   }
@@ -1200,7 +1233,7 @@
       var dayHit = false;
       MEALS.forEach(function (meal) {
         var m = row[meal];
-        if (!m || m.status === 'skipped') return;
+        if (!m || m.status === 'skipped' || m.status === 'out') return;
         var rawTitle = m.status === 'mama' ? (m.note || '') : String(m.title || '').replace(/^Leftovers:\s*/i, '');
         var entry = who === 'child'
           ? { who: 'child', recipeId: m.status === 'mama' ? null : m.recipeId, offered: rawTitle, ate: 'Most of it' }
@@ -1304,11 +1337,15 @@
             var rec = {
               recipeId: typeof m.recipeId === 'string' ? m.recipeId.slice(0, 60) : null,
               title: typeof m.title === 'string' ? m.title.slice(0, 120) : '',
-              status: ['planned', 'made', 'mama', 'custom', 'skipped'].indexOf(m.status) >= 0 ? m.status : 'planned',
+              status: SLOT_STATUS.indexOf(m.status) >= 0 ? m.status : 'planned',
               note: typeof m.note === 'string' ? m.note.slice(0, 200) : ''
             };
             if (m.leftover === true) rec.leftover = true;
             else if (typeof m.cookDays === 'number' && isFinite(m.cookDays) && Math.round(m.cookDays) >= 2 && Math.round(m.cookDays) <= 4) rec.cookDays = Math.round(m.cookDays);
+            if (rec.status === 'leftovers') {
+              if (typeof m.from === 'string' && /^\d{4}-\d\d-\d\d\|(breakfast|lunch|dinner)$/.test(m.from)) rec.from = m.from;
+              if (m.was && typeof m.was === 'object') rec.was = { recipeId: typeof m.was.recipeId === 'string' ? m.was.recipeId.slice(0, 60) : null, title: typeof m.was.title === 'string' ? m.was.title.slice(0, 120) : '' };
+            }
             d.plan.days[day][meal] = rec;
           });
         });
@@ -1386,6 +1423,8 @@
       });
       if (cfs.length) d.customFoods = cfs;
     }
+    var CP = root.CookPlan || (typeof require === 'function' ? (function () { try { return require('./cook-plan.js'); } catch (e) { return null; } })() : null);
+    if (CP && s.planner && typeof s.planner === 'object') { var pl = CP.validate(s.planner); if (pl) d.planner = pl; }
     if (CN && s.targets && typeof s.targets === 'object') {
       var tg = {};
       ['me', 'child'].forEach(function (w) {
@@ -1426,7 +1465,7 @@
     daysUntilExpiry: daysUntilExpiry, addPantryItem: addPantryItem, updatePantryStatus: updatePantryStatus,
     removePantryItem: removePantryItem, expiringSoon: expiringSoon, sortedPantry: sortedPantry,
     matchExpiring: matchExpiring, deductRecipe: deductRecipe, applyPhotoScan: applyPhotoScan,
-    ensureWeekPlan: ensureWeekPlan, markSlot: markSlot, swapSlot: swapSlot, restoreSlot: restoreSlot, sickSoupOffer: sickSoupOffer, SOUP_IDS: SOUP_IDS, applyAiPlan: applyAiPlan,
+    ensureWeekPlan: ensureWeekPlan, markSlot: markSlot, SLOT_STATUS: SLOT_STATUS, leftoversFrom: leftoversFrom, swapSlot: swapSlot, restoreSlot: restoreSlot, sickSoupOffer: sickSoupOffer, SOUP_IDS: SOUP_IDS, applyAiPlan: applyAiPlan,
     shoppingList: shoppingList, toggleBought: toggleBought,
     logMe: logMe, logChild: logChild, updateLogNutri: updateLogNutri, removeLog: removeLog, dayLogs: dayLogs, childSummary: childSummary,
     addCustomFood: addCustomFood, removeCustomFood: removeCustomFood, setTargets: setTargets, resetTargets: resetTargets,

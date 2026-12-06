@@ -150,6 +150,19 @@ _pp = W.prompt_for("coach-scenario", {"age": "12 months old", "practising": ["Fa
 check("coach-scenario: what he is working on (teach list) is in the prompt", "Falling asleep in the crib with you nearby" in _pp and "Now and then set the moment" in _pp and "{{practising}}" not in _pp, _pp[:900])
 check("coach-scenario: nothing marked doing, no line", "What he is working on" not in W.prompt_for("coach-scenario", {"age": "1"})[0])
 check("tip notes keep the last 6", W.tip_notes({"tipNotes": [{"tip": "t%d" % i, "tried": "It worked"} for i in range(9)]}).count("It worked") == 6)
+_cc = W.prompt_for("cook-chat", {"today": "2026-12-07", "people": [{"id": "me", "name": "You", "kind": "adult-m"}],
+                                   "week": [{"date": "2026-12-07", "dinner": {"status": "out", "title": "party"}}],
+                                   "messages": [{"who": "him", "text": "Mama cooks Friday"}]})
+check("cook-chat: the planner's week and his message are in the prompt, no tools", "Mama cooks Friday" in _cc[0] and '"status": "out"' in _cc[0]
+      and "ONE JSON object" in _cc[0] and _cc[1] == "", _cc[0][:400])
+_long = W.prompt_values("cook-chat", {"messages": [{"who": "him", "text": "m%d " % i + "x" * 3000} for i in range(30)]})["plandata"]
+check("cook-chat: a long chat keeps the newest messages under 30000 characters", len(_long) <= 30000 and "m29 " in _long and "m0 " not in _long, len(_long))
+_ca = W.progress("cloud-answers.json")
+with open(_ca, "w", encoding="utf-8") as _f:
+    json.dump({"answers": {"rabc-1": {"task": "cook-chat", "answer": {"reply": "hi"}}, "../evil": {"task": "x"}, "big": {"x": "y" * 70000}, "n": 5}}, _f)
+check("cloud answers left on the PC: only well-formed ones", W.cloud_answers() == {"rabc-1": {"task": "cook-chat", "answer": {"reply": "hi"}}}, W.cloud_answers())
+os.remove(_ca)
+check("cloud answers: no file, none", W.cloud_answers() == {})
 check("tip notes are not sent to the other tasks", "try this week" not in W.prompt_for("advice", {"summary": "S", "tipNotes": _tn})[0])
 check("real-situation prompt carries his words and the age", "car seat" in W.prompt_for("coach-advice", {"situation": "car seat", "age": "11 months old"})[0]
       and "11 months old" in W.prompt_for("coach-advice", {"situation": "car seat", "age": "11 months old"})[0])

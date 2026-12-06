@@ -214,4 +214,36 @@ test('499: rows drops sheet rows over 8 days old even when never acked, keeps yo
   assert.strictEqual(r.dropped, 2); assert.strictEqual(r.rows.length, 4, 'blank rows over the old ones');
   assert.deepStrictEqual(r.problems, []);
 });
+test('553: pc-file: this run\'s answers plus the PC file\'s unacked ones under 8 days old; a cook-chat prompt is made', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pcfile-')), sf = path.join(dir, 'sync.json'), old = path.join(dir, 'old.json');
+  fs.writeFileSync(sf, JSON.stringify({ app: 'wellness', stores: {}, acked: ['r-acked'],
+    requests: [{ id: 'r-chat', task: 'cook-chat', input: { today: '2026-12-07', messages: [{ who: 'him', text: 'Mama cooks Friday' }], week: [] }, at: '2026-12-07T10:00:00Z' }] }));
+  fs.writeFileSync(old, JSON.stringify({ answers: { 'r-acked': { task: 'advice', answer: {}, at: '2026-12-06T10:00:00Z' }, 'r-wait': { task: 'advice', answer: { a: 1 }, at: '2026-12-06T10:00:00Z' }, 'r-old': { task: 'advice', answer: {}, at: '2026-11-20T10:00:00Z' } } }));
+  const l = T.prepare(sf, dir, null, new Date('2026-12-07T11:00:00Z'));
+  assert.strictEqual(l.length, 1); assert.strictEqual(l[0].task, 'cook-chat');
+  assert.match(fs.readFileSync(path.join(dir, l[0].prompt), 'utf8'), /Mama cooks Friday/);
+  fs.mkdirSync(path.join(dir, 'answers'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'answers', 'r-chat.json'), JSON.stringify({ reply: 'Got it' }));
+  const r = T.pcFile(sf, dir, old, new Date('2026-12-07T11:00:00Z'));
+  const out = JSON.parse(fs.readFileSync(r.file, 'utf8')).answers;
+  assert.deepStrictEqual(Object.keys(out).sort(), ['r-chat', 'r-wait']);
+  assert.deepStrictEqual(out['r-chat'].answer, { reply: 'Got it' }); assert.strictEqual(out['r-chat'].task, 'cook-chat');
+  assert.deepStrictEqual(r.problems, []);
+  // the weekly message: a prompt from the phone's own planner; its answer goes out like any other
+  const ck = { pantry: [], plan: { week: '2026-12-07', days: { '2026-12-11': { dinner: { recipeId: 'tinola', title: 'Tinola', status: 'mama', note: 'adobo' } } } }, planner: { people: [{ id: 'me', name: 'You', kind: 'adult-m' }], chat: [{ who: 'me', text: 'We love fish', at: '2026-12-06T10:00:00Z' }] } };
+  const sw = JSON.parse(fs.readFileSync(sf, 'utf8')); sw.stores['wl.cook.v1'] = JSON.stringify(ck); fs.writeFileSync(sf, JSON.stringify(sw));
+  const wid = T.cookWeekly(sf, dir, new Date(2026, 11, 7, 8, 30));
+  assert.strictEqual(wid, 'cc-2026-12-07');
+  const wp = fs.readFileSync(path.join(dir, wid + '.prompt.md'), 'utf8');
+  assert.ok(wp.includes('We love fish') && wp.includes('weekly start') && wp.includes('"status": "mama"'), wp.slice(-1500));
+  fs.writeFileSync(path.join(dir, 'answers', wid + '.json'), JSON.stringify({ reply: 'Good morning!' }));
+  const r2 = T.pcFile(sf, dir, null, new Date('2026-12-07T12:00:00Z'));
+  assert.deepStrictEqual(r2.problems, []);
+  assert.strictEqual(JSON.parse(fs.readFileSync(r2.file, 'utf8')).answers[wid].task, 'cook-chat');
+  sw.acked = ['cc-2026-12-07']; fs.writeFileSync(sf, JSON.stringify(sw));
+  assert.strictEqual(T.cookWeekly(sf, dir, new Date(2026, 11, 7, 9, 30)), null, 'once a week');
+  // what the phone does with it (sync-core mergeRemote, like the sheet)
+  const st = {}; const m = C.mergeRemote(st, JSON.stringify({ answers: out }));
+  assert.deepStrictEqual(m.fresh.sort(), ['r-chat', 'r-wait']);
+});
 console.log(n + ' cloud-answer tests passed');

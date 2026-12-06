@@ -3,10 +3,12 @@
    This file handles state, event wiring, image compression, AI/cloud request lifecycles, and WL registration. */
 (function () {
   'use strict';
-  var K = window.CookCore, V = window.CookViews, $ = WL.$, $$ = WL.$$;
+  var K = window.CookCore, V = window.CookViews, P = window.CookPlan, PV = window.CookPlanViews, $ = WL.$, $$ = WL.$$;
   var store = WL.store('wl.cook.v1', K.defaults);
   var S = store.load(), view = null, curTab = '', pantryCat = 'all';
-  var targetWho = 'me', targetRange = 'day', weekNutriWho = 'me', logDateOverride = null, foodKeyFn = null, foodTrigger = null;
+  var targetWho = 'me', targetRange = 'day', logDateOverride = null, foodKeyFn = null, foodTrigger = null;
+  var targetWho = 'me', targetRange = 'day', foodKeyFn = null, foodTrigger = null;
+  var chatBusy = false, chatWait = 0, chatDraft = '', chatResult = '', peopleOpen = false;
   var planBusy = false, photoBusy = false, photoErr = '', planErr = '', nutriBusyId = '', nutriErr = '', pendingNutriId = '';
 
   function save() { store.save(S); }
@@ -220,8 +222,63 @@
     });
   }
 
+  /* ---- Chat with Claude about the week (task cook-chat): the PC first, the cloud queue when it can't be reached ---- */
+  function onCook() { return view && /^#cook/.test(location.hash); }
+  function chatDone(ans, askedAt) {
+    var r = P.applyChat(S, ans, realNow(), askedAt);
+    if (!r.ok) { P.addMessage(S, 'claude', 'Sorry, my reply came out garbled. Could you say that again?', realNow(), { err: true }); chatResult = ''; }
+    else chatResult = r.planned ? 'Updated the week’s meals' + (r.marked ? ' and ' + r.marked + ' change' + (r.marked === 1 ? '' : 's') : '') + '.'
+      : r.marked ? 'Marked ' + r.marked + ' meal' + (r.marked === 1 ? '' : 's') + ' on the week.' : r.people ? 'Updated who’s eating.' : '';
+    return r;
+  }
+  function askChat() {
+    var pl = P.get(S), d = realNow();
+    if (chatBusy || !WL.pc) return;
+    // one waiting at a time: a new message replaces a queued one (the new one carries the whole chat)
+    if (pl.waiting && pl.waiting.id !== 'pc' && WL.pc.cancel) WL.pc.cancel(pl.waiting.id, true);
+    var input = P.chatInput(S, d, { childAge: childAgeText(), workout: workoutInfo(d) || {} });
+    var at = d.toISOString();
+    pl.waiting = { id: 'pc', at: at, text: '' }; chatBusy = true; chatWait = 0; chatResult = ''; save(); if (onCook()) render();
+    WL.pc.ask('cook-chat', input, function (secs) {
+      chatWait = secs; var w = $('#ck-chat-wait', view); if (w && curTab === 'chat') w.textContent = 'Claude is thinking (' + secs + ' s)… usually under a minute.';
+    }, { at: at }).then(function (ans) {
+      chatBusy = false; P.get(S).waiting = null; chatDone(ans, at); save();
+      if (onCook()) { render(); if (curTab === 'chat') scrollChat(); }
+      else { P.get(S).unread = true; save(); WL.toast('Claude answered in Cooking › Chat'); }
+    }, function (e) {
+      chatBusy = false;
+      if (e && e.queued) P.get(S).waiting = { id: e.queued.id, at: at, text: '' };
+      else { P.get(S).waiting = null; P.addMessage(S, 'claude', (e && e.message) || 'Could not reach Claude.', realNow(), { err: true }); }
+      save(); if (onCook()) render();
+    });
+  }
+  function sendChat(text) {
+    text = String(text || '').trim(); if (!text || P.get(S).waiting && chatBusy) return;
+    P.addMessage(S, 'me', text, realNow()); chatDraft = ''; save();
+    askChat();
+    if (curTab === 'chat') scrollChat();
+  }
+  function scrollChat() {
+    var f = $('#ck-chat-form', view); if (f && f.scrollIntoView) try { f.scrollIntoView({ block: 'end' }); } catch (e) {}
+  }
+  function queuedChatText() {
+    return WL.pc && WL.pc.queuedText ? WL.pc.queuedText().replace(/within about 5 hours/, 'usually within the hour, 7 am–10 pm') : '';
+  }
+
   // Handle cloud answers arriving later via Drive sync
   if (WL.pc && WL.pc.onCloudAnswer) {
+    WL.pc.onCloudAnswer('cook-chat', function (e, ans, meta, info) {
+      var pl = P.get(S);
+      if (pl.waiting && info && pl.waiting.id === info.id) pl.waiting = null;
+      if (e) P.addMessage(S, 'claude', 'The cloud couldn’t answer: ' + e, realNow(), { err: true });
+      else { chatDone(ans, (meta && meta.at) || (info && info.at)); WL.toast('Claude answered in Cooking › Chat'); }
+      if (!(onCook() && curTab === 'chat')) pl.unread = true;
+      save(); if (onCook()) render();
+    });
+    if (WL.pc.onCancel) WL.pc.onCancel(function (task, id) {
+      var pl = P.get(S);
+      if (task === 'cook-chat' && pl.waiting && pl.waiting.id === id) { pl.waiting = null; save(); if (onCook() && curTab === 'chat') render(); }
+    });
     WL.pc.onCloudAnswer('cook-plan', function (e, ans, meta, info) {
       if (!e && K.applyAiPlan(S, ans, realNow(), info && info.at)) { planErr = ''; save(); WL.toast('Your cloud meal plan arrived'); }
       else if (e) planErr = e;
@@ -284,9 +341,11 @@
       childLabel: childLabel, pers: pers, sick: isSick(), undo: undoNow(),
       wk: curTab === '' ? workoutInfo(rn) : null,
       askable: askable, queuedFor: queuedFor, pantryCat: pantryCat,
-      targetWho: targetWho, targetRange: targetRange, weekNutriWho: weekNutriWho,
+      targetWho: targetWho, targetRange: targetRange,
       planBusy: planBusy, planErr: planErr, photoBusy: photoBusy, photoErr: photoErr,
-      nutriBusyId: nutriBusyId, nutriErr: nutriErr
+      nutriBusyId: nutriBusyId, nutriErr: nutriErr,
+      peopleOpen: peopleOpen, chatBusy: chatBusy, chatWait: chatWait, chatDraft: chatDraft, chatResult: chatResult,
+      queuedChatText: queuedChatText()
     };
   }
 
@@ -455,9 +514,10 @@
   function render() {
     if (!view) return;
     var ctx = viewCtx();
-    if (curTab === '' || curTab === 'week') { K.ensureWeekPlan(S, ctx.realNow); save(); }
+    if (curTab === '' || curTab === 'week' || curTab === 'chat') { K.ensureWeekPlan(S, ctx.realNow); save(); }
     else if (curTab === 'log') K.ensureWeekPlan(S, ctx.realNow);
-    view.innerHTML = curTab === 'week' ? V.weekHtml(S, ctx)
+    view.innerHTML = curTab === 'week' ? PV.weekHtml(S, ctx)
+      : curTab === 'chat' ? PV.chatHtml(S, ctx)
       : curTab === 'log' ? V.logHtml(S, ctx)
       : curTab === 'pantry' ? V.pantryHtml(S, ctx)
       : V.todayHtml(S, ctx);
@@ -566,38 +626,6 @@
           if (target && target.focus) try { target.focus(); } catch (e) {}
         }
       }
-      function wireWeekNutri() {
-        var wrap = $('#ck-week-nutri-wrap', view) || view;
-        $$('[data-wk-nwho]', wrap).forEach(function (b) {
-          b.onclick = function () {
-            weekNutriWho = b.dataset.wkNwho;
-            var w = $('#ck-week-nutri-wrap', view);
-            if (w && V.weekNutriHtml) {
-              var mo = !!($('#ck-wk-micro', w) && $('#ck-wk-micro', w).open);
-              w.innerHTML = V.weekNutriHtml(S, viewCtx());
-              if (mo) { var m = $('#ck-wk-micro', w); if (m) m.open = true; }
-              wireWeekNutri();
-              var tgt = $('[data-wk-nwho="' + weekNutriWho + '"]', w);
-              if (tgt && tgt.focus) try { tgt.focus(); } catch (e) {}
-            } else render();
-          };
-        });
-        var fg = $('#ck-fix-gaps', wrap);
-        if (fg) fg.onclick = function () {
-          var wn = K.weekPlanNutrition ? K.weekPlanNutrition(S, d, weekNutriWho) : null;
-          var whoTxt = weekNutriWho === 'child' ? 'my toddler' : 'me';
-          var gapTxt = wn && wn.summary ? wn.summary : 'low nutrients';
-          askAiPlan('Adjust this week’s meals to fix these glaring gaps for ' + whoTxt + ': ' + gapTxt + '. Keep the dishes simple and balanced.');
-        };
-      }
-      wireWeekNutri();
-      $$('[data-ck-serv]', view).forEach(function (b) {
-        b.onclick = function () {
-          K.setPrefs(S, { servings: b.dataset.ckServ }); save();
-          rerenderWeek('[data-ck-serv="' + b.dataset.ckServ + '"]');
-          WL.toast('Scaled for ' + (b.dataset.ckServ === '3+baby' ? '3 adults + baby' : '2 adults + baby'));
-        };
-      });
       $$('[data-ck-batch]', view).forEach(function (b) {
         b.onclick = function () {
           var on = b.dataset.ckBatch === '1';
@@ -607,14 +635,6 @@
           WL.toast(on ? 'Switched to cooking every 2–3 days (batch + leftovers)' : 'Switched to daily meals');
         };
       });
-      var cs = $('#ck-chat-send', view);
-      if (cs) cs.onclick = function () {
-        var inp = $('#ck-chat-in', view), txt = inp ? inp.value.trim() : '';
-        if (!txt) { if (inp) inp.focus(); return; }
-        askAiPlan(txt);
-      };
-      var cc = $('#ck-chat-clear', view);
-      if (cc) cc.onclick = function () { K.clearPlanChat(S); save(); render(); WL.toast('Cleared this week’s menu chat'); };
       $$('[data-wk-logday]', view).forEach(function (b) {
         b.onclick = function () {
           location.hash = '#cook/log/' + b.dataset.wkLogday;
@@ -631,24 +651,118 @@
           rerenderWeek('[data-wk-swap="' + key + '"]');
         };
       });
-      $$('[data-wk-mama]', view).forEach(function (b) {
+      // one tap per meal: Cook / Mama / Out / Leftovers / Skip (Mama and Skip tapped again go back to Cook)
+      [['wk-cook', 'planned'], ['wk-mama', 'mama'], ['wk-out', 'out'], ['wk-left', 'leftovers'], ['wk-skip', 'skipped']].forEach(function (pair) {
+        $$('[data-' + pair[0] + ']', view).forEach(function (b) {
+          b.onclick = function () {
+            var key = b.getAttribute('data-' + pair[0]), p = key.split('|');
+            var cur = S.plan && S.plan.days && S.plan.days[p[0]] && S.plan.days[p[0]][p[1]];
+            var st = pair[1];
+            if (cur && cur.status === st && st !== 'planned') st = 'planned';
+            if (st === 'planned' && cur && (cur.status === 'made' || cur.status === 'custom')) return;
+            if (!K.markSlot(S, p[0], p[1], st, st === 'mama' || st === 'out' ? '' : undefined, d)) {
+              if (st === 'leftovers') WL.toast('No lunch or dinner before this one to have leftovers from');
+              return;
+            }
+            // a day marked out all day isn't any more once a meal is back
+            var pd = P.get(S).days[p[0]]; if (pd && pd.out && st !== 'out') { delete pd.out; delete pd.note; }
+            save();
+            rerenderWeek('[data-' + pair[0] + '="' + key + '"]');
+          };
+        });
+      });
+      $$('[data-wk-dayout]', view).forEach(function (b) {
         b.onclick = function () {
-          var key = b.dataset.wkMama, p = key.split('|');
-          var cur = S.plan && S.plan.days && S.plan.days[p[0]] && S.plan.days[p[0]][p[1]];
-          K.markSlot(S, p[0], p[1], cur && cur.status === 'mama' ? 'planned' : 'mama', '', d);
-          save();
-          rerenderWeek('[data-wk-mama="' + key + '"]');
+          var date = b.dataset.wkDayout, on = !(P.get(S).days[date] && P.get(S).days[date].out);
+          P.markDayOut(S, date, on, '', d); save();
+          rerenderWeek('[data-wk-dayout="' + date + '"]');
+          WL.toast(on ? 'Out all day: left out of the nutrition and shopping list' : 'Back to cooking that day');
         };
       });
-      $$('[data-wk-skip]', view).forEach(function (b) {
+      $$('[data-wk-guest],[data-wk-unguest]', view).forEach(function (b) {
         b.onclick = function () {
-          var key = b.dataset.wkSkip, p = key.split('|');
-          var cur = S.plan && S.plan.days && S.plan.days[p[0]] && S.plan.days[p[0]][p[1]];
-          K.markSlot(S, p[0], p[1], cur && cur.status === 'skipped' ? 'planned' : 'skipped', '', d);
-          save();
-          rerenderWeek('[data-wk-skip="' + key + '"]');
+          var add = b.hasAttribute('data-wk-guest'), key = add ? b.dataset.wkGuest : b.dataset.wkUnguest, p = key.split('|');
+          var n = (P.get(S).guests[key] || 0) + (add ? 1 : -1);
+          P.setGuests(S, p[0], p[1], n); save();
+          rerenderWeek(add || n > 0 ? '[data-wk-' + (add ? 'guest' : 'unguest') + '="' + key + '"]' : '[data-wk-guest="' + key + '"]');
         };
       });
+      $$('[data-wk-noteform]', view).forEach(function (f) {
+        f.onsubmit = function (e) {
+          e.preventDefault();
+          var key = f.dataset.wkNoteform, p = key.split('|'), cur = S.plan.days[p[0]] && S.plan.days[p[0]][p[1]], inp = $('[data-wk-note="' + key + '"]', f);
+          if (!cur) return;
+          K.markSlot(S, p[0], p[1], cur.status, inp ? inp.value : '', d); save();
+          rerenderWeek('[data-wk-note="' + key + '"]'); WL.toast('Saved');
+        };
+      });
+      // who's eating
+      var pp = $('#ck-people', view); if (pp) pp.addEventListener('toggle', function () { peopleOpen = pp.open; });
+      $$('[data-person-name]', view).forEach(function (inp) {
+        inp.onchange = function () {
+          var q = P.get(S).people.filter(function (x) { return x.id === inp.dataset.personName; })[0]; if (!q || q.name === '{child}') return;
+          if (!inp.value.trim()) { inp.value = q.name; return; }
+          P.setPerson(S, { id: q.id, name: inp.value, kind: q.kind, eats: q.eats }); save(); rerenderWeek('[data-person-name="' + q.id + '"]');
+        };
+      });
+      $$('[data-person-kind]', view).forEach(function (sel) {
+        sel.onchange = function () {
+          var q = P.get(S).people.filter(function (x) { return x.id === sel.dataset.personKind; })[0]; if (!q) return;
+          P.setPerson(S, { id: q.id, name: q.name, kind: sel.value, eats: q.eats }); save(); rerenderWeek('[data-person-kind="' + q.id + '"]');
+        };
+      });
+      $$('[data-person-eats]', view).forEach(function (b) {
+        b.onclick = function () {
+          var q = P.get(S).people.filter(function (x) { return x.id === b.dataset.personEats; })[0]; if (!q) return;
+          P.setPerson(S, { id: q.id, name: q.name, kind: q.kind, eats: !q.eats }); save(); rerenderWeek('[data-person-eats="' + q.id + '"]');
+        };
+      });
+      $$('[data-person-del]', view).forEach(function (b) {
+        b.onclick = function () { P.removePerson(S, b.dataset.personDel); save(); rerenderWeek('#ck-person-new'); };
+      });
+      var pa = $('#ck-person-add', view);
+      if (pa) pa.onsubmit = function (e) {
+        e.preventDefault();
+        var n = $('#ck-person-new', view), k = $('#ck-person-newkind', view);
+        if (!n || !n.value.trim()) return;
+        P.setPerson(S, { name: n.value, kind: k ? k.value : 'adult-f', eats: true }); save(); rerenderWeek('#ck-person-new');
+      };
+      // whose chart, and the numbers behind a day's square
+      $$('[data-chart-who]', view).forEach(function (b) {
+        b.onclick = function () { P.get(S).chartWho = b.dataset.chartWho; save(); rerenderWeek('[data-chart-who="' + b.dataset.chartWho + '"]'); };
+      });
+      var heat = $('.ck-heat', view), tip = $('#ck-heat-tip', view);
+      if (heat && tip) {
+        var showTip = function (e) { var c = e.target.closest && e.target.closest('[data-heat]'); if (c) tip.textContent = c.getAttribute('data-heat'); };
+        heat.addEventListener('click', showTip); heat.addEventListener('mouseover', showTip);
+      }
+      $$('[data-chat-ask]', view).forEach(function (a) {
+        a.onclick = function (e) {
+          e.preventDefault();
+          if (!askable() || P.get(S).waiting) { location.hash = '#cook/chat'; return; }
+          var msg = a.getAttribute('data-chat-ask'); location.hash = '#cook/chat'; sendChat(msg);
+        };
+      });
+    } else if (curTab === 'chat') {
+      var form = $('#ck-chat-form', view), ta = $('#ck-chat-in', view);
+      if (ta) ta.oninput = function () { chatDraft = ta.value; };
+      if (form) form.onsubmit = function (e) { e.preventDefault(); if (ta) sendChat(ta.value); var t2 = $('#ck-chat-in', view); if (t2) t2.focus(); };
+      if (ta) ta.onkeydown = function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit ? form.requestSubmit() : form.onsubmit(e); } };
+      $$('[data-chat-chip]', view).forEach(function (b) { b.onclick = function () { sendChat(b.dataset.chatChip); }; });
+      var rt = $('#ck-chat-retry', view); if (rt) rt.onclick = function () { askChat(); };
+      var ck = $('#ck-chat-check', view);
+      if (ck) ck.onclick = function () {
+        ck.disabled = true;
+        var jobs = [WL.pc && WL.pc.pcAnswers ? WL.pc.pcAnswers(true) : Promise.resolve(0)];
+        if (WL.driveSync && WL.driveSync.status().configured) jobs.push(WL.driveSync.sync().catch(function () {}));
+        Promise.all(jobs).then(function () { if (WL.pc && WL.pc.deliver) WL.pc.deliver(); if (P.get(S).waiting && curTab === 'chat') { render(); WL.toast('No reply yet'); } });
+      };
+      var cl = $('#ck-chat-clear', view);
+      if (cl) cl.onclick = function () {
+        var pl = P.get(S);
+        if (pl.waiting && pl.waiting.id !== 'pc' && WL.pc && WL.pc.cancel) WL.pc.cancel(pl.waiting.id, true);
+        pl.chat = []; pl.waiting = null; chatResult = ''; save(); render(); WL.toast('New chat: the week’s plan stays as it is');
+      };
     } else if (curTab === 'log') {
       var lt = $('#ck-log-today', view);
       if (lt) lt.onclick = function () { logDateOverride = null; if (location.hash !== '#cook/log') location.hash = '#cook/log'; else render(); };
@@ -853,7 +967,9 @@
   function card() {
     var d = realNow();
     K.ensureWeekPlan(S, d);
-    return V.cardHtml(S, { realNow: d, childLabel: childLabel, sick: isSick(), undo: undoNow() });
+    var pl = P.get(S);
+    return (pl.unread ? '<p class="ui" style="margin:0 0 6px"><a href="#cook/chat" id="ck-home-chat">💬 Claude sent a message about the week’s meals</a></p>' : '') +
+      V.cardHtml(S, { realNow: d, childLabel: childLabel, sick: isSick(), undo: undoNow() });
   }
   function wireCard(el) {
     el.addEventListener('click', function (e) {
@@ -893,7 +1009,9 @@
       view = v;
       closeFoodModal(true);
       var t = (parts && parts[0]) || '';
-      curTab = ['week', 'log', 'pantry'].indexOf(t) >= 0 ? t : '';
+      curTab = ['week', 'chat', 'log', 'pantry'].indexOf(t) >= 0 ? t : '';
+      if (curTab !== 'chat') chatResult = '';
+      else if (P.get(S).unread) { P.get(S).unread = false; save(); }
       if (curTab !== 'pantry') pantryCat = 'all';
       logDateOverride = curTab === 'log' && parts && parts[1] && /^\d{4}-\d{2}-\d{2}$/.test(parts[1]) ? parts[1] : null;
       render();

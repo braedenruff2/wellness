@@ -6,7 +6,7 @@
   function esc(t) { return root.WL.esc(t); }
 
   function subnav(tab) {
-    return '<div class="subnav ui">' + [['', 'Today'], ['week', 'Week'], ['log', 'Food log'], ['pantry', 'Fridge & list']].map(function (t) {
+    return '<div class="subnav ui">' + [['', 'Today'], ['week', 'Week'], ['chat', 'Chat'], ['log', 'Log'], ['pantry', 'Fridge']].map(function (t) {
       return '<a href="#cook' + (t[0] ? '/' + t[0] : '') + '"' + (t[0] === tab ? ' aria-current="page"' : '') + '>' + t[1] + '</a>';
     }).join('') + '</div>';
   }
@@ -174,14 +174,15 @@
     K.MEALS.forEach(function (meal) {
       var slot = day[meal] || { recipeId: null, title: '', status: 'planned', note: '' };
       var r = K.recipeById(S, slot.recipeId);
-      if (slot.status === 'skipped') {
-        h += '<div class="card ui" data-ck-meal="' + meal + '"><div class="row"><div class="grow"><div class="meta">' + esc(K.MEAL_LABEL[meal]) + ' · Not making</div>' +
+      if (slot.status === 'skipped' || slot.status === 'out') {
+        var outTxt = slot.status === 'out' ? 'Out / party' + (slot.note ? ': ' + slot.note : '') : 'Not making';
+        h += '<div class="card ui" data-ck-meal="' + meal + '"><div class="row"><div class="grow"><div class="meta">' + esc(K.MEAL_LABEL[meal]) + ' · ' + esc(outTxt) + '</div>' +
           '<span class="meta">Off your shopping list.</span></div>' +
           '<button class="link" type="button" data-ck-reset="' + meal + '">Back to plan</button></div></div>';
         return;
       }
       var statusBadge = slot.status === 'made' ? ' <span class="tick">✓ Made</span>'
-        : slot.status === 'mama' ? ' <span class="meta">· Mama cooked</span>' : '';
+        : slot.status === 'mama' ? ' <span class="meta">· Mama cooked</span>' : slot.status === 'leftovers' ? ' <span class="meta">· Leftovers</span>' : '';
       h += '<div class="card" data-ck-meal="' + meal + '">' +
         '<div class="meta ui">' + esc(K.MEAL_LABEL[meal]) + (slot.cookDays > 1 ? ' · Cook for ' + slot.cookDays + ' days' : slot.leftover ? ' · Leftovers' : '') + statusBadge + '</div>' +
         '<h3 style="margin:.2em 0">' + esc(slot.status === 'mama' ? (slot.note || 'Mama’s cooking') : (slot.title || 'Open slot')) + '</h3>' +
@@ -197,6 +198,7 @@
         (slot.status === 'planned' ? '<button class="primary" type="button" data-ck-made="' + meal + '">Made it ✓</button>' : '') +
         (slot.status !== 'mama' ? '<button type="button" data-ck-mama="' + meal + '">Mama cooked</button>' : '') +
         (slot.status === 'planned' ? '<button class="link" type="button" data-ck-skip="' + meal + '">Not making</button><button class="link" type="button" data-ck-swap="' + meal + '">Swap</button>' : '') +
+        (slot.status === 'leftovers' ? '<button class="link" type="button" data-ck-reset="' + meal + '">Back to plan</button>' : '') +
         (slot.status === 'made' || slot.status === 'mama' ? (K.slotLogged(S, tIso, meal) ? '<span class="tick" data-ck-logged="' + meal + '">✓ In your food log</span>' : '<button type="button" data-ck-logmeal="' + meal + '">Log to food log</button>') + '<button class="link" type="button" data-ck-reset="' + meal + '">Back to plan</button>' : '') +
         '</div>' + tlOffer(r, slot) + '</div>';
     });
@@ -206,109 +208,7 @@
     return h;
   }
 
-  /* ---- Tab 2: Week (#cook/week) ---- */
-  function weekNutriHtml(S, ctx) {
-    var K = root.CookCore;
-    if (!K.weekPlanNutrition) return '';
-    var who = ctx.weekNutriWho === 'child' ? 'child' : 'me';
-    var wn = K.weekPlanNutrition(S, ctx.realNow, who);
-    if (!wn || !wn.daysPlanned) return '';
-    var cName = ctx.childLabel();
-    var mainKeys = who === 'child' ? ['kcal', 'pro', 'fat', 'iron', 'ca'] : ['kcal', 'pro', 'carb', 'fat', 'fib'];
-    var mainBars = wn.bars.filter(function (b) { return mainKeys.indexOf(b.key) >= 0; });
-    var microBars = wn.bars.filter(function (b) { return mainKeys.indexOf(b.key) < 0; });
-    var h = '<div class="card ui" id="ck-week-nutri">' +
-      '<div class="row" style="margin-bottom:6px"><h3 class="grow" style="margin:0">Week’s nutrition check</h3>' +
-      '<div class="chips" role="group" aria-label="Plan nutrition person">' +
-      '<button class="chip" type="button" data-wk-nwho="me" aria-pressed="' + (who === 'me') + '">Me</button>' +
-      '<button class="chip" type="button" data-wk-nwho="child" aria-pressed="' + (who === 'child') + '">' + esc(cName) + '</button></div></div>' +
-      '<p class="meta" style="margin:0 0 6px">Planned daily average across ' + wn.daysPlanned + ' day' + (wn.daysPlanned === 1 ? '' : 's') + ' (' + wn.mealsCounted + ' meals). Rough everyday estimate, not medical advice.</p>' +
-      mainBars.map(function (b) { return targetBarHtml(b, who); }).join('') +
-      '<details id="ck-wk-micro" style="margin-top:6px"><summary class="meta">Micros (' + microBars.map(function (b) { return b.label + ' ' + b.pct + '%'; }).join(' · ') + ')</summary>' +
-      microBars.map(function (b) { return targetBarHtml(b, who); }).join('') + '</details>';
-    if (wn.gaps.length) {
-      h += '<div id="ck-week-gaps" style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px">' +
-        '<p style="margin:0 0 4px"><b>Glaring gaps (under 65% of daily guide):</b></p><ul class="me-g">' +
-        wn.gaps.map(function (g) {
-          return '<li><b>' + esc(g.label) + '</b> (' + g.val + ' / ' + g.target + ' ' + esc(g.unit) + ', ' + g.pct + '%) — ' + esc(g.fix) + '</li>';
-        }).join('') + '</ul>' +
-        (ctx.askable() ? '<div class="row" style="margin-top:8px"><button class="primary" type="button" id="ck-fix-gaps"' + (ctx.planBusy ? ' disabled' : '') + '>' + (ctx.planBusy ? 'Updating plan…' : 'Fix gaps with Claude / Gemini') + '</button></div>' : '') +
-        '</div>';
-    } else {
-      h += '<p class="meta" id="ck-week-ok" style="margin:8px 0 0">✓ No glaring macro or micro gaps in this week’s plan.</p>';
-    }
-    h += '</div>';
-    return h;
-  }
-
-  function weekHtml(S, ctx) {
-    var K = root.CookCore, WL = root.WL, d = ctx.realNow, days = K.weekDays(d);
-    var q = ctx.queuedFor('cook-plan');
-    var serv = K.servingMode ? K.servingMode(S) : '2+baby';
-    var batch = K.batchMode ? K.batchMode(S) : false;
-    var chat = S.plan && Array.isArray(S.plan.chat) ? S.plan.chat : [];
-    var h = subnav('week') + '<h1>This week’s meals</h1>';
-
-    // Household serving size + batch cooking cadence + conversational planner
-    h += '<div class="card ui" id="ck-week-setup"><div class="meta" style="margin-bottom:4px">Who’s eating this week (scales recipes &amp; shopping list)</div>' +
-      '<div class="chips" role="group" aria-label="Household servings">' +
-      '<button class="chip" type="button" data-ck-serv="2+baby" aria-pressed="' + (serv === '2+baby') + '">2 adults + baby</button>' +
-      '<button class="chip" type="button" data-ck-serv="3+baby" aria-pressed="' + (serv === '3+baby') + '">3 adults + baby</button></div>' +
-      '<div class="meta" style="margin:8px 0 4px">Cooking rhythm (mixes Filipino family dishes &amp; everyday meals)</div>' +
-      '<div class="chips" role="group" aria-label="Cooking rhythm">' +
-      '<button class="chip" type="button" data-ck-batch="0" aria-pressed="' + (!batch) + '">Cook daily</button>' +
-      '<button class="chip" type="button" data-ck-batch="1" aria-pressed="' + (batch) + '">Cook every 2–3 days</button></div>' +
-      '<p class="meta" style="margin:.6em 0 0">Prioritizes foods expiring soon and protein on Move days. Tap “Mama” or “Skip” on any meal to update your shopping list.</p>' +
-      '<div class="row" style="margin-top:8px"><button id="ck-regen" type="button">Refresh offline plan</button>' +
-      (ctx.askable() ? '<button class="primary" id="ck-ai-plan" type="button"' + (ctx.planBusy ? ' disabled' : '') + '>' + (ctx.planBusy ? 'Asking Claude…' : 'Ask Claude for this week’s plan') + '</button>' : '') + '</div>' +
-      (ctx.planErr ? '<p class="no" style="margin-top:6px">' + esc(ctx.planErr) + '</p>' : '') +
-      (q.length && WL.pc && WL.pc.queuedText ? '<div class="meta" id="ck-plan-queued" style="margin-top:6px">' + esc(WL.pc.queuedText()) + ' ' + (WL.pc.cancelHtml ? WL.pc.cancelHtml(q[0].id) : '') + '</div>' : '') +
-      '</div>';
-
-    // Conversational week planning with Claude / Gemini
-    if (ctx.askable() || chat.length) {
-      h += '<div class="card ui" id="ck-week-chat"><h3>Talk through this week’s menu</h3>' +
-        '<p class="meta">Tell Claude or Gemini what you feel like eating, which days to batch-cook, or what to swap — it keeps the thread for this week.</p>';
-      if (chat.length) {
-        h += '<ul class="list" id="ck-chat-log" style="margin:6px 0">' + chat.map(function (c) {
-          return '<li class="entry"><span class="kind">' + (c.role === 'user' ? 'You' : 'Planner') + '</span><p style="margin:.2em 0 0">' + esc(c.text) + '</p></li>';
-        }).join('') + '</ul>';
-      }
-      if (ctx.askable()) {
-        h += '<label class="sr" for="ck-chat-in">What do you want to eat or change this week?</label>' +
-          '<textarea id="ck-chat-in" rows="2" maxlength="500" placeholder="e.g. Batch-cook 2 dinners (Sinigang for Mama + baked salmon), 3 adults Thu–Sun, keep lunches quick"></textarea>' +
-          '<div class="row" style="margin-top:8px"><button class="primary" type="button" id="ck-chat-send"' + (ctx.planBusy ? ' disabled' : '') + '>' + (ctx.planBusy ? 'Updating…' : 'Update week with Claude / Gemini') + '</button>' +
-          (chat.length ? '<button class="link" type="button" id="ck-chat-clear">Clear chat</button>' : '') + '</div>';
-      }
-      h += '</div>';
-    }
-
-    h += '<div id="ck-week-nutri-wrap">' + weekNutriHtml(S, ctx) + '</div>';
-
-    days.forEach(function (iso) {
-      var slot = (S.plan && S.plan.days && S.plan.days[iso]) || {};
-      h += '<div class="card ui"><div class="row" style="margin-bottom:6px"><h3 class="grow" style="margin:0">' + esc(dayHeading(iso, d)) + '</h3>' +
-        '<button class="link" type="button" data-wk-logday="' + iso + '">Log what we ate</button></div>';
-      K.MEALS.forEach(function (meal) {
-        var m = slot[meal] || { title: '', status: 'planned', note: '' };
-        var r = m.status !== 'mama' && m.status !== 'skipped' ? K.recipeById(S, m.recipeId) : null;
-        var titleTxt = m.status === 'mama' ? ('Mama cooked' + (m.note ? ': ' + m.note : ''))
-          : m.status === 'skipped' ? 'Not making'
-          : (m.title || '—');
-        var batchLbl = m.status === 'planned' && m.cookDays > 1 ? ' · Cook for ' + m.cookDays + ' days'
-          : m.status === 'planned' && m.leftover ? ' · Leftovers' : '';
-        h += '<div class="ck-slot" data-wk-slot="' + iso + '|' + meal + '"><div class="row"><div class="grow"><span class="meta">' + esc(K.MEAL_LABEL[meal] + batchLbl) + '</span><br><b>' +
-          esc(titleTxt) + '</b>' +
-          (m.status === 'made' ? ' <span class="tick">✓</span>' : '') + '</div>' +
-          (m.status !== 'skipped' ? '<button class="link" type="button" data-wk-swap="' + iso + '|' + meal + '">Swap</button>' : '') +
-          '<button class="link" type="button" data-wk-mama="' + iso + '|' + meal + '">' + (m.status === 'mama' ? 'Undo Mama' : 'Mama') + '</button>' +
-          '<button class="link" type="button" data-wk-skip="' + iso + '|' + meal + '">' + (m.status === 'skipped' ? 'Undo skip' : 'Skip') + '</button></div>' +
-          recipeDetailsHtml(r, ctx, m) + '</div>';
-      });
-      h += '</div>';
-    });
-    return h;
-  }
+  /* ---- Tab 2: Week (#cook/week) and Chat (#cook/chat) are in cook-plan-views.js ---- */
 
   /* ---- Tab 3: Food log & Cronometer-style targets (#cook/log) ---- */
   var CHILD_QUICK = ['PB on toast', 'Scrambled egg', 'Banana', 'Avocado', 'Greek yogurt', 'Mac & cheese', 'Chicken & rice'];
@@ -510,6 +410,8 @@
     var soon = K.expiringSoon(S, d, 2);
     var headline = slot.status === 'mama' ? 'Mama cooked' + (slot.note ? ': ' + slot.note : '')
       : slot.status === 'skipped' ? 'Flexible day (skipped ' + (K.MEAL_LABEL[pickMeal] || 'meal').toLowerCase() + ')'
+      : slot.status === 'out' ? 'Out / party' + (slot.note ? ': ' + slot.note : '')
+      : slot.status === 'leftovers' ? 'Leftovers: ' + (slot.title || '')
       : (slot.title || 'Plan today’s meals');
     var sickOffer = ctx.sick && K.sickSoupOffer ? K.sickSoupOffer(S, d) : null;
     return '<div class="meta ui">Cooking · ' + esc(K.MEAL_LABEL[pickMeal] || 'Today') + '</div>' +
@@ -544,6 +446,6 @@
   root.CookViews = {
     tlState: tlState, tlOffer: tlOffer,
     subnav: subnav, dayHeading: dayHeading, expiryBadge: expiryBadge, recipeDetailsHtml: recipeDetailsHtml,
-    targetsCardHtml: targetsCardHtml, todayHtml: todayHtml, weekHtml: weekHtml, weekNutriHtml: weekNutriHtml, logHtml: logHtml, pantryHtml: pantryHtml, cardHtml: cardHtml
+    targetsCardHtml: targetsCardHtml, todayHtml: todayHtml, logHtml: logHtml, pantryHtml: pantryHtml, cardHtml: cardHtml
   };
 })(typeof window !== 'undefined' ? window : this);

@@ -1,0 +1,253 @@
+/* Cooking planner (task 553): Chat with Claude about the week (PC first, the cloud queue when the PC can't be
+   reached), who is eating, one-tap meal statuses on the Week page (Mama / Out / Leftovers / Skip / Out all day /
+   guests), and the week's nutrition per person (bars + day-by-day squares). */
+'use strict';
+const assert = require('assert');
+const W = require('../../../tests/lib/web.cjs');
+
+const FAKE = `
+  (function () {
+    function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+    var d = window.__drive = { configured: true, content: ls('test.drive.content') || '', writes: 0 };
+    var pc = window.__pc = { asks: [], jobs: {} };
+    function est(k, f) { return { kcal: Math.round(k), pro: Math.round(k * f / 4 / 10), carb: Math.round(k * 0.5 / 4), fat: Math.round(k * 0.3 / 9), fib: 6, iron: 3.5, ca: 300, vitc: 30, k: 600, vita: 250, vitd: 3, zinc: 3, b12: 1.2, fol: 120, dha: 150, na: 400 }; }
+    function answer(input) {
+      var last = input.messages[input.messages.length - 1].text;
+      if (/garble/.test(last)) return { nope: 1 };
+      var days = input.week.map(function (w) {
+        var x = { date: w.date };
+        ['breakfast', 'lunch', 'dinner'].forEach(function (m) {
+          if (w[m] && w[m].status !== 'cook') return;
+          x[m] = { title: 'Claude ' + m + ' ' + w.date.slice(8), mins: 15, babyNote: 'Soft pieces for {child}', steps: ['Cook it', 'Serve it'],
+            ingredients: [{ name: 'eggs', qty: 2, unit: 'pcs', cat: 'dairy' }], nutri: { adult: est(m === 'dinner' ? 650 : 450, 1.2), child: est(m === 'dinner' ? 210 : 160, 1) } };
+        });
+        x.snack = { title: 'Whole milk (2 cups for {child}), banana', nutri: { adult: est(250, 1), child: est(330, 1) } };
+        return x;
+      });
+      return { reply: 'Got it! Mama cooks Tuesday dinner.\\nHere is a week that covers iron and DHA for {child}.', chips: ['Looks good', 'Party Saturday'],
+        people: [{ id: 'me', name: 'You', kind: 'adult-m' }, { id: 'mama', name: 'Mama', kind: 'adult-f' }, { id: 'child', name: '{child}', kind: 'toddler' }],
+        marks: [{ date: input.week[1].date, meal: 'dinner', status: 'mama', note: 'sinigang' }],
+        plan: { note: 'Fish twice, iron every day.', days: days } };
+    }
+    window.FCAndroid = {
+      pcStatus: function () { return ls('test.pc.unpaired') === '1' ? '{"paired":false}' : '{"paired":true,"host":"192.168.1.20","name":"PC"}'; },
+      pcRequest: function (id, op, a, b) {
+        Promise.resolve().then(function () {
+          if (ls('test.pc.down') === '1') return window.FCPcDone(id, false, "couldn't reach the PC at 192.168.1.20. Is the PC link running there, and the phone on the same Wi-Fi?");
+          if (op === 'post' && a === '/v1/ask') {
+            var body = JSON.parse(b), job = 'j' + pc.asks.length; pc.asks.push(body);
+            pc.jobs[job] = body.task === 'cook-chat' ? answer(body.input) : {};
+            return window.FCPcDone(id, true, JSON.stringify({ job: job }));
+          }
+          if (op === 'get' && /^\\/v1\\/job/.test(a)) {
+            var j = a.split('id=')[1];
+            return window.FCPcDone(id, true, JSON.stringify({ state: 'done', answer: pc.jobs[j] }));
+          }
+          if (op === 'post' && a === '/v1/activity') return window.FCPcDone(id, true, '{"ok":true}');
+          if (op === 'get' && a === '/v1/answers') { pc.answerGets = (pc.answerGets || 0) + 1; return window.FCPcDone(id, true, JSON.stringify({ answers: window.__pcAnswers || {} })); }
+          window.FCPcDone(id, true, '{}');
+        });
+      },
+      syncStatus: function () { return JSON.stringify({ configured: d.configured, name: 'wellness-sync.json', lastSync: 0, error: '', busy: false }); },
+      syncRead: function (id) { Promise.resolve().then(function () { window.FCSyncDone(id, true, d.content); }); },
+      syncWrite: function (id, text) { d.writes++; Promise.resolve().then(function () { d.content = text; ls('test.drive.content', text); window.FCSyncDone(id, true, ''); }); }
+    };
+  })();
+`;
+
+(async () => {
+  // Monday 7 Dec 2026, 10:00
+  const t = await W.open({ time: new Date(2026, 11, 7, 10, 0) });
+  const { page, base } = t;
+  await page.addInitScript(FAKE);
+  await page.goto(base + '#home');
+  const cook = () => page.evaluate(() => JSON.parse(localStorage.getItem('wl.cook.v1')));
+
+  await t.step('Chat: starters, a message goes to the PC with the whole week, and the reply plans the week', async () => {
+    await page.goto(base + '#cook/chat');
+    await page.waitForSelector('#ck-chat-form');
+    const chips = await page.$$eval('#ck-chat-chips [data-chat-chip]', (b) => b.map((x) => x.textContent));
+    assert.ok(chips.length === 4 && chips.some((c) => /eat more of/.test(c)), chips.join('|'));
+    await page.fill('#ck-chat-in', 'It is me, Mama and the baby. Mama cooks Tuesday dinner.');
+    await page.click('#ck-chat-send');
+    await page.waitForSelector('.ck-claude');
+    const asks = await page.evaluate(() => window.__pc.asks.filter((a) => a.task === 'cook-chat'));
+    assert.strictEqual(asks.length, 1);
+    const inp = asks[0].input;
+    assert.strictEqual(inp.week.length, 7); assert.strictEqual(inp.weekStart, '2026-12-07'); assert.strictEqual(inp.today, '2026-12-07');
+    assert.ok(inp.messages.length === 1 && /Mama cooks Tuesday/.test(inp.messages[0].text) && inp.messages[0].who === 'him');
+    assert.ok(inp.people.some((p) => p.id === 'child' && p.kind === 'toddler'));
+    assert.ok(Array.isArray(inp.nutrition) && inp.nutrition.length === 3);
+    const txt = await page.textContent('#ck-chat');
+    assert.ok(/covers iron and DHA for your daughter/.test(txt) && !txt.includes('{child}'), txt);
+    assert.ok(/Updated the week/.test(await page.textContent('#ck-chat-did')));
+    assert.deepStrictEqual(await page.$$eval('#ck-chat-chips [data-chat-chip]', (b) => b.map((x) => x.textContent)), ['Looks good', 'Party Saturday']);
+    const s = await cook();
+    assert.strictEqual(s.plan.days['2026-12-08'].dinner.status, 'mama');
+    assert.strictEqual(s.plan.days['2026-12-08'].dinner.note, 'sinigang');
+    assert.strictEqual(s.plan.days['2026-12-09'].dinner.title, 'Claude dinner 09');
+    assert.ok(s.planner.meals['2026-12-09|dinner'].child.dha === 150);
+    assert.ok(/Whole milk/.test(s.planner.days['2026-12-10'].snack.title));
+    assert.strictEqual(await page.$eval('#ck-chat-in', (e) => e.value), '');
+  });
+
+  await t.step('Week: nutrition bars and day squares per person; Mama and the baby differ', async () => {
+    await page.goto(base + '#cook/week');
+    await page.waitForSelector('#ck-nutri');
+    const who = await page.$$eval('[data-chart-who]', (b) => b.map((x) => x.textContent + ':' + x.getAttribute('aria-pressed')));
+    assert.strictEqual(who.length, 3, who.join());
+    const bars = await page.$$eval('#ck-nutri [data-pbar]', (b) => b.map((x) => x.dataset.pbar));
+    ['kcal', 'pro', 'iron', 'ca', 'vitd', 'dha', 'zinc', 'b12', 'fol', 'vita', 'na'].forEach((k) => assert.ok(bars.includes(k), k));
+    const childPct = await page.$eval('[data-pbar="dha"] .ck-pbar-top .meta b', (e) => e.textContent);
+    assert.ok(/%/.test(childPct));
+    assert.ok(/Mama’s/.test(await page.textContent('#ck-nutri')), 'Mama’s dinner left out');
+    assert.strictEqual(await page.$$eval('.ck-heat-row', (r) => r.length), 9);
+    await page.click('.ck-heat-row:nth-child(2) .ck-heat-c:nth-child(4)');
+    assert.ok(/Wed · Energy: \d+ of \d+ kcal/.test(await page.textContent('#ck-heat-tip')), await page.textContent('#ck-heat-tip'));
+    await page.click('[data-chart-who="mama"]');
+    await page.waitForSelector('[data-chart-who="mama"][aria-pressed="true"]');
+    assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-chart-who')), 'mama');
+    assert.strictEqual((await cook()).planner.chartWho, 'mama');
+  });
+
+  await t.step('Week: Out all day, leftovers, guests, a note on an outing; the shopping list and chart follow', async () => {
+    const before = (await page.evaluate(() => CookCore.shoppingList(JSON.parse(localStorage.getItem('wl.cook.v1')), new Date()))).length;
+    await page.click('[data-wk-dayout="2026-12-12"]');
+    await page.waitForSelector('[data-wk-dayout="2026-12-12"][aria-pressed="true"]');
+    let s = await cook();
+    ['breakfast', 'lunch', 'dinner'].forEach((m) => assert.strictEqual(s.plan.days['2026-12-12'][m].status, 'out'));
+    assert.strictEqual(await page.$$eval('.ck-heat-out', (c) => c.length), 8, 'out shown in the squares');
+    // leftovers of Wednesday's dinner for Thursday lunch
+    await page.click('[data-wk-left="2026-12-10|lunch"]');
+    await page.waitForSelector('[data-wk-left="2026-12-10|lunch"][aria-pressed="true"]');
+    assert.ok((await page.textContent('[data-wk-slot="2026-12-10|lunch"]')).includes('Leftovers: Claude dinner 09'));
+    s = await cook();
+    assert.strictEqual(s.plan.days['2026-12-10'].lunch.from, '2026-12-09|dinner');
+    // going back to cooking puts the planned lunch back
+    await page.click('[data-wk-cook="2026-12-10|lunch"]');
+    await page.waitForSelector('[data-wk-cook="2026-12-10|lunch"][aria-pressed="true"]');
+    assert.strictEqual((await cook()).plan.days['2026-12-10'].lunch.title, 'Claude lunch 10');
+    // a guest
+    await page.click('[data-wk-guest="2026-12-11|dinner"]');
+    await page.waitForSelector('[data-wk-unguest="2026-12-11|dinner"]');
+    assert.ok((await page.textContent('[data-wk-slot="2026-12-11|dinner"]')).includes('+1 guest'));
+    // out for one meal with a note
+    await page.click('[data-wk-out="2026-12-13|lunch"]');
+    await page.fill('[data-wk-note="2026-12-13|lunch"]', 'Tita’s birthday');
+    await page.click('[data-wk-noteform="2026-12-13|lunch"] button');
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('wl.cook.v1')).plan.days['2026-12-13'].lunch.note === 'Tita’s birthday');
+    assert.ok((await page.textContent('[data-wk-slot="2026-12-13|lunch"]')).includes('Out / party: Tita’s birthday'));
+    const after = (await page.evaluate(() => CookCore.shoppingList(JSON.parse(localStorage.getItem('wl.cook.v1')), new Date()))).length;
+    assert.ok(after <= before, 'nothing added to the list by meals out');
+    // Mama again turns it back to cooking
+    await page.click('[data-wk-mama="2026-12-08|dinner"]');
+    await page.waitForSelector('[data-wk-mama="2026-12-08|dinner"][aria-pressed="false"]');
+    // the next message tells Claude about it
+    const inp = await page.evaluate(() => CookPlan.chatInput(JSON.parse(localStorage.getItem('wl.cook.v1')), new Date()));
+    assert.strictEqual(inp.week[5].outAllDay, true);
+    assert.strictEqual(inp.week[6].lunch.status, 'out');
+    assert.strictEqual(inp.week[4].dinner.guests, 1);
+  });
+
+  await t.step('Who is eating: add Lola, she gets her own chart; the baby can’t be renamed', async () => {
+    await page.click('#ck-people summary');
+    await page.fill('#ck-person-new', 'Lola');
+    await page.selectOption('#ck-person-newkind', 'adult-f');
+    await page.click('#ck-person-add button');
+    await page.waitForSelector('[data-chart-who="lola"]');
+    assert.strictEqual(await page.$eval('[data-person-name="child"]', (e) => e.readOnly), true);
+    await page.click('[data-person-eats="lola"]');
+    await page.waitForFunction(() => !document.querySelector('[data-chart-who="lola"]'));
+    await page.click('[data-person-del="lola"]');
+    await page.waitForFunction(() => !document.querySelector('[data-person="lola"]'));
+  });
+
+  await t.step('Week and Chat fit 320 px at text 1.3, every button at least 44 px tall', async () => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'dark', textSize: 1.3 })); WL.applyLook(); });
+    for (const h of ['#cook/week', '#cook/chat']) {
+      await page.goto(base + h); await page.waitForTimeout(50);
+      const r = await page.evaluate(() => ({
+        over: document.documentElement.scrollWidth - window.innerWidth,
+        small: Array.from(document.querySelectorAll('#view button, #view .chip, #view .btn, #view .subnav a')).filter((e) => e.offsetParent !== null)
+          .map((e) => ({ t: e.textContent.trim().slice(0, 20), h: Math.round(e.getBoundingClientRect().height) })).filter((x) => x.h < 44)
+      }));
+      assert.strictEqual(r.over, 0, h + ' overflows ' + r.over);
+      assert.deepStrictEqual(r.small, [], h + ' ' + JSON.stringify(r.small));
+    }
+    await page.setViewportSize({ width: 360, height: 760 });
+  });
+
+  await t.step('Chat: a garbled reply says so; the PC down queues for the cloud, one at a time, and the cloud answer lands', async () => {
+    await page.goto(base + '#cook/chat');
+    await page.waitForSelector('#ck-chat-form');
+    await page.fill('#ck-chat-in', 'garble please');
+    await page.click('#ck-chat-send');
+    await page.waitForSelector('.ck-claude.ck-err');
+    await page.evaluate(() => localStorage.setItem('test.pc.down', '1'));
+    await page.fill('#ck-chat-in', 'Party Saturday after all');
+    await page.click('#ck-chat-send');
+    await page.waitForSelector('#ck-chat-wait');
+    assert.ok(/within the hour/.test(await page.textContent('#ck-chat-wait')), await page.textContent('#ck-chat-wait'));
+    await page.waitForFunction(() => (JSON.parse(window.__drive.content || '{}').requests || []).some((r) => r.task === 'cook-chat'));
+    // a second message while it waits replaces the queued one (it carries the whole chat)
+    await page.fill('#ck-chat-in', 'And Lola comes Sunday');
+    await page.click('#ck-chat-send');
+    await page.waitForFunction(() => { const r = (JSON.parse(window.__drive.content || '{}').requests || []).filter((x) => x.task === 'cook-chat'); return r.length === 1 && r[0].input.messages.some((m) => /Lola comes Sunday/.test(m.text)); });
+    const req = (await page.evaluate(() => JSON.parse(window.__drive.content).requests)).find((r) => r.task === 'cook-chat');
+    assert.ok(!req.input.messages.some((m) => /garbled/.test(m.text)), 'error lines are not sent');
+    await page.evaluate((id) => {
+      const f = JSON.parse(window.__drive.content);
+      f.answers = { [id]: { task: 'cook-chat', answer: { reply: 'Saturday is a party, so Sunday gets salmon.', marks: [{ date: '2026-12-12', meal: 'day', status: 'out', note: 'party' }] } } };
+      window.__drive.content = JSON.stringify(f); return WL.driveSync.sync();
+    }, req.id);
+    await page.waitForFunction(() => /Sunday gets salmon/.test(document.querySelector('#ck-chat').textContent));
+    assert.strictEqual(await page.$('#ck-chat-wait'), null);
+    assert.strictEqual((await cook()).planner.waiting, null);
+    await page.evaluate(() => localStorage.removeItem('test.pc.down'));
+  });
+
+  await t.step('Chat: an answer the cloud left on the PC arrives through the PC link (Check now)', async () => {
+    await page.evaluate(() => localStorage.setItem('test.pc.down', '1'));
+    await page.fill('#ck-chat-in', 'What about Sunday lunch?');
+    await page.click('#ck-chat-send');
+    await page.waitForSelector('#ck-chat-check');
+    const req = (await page.evaluate(() => JSON.parse(window.__drive.content).requests)).find((r) => r.task === 'cook-chat');
+    await page.evaluate(() => localStorage.removeItem('test.pc.down'));
+    await page.evaluate((id) => { window.__pcAnswers = { [id]: { task: 'cook-chat', answer: { reply: 'Sunday lunch: sardine pasta, soft for {child}.' } } }; }, req.id);
+    await page.click('#ck-chat-check');
+    await page.waitForFunction(() => /sardine pasta/.test(document.querySelector('#ck-chat').textContent));
+    assert.strictEqual((await cook()).planner.waiting, null);
+    // taken once: the next sync acks it for the cloud run
+    assert.ok((await page.evaluate(() => WL.driveSync.acked())).includes(req.id));
+  });
+
+  await t.step('A message the scheduled run sends on its own (left on the PC) reaches the chat; Home says so', async () => {
+    await page.goto(base + '#home');
+    await page.evaluate(() => { window.__pcAnswers = { 'cc-2026-12-07': { task: 'cook-chat', at: new Date().toISOString(), answer: { reply: 'Good morning! Who is eating this week?', chips: ['Same as last week'] } } }; });
+    await page.evaluate(() => WL.pc.pcAnswers(true));
+    await page.waitForFunction(() => /Who is eating this week/.test(JSON.stringify(JSON.parse(localStorage.getItem('wl.cook.v1')).planner.chat)));
+    assert.strictEqual((await cook()).planner.unread, true);
+    await page.reload(); await page.waitForSelector('#ck-home-chat');
+    await page.click('#ck-home-chat');
+    await page.waitForSelector('#ck-chat-form');
+    assert.ok((await page.textContent('#ck-chat')).includes('Who is eating this week?'));
+    assert.strictEqual((await cook()).planner.unread, false);
+    // taken once only
+    await page.evaluate(() => WL.pc.pcAnswers(true));
+    const n = (await cook()).planner.chat.filter((m) => /Who is eating this week/.test(m.text)).length;
+    assert.strictEqual(n, 1);
+  });
+
+  await t.step('A backup round trip keeps the planner (chat, people, estimates, days out)', async () => {
+    const r = await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1')), v = CookCore.validate(JSON.parse(JSON.stringify(s)));
+      return { chat: v.planner.chat.length === s.planner.chat.length, people: v.planner.people.length, meals: Object.keys(v.planner.meals).length === Object.keys(s.planner.meals).length,
+        out: v.planner.days['2026-12-12'].out, sat: v.plan.days['2026-12-12'].dinner.status };
+    });
+    assert.deepStrictEqual(r, { chat: true, people: 3, meals: true, out: true, sat: 'out' });
+    assert.deepStrictEqual(t.errors, []);
+  });
+
+  await t.close('cooking planner');
+})().catch((e) => { console.error(e); process.exit(1); });

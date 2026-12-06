@@ -30,6 +30,17 @@ After reading his notes for the autopilot (wl.notes.v1 in the sync file), run `n
 BEFORE `rows`: the phone then shows "Read by the autopilot" on each note.
 To answer a note, pass a replies file: `ack-notes <sync.json> <work> <replies.json>` with {"<note id>": "one line: what was done"} (from APK 0.1.20261128 the phone shows "Autopilot: ..." under it; a reply can also go to a note read earlier).
 
+PC drop (553, from 6 Dec: the phone reports Drive refuses to export the Sheet, "Drive offered: application/pdf"): after
+answering, also run `node tools/cloud-answer.cjs pc-file <sync.json> <work> [<the PC's current cloud-answers.json, staged>]`
+and, when the PC is reachable, write <work>/cloud-answers.json to C:\Users\homelab\Desktop\wellness-progress\cloud-answers.json
+(device_commit_files). The PC link serves it at /v1/answers and the phone takes it whenever it reaches the PC.
+
+## Cooking chat (553): a separate scheduled task, "Wellness cooking chat"
+Hourly 8:00-22:00 America/Halifax, on the PC. It answers queued requests (cook-chat first) with the steps above and
+writes both the Sheet and the PC drop; on Mondays it also sends the planner's weekly message (`cook-weekly`). Phone side:
+Cooking > Chat (cook-plan.js / cook-plan-views.js, prompt pc/prompts/cook-chat.md). At home the phone asks the PC
+directly (claude -p) and the reply comes in about a minute; the scheduled task only matters when the PC can't be reached.
+
 ## Private inputs (Google Drive folder "Wellness (private)", never copied into this repo)
 - The phone's data (backup JSON, later the sync file with queued requests) and the owner's notes for the autopilot.
   Read them to decide what to build; write nothing personal here.
@@ -653,7 +664,7 @@ NOTE 28 Nov 03:50 AST (Claude): 460-462.
 550. (done 29 Nov, Claude: WisdomCore.editPrinciple; journal unit + e2e-edit) [any] Wisdom (Journal > Wisdom): Edit a principle's text in place (WL.editInPlace), keeping its tag; wisdom unit + journal e2e.
 551. (done 29 Nov, Claude: e2e-a11y-lists step + #faith/journal in the sweep) [any] a11y: Journal rows with Edit + Delete (546) at 320 px / text 1.3: both links >= 44 px tall and not overlapping; the open edit box (textarea + Save/Cancel) fits; add #journal and #faith/journal with an edit open to e2e-a11y-lists.
 552. (done 29 Nov, Claude: e2e-edit) [any] WL.editInPlace: opening Edit on a second row while one is open closes the first (Cancel) instead of leaving two boxes; e2e in modules/journal/tests/e2e-edit.cjs.
-553. [any] a11y sweep for the new Cooking week batch/serving/nutrition/chat UI (`#ck-week-setup`, `#ck-week-nutri`, `#ck-fix-gaps`, `#ck-week-chat`, `#ck-log-daybar`) and Move weight-step / step-up chips (`[data-wstep]`, `[data-stepup]`): >= 44 px tap targets, zero horizontal overflow at 320 px / 1.3x, and light/dark/night contrast in `tests/e2e-a11y-new.cjs`.
+553. [any] a11y sweep for the Cooking week rhythm / planner UI (`#ck-week-setup`, `#ck-people`, `#ck-nutri` with its day squares, `[data-wk-logday]`, `#ck-log-daybar`; note 6 Dec, Claude: the week chat and nutrition card from fc955aa were folded into 556's Chat tab and chart) and Move weight-step / step-up chips (`[data-wstep]`, `[data-stepup]`): >= 44 px tap targets, zero horizontal overflow at 320 px / 1.3x, and light/dark/night contrast in `tests/e2e-a11y-new.cjs`.
 554. [any] PC link tests (`pc/test/test_pc.py`): add unit assertions for `summarize()` note/feedback length caps and for `cook-plan` prompt values carrying `prefs`, `currentPlan`, `weekBreakdown`, `chat`, and `message`.
 555. [any] Move backup/restore round-trip (`modules/workout/tests/e2e.cjs`): verify `weightStep` (`2.5` / `5`) and legacy retired-tempo `hard` state survive Save a backup -> Restore cleanly without reintroducing tempo wording.
-
+556. (done 6 Dec, Claude: cook-plan.js / cook-plan-views.js, pc/prompts/cook-chat.md, /v1/answers + cloud-answer pc-file / cook-weekly; cook unit-plan + e2e-planner) [drive] Cooking planner (his request, 6 Dec): Cooking > Chat: talk the week through with Claude (task cook-chat: PC first, cloud queue when the PC can't be reached; answers can rewrite the week, mark meals, set who eats), Week > Who's eating (people with age groups; also sets the 2/3 adults + baby scaling), one tap per meal (Cook / Mama / Out / Leftovers / Skip), Out all day, guests, and the week's nutrition per person (16 nutrients vs general age guides, scaled to the meals eaten at home) with day-by-day squares. A separate scheduled task "Wellness cooking chat" answers queued chat hourly 8-22 and sends a Monday message.

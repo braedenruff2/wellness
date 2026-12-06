@@ -250,6 +250,9 @@
     requests: function () { return S.requests.slice(); },
     answers: function () { return Object.assign({}, S.answers); },
     peekAnswer: function (id) { return S.answers[id] || null; },
+    /* Answers that came another way (a cloud run left them on the PC, read through the PC link): taken like the
+       sheet's rows (kept until shown, acked in the next sync so the cloud run stops sending them). */
+    takeRemote: function (text) { var m = C.mergeRemote(S, text); if (m.fresh.length) { store.save(S); emitState(); emitAnswers(m.fresh); } return m.fresh.length; },
     takeAnswer: function (id) { var v = C.takeAnswer(S, id); store.save(S); emitState(); return v; },
     acked: function () { return S.acked.slice(); },
     onState: function (fn) { if (typeof fn === 'function') stateListeners.push(fn); },
