@@ -237,3 +237,35 @@ summary { min-height: 44px; box-sizing: border-box; padding: 10px 0; cursor: poi
 .ck-fill.ck-over { background: var(--warn); }
 .ck-food-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
 .ck-food-row:first-child { border-top: 0; }
+/* Cooking planner (cook-plan-views.js): week nutrition bars, day-by-day squares, chat */
+.ck-pbar { margin: 8px 0 10px; }
+.ck-pbar-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: .92em; }
+.ck-ptrack { position: relative; height: 10px; border-radius: 6px; background: var(--line); margin-top: 4px; }
+.ck-pfill { height: 100%; border-radius: 6px; background: var(--accent); }
+.ck-p-hit .ck-pfill, .ck-p-ok .ck-pfill { background: var(--good); }
+.ck-p-over .ck-pfill { background: var(--warn); }
+.ck-p-low .ck-pfill { background: color-mix(in srgb, var(--accent) 60%, var(--card)); }
+.ck-pmark { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); opacity: .55; border-radius: 1px; }
+.ck-pnums { font-size: .8em; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.ck-p-over .ck-pbar-top .meta b, .ck-p-low .ck-pbar-top .meta b { color: var(--warn); }
+.ck-heat { display: grid; gap: 3px; margin-top: 6px; }
+.ck-heat-row { display: grid; grid-template-columns: 4.6em repeat(7, minmax(0, 1fr)); gap: 3px; align-items: center; }
+.ck-heat-k { font-size: .78em; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ck-heat-h { font-size: .72em; text-align: center; color: var(--soft); }
+.ck-heat-h.ck-heat-today { color: var(--accent); font-weight: 600; }
+.ck-heat-c { position: relative; height: 24px; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: .7em; color: var(--soft); cursor: pointer; }
+.ck-heat-0 { background: color-mix(in srgb, var(--accent) 8%, var(--card)); border: 1px solid var(--line); }
+.ck-heat-1 { background: color-mix(in srgb, var(--accent) 25%, var(--card)); }
+.ck-heat-2 { background: color-mix(in srgb, var(--accent) 45%, var(--card)); }
+.ck-heat-3 { background: color-mix(in srgb, var(--accent) 70%, var(--card)); }
+.ck-heat-4 { background: var(--accent); }
+.ck-heat-out, .ck-heat-none { border: 1px dashed var(--line); }
+.ck-st { margin-top: 6px; gap: 4px; }
+.ck-st .chip { padding: 8px 6px; font-size: .86em; min-width: 44px; }
+.ck-day-out { opacity: .85; }
+.ck-chat { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-direction: column; gap: 8px; }
+.ck-msg { max-width: 88%; padding: 10px 13px; border-radius: 16px; line-height: 1.45; overflow-wrap: anywhere; }
+.ck-me { align-self: flex-end; background: var(--accent); color: var(--accent-ink); border-bottom-right-radius: 5px; }
+.ck-claude { align-self: flex-start; background: var(--card); border: 1px solid var(--line); border-bottom-left-radius: 5px; }
+.ck-claude.ck-err { border-style: dashed; color: var(--warn); }
+#ck-chat-in { width: 100%; box-sizing: border-box; }

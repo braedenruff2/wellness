@@ -235,15 +235,30 @@
   if (WL.driveSync && WL.driveSync.onAnswers) WL.driveSync.onAnswers(function () { deliver(); });
   setTimeout(deliver, 2500);
 
+  /* Cloud answers a cloud run left on the PC (when the phone can't read the Drive answers sheet), and messages a
+     scheduled run sends on its own (the Cooking planner's weekly message): asked for on each PC sync and when the
+     app comes back, at most once a minute. */
+  var lastAnsCheck = 0;
+  function pcAnswers(force) {
+    if (!ready() || !WL.driveSync || !WL.driveSync.takeRemote) return Promise.resolve(0);
+    if (!force && Date.now() - lastAnsCheck < 60000) return Promise.resolve(0);
+    lastAnsCheck = Date.now();
+    return get('/v1/answers').then(function (r) {
+      var n = r && r.answers && typeof r.answers === 'object' ? WL.driveSync.takeRemote(JSON.stringify({ answers: r.answers })) : 0;
+      if (n) deliver();
+      return n;
+    }, function () { return 0; });
+  }
   // send the log when the app opens and every 15 minutes while it's open (quietly: no PC, no problem)
-  function auto() { if (ready() && !document.hidden) sync().catch(function () {}); }
+  function auto() { if (ready() && !document.hidden) { sync().catch(function () {}); pcAnswers(); } }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) pcAnswers(); });
   setTimeout(auto, 4000);
   setInterval(auto, 15 * 60000);
 
   WL.pc = {
     status: status, ready: ready, request: request, get: get, post: post, sync: sync, ask: ask, poll: poll, events: events,
     askOrQueue: askOrQueue, orQueue: orQueue, queue: queue, queued: queued, onCloudAnswer: onCloudAnswer, deliver: deliver, cloudOn: cloudOn, cancel: cancel, onCancel: onCancel, cancelHtml: cancelHtml,
-    unreachable: unreachable, QUEUED: QUEUED, QUEUED_CLOUD: QUEUED_CLOUD, queuedText: queuedText, canAsk: canAsk,
+    unreachable: unreachable, QUEUED: QUEUED, QUEUED_CLOUD: QUEUED_CLOUD, queuedText: queuedText, canAsk: canAsk, pcAnswers: pcAnswers,
     settings: function () { return P; }, save: function () { store.save(P); }, storeKey: store.key, reload: function () { P = store.load(); },
     reset: function () { P.sent = {}; P.lastSync = null; P.weekSent = null; store.save(P); }
   };

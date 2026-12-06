@@ -1,0 +1,450 @@
+/* Cooking planner (#cook/chat and the Week page): who is eating, a chat with Claude about the week (task cook-chat),
+   per-meal nutrition estimates for each person, and the week's nutrition per person against general daily guides.
+   Pure logic (no DOM), stored inside wl.cook.v1 as `planner`. Loaded after cook-core.js; required by its validate().
+   General everyday food guidance only, never medical or paediatric nutrition advice. */
+(function (root) {
+  'use strict';
+  var WLD = root.WLDates || require('../../lib/dates.js');
+  var iso = WLD.iso, addDays = WLD.addDays, isDate = WLD.isDate;
+  function K() { return root.CookCore || require('./cook-core.js'); }
+
+  var MEALS = ['breakfast', 'lunch', 'dinner'];
+  var SLOTS = ['breakfast', 'lunch', 'dinner', 'snack'];
+
+  /* Every nutrient the planner charts. `limit`: a most-per-day, not a goal (sodium). */
+  var KEYS = ['kcal', 'pro', 'carb', 'fat', 'fib', 'iron', 'ca', 'vitc', 'k', 'vita', 'vitd', 'zinc', 'b12', 'fol', 'dha', 'na'];
+  var META = {
+    kcal: { label: 'Energy', unit: 'kcal', dec: 0, group: 'macro' },
+    pro:  { label: 'Protein', unit: 'g', dec: 0, group: 'macro' },
+    carb: { label: 'Carbs', unit: 'g', dec: 0, group: 'macro' },
+    fat:  { label: 'Fat', unit: 'g', dec: 0, group: 'macro' },
+    fib:  { label: 'Fibre', unit: 'g', dec: 0, group: 'macro' },
+    iron: { label: 'Iron', unit: 'mg', dec: 1, group: 'mineral' },
+    ca:   { label: 'Calcium', unit: 'mg', dec: 0, group: 'mineral' },
+    zinc: { label: 'Zinc', unit: 'mg', dec: 1, group: 'mineral' },
+    k:    { label: 'Potassium', unit: 'mg', dec: 0, group: 'mineral' },
+    vita: { label: 'Vitamin A', unit: 'µg', dec: 0, group: 'vitamin' },
+    vitc: { label: 'Vitamin C', unit: 'mg', dec: 0, group: 'vitamin' },
+    vitd: { label: 'Vitamin D', unit: 'µg', dec: 1, group: 'vitamin' },
+    b12:  { label: 'Vitamin B12', unit: 'µg', dec: 1, group: 'vitamin' },
+    fol:  { label: 'Folate', unit: 'µg', dec: 0, group: 'vitamin' },
+    dha:  { label: 'Omega-3 (DHA)', unit: 'mg', dec: 0, group: 'fat' },
+    na:   { label: 'Sodium', unit: 'mg', dec: 0, group: 'limit', limit: true }
+  };
+  var MAX = { kcal: 5000, pro: 400, carb: 700, fat: 300, fib: 120, iron: 100, ca: 5000, vitc: 2000, k: 10000, vita: 10000, vitd: 250, zinc: 100, b12: 200, fol: 3000, dha: 5000, na: 10000 };
+
+  /* Kinds of eater, with general daily reference amounts (US/Canada DRIs; DHA from EFSA's general advice; sodium is
+     the most per day). A rough everyday guide only. `share`: how much of a standard adult serving they eat. */
+  var KINDS = {
+    'adult-m': { label: 'Man', share: 1, t: { kcal: 2400, pro: 60, carb: 300, fat: 80, fib: 34, iron: 8, ca: 1000, vitc: 90, k: 3400, vita: 900, vitd: 15, zinc: 11, b12: 2.4, fol: 400, dha: 250, na: 2300 } },
+    'adult-f': { label: 'Woman', share: 0.85, t: { kcal: 2000, pro: 50, carb: 250, fat: 67, fib: 25, iron: 18, ca: 1000, vitc: 75, k: 2600, vita: 700, vitd: 15, zinc: 8, b12: 2.4, fol: 400, dha: 250, na: 2300 } },
+    'teen':    { label: 'Teen (9–18)', share: 0.9, t: { kcal: 2200, pro: 46, carb: 280, fat: 73, fib: 28, iron: 11, ca: 1300, vitc: 65, k: 2500, vita: 700, vitd: 15, zinc: 9, b12: 2.0, fol: 350, dha: 250, na: 2300 } },
+    'kid':     { label: 'Child (4–8)', share: 0.6, t: { kcal: 1400, pro: 19, carb: 180, fat: 50, fib: 20, iron: 10, ca: 1000, vitc: 25, k: 2300, vita: 400, vitd: 15, zinc: 5, b12: 1.2, fol: 200, dha: 150, na: 1500 } },
+    'toddler': { label: 'Toddler (1–3)', share: 0.35, t: { kcal: 900, pro: 13, carb: 130, fat: 35, fib: 14, iron: 7, ca: 700, vitc: 15, k: 2000, vita: 300, vitd: 15, zinc: 3, b12: 0.9, fol: 150, dha: 100, na: 1200 } }
+  };
+  var KIND_IDS = Object.keys(KINDS);
+  /* How much of a day's food each slot carries, per kind (a toddler eats a lot of it as snacks and milk). */
+  var SLOT_SHARE = {
+    adult: { breakfast: 0.25, lunch: 0.3, dinner: 0.35, snack: 0.1 },
+    toddler: { breakfast: 0.22, lunch: 0.22, dinner: 0.22, snack: 0.34 }
+  };
+  function slotShare(kind) { return kind === 'toddler' || kind === 'kid' ? SLOT_SHARE.toddler : SLOT_SHARE.adult; }
+
+  var COUNTED = ['planned', 'made', 'custom', 'leftovers'];
+  var OUT_LABEL = { mama: 'Mama cooks', out: 'Out / party', skipped: 'Not making' };
+
+  function defaults() {
+    return {
+      people: [
+        { id: 'me', name: 'You', kind: 'adult-m', eats: true },
+        { id: 'mama', name: 'Mama', kind: 'adult-f', eats: true },
+        { id: 'child', name: '{child}', kind: 'toddler', eats: true }
+      ],
+      household: '',   // free text from the chat ("Lola eats with us on Sundays")
+      chat: [],        // {id, who: 'me'|'claude', text, at, chips?}
+      waiting: null,   // {id (cloud request id or 'pc'), at, text}
+      meals: {},       // 'YYYY-MM-DD|meal' -> {title, adult: {...}, child: {...}} (Claude's estimates per serving)
+      days: {},        // 'YYYY-MM-DD' -> {out: bool, note, snack: {title, adult, child}}
+      guests: {},      // 'YYYY-MM-DD|meal' -> extra people eating (number)
+      chartWho: 'child',
+      unread: false,   // a reply arrived while he was elsewhere (Home's Cooking card says so)
+      updated: null
+    };
+  }
+
+  function num(v, k) {
+    var x = +v;
+    if (!isFinite(x) || x < 0) return null;
+    x = Math.min(MAX[k], x);
+    var d = META[k].dec;
+    return d ? Math.round(x * 10) / 10 : Math.round(x);
+  }
+  /* A per-serving estimate from Claude, cleaned: the known keys only, sane amounts; null when it has no energy. */
+  function cleanEst(o) {
+    if (!o || typeof o !== 'object') return null;
+    var out = {}, any = false;
+    KEYS.forEach(function (k) { var v = num(o[k], k); if (v != null) { out[k] = v; if (v > 0) any = true; } });
+    if (!any || !(out.kcal > 0)) return null;
+    // calories roughly agree with the macros when they are given (same check as the food log's estimates)
+    var m = 4 * (out.pro || 0) + 4 * (out.carb || 0) + 9 * (out.fat || 0);
+    if (Math.abs(out.kcal - m) > 0.45 * Math.max(out.kcal, m) && (m >= 60 || out.kcal >= 120)) return null;
+    return out;
+  }
+  function cleanText(t, n) { return typeof t === 'string' ? t.replace(/\s+/g, ' ').trim().slice(0, n) : ''; }
+  function cleanMultiline(t, n) { return typeof t === 'string' ? t.replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, n) : ''; }
+
+  function cleanPeople(list) {
+    var seen = {}, out = [];
+    (Array.isArray(list) ? list : []).slice(0, 10).forEach(function (p, i) {
+      if (!p || typeof p !== 'object') return;
+      var name = cleanText(p.name, 30); if (!name) return;
+      var id = cleanText(p.id, 20).toLowerCase().replace(/[^a-z0-9-]/g, '') || name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 20) || ('p' + i);
+      if (seen[id]) id = id + i;
+      seen[id] = 1;
+      out.push({ id: id, name: name, kind: KINDS[p.kind] ? p.kind : 'adult-f', eats: p.eats !== false });
+    });
+    return out;
+  }
+
+  function validate(s) {
+    if (!s || typeof s !== 'object') return null;
+    var d = defaults();
+    var ppl = cleanPeople(s.people); if (ppl.length) d.people = ppl;
+    d.household = cleanText(s.household, 400);
+    (Array.isArray(s.chat) ? s.chat : []).slice(-80).forEach(function (m) {
+      if (!m || (m.who !== 'me' && m.who !== 'claude') || isNaN(Date.parse(m.at))) return;
+      var text = cleanMultiline(m.text, 3000); if (!text) return;
+      var x = { id: cleanText(m.id, 40) || ('m' + Date.parse(m.at).toString(36)), who: m.who, text: text, at: new Date(m.at).toISOString() };
+      var ch = (Array.isArray(m.chips) ? m.chips : []).map(function (c) { return cleanText(c, 80); }).filter(Boolean).slice(0, 4);
+      if (ch.length) x.chips = ch;
+      if (m.err) x.err = true;
+      d.chat.push(x);
+    });
+    if (s.waiting && typeof s.waiting === 'object' && !isNaN(Date.parse(s.waiting.at))) {
+      d.waiting = { id: cleanText(s.waiting.id, 60), at: new Date(s.waiting.at).toISOString(), text: cleanText(s.waiting.text, 300) };
+    }
+    Object.keys(s.meals && typeof s.meals === 'object' ? s.meals : {}).sort().slice(-120).forEach(function (key) {
+      var m = s.meals[key], p = key.split('|');
+      if (!m || !isDate(p[0]) || MEALS.indexOf(p[1]) < 0) return;
+      var a = cleanEst(m.adult), c = cleanEst(m.child);
+      if (!a && !c) return;
+      d.meals[key] = { title: cleanText(m.title, 120) };
+      if (a) d.meals[key].adult = a;
+      if (c) d.meals[key].child = c;
+    });
+    Object.keys(s.days && typeof s.days === 'object' ? s.days : {}).sort().slice(-40).forEach(function (day) {
+      var x = s.days[day]; if (!isDate(day) || !x || typeof x !== 'object') return;
+      var o = {};
+      if (x.out) o.out = true;
+      var note = cleanText(x.note, 120); if (note) o.note = note;
+      if (x.snack && typeof x.snack === 'object') {
+        var sn = { title: cleanText(x.snack.title, 160) };
+        var sa = cleanEst(x.snack.adult), sc = cleanEst(x.snack.child);
+        if (sa) sn.adult = sa;
+        if (sc) sn.child = sc;
+        if (sn.title) o.snack = sn;
+      }
+      if (Object.keys(o).length) d.days[day] = o;
+    });
+    Object.keys(s.guests && typeof s.guests === 'object' ? s.guests : {}).slice(-80).forEach(function (key) {
+      var p = key.split('|'), n = Math.round(+s.guests[key]);
+      if (isDate(p[0]) && MEALS.indexOf(p[1]) >= 0 && n > 0 && n <= 30) d.guests[key] = n;
+    });
+    if (typeof s.chartWho === 'string') d.chartWho = cleanText(s.chartWho, 20);
+    d.unread = s.unread === true;
+    d.updated = typeof s.updated === 'string' && !isNaN(Date.parse(s.updated)) ? s.updated : null;
+    return d;
+  }
+
+  function get(state) {
+    if (!state.planner || typeof state.planner !== 'object') state.planner = defaults();
+    var p = state.planner;
+    if (!Array.isArray(p.people) || !p.people.length) p.people = defaults().people;
+    ['meals', 'days', 'guests'].forEach(function (k) { if (!p[k] || typeof p[k] !== 'object') p[k] = {}; });
+    if (!Array.isArray(p.chat)) p.chat = [];
+    return p;
+  }
+
+  /* ---- who is eating ---- */
+  function setPerson(state, person) {
+    var p = get(state), list = cleanPeople([person]);
+    if (!list.length) return null;
+    var x = list[0], i = p.people.findIndex(function (q) { return q.id === person.id; });
+    if (i >= 0) { x.id = p.people[i].id; p.people[i] = x; } else {
+      var id = x.id, n = 2; while (p.people.some(function (q) { return q.id === id; })) id = x.id + (n++);
+      x.id = id; p.people.push(x);
+    }
+    return x;
+  }
+  function removePerson(state, id) {
+    var p = get(state), before = p.people.length;
+    p.people = p.people.filter(function (q) { return q.id !== id; });
+    if (!p.people.length) p.people = defaults().people.slice(0, 1);
+    return p.people.length !== before;
+  }
+  function setGuests(state, date, meal, n) {
+    var p = get(state), key = date + '|' + meal;
+    n = Math.max(0, Math.min(30, Math.round(+n || 0)));
+    if (n) p.guests[key] = n; else delete p.guests[key];
+    return n;
+  }
+  function eaters(state) { return get(state).people.filter(function (q) { return q.eats; }); }
+
+  /* ---- a day out / at a party ---- */
+  function markDayOut(state, date, on, note, now) {
+    var Kc = K(), p = get(state);
+    if (!isDate(date)) return false;
+    var day = p.days[date] = p.days[date] || {};
+    MEALS.forEach(function (meal) {
+      var cur = state.plan && state.plan.days && state.plan.days[date] && state.plan.days[date][meal];
+      if (on) {
+        if (!cur || cur.status === 'planned' || cur.status === 'leftovers' || cur.status === 'custom') Kc.markSlot(state, date, meal, 'out', note || '', now);
+      } else if (cur && cur.status === 'out') Kc.markSlot(state, date, meal, 'planned', '', now);
+    });
+    if (on) { day.out = true; if (note) day.note = cleanText(note, 120); }
+    else { delete day.out; delete day.note; if (!Object.keys(day).length) delete p.days[date]; }
+    return true;
+  }
+
+  /* ---- nutrition of one slot for one person ---- */
+  function portionOf(kind) { return (KINDS[kind] || KINDS['adult-f']).share; }
+  function scaled(est, mult) {
+    var o = {}; KEYS.forEach(function (k) { if (est && est[k] != null) o[k] = est[k] * mult; }); return o;
+  }
+  /* What one person gets from a plan slot: {est, source} or null when it isn't eaten at home or isn't known. */
+  function slotEstimate(state, date, meal, kind) {
+    var Kc = K(), p = get(state), CN = Kc.nutri;
+    var child = kind === 'toddler';
+    if (meal === 'snack') {
+      var sn = p.days[date] && !p.days[date].out && p.days[date].snack;
+      if (!sn) return null;
+      if (child && sn.child) return { est: sn.child, source: 'claude' };
+      if (sn.adult) return { est: scaled(sn.adult, child ? 0.35 : portionOf(kind)), source: 'claude' };
+      return null;
+    }
+    var slot = state.plan && state.plan.days && state.plan.days[date] && state.plan.days[date][meal];
+    if (!slot || COUNTED.indexOf(slot.status) < 0) return null;
+    var key = slot.status === 'leftovers' && slot.from ? slot.from : date + '|' + meal;
+    var mine = p.meals[key];
+    if (mine && mine.title === slot.title) {
+      if (child && mine.child) return { est: mine.child, source: 'claude' };
+      if (mine.adult) return { est: scaled(mine.adult, child ? 0.35 : portionOf(kind)), source: 'claude' };
+    }
+    var base = slot.recipeId && CN && CN.RECIPE_NUTRI && CN.RECIPE_NUTRI[slot.recipeId];
+    if (base) return { est: scaled(base, child ? (CN.CHILD_PORTION_BASE || 0.35) : portionOf(kind)), source: 'recipe' };
+    return null;
+  }
+
+  function targetsFor(state, person) {
+    var t = Object.assign({}, (KINDS[person.kind] || KINDS['adult-f']).t);
+    // his own Food log targets (and {child}'s) win where he set them
+    var CN = K().nutri;
+    if (CN && (person.id === 'me' || person.id === 'child')) {
+      var own = CN.cleanTargets(state.targets && state.targets[person.id], person.id);
+      CN.NUTRI_KEYS.forEach(function (k) { t[k] = own[k]; });
+    }
+    return t;
+  }
+
+  /* The week's nutrition for one person: per nutrient the amount from the meals counted, against the daily guide
+     scaled to the share of the day those meals carry (a meal out or Mama's cooking is left out of both, so it never
+     reads as a gap). Also per day, and what was left out. */
+  function weekNutrition(state, personId, now) {
+    var Kc = K(), p = get(state);
+    var person = p.people.filter(function (q) { return q.id === personId; })[0] || p.people[0];
+    var days = Kc.weekDays(now || new Date()), share = slotShare(person.kind), tg = targetsFor(state, person);
+    var val = {}, tgt = {}, left = { mama: 0, out: 0, skipped: 0, unknown: 0 }, counted = 0, outDays = 0;
+    KEYS.forEach(function (k) { val[k] = 0; tgt[k] = 0; });
+    var perDay = days.map(function (date) {
+      var dv = {}, dt = {}, dayShare = 0;
+      KEYS.forEach(function (k) { dv[k] = 0; dt[k] = 0; });
+      var dayOut = !!(p.days[date] && p.days[date].out);
+      if (dayOut) outDays++;
+      SLOTS.forEach(function (meal) {
+        var slot = meal !== 'snack' && state.plan && state.plan.days && state.plan.days[date] && state.plan.days[date][meal];
+        if (slot && OUT_LABEL[slot.status]) { left[slot.status]++; return; }
+        var e = slotEstimate(state, date, meal, person.kind);
+        if (!e) { if (meal !== 'snack' || !dayOut) left.unknown++; return; }
+        counted++; dayShare += share[meal];
+        KEYS.forEach(function (k) {
+          if (e.est[k] == null) return;
+          dv[k] += e.est[k]; dt[k] += tg[k] * share[meal];
+        });
+      });
+      KEYS.forEach(function (k) { val[k] += dv[k]; tgt[k] += dt[k]; });
+      return { date: date, out: dayOut, share: Math.round(dayShare * 100) / 100, val: dv, target: dt };
+    });
+    var bars = KEYS.map(function (k) {
+      var m = META[k], v = val[k], t = tgt[k];
+      return { key: k, label: m.label, unit: m.unit, limit: !!m.limit, group: m.group,
+        val: m.dec ? Math.round(v * 10) / 10 : Math.round(v), target: m.dec ? Math.round(t * 10) / 10 : Math.round(t),
+        pct: t > 0 ? Math.round(v / t * 100) : null, daily: tg[k], known: t > 0 };
+    });
+    return { person: person, days: perDay, bars: bars, left: left, counted: counted, outDays: outDays, targets: tg };
+  }
+
+  /* Short notes on what the week is low or high on (for the chart and for Claude): nutrients under 70 % or a limit
+     over 100 %, biggest gap first. */
+  function gaps(wn) {
+    return wn.bars.filter(function (b) { return b.known && (b.limit ? b.pct > 100 : b.pct < 70); })
+      .sort(function (a, b) { return (a.limit ? 100 - a.pct : a.pct) - (b.limit ? 100 - b.pct : b.pct); })
+      .map(function (b) { return { key: b.key, label: b.label, pct: b.pct, limit: b.limit }; });
+  }
+
+  /* ---- the chat ---- */
+  var idSeq = 0;
+  function msgId(now) { return 'm' + now.getTime().toString(36) + (++idSeq); }
+  function addMessage(state, who, text, now, extra) {
+    var p = get(state);
+    var t = cleanMultiline(text, 3000); if (!t) return null;
+    var m = { id: msgId(now || new Date()), who: who, text: t, at: (now || new Date()).toISOString() };
+    if (extra && Array.isArray(extra.chips)) { var ch = extra.chips.map(function (c) { return cleanText(c, 80); }).filter(Boolean).slice(0, 4); if (ch.length) m.chips = ch; }
+    if (extra && extra.err) m.err = true;
+    p.chat.push(m);
+    if (p.chat.length > 80) p.chat.splice(0, p.chat.length - 80);
+    return m;
+  }
+
+  /* What Claude gets with each message: the conversation, who eats, the whole week as planned now, and how the
+     week's nutrition looks for each person. Small enough for the Drive queue. */
+  function chatInput(state, now, extra) {
+    var Kc = K(), p = get(state), days = Kc.weekDays(now), ex = extra || {};
+    var week = days.map(function (date) {
+      var row = { date: date, weekday: new Date(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)).toLocaleDateString('en-US', { weekday: 'long' }) };
+      MEALS.forEach(function (meal) {
+        var s = state.plan && state.plan.days && state.plan.days[date] && state.plan.days[date][meal];
+        if (!s) return;
+        var x = { status: s.status === 'planned' ? 'cook' : s.status, title: s.status === 'mama' ? (s.note || 'Mama cooks') : s.status === 'out' ? (s.note || 'eating out') : s.title };
+        var g = p.guests[date + '|' + meal]; if (g) x.guests = g;
+        row[meal] = x;
+      });
+      var dd = p.days[date];
+      if (dd && dd.out) row.outAllDay = dd.note || true;
+      if (dd && dd.snack) row.snack = dd.snack.title;
+      return row;
+    });
+    var nutrition = eaters(state).map(function (q) {
+      var wn = weekNutrition(state, q.id, now);
+      return { who: q.name, kind: q.kind, low: gaps(wn).map(function (g) { return g.label + ' ' + g.pct + '%'; }), mealsCounted: wn.counted };
+    });
+    return {
+      today: iso(now), weekStart: days[0],
+      people: p.people.map(function (q) { return { id: q.id, name: q.name, kind: q.kind, eats: q.eats }; }),
+      household: p.household || '',
+      childAge: ex.childAge || '',
+      week: week,
+      nutrition: nutrition,
+      pantry: (state.pantry || []).filter(function (x) { return x.status !== 'out'; }).slice(0, 25).map(function (x) { var dl = Kc.daysUntilExpiry(x, now); return x.name + (dl != null && dl <= 3 ? ' (use in ' + Math.max(0, dl) + ' d)' : ''); }),
+      workout: ex.workout || {},
+      recentMeals: (state.logs || []).slice(0, 10).map(function (l) { return l.who === 'child' ? 'child ' + l.date + ': ' + l.offered + ' (' + l.ate + ')' : 'me ' + l.date + ': ' + l.text; }),
+      messages: p.chat.filter(function (m) { return !m.err; }).slice(-16).map(function (m) { return { who: m.who === 'me' ? 'him' : 'claude', text: m.text.slice(0, 1500), at: m.at }; })
+    };
+  }
+
+  function cleanMeal(m) {
+    if (!m || typeof m !== 'object' || typeof m.title !== 'string' || !m.title.trim()) return null;
+    var out = {}; Object.keys(m).forEach(function (k) { out[k] = m[k]; });
+    var n = m.nutri && typeof m.nutri === 'object' ? m.nutri : {};
+    out._adult = cleanEst(n.adult); out._child = cleanEst(n.child);
+    return out;
+  }
+
+  /* Takes Claude's chat answer: {reply, chips?, people?, household?, marks?, plan?: {note, days:[{date, breakfast,
+     lunch, dinner, snack}]}}. Adds the reply to the chat, applies who eats, the meals he marked as out / Mama's,
+     and a new plan (through CookCore.applyAiPlan, which keeps made / Mama / out meals) with each meal's estimates.
+     Returns {ok, planned: n days, marked: n} or {ok: false}. */
+  function applyChat(state, ans, now, askedAt) {
+    var Kc = K(), p = get(state);
+    now = now || new Date();
+    if (!ans || typeof ans !== 'object') return { ok: false };
+    var reply = cleanMultiline(ans.reply, 3000);
+    if (!reply) return { ok: false };
+    var res = { ok: true, planned: 0, marked: 0, people: false };
+    var ppl = cleanPeople(ans.people);
+    if (ppl.length) {
+      // keep the ids he already has for the same names (charts remember who they show)
+      ppl.forEach(function (q) { var old = p.people.filter(function (o) { return o.name.toLowerCase() === q.name.toLowerCase(); })[0]; if (old) q.id = old.id; });
+      if (!ppl.some(function (q) { return q.id === 'me'; }) && p.people.some(function (q) { return q.id === 'me'; })) {
+        var meIdx = ppl.findIndex(function (q) { return /^(you|me|braeden|dad|papa|tatay)$/i.test(q.name); });
+        if (meIdx >= 0) ppl[meIdx].id = 'me';
+      }
+      p.people = ppl; res.people = true;
+    }
+    if (typeof ans.household === 'string') p.household = cleanText(ans.household, 400);
+    var days = Kc.weekDays(now);
+    (Array.isArray(ans.marks) ? ans.marks : []).slice(0, 30).forEach(function (mk) {
+      if (!mk || days.indexOf(mk.date) < 0) return;
+      var st = mk.status === 'cook' ? 'planned' : mk.status;
+      if (mk.meal === 'day' || mk.meal === 'all') { if (markDayOut(state, mk.date, st === 'out', cleanText(mk.note, 120), now)) res.marked++; return; }
+      if (MEALS.indexOf(mk.meal) < 0 || ['planned', 'mama', 'out', 'skipped', 'leftovers'].indexOf(st) < 0) return;
+      if (Kc.markSlot(state, mk.date, mk.meal, st, st === 'leftovers' ? undefined : cleanText(mk.note, 120), now)) res.marked++;
+      if (mk.guests != null) setGuests(state, mk.date, mk.meal, mk.guests);
+    });
+    var plan = ans.plan && typeof ans.plan === 'object' ? ans.plan : null;
+    if (plan && Array.isArray(plan.days)) {
+      var cleaned = plan.days.map(function (d) {
+        if (!d || typeof d !== 'object') return null;
+        var x = { date: d.date };
+        MEALS.forEach(function (meal) { var m = cleanMeal(d[meal]); if (m) x[meal] = m; });
+        if (d.snack && typeof d.snack === 'object') x.snack = cleanMeal(d.snack);
+        else if (typeof d.snack === 'string' && d.snack.trim()) x.snack = { title: d.snack };
+        return x;
+      });
+      var forAi = { note: typeof plan.note === 'string' ? plan.note : undefined, days: cleaned.map(function (d) { if (!d) return null; var y = { date: d.date }; MEALS.forEach(function (m) { if (d[m]) y[m] = d[m]; }); return y; }) };
+      var hasMeals = forAi.days.some(function (d) { return d && MEALS.some(function (m) { return d[m]; }); });
+      if (hasMeals && Kc.applyAiPlan(state, forAi, now, askedAt)) res.planned = forAi.days.filter(function (d) { return d && days.indexOf(d.date) >= 0; }).length;
+      cleaned.forEach(function (d, idx) {
+        if (!d) return;
+        var date = isDate(d.date) ? d.date : days[idx];
+        if (days.indexOf(date) < 0) return;
+        MEALS.forEach(function (meal) {
+          var m = d[meal]; if (!m) return;
+          var slot = state.plan.days[date] && state.plan.days[date][meal];
+          // only for the meal the plan now has (a made / Mama's / out meal kept its own)
+          if (!slot || slot.title !== m.title.trim().slice(0, 120) || (!m._adult && !m._child)) return;
+          var e = { title: slot.title }; if (m._adult) e.adult = m._adult; if (m._child) e.child = m._child;
+          p.meals[date + '|' + meal] = e;
+        });
+        if (d.snack && d.snack.title) {
+          var day = p.days[date] = p.days[date] || {};
+          var sn = { title: cleanText(d.snack.title, 160) };
+          if (d.snack._adult) sn.adult = d.snack._adult;
+          if (d.snack._child) sn.child = d.snack._child;
+          day.snack = sn;
+          if (!res.planned) res.planned = 1;
+        }
+      });
+    }
+    // estimates for meals already planned (he asked "how does the week look?" without a new plan)
+    (Array.isArray(ans.estimates) ? ans.estimates : []).slice(0, 30).forEach(function (e) {
+      if (!e || days.indexOf(e.date) < 0 || MEALS.indexOf(e.meal) < 0) return;
+      var slot = state.plan.days[e.date] && state.plan.days[e.date][e.meal];
+      var a = cleanEst(e.adult), c = cleanEst(e.child);
+      if (!slot || !slot.title || (!a && !c)) return;
+      var x = { title: slot.title }; if (a) x.adult = a; if (c) x.child = c;
+      p.meals[e.date + '|' + e.meal] = x;
+    });
+    prune(state, now);
+    addMessage(state, 'claude', reply, now, { chips: ans.chips });
+    p.updated = now.toISOString();
+    return res;
+  }
+
+  /* Estimates and day notes older than last week go (the plan itself only keeps this week). */
+  function prune(state, now) {
+    var p = get(state), from = addDays(K().weekDays(now)[0], -7);
+    Object.keys(p.meals).forEach(function (k) { if (k.slice(0, 10) < from) delete p.meals[k]; });
+    Object.keys(p.days).forEach(function (k) { if (k < from) delete p.days[k]; });
+    Object.keys(p.guests).forEach(function (k) { if (k.slice(0, 10) < from) delete p.guests[k]; });
+  }
+
+  var api = {
+    KEYS: KEYS, META: META, KINDS: KINDS, KIND_IDS: KIND_IDS, SLOTS: SLOTS, COUNTED: COUNTED, OUT_LABEL: OUT_LABEL,
+    defaults: defaults, validate: validate, get: get, cleanEst: cleanEst,
+    setPerson: setPerson, removePerson: removePerson, setGuests: setGuests, eaters: eaters, markDayOut: markDayOut,
+    slotEstimate: slotEstimate, targetsFor: targetsFor, weekNutrition: weekNutrition, gaps: gaps,
+    addMessage: addMessage, chatInput: chatInput, applyChat: applyChat, prune: prune
+  };
+  root.CookPlan = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : this);

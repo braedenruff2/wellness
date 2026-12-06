@@ -905,6 +905,10 @@ def prompt_values(task, inp):
     v["phone"] = j({"checkins": inp.get("checkins"), "feedback": inp.get("feedback")})[:20000]
     v["pantry"] = j(inp.get("pantry") or [])[:12000]
     v["cookdata"] = j({k: inp.get(k) for k in ("weekStart", "prefs", "currentPlan", "weekBreakdown", "chat", "message", "expiring", "pantry", "workout", "childAge", "childSummary", "recentMeals") if k in inp})[:24000]
+    # the Cooking planner chat (cook-chat): the whole conversation and week, newest messages kept if it is long
+    pd = {k: inp.get(k) for k in ("today", "weekStart", "people", "household", "childAge", "week", "nutrition", "pantry", "workout", "recentMeals", "messages") if k in inp}
+    while len(j(pd)) > 30000 and isinstance(pd.get("messages"), list) and len(pd["messages"]) > 2: pd["messages"] = pd["messages"][1:]
+    v["plandata"] = j(pd)[:30000]
     v["photopath"] = str(inp.get("photopath") or "(photo attached in request)")
     v["can"] = can_do(inp); v["tips"] = tip_notes(inp); v["skills"] = j(SKILLS); v["rules"] = read_prompt("rules")
     v["practising"] = practising(inp)
@@ -1158,7 +1162,7 @@ def parse_answer(text):
     return {"text": text.strip()[:MAX_TEXT]}
 
 
-TASKS = ("coach-scenario", "coach-grade", "coach-advice", "tagalog-check", "advice", "weekly-plan", "cook-plan", "cook-photo", "cook-nutri", "wisdom-check")
+TASKS = ("coach-scenario", "coach-grade", "coach-advice", "tagalog-check", "advice", "weekly-plan", "cook-plan", "cook-photo", "cook-nutri", "cook-chat", "wisdom-check")
 MAX_PHOTO_B64 = 750_000
 
 
@@ -1360,6 +1364,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.send_file(os.path.join(d, name), "application/octet-stream")
         if p[0] == "/v1/app/apk":
             return self.send_apk()
+        if p[0] == "/v1/answers":
+            return self.reply(200, {"answers": cloud_answers()})
         if p[0] == "/v1/job":
             q = dict(x.split("=", 1) for x in (p[1] if len(p) > 1 else "").split("&") if "=" in x)
             jb = Jobs.get(q.get("id", ""))
@@ -1445,6 +1451,23 @@ def discovery_loop(fp_hex):
             data, addr = s.recvfrom(64)
             if data.strip() == b"WELLNESS?" and private_ip(addr[0]): s.sendto(msg, addr)
         except OSError: time.sleep(1)
+
+
+def cloud_answers():
+    """Answers a cloud run left on this PC (Desktop\\wellness-progress\\cloud-answers.json, {"answers": {id: {task, answer}}})
+    for the phone to take through the PC link: the way back when the phone can't read the Drive answers sheet. Only
+    well-formed entries, at most 40, each at most 60 KB."""
+    try:
+        with open(progress("cloud-answers.json"), encoding="utf-8") as f: d = json.load(f)
+    except (OSError, ValueError): return {}
+    a = d.get("answers") if isinstance(d, dict) else None
+    out = {}
+    for k, v in (a.items() if isinstance(a, dict) else []):
+        if len(out) >= 40: break
+        if not (isinstance(k, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,60}", k) and isinstance(v, dict)): continue
+        if len(json.dumps(v)) > 60000: continue
+        out[k] = v
+    return out
 
 
 def restart_on_update(every=20):

@@ -9,6 +9,10 @@
    3. node tools/cloud-answer.cjs rows <wellness-sync.json> <work> [<sheet-export.csv>]
       Writes <work>/rows.json: the full wellness-answers sheet (header, rows still unacked, new answers, then blank
       rows over any old ones), ready for Sheets update_values on Sheet1!A1:D<rows.length>.
+   4. node tools/cloud-answer.cjs pc-file <wellness-sync.json> <work> [<the PC's current cloud-answers.json>]
+      Writes <work>/cloud-answers.json for Desktop\wellness-progress on the PC (the phone takes it through the PC link).
+   5. node tools/cloud-answer.cjs cook-weekly <wellness-sync.json> <work>: the Cooking planner's Monday message
+      (<work>/cc-<monday>.prompt.md); answer it into <work>/answers/cc-<monday>.json before step 3/4.
    Notes he left for the autopilot (wl.notes.v1): after reading them,
       node tools/cloud-answer.cjs ack-notes <wellness-sync.json> <work> [<replies.json>]
    adds a notes-ack answer (before step 3) so the phone shows "Read by the autopilot" on each; replies.json
@@ -97,6 +101,8 @@ function rows(syncFile, work, csvFile, now) {
   const tasks = {}; for (const r of Array.isArray(sync.requests) ? sync.requests : []) if (r && r.id) tasks[r.id] = r.task;
   const dir0 = path.join(work, 'answers');
   for (const f of fs.existsSync(dir0) ? fs.readdirSync(dir0) : []) if (/^notes-ack-\d+\.json$/.test(f)) tasks[f.slice(0, -5)] = 'notes-ack';
+  // the Cooking planner's weekly message (cook-weekly): an answer nobody asked for, shown in the chat
+  for (const f of fs.existsSync(dir0) ? fs.readdirSync(dir0) : []) if (/^cc-\d{4}-\d\d-\d\d\.json$/.test(f)) tasks[f.slice(0, -5)] = 'cook-chat';
   const old = csvFile && fs.existsSync(csvFile) ? C.parseCsv(fs.readFileSync(csvFile, 'utf8')) : [];
   const oldData = old.filter((r, i) => !(i === 0 && String(r[0]).trim().toLowerCase() === 'id'));
   const dir = path.join(work, 'answers'), fresh = [], problems = [];
@@ -125,6 +131,46 @@ function rows(syncFile, work, csvFile, now) {
   for (const r of fresh) if (!back[r[0]]) problems.push(r[0] + ': does not read back');
   fs.writeFileSync(path.join(work, 'rows.json'), JSON.stringify(out));
   return { rows: out, kept: kept.length, added: fresh.length, dropped: oldData.filter((r) => r[0]).length - kept.length, problems };
+}
+
+/* 553: the Cooking planner's weekly message: the cook-chat prompt filled from the phone's own planner (who eats,
+   the week, the chat so far) with a note asking Claude to open this week's planning. Writes <work>/cc-<monday>.prompt.md
+   and returns its id; null when the phone already has it (acked) or the planner isn't in the sync file. */
+function cookWeekly(syncFile, work, now) {
+  now = now || new Date();
+  const sync = readSync(syncFile), st = states(sync), ck = st['wl.cook.v1'];
+  if (!ck) return null;
+  global.WLDates = require(path.join(ROOT, 'app/www/lib/dates.js'));
+  const K = require(path.join(ROOT, 'app/www/modules/cook/cook-core.js'));
+  const P = require(path.join(ROOT, 'app/www/modules/cook/cook-plan.js'));
+  const s = K.validate(ck) || K.defaults();
+  K.ensureWeekPlan(s, now);
+  const id = 'cc-' + K.weekDays(now)[0];
+  if ((sync.acked || []).includes(id)) return null;
+  const inp = P.chatInput(s, now, {});
+  inp.messages.push({ who: 'app', text: '(No message from him: this is the app\'s weekly start. It is the start of a new week. Greet him in one line, say in one or two lines how last week looked if you can tell, then ask what is different this week: who is eating, which meals Mama cooks, parties or days out. If you know enough from the chat, also send a draft plan for this week in `plan`.)', at: now.toISOString() });
+  fs.mkdirSync(path.join(work, 'answers'), { recursive: true });
+  const filled = JSON.parse(execFileSync(pythonBin(), [path.join(__dirname, 'cloud_prompts.py')], {
+    input: JSON.stringify({ events: [], requests: [{ id, task: 'cook-chat', input: inp }], work: path.resolve(work), now: now.toISOString() }), encoding: 'utf8', maxBuffer: 64 << 20
+  }))[id];
+  if (!filled || !filled.prompt) throw new Error('cook-weekly: ' + ((filled && filled.error) || 'not filled'));
+  fs.writeFileSync(path.join(work, id + '.prompt.md'), filled.prompt + '\n');
+  return id;
+}
+
+/* 553: the same answers for the PC (Desktop\wellness-progress\cloud-answers.json, served at /v1/answers), so the
+   phone gets them through the PC link even when it can't read the Drive answers sheet. Keeps the old file's
+   entries the phone hasn't acked (and under 8 days old), adds this run's. Writes <work>/cloud-answers.json. */
+function pcFile(syncFile, work, oldFile, now) {
+  const r = rows(syncFile, work, null, now), acked = new Set(readSync(syncFile).acked || []);
+  let old = {};
+  try { old = (JSON.parse(fs.readFileSync(oldFile, 'utf8')) || {}).answers || {}; } catch (e) { old = {}; }
+  const tooOld = (now || new Date()).getTime() - 8 * 864e5, out = {};
+  for (const id of Object.keys(old)) if (!acked.has(id) && old[id] && typeof old[id] === 'object' && !(Date.parse(old[id].at) < tooOld)) out[id] = old[id];
+  for (const row of r.rows.slice(1)) if (row[0]) { const cell = JSON.parse(row[2]); cell.at = row[3]; out[row[0]] = cell; }
+  const file = path.join(work, 'cloud-answers.json');
+  fs.writeFileSync(file, JSON.stringify({ answers: out }));
+  return { file, count: Object.keys(out).length, problems: r.problems };
 }
 
 /* One plain line about the phone's side of the answers channel (493: sync files from newer apps carry `device`), so a
@@ -167,7 +213,7 @@ function stuckLines(sync, csvFile, now) {
       : ': the phone reads the sheet (last ' + d.answersReadDay + ') but has not taken it'));
 }
 
-module.exports = { prepare, rows, ackNotes, pending, phoneLine, stuckLines, HEADER };
+module.exports = { prepare, rows, pcFile, cookWeekly, ackNotes, pending, phoneLine, stuckLines, HEADER };
 
 if (require.main === module) {
   const [cmd, syncFile, work, csv] = process.argv.slice(2); // ack-notes: the 4th is an optional replies JSON file
@@ -183,6 +229,15 @@ if (require.main === module) {
   } else if (cmd === 'rows' && syncFile && work) {
     const r = rows(syncFile, work, csv);
     console.log('rows.json: ' + r.rows.length + ' rows (kept ' + r.kept + ', added ' + r.added + ', dropped ' + r.dropped + '); range Sheet1!A1:D' + r.rows.length);
+    for (const p of r.problems) console.log('PROBLEM ' + p);
+    if (r.problems.length) process.exitCode = 1;
+  } else if (cmd === 'cook-weekly' && syncFile && work) {
+    const id = cookWeekly(syncFile, work);
+    console.log(id ? 'Weekly cooking message: answer ' + path.join(work, id + '.prompt.md') + ' into ' + path.join(work, 'answers', id + '.json') : 'Weekly cooking message: already sent this week (or no Cooking data).');
+  } else if (cmd === 'pc-file' && syncFile && work) {
+    // csv here: the PC's current cloud-answers.json (staged), if any
+    const r = pcFile(syncFile, work, csv);
+    console.log(r.file + ': ' + r.count + ' answer(s) for the PC (Desktop\\wellness-progress\\cloud-answers.json)');
     for (const p of r.problems) console.log('PROBLEM ' + p);
     if (r.problems.length) process.exitCode = 1;
   } else {

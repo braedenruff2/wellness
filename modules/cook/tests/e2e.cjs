@@ -740,21 +740,26 @@ const Wb = require('../../../tests/lib/web.cjs');
   await t.step('Week-long batch planner: 3+baby scaling, batch leftovers, macro/micro gap check, menu chat, and per-day log', async () => {
     await page.goto(base + '#cook/week');
     await page.waitForSelector('#ck-week-setup');
-    // Toggle 3 adults + baby & Cook every 2-3 days
-    await page.click('[data-ck-serv="3+baby"]');
-    assert.strictEqual(await page.getAttribute('[data-ck-serv="3+baby"]', 'aria-pressed'), 'true');
+    // A third adult eating (Week › Who's eating) scales for 3 adults + baby; Cook every 2-3 days
+    await page.click('#ck-people summary');
+    await page.fill('#ck-person-new', 'Lola');
+    await page.click('#ck-person-add button');
+    await page.waitForSelector('[data-person="lola"]');
+    assert.ok((await page.textContent('#ck-week-setup')).includes('3 adults + baby'));
     await page.click('[data-ck-batch="1"]');
     assert.strictEqual(await page.getAttribute('[data-ck-batch="1"]', 'aria-pressed'), 'true');
     const weekTxt = await page.textContent('#view');
     assert.ok(/Cook for 3 days/.test(weekTxt) && /Leftovers/.test(weekTxt), 'batch cook and leftover badges rendered');
     assert.ok(/Scaled for:/.test(weekTxt) && /3 adults \+ baby/.test(weekTxt), 'recipe details show serving scaling');
 
-    // Week nutrition check renders bars and toggles Me / {child}
-    await page.waitForSelector('#ck-week-nutri');
-    await page.click('[data-wk-nwho="child"]');
-    assert.strictEqual(await page.getAttribute('[data-wk-nwho="child"]', 'aria-pressed'), 'true');
-    await page.click('[data-wk-nwho="me"]');
-    assert.strictEqual(await page.getAttribute('[data-wk-nwho="me"]', 'aria-pressed'), 'true');
+    // Week nutrition (the planner's chart) toggles between the people eating
+    await page.waitForSelector('#ck-nutri');
+    await page.click('[data-chart-who="child"]');
+    assert.strictEqual(await page.getAttribute('[data-chart-who="child"]', 'aria-pressed'), 'true');
+    await page.click('[data-chart-who="me"]');
+    assert.strictEqual(await page.getAttribute('[data-chart-who="me"]', 'aria-pressed'), 'true');
+    // the core's daily-average check still finds gaps for both
+    assert.ok(await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('wl.cook.v1')); return !!CookCore.weekPlanNutrition(s, new Date(), 'child').bars.length; }));
 
     // Conversational menu update sends prefs, currentPlan, weekBreakdown, chat, message and saves AI reply
     await page.evaluate(() => {
@@ -771,19 +776,17 @@ const Wb = require('../../../tests/lib/web.cjs');
       });
     });
     await page.goto(base + '#cook'); await page.goto(base + '#cook/week');
-    await page.waitForSelector('#ck-chat-in');
-    await page.fill('#ck-chat-in', 'Cook Sinigang for 3 days for Mama and boost calcium');
-    await page.click('#ck-chat-send');
-    await page.waitForSelector('#ck-chat-log');
-    const chatTxt = await page.textContent('#ck-chat-log');
-    assert.ok(chatTxt.includes('Sinigang for 3 days') && chatTxt.includes('Updated Mon–Wed dinner'), chatTxt);
+    // Quick plan from Claude sends the household, rhythm, the week and its breakdown (the conversation itself is in Chat)
+    await page.waitForSelector('#ck-ai-plan');
+    await page.click('#ck-ai-plan');
+    await page.waitForFunction(() => !!window.__lastMenuChat);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('wl.cook.v1')).plan.days['2026-11-23'].dinner.recipeId === 'sinigang');
     const sent = await page.evaluate(() => window.__lastMenuChat);
     assert.strictEqual(sent.task, 'cook-plan');
     assert.strictEqual(sent.inp.prefs.servings, '3+baby');
     assert.strictEqual(sent.inp.prefs.batch, true);
     assert.ok(Array.isArray(sent.inp.currentPlan) && sent.inp.currentPlan.length === 7);
     assert.ok(sent.inp.weekBreakdown && sent.inp.weekBreakdown.me);
-    assert.ok(sent.inp.message.includes('Sinigang'));
 
     // Per-day "Log what we ate" jumps to #cook/log for that date and logs on that exact day
     await page.click('[data-wk-logday="2026-11-24"]');
