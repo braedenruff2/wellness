@@ -739,7 +739,7 @@
     },
     {
      "tl": "kami ni ...",
-     "en": "... and I"
+     "en": "we (not you) with ... = '... and I' (only before ni + a name)"
     },
     {
      "tl": "nakatira",
@@ -804,7 +804,7 @@
    ],
    "grammar": {
     "title": "Kasama ko si ... (not nagkasama ako)",
-    "explain": "Kasama works like a noun: 'my companion'. So the person who is with you takes si/ang, and you take a ng-pronoun: 'Kasama ko si Kuya' (Kuya is with me). Don't add nag-/mag- and don't use ako. For '... and I' say 'kami ni ...': 'Kami ni Kuya ang pumunta.' For someone living with you, use nakatira: 'Nakatira sa amin ...' (lives with us).",
+    "explain": "Kasama works like a noun: 'my companion'. So the person who is with you takes si/ang, and you take a ng-pronoun: 'Kasama ko si Kuya' (Kuya is with me). Don't add nag-/mag- and don't use ako. For '... and I', Tagalog literally says 'we (not including the listener) with <name>': 'Kami ni Kuya ang pumunta' (Kuya and I were the ones who went). Note that kami alone just means 'we (excluding you)' — it only translates as '... and I' in the pattern kami ni + one person's name (if the listener is included, use tayo). For someone living with you, use nakatira: 'Nakatira sa amin ...' (lives with us).",
     "examples": [
      {
       "tl": "Kasama ko si Kuya.",
@@ -944,6 +944,10 @@
     {
      "tl": "Ang bilis!",
      "en": "So fast!"
+    },
+    {
+     "tl": "naka-leave",
+     "en": "on leave (naka- = currently in a state)"
     }
    ],
    "dialogue": [
@@ -979,12 +983,16 @@
     }
    ],
    "grammar": {
-    "title": "Numbers take a linker too",
-    "explain": "Before a noun, a number links like a describing word. If it ends in a vowel, add -ng: isa becomes isang taon, dalawa becomes dalawang buwan, tatlo becomes tatlong linggo, lima becomes limang araw. If it ends in a consonant, add na: apat na buwan, anim na taon. Ilan (how many) does it too: ilang taon, ilang buwan.",
+    "title": "Numbers take a linker too (+ kaka- and naka-)",
+    "explain": "Before a noun, a number links like a describing word. If it ends in a vowel, add -ng: isa becomes isang taon, dalawa becomes dalawang buwan, tatlo becomes tatlong linggo, lima becomes limang araw. If it ends in a consonant, add na: apat na buwan, anim na taon. Ilan (how many) does it too: ilang taon, ilang buwan. Two everyday prefixes in this dialogue: kaka- means 'just happened / just finished' (kaka-birthday lang = just had a birthday; kakakain lang = just ate), and naka- means 'currently in a state / on something' (naka-leave = currently on leave; nakatira = living somewhere; nakaupo = seated).",
     "examples": [
      {
       "tl": "Apat na buwan akong naka-leave.",
-      "en": "I'm on leave for four months."
+      "en": "I'm on leave for four months. (naka- = currently on)"
+     },
+     {
+      "tl": "Kaka-birthday lang po niya.",
+      "en": "She just had her birthday. (kaka- = just happened)"
      },
      {
       "tl": "Dalawang bote ng gatas.",
