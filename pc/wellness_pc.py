@@ -441,7 +441,7 @@ def summarize(days=7, today=None):
                     (f"still unwell: {v}" if k == "stillUnwell" else f"sick day {v}" if k == "sickDay" else f"{k} {v}")
                     for k, v in (e.get("data") or {}).items() if v is not None and v != ""
                 )
-                + (f" ({e['text']})" if e.get("text") else "") for e in es[-10:]))
+                + (f" ({e['text'][:180]})" if e.get("text") else "") for e in es[-10:]))
             else: lines.append("- check-ins: none")
             continue
         if not es: lines.append(f"- {part}: nothing"); continue
@@ -562,17 +562,18 @@ def summarize(days=7, today=None):
         lines.append("Notes he left for the autopilot (newest last; NEW = not read by a run yet):")
         for e in notes[-20:]:
             mark = "read" if (e.get("data") or {}).get("read") else "NEW"
-            lines.append(f"  - {local_day(e['at'])} [{mark}] {e['text']}")
+            lines.append(f"  - {local_day(e['at'])} [{mark}] {e['text'][:300]}")
     # an answer he tapped and then un-tapped arrives as an empty one (newest wins on the PC): nothing to say about it
     fb = [e for e in ev if e["kind"] == "not-for-me" or (e["kind"] == "feedback" and (e.get("text") or ((e.get("data") or {}).get("a") or {})))]
     if fb:
         lines.append("His quick answers (after things he did) and \"not for me\" flags, newest last:")
-        for e in fb[-40:]:
+        for e in fb[-25:]:
             d = e.get("data") or {}
             a = d.get("a") or {}
             ans = "; ".join(f"{k}: {', '.join(str(x) for x in v) if isinstance(v, list) else v}" for k, v in a.items()) if isinstance(a, dict) else str(a)
             # a quick answer's text is his own words (the "In your own words" box); a not-for-me's is what he saw | his note
-            extra = ((f" | {e['text']}" if e["kind"] == "not-for-me" else f" | in his words: \"{e['text']}\"") if e.get("text") else "")
+            txt = (e.get("text") or "")[:180]
+            extra = ((f" | {txt}" if e["kind"] == "not-for-me" else f" | in his words: \"{txt}\"") if txt else "")
             lines.append(f"  - {local_day(e['at'])} {e['part']} {'NOT FOR ME' if e['kind'] == 'not-for-me' else 'answers'}"
                          f" [{d.get('about', '')}] {ans}" + extra)
     last = max(e["at"] for e in ev)

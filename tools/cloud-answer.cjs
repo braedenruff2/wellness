@@ -58,8 +58,10 @@ function prepare(syncFile, work, csvOrNow, maybeNow) {
   fs.mkdirSync(path.join(work, 'answers'), { recursive: true });
   const journalText = !!(st['wl.pc.v1'] && st['wl.pc.v1'].journalText);
   const events = A.collect(st, { journalText }, now || new Date());
+  const payload = { events, requests: reqs, work: path.resolve(work) };
+  if (now instanceof Date && !isNaN(now.getTime())) payload.now = now.toISOString();
   const filled = reqs.length ? JSON.parse(execFileSync(pythonBin(), [path.join(__dirname, 'cloud_prompts.py')], {
-    input: JSON.stringify({ events, requests: reqs, work: path.resolve(work) }), encoding: 'utf8', maxBuffer: 64 << 20
+    input: JSON.stringify(payload), encoding: 'utf8', maxBuffer: 64 << 20
   })) : {};
   const list = reqs.map((r) => {
     const f = filled[r.id] || { error: 'not filled' };
