@@ -127,6 +127,33 @@ const W = require('./lib/web.cjs');
     assert.deepStrictEqual(await shown(), ['#wl-backup'], 'after sync deferred: backup nudge shows alone');
     await p2.close();
   });
+  await t.step('542: Settings App updates card and Home card agree; Update now asks Android once across both screens', async () => {
+    await page.evaluate(() => { window.__calls = []; });
+    await setU({ ready: true, readyName: '0.1.20261205.0200', allowed: true, error: '' });
+    await home();
+    await page.clock.fastForward(25 * 3600e3);
+    await home();
+    const hTxt = await page.textContent('#wl-upd-nudge');
+    assert.ok(hTxt.includes('0.1.20261205.0200') && !(await page.isDisabled('#wl-upd-now')));
+    await page.goto(base + '#settings'); await page.waitForSelector('#wl-update');
+    const sTxt = await page.textContent('#wl-update');
+    assert.ok(sTxt.includes('0.1.20261205.0200') && !(await page.isDisabled('#wl-install')));
+    // Tapping Update now in Settings disables #wl-install AND keeps #wl-upd-now on Home disabled until FCUpdateState
+    await page.click('#wl-install');
+    assert.deepStrictEqual(await page.evaluate(() => window.__calls), ['install']);
+    assert.ok(await page.isDisabled('#wl-install'));
+    await page.goto(base + '#home'); await page.waitForSelector('#wl-upd-now');
+    assert.ok(await page.isDisabled('#wl-upd-now'), 'Home button stays disabled while install is running');
+    // Cancelled install (FCUpdateState) re-enables both; tapping Home disables Settings
+    await page.evaluate(() => window.FCUpdateState());
+    assert.ok(!(await page.isDisabled('#wl-upd-now')));
+    await page.click('#wl-upd-now');
+    assert.strictEqual((await page.evaluate(() => window.__calls)).length, 2);
+    await page.goto(base + '#settings'); await page.waitForSelector('#wl-install');
+    assert.ok(await page.isDisabled('#wl-install'), 'Settings button stays disabled while Home install is running');
+    await page.evaluate(() => window.FCUpdateState());
+    assert.ok(!(await page.isDisabled('#wl-install')));
+  });
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('update nudge');
 })().catch((e) => { console.error(String(e && e.stack || e).slice(0, 3000)); process.exit(1); });

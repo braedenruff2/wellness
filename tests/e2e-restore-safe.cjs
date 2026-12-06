@@ -112,6 +112,32 @@ const { simulate } = require('./lib/year.cjs');
     for (const k of Object.keys(backupStores)) assert.ok(s[k], 'restored ' + k);
     assert.ok(!/phone task/.test(s['wl.todo.v1']), 'To-do replaced by the backup');
   });
+  await t.step('534: after a restore, Home nudge cards use restored Settings (nudged / syncLater / lastBackup) at once without reload', async () => {
+    await seedPhone();
+    // Seed overdue backup + no syncLater on the phone so #wl-sync-nudge shows on Home
+    await page.evaluate(() => {
+      localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1, since: '2026-11-01T12:00:00.000Z' }));
+    });
+    await page.reload();
+    await page.goto(base + '#home'); await page.waitForSelector('#wl-sync-nudge');
+    // Restore a backup whose wl.shell.v1 has syncLater today AND lastBackup today -> Home shows neither nudge without reload
+    const freshShell = JSON.stringify({ theme: 'light', textSize: 1, since: '2026-11-01T12:00:00.000Z', lastBackup: '2026-11-28T16:00:00.000Z', syncLater: '2026-11-28T16:00:00.000Z', nudged: '2026-11-28' });
+    const freshBackup = JSON.stringify({ app: 'wellness', exported: '2026-11-28T17:00:00.000Z', stores: Object.assign({}, backupStores, { 'wl.shell.v1': freshShell }) });
+    await page.goto(base + '#settings'); await page.waitForSelector('#wl-import');
+    await page.evaluate((txt) => window.FCSyncRestore(true, txt, 'wellness-sync.json'), freshBackup);
+    await page.waitForFunction(() => /Backup restored/.test(document.getElementById('toast').textContent));
+    await page.goto(base + '#home'); await page.waitForSelector('#wl-today');
+    assert.strictEqual(!!(await page.$('#wl-sync-nudge')), false, 'restored syncLater hides sync nudge without reload');
+    assert.strictEqual(!!(await page.$('#wl-backup')), false, 'restored lastBackup hides backup nudge without reload');
+    // Now restore a backup with NO syncLater and old lastBackup (20 days ago) -> sync nudge reappears at once without reload
+    const oldShell = JSON.stringify({ theme: 'light', textSize: 1, since: '2026-11-01T12:00:00.000Z', lastBackup: '2026-11-05T12:00:00.000Z' });
+    const oldBackup = JSON.stringify({ app: 'wellness', exported: '2026-11-28T17:00:00.000Z', stores: Object.assign({}, backupStores, { 'wl.shell.v1': oldShell }) });
+    await page.goto(base + '#settings'); await page.waitForSelector('#wl-import');
+    await page.evaluate((txt) => window.FCSyncRestore(true, txt, 'wellness-sync.json'), oldBackup);
+    await page.waitForFunction(() => /Backup restored/.test(document.getElementById('toast').textContent));
+    await page.goto(base + '#home'); await page.waitForSelector('#wl-today');
+    assert.strictEqual(!!(await page.$('#wl-sync-nudge')), true, 'restored settings without syncLater brings sync nudge back without reload');
+  });
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('restore safety');
 })().catch((e) => { console.error(String(e && e.stack || e).slice(0, 3000)); process.exit(1); });
