@@ -361,6 +361,29 @@ const W = require('../../../tests/lib/web.cjs');
     assert.strictEqual(await page.$('#j-words-all'), null, 'gone once all are shown');
     assert.strictEqual(await page.evaluate(() => [...document.querySelectorAll('#j-words-list > li')].indexOf(document.activeElement)), 130);
   });
+  await t.step('538: editing an own-words note elsewhere shows the updated text immediately on returning to #journal', async () => {
+    await page.goto(base + '#home');
+    await page.evaluate(() => {
+      const me = JSON.parse(localStorage.getItem('wl.me.v1'));
+      me.feedback.push({ id: 'faith/after/day:edit538', at: '2026-11-25T14:55:00.000Z', part: 'faith', kind: 'after', about: 'day:edit538', a: { felt: 'Peaceful' }, note: 'Original own words 538' });
+      localStorage.setItem('wl.me.v1', JSON.stringify(me));
+    });
+    await page.goto(base + '#journal'); await page.waitForSelector('#j-words');
+    await page.click('#j-words summary');
+    assert.ok((await page.textContent('#j-words-list')).includes('Original own words 538'));
+    // Leave #journal, edit that own-words note elsewhere, and return to #journal without reload
+    await page.goto(base + '#home');
+    await page.evaluate(() => {
+      const me = JSON.parse(localStorage.getItem('wl.me.v1'));
+      const f = me.feedback.find((x) => x.id === 'faith/after/day:edit538');
+      f.note = 'Edited own words 538'; f.edited = '2026-11-25T14:58:00.000Z';
+      localStorage.setItem('wl.me.v1', JSON.stringify(me));
+    });
+    await page.goto(base + '#journal'); await page.waitForSelector('#j-words');
+    await page.click('#j-words summary');
+    const txt = await page.textContent('#j-words-list');
+    assert.ok(txt.includes('Edited own words 538') && !txt.includes('Original own words 538'), txt.slice(0, 300));
+  });
   await t.step('no overflow, no errors', async () => {
     await t.noOverflow(['#journal', '#journal/journal', '#journal/awe', '#journal/gratitude', '#journal/wisdom/zoom', '#journal/wisdom/decisions', '#journal/wisdom/principles']);
     assert.deepStrictEqual(t.errors, []);

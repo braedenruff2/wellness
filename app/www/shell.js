@@ -333,7 +333,7 @@
       (!u.allowed ? 'Android needs your OK once before Wellness can install its own updates.'
         : /waiting for a tap/.test(u.error || '') ? 'Android is waiting for your OK: tap the “Wellness update ready” notification, or Update now here.'
         : 'It installs when you leave the app, but hasn’t yet.') + '</p>' +
-      '<div class="row">' + (u.allowed ? '<button class="primary" id="wl-upd-now" type="button">Update now (the app restarts)</button>'
+      '<div class="row">' + (u.allowed ? '<button class="primary" id="wl-upd-now" type="button"' + (updateInstalling ? ' disabled' : '') + '>Update now (the app restarts)</button>'
         : '<button class="primary" id="wl-upd-allow" type="button">Allow updates</button>') + '</div></div>';
   }
   function backupNudge(now) {
@@ -496,7 +496,16 @@
 
   /* App updates (Android: Updater.java). The app finds new versions by itself (on the PC at home, or GitHub),
      downloads them, and installs them when you leave the app. */
+  var updateInstalling = false;
   function updateState() { try { return native && native.updateStatus ? JSON.parse(native.updateStatus()) : null; } catch (e) { return null; } }
+  function startUpdateInstall(btn) {
+    if (updateInstalling) return;
+    updateInstalling = true;
+    if (btn) btn.disabled = true;
+    var other = btn && btn.id === 'wl-install' ? $('#wl-upd-now') : $('#wl-install');
+    if (other) other.disabled = true;
+    try { native.updateInstall(); } catch (e) { updateInstalling = false; if (btn) btn.disabled = false; if (other) other.disabled = false; }
+  }
   function updateHtml() {
     var u = updateState(); if (!u) return '';
     var when = u.checked ? new Date(u.checked).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'not yet';
@@ -504,7 +513,7 @@
       '(from your PC at home, or from GitHub) and install when you leave the app.</p>';
     if (!u.allowed) h += '<p><b>One-time step:</b> let Wellness install its own updates.</p><div class="row"><button class="primary" id="wl-allow">Allow updates</button></div>';
     if (u.ready) h += '<p class="ok">Version ' + esc(u.readyName) + ' is downloaded.' + (u.allowed ? ' It installs when you leave the app, or now:' : '') + '</p>' +
-      (u.allowed ? '<div class="row"><button class="primary" id="wl-install">Update now (the app restarts)</button></div>' : '');
+      (u.allowed ? '<div class="row"><button class="primary" id="wl-install"' + (updateInstalling ? ' disabled' : '') + '>Update now (the app restarts)</button></div>' : '');
     else h += '<p class="meta">' + (u.busy ? 'Checking…' : 'Up to date as of ' + esc(when) + '.') + '</p>';
     if (u.error) h += '<p class="meta">Last check: ' + esc(u.error) + '</p>';
     return h + '<div class="row" style="margin-top:8px"><button id="wl-check"' + (u.busy ? ' disabled' : '') + '>Check now</button></div></div>';
@@ -512,15 +521,16 @@
   function wireUpdate() {
     var c = $('#wl-check'); if (c) c.onclick = function () { native.updateCheck(); c.disabled = true; c.textContent = 'Checking…'; };
     var a = $('#wl-allow'); if (a) a.onclick = function () { native.updateAllow(); };
-    var i = $('#wl-install'); if (i) i.onclick = function () { i.disabled = true; native.updateInstall(); };
+    var i = $('#wl-install'); if (i) i.onclick = function () { startUpdateInstall(i); };
   }
   function redrawUpdate() {
+    updateInstalling = false;
     var el = $('#wl-update'); if (el) { el.outerHTML = updateHtml(); wireUpdate(); }
     // Home's card follows too: gone once installed, new text/button after "Allow updates" or a cancelled install
     var hn = $('#wl-upd-nudge'); if (hn) { var nh = updateNudge(); if (!nh) hn.remove(); else { hn.outerHTML = nh; wireUpdNudge(); } }
   }
   function wireUpdNudge() {
-    var un = $('#wl-upd-now'); if (un) un.onclick = function () { un.disabled = true; try { native.updateInstall(); } catch (e) {} };
+    var un = $('#wl-upd-now'); if (un) un.onclick = function () { startUpdateInstall(un); };
     var ua = $('#wl-upd-allow'); if (ua) ua.onclick = function () { try { native.updateAllow(); } catch (e) {} };
   }
   window.FCUpdateState = redrawUpdate;
