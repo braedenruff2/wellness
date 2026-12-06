@@ -6,13 +6,19 @@
   var K = window.CookCore, V = window.CookViews, $ = WL.$, $$ = WL.$$;
   var store = WL.store('wl.cook.v1', K.defaults);
   var S = store.load(), view = null, curTab = '', pantryCat = 'all';
-  var targetWho = 'me', targetRange = 'day', foodKeyFn = null, foodTrigger = null;
+  var targetWho = 'me', targetRange = 'day', weekNutriWho = 'me', logDateOverride = null, foodKeyFn = null, foodTrigger = null;
   var planBusy = false, photoBusy = false, photoErr = '', planErr = '', nutriBusyId = '', nutriErr = '', pendingNutriId = '';
 
   function save() { store.save(S); }
-  // the food log records on the day picked in "Log for an earlier day"; the meal plan, fridge and shopping list are
-  // always about now (an earlier day must never re-plan the week or mark last week's meals)
-  function now() { return WL.logNow ? WL.logNow() : new Date(); }
+  // the food log records on the day picked in "Log for an earlier day" (or picked from Week's "Log what we ate");
+  // the meal plan, fridge and shopping list are always about now (an earlier day must never re-plan the week)
+  function now() {
+    if (logDateOverride) {
+      var p = logDateOverride.split('-'), r = new Date();
+      return new Date(+p[0], +p[1] - 1, +p[2], r.getHours(), r.getMinutes(), r.getSeconds());
+    }
+    return WL.logNow ? WL.logNow() : new Date();
+  }
   function realNow() { return new Date(); }
   function childName() { return (window.WLPersonal && WLPersonal.childName ? WLPersonal.childName() : '') || ''; }
   function childLabel() { return childName() || 'your daughter'; }
@@ -85,12 +91,45 @@
     });
   }
 
-  function askAiPlan() {
+  function compactWeekPlan(d) {
+    var days = K.weekDays(d), out = [];
+    days.forEach(function (dt) {
+      var row = S.plan && S.plan.days && S.plan.days[dt];
+      if (!row) return;
+      var item = { date: dt };
+      K.MEALS.forEach(function (m) {
+        var sl = row[m];
+        if (!sl) return;
+        item[m] = sl.status === 'mama' ? 'Mama: ' + (sl.note || 'cooked')
+          : sl.status === 'skipped' ? 'skipped'
+          : (sl.title || '') + (sl.cookDays > 1 ? ' (cook ' + sl.cookDays + 'd)' : sl.leftover ? ' (leftovers)' : '') + (sl.status === 'made' ? ' [made]' : '');
+      });
+      out.push(item);
+    });
+    return out;
+  }
+
+  function askAiPlan(userMsg) {
     if (planBusy || !WL.pc) return;
+    var msg = typeof userMsg === 'string' ? userMsg.trim().slice(0, 500) : '';
+    if (msg) { K.ensureWeekPlan(S, realNow()); K.addPlanChat(S, 'user', msg, realNow()); save(); }
     planBusy = true; planErr = ''; render();
     var d = realNow(), wk = workoutInfo(d);
+    var wnMe = K.weekPlanNutrition ? K.weekPlanNutrition(S, d, 'me') : null;
+    var wnChild = K.weekPlanNutrition ? K.weekPlanNutrition(S, d, 'child') : null;
     var input = {
       weekStart: K.weekDays(d)[0],
+      prefs: {
+        servings: K.servingMode ? K.servingMode(S) : '2+baby',
+        batch: K.batchMode ? K.batchMode(S) : false
+      },
+      currentPlan: compactWeekPlan(d),
+      weekBreakdown: {
+        me: wnMe ? { totals: wnMe.totals, gaps: wnMe.gaps.map(function (g) { return g.label + ' ' + g.pct + '%'; }) } : null,
+        child: wnChild ? { totals: wnChild.totals, gaps: wnChild.gaps.map(function (g) { return g.label + ' ' + g.pct + '%'; }) } : null
+      },
+      chat: (S.plan && Array.isArray(S.plan.chat) ? S.plan.chat : []).slice(-8).map(function (c) { return { role: c.role, text: c.text }; }),
+      message: msg,
       expiring: K.expiringSoon(S, d, 5).map(function (x) { return { name: x.item.name, daysLeft: x.daysLeft, qty: x.item.qty, unit: x.item.unit }; }),
       pantry: (S.pantry || []).filter(function (x) { return x.status !== 'out'; }).slice(0, 30).map(function (x) { return { name: x.name, status: x.status, qty: x.qty, unit: x.unit }; }),
       workout: wk || {},
@@ -241,10 +280,11 @@
   function viewCtx() {
     var rn = realNow();
     return {
-      realNow: rn, logNow: now(), childLabel: childLabel, pers: pers, sick: isSick(), undo: undoNow(),
+      state: S, realNow: rn, logNow: now(), logDateOverride: logDateOverride,
+      childLabel: childLabel, pers: pers, sick: isSick(), undo: undoNow(),
       wk: curTab === '' ? workoutInfo(rn) : null,
       askable: askable, queuedFor: queuedFor, pantryCat: pantryCat,
-      targetWho: targetWho, targetRange: targetRange,
+      targetWho: targetWho, targetRange: targetRange, weekNutriWho: weekNutriWho,
       planBusy: planBusy, planErr: planErr, photoBusy: photoBusy, photoErr: photoErr,
       nutriBusyId: nutriBusyId, nutriErr: nutriErr
     };
@@ -526,10 +566,64 @@
           if (target && target.focus) try { target.focus(); } catch (e) {}
         }
       }
+      function wireWeekNutri() {
+        var wrap = $('#ck-week-nutri-wrap', view) || view;
+        $$('[data-wk-nwho]', wrap).forEach(function (b) {
+          b.onclick = function () {
+            weekNutriWho = b.dataset.wkNwho;
+            var w = $('#ck-week-nutri-wrap', view);
+            if (w && V.weekNutriHtml) {
+              var mo = !!($('#ck-wk-micro', w) && $('#ck-wk-micro', w).open);
+              w.innerHTML = V.weekNutriHtml(S, viewCtx());
+              if (mo) { var m = $('#ck-wk-micro', w); if (m) m.open = true; }
+              wireWeekNutri();
+              var tgt = $('[data-wk-nwho="' + weekNutriWho + '"]', w);
+              if (tgt && tgt.focus) try { tgt.focus(); } catch (e) {}
+            } else render();
+          };
+        });
+        var fg = $('#ck-fix-gaps', wrap);
+        if (fg) fg.onclick = function () {
+          var wn = K.weekPlanNutrition ? K.weekPlanNutrition(S, d, weekNutriWho) : null;
+          var whoTxt = weekNutriWho === 'child' ? 'my toddler' : 'me';
+          var gapTxt = wn && wn.summary ? wn.summary : 'low nutrients';
+          askAiPlan('Adjust this week’s meals to fix these glaring gaps for ' + whoTxt + ': ' + gapTxt + '. Keep the dishes simple and balanced.');
+        };
+      }
+      wireWeekNutri();
+      $$('[data-ck-serv]', view).forEach(function (b) {
+        b.onclick = function () {
+          K.setPrefs(S, { servings: b.dataset.ckServ }); save();
+          rerenderWeek('[data-ck-serv="' + b.dataset.ckServ + '"]');
+          WL.toast('Scaled for ' + (b.dataset.ckServ === '3+baby' ? '3 adults + baby' : '2 adults + baby'));
+        };
+      });
+      $$('[data-ck-batch]', view).forEach(function (b) {
+        b.onclick = function () {
+          var on = b.dataset.ckBatch === '1';
+          K.setPrefs(S, { batch: on });
+          K.ensureWeekPlan(S, d, { force: true }); save();
+          rerenderWeek('[data-ck-batch="' + b.dataset.ckBatch + '"]');
+          WL.toast(on ? 'Switched to cooking every 2–3 days (batch + leftovers)' : 'Switched to daily meals');
+        };
+      });
+      var cs = $('#ck-chat-send', view);
+      if (cs) cs.onclick = function () {
+        var inp = $('#ck-chat-in', view), txt = inp ? inp.value.trim() : '';
+        if (!txt) { if (inp) inp.focus(); return; }
+        askAiPlan(txt);
+      };
+      var cc = $('#ck-chat-clear', view);
+      if (cc) cc.onclick = function () { K.clearPlanChat(S); save(); render(); WL.toast('Cleared this week’s menu chat'); };
+      $$('[data-wk-logday]', view).forEach(function (b) {
+        b.onclick = function () {
+          location.hash = '#cook/log/' + b.dataset.wkLogday;
+        };
+      });
       var rg = $('#ck-regen', view);
       if (rg) rg.onclick = function () { K.ensureWeekPlan(S, d, { force: true }); save(); render(); WL.toast('Refreshed plan (using expiring foods first)'); };
       var ap = $('#ck-ai-plan', view);
-      if (ap) ap.onclick = askAiPlan;
+      if (ap) ap.onclick = function () { askAiPlan(''); };
       $$('[data-wk-swap]', view).forEach(function (b) {
         b.onclick = function () {
           var key = b.dataset.wkSwap, p = key.split('|');
@@ -556,6 +650,8 @@
         };
       });
     } else if (curTab === 'log') {
+      var lt = $('#ck-log-today', view);
+      if (lt) lt.onclick = function () { logDateOverride = null; if (location.hash !== '#cook/log') location.hash = '#cook/log'; else render(); };
       // Target graph controls (Me / {child}, Day / 7-day avg, Customize targets) redraw only #ck-targets-wrap
       // so typed meal drafts in #ck-c-offered / #ck-m-text and open #ck-micro state stay intact.
       function redrawTargets(focusSel) {
@@ -799,6 +895,7 @@
       var t = (parts && parts[0]) || '';
       curTab = ['week', 'log', 'pantry'].indexOf(t) >= 0 ? t : '';
       if (curTab !== 'pantry') pantryCat = 'all';
+      logDateOverride = curTab === 'log' && parts && parts[1] && /^\d{4}-\d{2}-\d{2}$/.test(parts[1]) ? parts[1] : null;
       render();
     },
     leave: function () { closeFoodModal(true); },

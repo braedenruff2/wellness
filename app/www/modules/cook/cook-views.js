@@ -28,12 +28,28 @@
     return '<span class="ck-urg ck-ok">' + daysLeft + ' d</span>';
   }
 
-  function recipeDetailsHtml(r, ctx) {
+  function recipeDetailsHtml(r, ctx, slot) {
     if (!r) return '';
+    var K = root.CookCore;
+    if (slot && slot.leftover) {
+      return '<details class="ui" style="margin-top:6px"><summary class="meta">Leftovers · Reheat &amp; original recipe (' + r.mins + ' min)</summary>' +
+        '<p class="meta" style="margin:.2em 0 .5em">Already cooked earlier in the batch — reheat until piping hot (cool ' + esc(ctx.childLabel()) + '’s portion before serving).</p>' +
+        (r.babyNote ? '<p class="gentle" style="margin:.4em 0"><b>For ' + esc(ctx.childLabel()) + ':</b> ' + esc(ctx.pers(r.babyNote)) + '</p>' : '') +
+        '</details>';
+    }
+    var servMode = ctx.state && K.servingMode ? K.servingMode(ctx.state) : '2+baby';
+    var baseScale = ctx.state && K.servingScale ? K.servingScale(ctx.state) : 1;
+    var cookDays = slot && slot.cookDays > 1 ? slot.cookDays : 1;
+    var mult = baseScale * cookDays;
     var ing = (r.ingredients || []).map(function (x) {
-      return (x.qty ? x.qty + (x.unit ? ' ' + x.unit : '') + ' ' : '') + x.name;
+      var q = x.qty ? Math.round(x.qty * mult * 100) / 100 : 0;
+      return (q ? q + (x.unit ? ' ' + x.unit : '') + ' ' : '') + x.name;
     });
+    var scaleNote = [];
+    if (servMode === '3+baby') scaleNote.push('3 adults + baby');
+    if (cookDays > 1) scaleNote.push('batch for ' + cookDays + ' days');
     return '<details class="ui" style="margin-top:6px"><summary class="meta">How to make it (' + r.mins + ' min' + (r.protein ? ' · ' + esc(r.protein) : '') + ')</summary>' +
+      (scaleNote.length ? '<p class="meta" style="margin:.2em 0"><b>Scaled for:</b> ' + esc(scaleNote.join(' · ')) + ' (×' + esc(Math.round(mult * 100) / 100) + ')</p>' : '') +
       (ing.length ? '<p class="meta" style="margin:.2em 0 .5em"><b>Ingredients:</b> ' + esc(ing.join(', ')) + '.</p>' : '') +
       '<ol style="margin:0 0 .6em;padding-left:1.3em">' + (r.steps || []).map(function (s) { return '<li style="margin:.3em 0">' + esc(ctx.pers(s)) + '</li>'; }).join('') + '</ol>' +
       (r.babyNote ? '<p class="gentle" style="margin:.4em 0"><b>For ' + esc(ctx.childLabel()) + ':</b> ' + esc(ctx.pers(r.babyNote)) + '</p>' : '') +
@@ -167,9 +183,9 @@
       var statusBadge = slot.status === 'made' ? ' <span class="tick">✓ Made</span>'
         : slot.status === 'mama' ? ' <span class="meta">· Mama cooked</span>' : '';
       h += '<div class="card" data-ck-meal="' + meal + '">' +
-        '<div class="meta ui">' + esc(K.MEAL_LABEL[meal]) + statusBadge + '</div>' +
+        '<div class="meta ui">' + esc(K.MEAL_LABEL[meal]) + (slot.cookDays > 1 ? ' · Cook for ' + slot.cookDays + ' days' : slot.leftover ? ' · Leftovers' : '') + statusBadge + '</div>' +
         '<h3 style="margin:.2em 0">' + esc(slot.status === 'mama' ? (slot.note || 'Mama’s cooking') : (slot.title || 'Open slot')) + '</h3>' +
-        (slot.status !== 'mama' ? recipeDetailsHtml(r, ctx) : (slot.title ? '<p class="meta ui">Original plan (' + esc(slot.title) + ') moved off the shopping list.</p>' : '') +
+        (slot.status !== 'mama' ? recipeDetailsHtml(r, ctx, slot) : (slot.title ? '<p class="meta ui">Original plan (' + esc(slot.title) + ') moved off the shopping list.</p>' : '') +
           // what she made (optional), right on the card: no system dialog + 1-tap Filipino dish chips
           '<form class="row ui ck-mama-form" data-ck-mama-form="' + meal + '" style="margin-top:6px"><label class="sr" for="ck-mama-' + meal + '">What did Mama cook? (optional)</label>' +
           '<input type="text" class="grow" id="ck-mama-' + meal + '" maxlength="200" placeholder="What did Mama cook? (optional)" value="' + esc(slot.note || '') + '" autocomplete="off">' +
@@ -191,33 +207,103 @@
   }
 
   /* ---- Tab 2: Week (#cook/week) ---- */
+  function weekNutriHtml(S, ctx) {
+    var K = root.CookCore;
+    if (!K.weekPlanNutrition) return '';
+    var who = ctx.weekNutriWho === 'child' ? 'child' : 'me';
+    var wn = K.weekPlanNutrition(S, ctx.realNow, who);
+    if (!wn || !wn.daysPlanned) return '';
+    var cName = ctx.childLabel();
+    var mainKeys = who === 'child' ? ['kcal', 'pro', 'fat', 'iron', 'ca'] : ['kcal', 'pro', 'carb', 'fat', 'fib'];
+    var mainBars = wn.bars.filter(function (b) { return mainKeys.indexOf(b.key) >= 0; });
+    var microBars = wn.bars.filter(function (b) { return mainKeys.indexOf(b.key) < 0; });
+    var h = '<div class="card ui" id="ck-week-nutri">' +
+      '<div class="row" style="margin-bottom:6px"><h3 class="grow" style="margin:0">Week’s nutrition check</h3>' +
+      '<div class="chips" role="group" aria-label="Plan nutrition person">' +
+      '<button class="chip" type="button" data-wk-nwho="me" aria-pressed="' + (who === 'me') + '">Me</button>' +
+      '<button class="chip" type="button" data-wk-nwho="child" aria-pressed="' + (who === 'child') + '">' + esc(cName) + '</button></div></div>' +
+      '<p class="meta" style="margin:0 0 6px">Planned daily average across ' + wn.daysPlanned + ' day' + (wn.daysPlanned === 1 ? '' : 's') + ' (' + wn.mealsCounted + ' meals). Rough everyday estimate, not medical advice.</p>' +
+      mainBars.map(function (b) { return targetBarHtml(b, who); }).join('') +
+      '<details id="ck-wk-micro" style="margin-top:6px"><summary class="meta">Micros (' + microBars.map(function (b) { return b.label + ' ' + b.pct + '%'; }).join(' · ') + ')</summary>' +
+      microBars.map(function (b) { return targetBarHtml(b, who); }).join('') + '</details>';
+    if (wn.gaps.length) {
+      h += '<div id="ck-week-gaps" style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px">' +
+        '<p style="margin:0 0 4px"><b>Glaring gaps (under 65% of daily guide):</b></p><ul class="me-g">' +
+        wn.gaps.map(function (g) {
+          return '<li><b>' + esc(g.label) + '</b> (' + g.val + ' / ' + g.target + ' ' + esc(g.unit) + ', ' + g.pct + '%) — ' + esc(g.fix) + '</li>';
+        }).join('') + '</ul>' +
+        (ctx.askable() ? '<div class="row" style="margin-top:8px"><button class="primary" type="button" id="ck-fix-gaps"' + (ctx.planBusy ? ' disabled' : '') + '>' + (ctx.planBusy ? 'Updating plan…' : 'Fix gaps with Claude / Gemini') + '</button></div>' : '') +
+        '</div>';
+    } else {
+      h += '<p class="meta" id="ck-week-ok" style="margin:8px 0 0">✓ No glaring macro or micro gaps in this week’s plan.</p>';
+    }
+    h += '</div>';
+    return h;
+  }
+
   function weekHtml(S, ctx) {
     var K = root.CookCore, WL = root.WL, d = ctx.realNow, days = K.weekDays(d);
     var q = ctx.queuedFor('cook-plan');
+    var serv = K.servingMode ? K.servingMode(S) : '2+baby';
+    var batch = K.batchMode ? K.batchMode(S) : false;
+    var chat = S.plan && Array.isArray(S.plan.chat) ? S.plan.chat : [];
     var h = subnav('week') + '<h1>This week’s meals</h1>';
-    h += '<div class="card ui"><p class="meta">Your 7-day plan prioritizes foods expiring soon and protein on Move workout days. Tap “Mama” or “Skip” on any meal — its ingredients drop off your shopping list automatically.</p>' +
+
+    // Household serving size + batch cooking cadence + conversational planner
+    h += '<div class="card ui" id="ck-week-setup"><div class="meta" style="margin-bottom:4px">Who’s eating this week (scales recipes &amp; shopping list)</div>' +
+      '<div class="chips" role="group" aria-label="Household servings">' +
+      '<button class="chip" type="button" data-ck-serv="2+baby" aria-pressed="' + (serv === '2+baby') + '">2 adults + baby</button>' +
+      '<button class="chip" type="button" data-ck-serv="3+baby" aria-pressed="' + (serv === '3+baby') + '">3 adults + baby</button></div>' +
+      '<div class="meta" style="margin:8px 0 4px">Cooking rhythm (mixes Filipino family dishes &amp; everyday meals)</div>' +
+      '<div class="chips" role="group" aria-label="Cooking rhythm">' +
+      '<button class="chip" type="button" data-ck-batch="0" aria-pressed="' + (!batch) + '">Cook daily</button>' +
+      '<button class="chip" type="button" data-ck-batch="1" aria-pressed="' + (batch) + '">Cook every 2–3 days</button></div>' +
+      '<p class="meta" style="margin:.6em 0 0">Prioritizes foods expiring soon and protein on Move days. Tap “Mama” or “Skip” on any meal to update your shopping list.</p>' +
       '<div class="row" style="margin-top:8px"><button id="ck-regen" type="button">Refresh offline plan</button>' +
       (ctx.askable() ? '<button class="primary" id="ck-ai-plan" type="button"' + (ctx.planBusy ? ' disabled' : '') + '>' + (ctx.planBusy ? 'Asking Claude…' : 'Ask Claude for this week’s plan') + '</button>' : '') + '</div>' +
       (ctx.planErr ? '<p class="no" style="margin-top:6px">' + esc(ctx.planErr) + '</p>' : '') +
       (q.length && WL.pc && WL.pc.queuedText ? '<div class="meta" id="ck-plan-queued" style="margin-top:6px">' + esc(WL.pc.queuedText()) + ' ' + (WL.pc.cancelHtml ? WL.pc.cancelHtml(q[0].id) : '') + '</div>' : '') +
       '</div>';
 
+    // Conversational week planning with Claude / Gemini
+    if (ctx.askable() || chat.length) {
+      h += '<div class="card ui" id="ck-week-chat"><h3>Talk through this week’s menu</h3>' +
+        '<p class="meta">Tell Claude or Gemini what you feel like eating, which days to batch-cook, or what to swap — it keeps the thread for this week.</p>';
+      if (chat.length) {
+        h += '<ul class="list" id="ck-chat-log" style="margin:6px 0">' + chat.map(function (c) {
+          return '<li class="entry"><span class="kind">' + (c.role === 'user' ? 'You' : 'Planner') + '</span><p style="margin:.2em 0 0">' + esc(c.text) + '</p></li>';
+        }).join('') + '</ul>';
+      }
+      if (ctx.askable()) {
+        h += '<label class="sr" for="ck-chat-in">What do you want to eat or change this week?</label>' +
+          '<textarea id="ck-chat-in" rows="2" maxlength="500" placeholder="e.g. Batch-cook 2 dinners (Sinigang for Mama + baked salmon), 3 adults Thu–Sun, keep lunches quick"></textarea>' +
+          '<div class="row" style="margin-top:8px"><button class="primary" type="button" id="ck-chat-send"' + (ctx.planBusy ? ' disabled' : '') + '>' + (ctx.planBusy ? 'Updating…' : 'Update week with Claude / Gemini') + '</button>' +
+          (chat.length ? '<button class="link" type="button" id="ck-chat-clear">Clear chat</button>' : '') + '</div>';
+      }
+      h += '</div>';
+    }
+
+    h += '<div id="ck-week-nutri-wrap">' + weekNutriHtml(S, ctx) + '</div>';
+
     days.forEach(function (iso) {
       var slot = (S.plan && S.plan.days && S.plan.days[iso]) || {};
-      h += '<div class="card ui"><h3 style="margin-bottom:6px">' + esc(dayHeading(iso, d)) + '</h3>';
+      h += '<div class="card ui"><div class="row" style="margin-bottom:6px"><h3 class="grow" style="margin:0">' + esc(dayHeading(iso, d)) + '</h3>' +
+        '<button class="link" type="button" data-wk-logday="' + iso + '">Log what we ate</button></div>';
       K.MEALS.forEach(function (meal) {
         var m = slot[meal] || { title: '', status: 'planned', note: '' };
         var r = m.status !== 'mama' && m.status !== 'skipped' ? K.recipeById(S, m.recipeId) : null;
         var titleTxt = m.status === 'mama' ? ('Mama cooked' + (m.note ? ': ' + m.note : ''))
           : m.status === 'skipped' ? 'Not making'
           : (m.title || '—');
-        h += '<div class="ck-slot" data-wk-slot="' + iso + '|' + meal + '"><div class="row"><div class="grow"><span class="meta">' + esc(K.MEAL_LABEL[meal]) + '</span><br><b>' +
+        var batchLbl = m.status === 'planned' && m.cookDays > 1 ? ' · Cook for ' + m.cookDays + ' days'
+          : m.status === 'planned' && m.leftover ? ' · Leftovers' : '';
+        h += '<div class="ck-slot" data-wk-slot="' + iso + '|' + meal + '"><div class="row"><div class="grow"><span class="meta">' + esc(K.MEAL_LABEL[meal] + batchLbl) + '</span><br><b>' +
           esc(titleTxt) + '</b>' +
           (m.status === 'made' ? ' <span class="tick">✓</span>' : '') + '</div>' +
           (m.status !== 'skipped' ? '<button class="link" type="button" data-wk-swap="' + iso + '|' + meal + '">Swap</button>' : '') +
           '<button class="link" type="button" data-wk-mama="' + iso + '|' + meal + '">' + (m.status === 'mama' ? 'Undo Mama' : 'Mama') + '</button>' +
           '<button class="link" type="button" data-wk-skip="' + iso + '|' + meal + '">' + (m.status === 'skipped' ? 'Undo skip' : 'Skip') + '</button></div>' +
-          recipeDetailsHtml(r, ctx) + '</div>';
+          recipeDetailsHtml(r, ctx, m) + '</div>';
       });
       h += '</div>';
     });
@@ -235,6 +321,9 @@
     var cSum = K.childSummary(S, d);
 
     var h = subnav('log') + '<h1>Food log &amp; targets</h1>';
+    if (ctx.logDateOverride) {
+      h += '<div class="card ui" id="ck-log-daybar"><div class="row"><span class="grow">Logging actual meals for <b>' + esc(dayHeading(ctx.logDateOverride, ctx.realNow)) + '</b></span><button class="link" type="button" id="ck-log-today">Back to today</button></div></div>';
+    }
     h += '<div id="ck-targets-wrap">' + targetsCardHtml(S, ctx) + '</div>';
 
     // Child food log: Offered vs Actually ate (1-tap quick-add + searchable food picker)
@@ -455,6 +544,6 @@
   root.CookViews = {
     tlState: tlState, tlOffer: tlOffer,
     subnav: subnav, dayHeading: dayHeading, expiryBadge: expiryBadge, recipeDetailsHtml: recipeDetailsHtml,
-    targetsCardHtml: targetsCardHtml, todayHtml: todayHtml, weekHtml: weekHtml, logHtml: logHtml, pantryHtml: pantryHtml, cardHtml: cardHtml
+    targetsCardHtml: targetsCardHtml, todayHtml: todayHtml, weekHtml: weekHtml, weekNutriHtml: weekNutriHtml, logHtml: logHtml, pantryHtml: pantryHtml, cardHtml: cardHtml
   };
 })(typeof window !== 'undefined' ? window : this);
