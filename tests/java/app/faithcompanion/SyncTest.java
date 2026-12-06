@@ -145,8 +145,16 @@ public class SyncTest {
         tries = Sync.answersTypes(new String[]{ Sync.XLSX, "text/csv" });
         ok(tries.size() == 2 && "text/csv".equals(tries.get(0)), "csv first when offered " + tries);
         ok(Sync.answersTypes(null).isEmpty(), "nothing offered");
+        List<String> fallbackTries = Sync.answersTryTypes(new String[]{ "application/pdf" });
+        ok(fallbackTries.contains(Sync.XLSX) && fallbackTries.contains("text/csv") && fallbackTries.contains("text/plain")
+            && Sync.XLSX.equals(fallbackTries.get(0)), "pdf-only offered still tries XLSX, CSV, plain: " + fallbackTries);
+        List<String> csvFirstTries = Sync.answersTryTypes(new String[]{ "text/csv", "application/pdf" });
+        ok("text/csv".equals(csvFirstTries.get(0)) && csvFirstTries.contains(Sync.XLSX), "advertised CSV tried first, XLSX fallback kept: " + csvFirstTries);
+        ok(Sync.isPdfOnly(new String[]{ "application/pdf" }), "pdf-only detected");
+        ok(!Sync.isPdfOnly(new String[]{ "application/pdf", Sync.XLSX }), "pdf+xlsx is not pdf-only");
+        ok(!Sync.isPdfOnly(null) && !Sync.isPdfOnly(new String[0]), "empty is not pdf-only");
         String ee = Sync.exportError(new String[]{ "application/pdf" }, new java.io.FileNotFoundException("x"));
-        ok(ee.contains("Drive offered: application/pdf") && ee.contains("Change answers sheet"), "export error names the offered types: " + ee);
+        ok(ee.contains("Drive offered: application/pdf") && ee.contains("Change answers sheet") && ee.contains("Remove sheet") && ee.contains("PC link"), "export error names offered types and gives actionable pdf-only guidance: " + ee);
         ok(Sync.friendlyAnswersError(new IOException(ee)).equals(ee), "that message is shown as it is");
 
         String stAns = Sync.statusJson(true, "wellness-sync.json", 10L, "", false, true, "wellness-answers", "Drive refused");
