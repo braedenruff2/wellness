@@ -590,6 +590,31 @@ final class Sync {
         return new ArrayList<>(out);
     }
 
+    /** Full ordered list of MIME types to try when exporting the answers sheet: advertised readable types first,
+     *  then unadvertised XLSX / CSV / plain-text fallbacks (some Drive versions only list application/pdf in
+     *  getStreamTypes even when XLSX or CSV export works). */
+    static List<String> answersTryTypes(String[] offered) {
+        Set<String> out = new LinkedHashSet<>(answersTypes(offered));
+        out.add(XLSX);
+        out.add("text/csv");
+        out.add("text/plain");
+        return new ArrayList<>(out);
+    }
+
+    /** True when Drive advertised only PDF (no spreadsheet/text types). */
+    static boolean isPdfOnly(String[] offered) {
+        if (offered == null || offered.length == 0) return false;
+        boolean sawPdf = false;
+        for (String t : offered) {
+            if (t == null) continue;
+            String s = t.trim().toLowerCase(java.util.Locale.ROOT);
+            if (s.isEmpty()) continue;
+            if ("application/pdf".equals(s)) sawPdf = true;
+            else return false;
+        }
+        return sawPdf;
+    }
+
     /** One export of the sheet as {"rows":[...]} (or JSON passed through). */
     static String answersFromExport(String mime, byte[] data) throws IOException {
         if (XLSX.equalsIgnoreCase(mime) || (data.length > 3 && data[0] == 'P' && data[1] == 'K' && data[2] == 3 && data[3] == 4)) {
@@ -601,10 +626,21 @@ final class Sync {
     /** Reads the answers sheet: a Google Sheet is a virtual document Drive exports (as XLSX/PDF, CSV only sometimes),
      *  a plain CSV/JSON file opens directly. When nothing works, the error names what Drive offered. */
     private static String readAnswersStream(ContentResolver cr, Uri u) throws IOException {
-        String[] offered = null;
-        try { offered = cr.getStreamTypes(u, "*/*"); } catch (Exception ignored) { }
-        List<String> tries = answersTypes(offered);
-        if (tries.isEmpty()) tries.add("text/csv"); // some providers export CSV without listing it
+        Set<String> offSet = new LinkedHashSet<>();
+        try {
+            String[] a = cr.getStreamTypes(u, "*/*");
+            if (a != null) for (String t : a) if (t != null && !t.trim().isEmpty()) offSet.add(t.trim());
+        } catch (Exception ignored) { }
+        if (answersTypes(offSet.toArray(new String[0])).isEmpty()) {
+            for (String filt : new String[]{ "application/*", "text/*" }) {
+                try {
+                    String[] extra = cr.getStreamTypes(u, filt);
+                    if (extra != null) for (String t : extra) if (t != null && !t.trim().isEmpty()) offSet.add(t.trim());
+                } catch (Exception ignored) { }
+            }
+        }
+        String[] offered = offSet.isEmpty() ? null : offSet.toArray(new String[0]);
+        List<String> tries = answersTryTypes(offered);
         Throwable last = null;
         for (String mime : tries) {
             try (AssetFileDescriptor afd = cr.openTypedAssetFileDescriptor(u, mime, null)) {
@@ -633,6 +669,9 @@ final class Sync {
         if (offered != null) for (String t : offered) if (t != null && types.length() < 200) types.append(types.length() > 0 ? ", " : "").append(t.trim());
         String why = last instanceof SecurityException ? "Google Drive refused permission to read the answers sheet."
             : "Google Drive wouldn't give the answers sheet in a form the app can read.";
+        if (!(last instanceof SecurityException) && isPdfOnly(offered)) {
+            return why + " Drive offered: " + types + ". Drive on this phone only exports that Google Sheet as PDF (not spreadsheet data). Use the PC link at home, or tap Remove sheet (or Change answers sheet to try another file).";
+        }
         return why + " Drive offered: " + (types.length() > 0 ? types : "nothing") + ". Tap Change answers sheet to pick it again.";
     }
 
