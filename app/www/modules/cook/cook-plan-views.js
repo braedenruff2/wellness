@@ -119,7 +119,7 @@
     var K = root.CookCore, P = root.CookPlan, WL = root.WL, d = ctx.realNow, days = K.weekDays(d), p = P.get(S);
     var q = ctx.queuedFor('cook-plan'), tIso = K.iso(d);
     var h = V().subnav('week') + '<h1>This week</h1>';
-    h += '<div class="card ui"><p class="meta">Tap how each meal happens: <b>Cook</b>, <b>Mama</b>, <b>Out / party</b>, <b>Leftovers</b> or <b>Skip</b>. The shopping list and the nutrition below follow it. Talk the week through with Claude in <a href="#cook/chat">Chat</a>.</p>' +
+    h += '<div class="card ui"><p class="meta">Tap how each meal happens: <b>Cook</b>, <b>Mama</b>, <b>Out</b> (eating out or a party), <b>Leftovers</b> or <b>Skip</b>. The shopping list and the nutrition below follow it. Talk the week through with Claude in <a href="#cook/chat">Chat</a>.</p>' +
       '<div class="row" style="margin-top:8px;flex-wrap:wrap"><a class="btn primary" href="#cook/chat">Plan with Claude</a><button id="ck-regen" type="button">Refresh offline plan</button>' +
       (ctx.askable() ? '<button id="ck-ai-plan" type="button"' + (ctx.planBusy ? ' disabled' : '') + '>' + (ctx.planBusy ? 'Asking Claude…' : 'Quick plan from Claude') + '</button>' : '') + '</div>' +
       (ctx.planErr ? '<p class="no" style="margin-top:6px">' + esc(ctx.planErr) + '</p>' : '') +
