@@ -110,15 +110,36 @@ t('set numbers, weights remembered, undo', () => {
   const e = W.defaults(); W.startSession(e, 'A', at(18, 9)); W.endSession(e, at(18, 9, 1)); assert.strictEqual(e.sessions.length, 0, 'empty sessions are not kept');
 });
 
-t('advice: progression with the 10 lb pair vs adjustable dumbbells', () => {
+t('advice: progression with the 10 lb pair vs adjustable dumbbells (no tempo/hold counting)', () => {
+  // No exercise suggests counting tempo/lowering seconds or pauses
+  for (const [name, ex] of Object.entries(W.EX)) {
+    const hs = W.hardSteps(name).join(' | ');
+    assert.ok(!/\b\d-sec\b|pause|squeeze|hold at the top/i.test(hs), name + ' hard step should not use tempo/pause: ' + hs);
+    assert.ok(!/\b\d-sec\b|pause/i.test(ex.cue || ''), name + ' cue should not use tempo/pause: ' + ex.cue);
+  }
   const s = W.defaults(), it = W.PROGRAM.A.items[0]; // Bulgarian 3 x 8-15
   assert.ok(/Start comfortably/.test(W.advice(s, it, null)));
   const top = { sets: [15, 15, 15], w: 10 };
-  assert.ok(/Ready for harder: 3-sec lowering/.test(W.advice(s, it, top)));
+  assert.ok(/Ready for harder: elevate your front foot/.test(W.advice(s, it, top)));
   s.next['Bulgarian Split Squats'] = W.EX['Bulgarian Split Squats'].hard;
-  assert.ok(/add a set or slow/.test(W.advice(s, it, top)), 'already switched: other suggestion');
+  assert.ok(/add a set or switch to a harder variation/.test(W.advice(s, it, top)), 'already switched: other suggestion (no tempo)');
   s.equipment = 'adjustable';
+  assert.strictEqual(W.nextWeight(s, it, top), 15);
   assert.ok(/go up to 15 lb/.test(W.advice(s, it, top)));
+  // Custom weightStep (5 lb vs 2.5 lb)
+  const fly = W.PROGRAM.B.items[3]; // Rear Delt Flys (default load 2.5)
+  const flyTop = { sets: [25, 25, 25], w: 10 };
+  assert.strictEqual(W.nextWeight(s, fly, flyTop), 12.5, 'auto step uses 2.5 lb for small muscles');
+  s.weightStep = 5;
+  assert.strictEqual(W.nextWeight(s, fly, flyTop), 15, '5 lb step overrides to 15 lb');
+  assert.strictEqual(W.validate(JSON.parse(JSON.stringify(s))).weightStep, 5, 'weightStep survives validate');
+  s.weightStep = 2.5;
+  assert.strictEqual(W.nextWeight(s, it, top), 12.5, '2.5 lb step overrides big moves too');
+  delete s.weightStep;
+  // Single Leg Glute Bridge (bodyweightFirst) starts weighted progression at 10 lb on adjustable dumbbells
+  const glute = W.PROGRAM.C.items[4];
+  assert.strictEqual(W.nextWeight(s, glute, { sets: [20, 20], w: null }), 10);
+  assert.strictEqual(W.nextWeight(s, glute, { sets: [20, 20], w: 10 }), 15);
   assert.ok(/beat it by one rep/.test(W.advice(s, it, { sets: [12, 12, 10], w: 10 })));
   assert.ok(/Below the range/.test(W.advice(s, it, { sets: [6, 5, 5], w: 10 })));
   assert.ok(!W.ready(it, { sets: [15, 15], w: 10 }), 'missing a set is not ready');
@@ -218,15 +239,15 @@ t('every set undone: no workout "in progress", the day can change, removed sets 
   W.endSession(s2, at(18, 9, 2));
   assert.ok(s2.sessions.some((x) => x.removed && x.removed.length), 'kept (closed) for the PC');
 });
-t('after Christmas: ask once about adjustable dumbbells, again a week after "Not yet", never once switched', () => {
+t('adjustable dumbbells prompt: asks from 6 Dec onward, again a week after "Not yet", never once switched', () => {
   const s = W.defaults();
-  assert.ok(!W.askDumbbells(s, new Date(2026, 11, 25, 12)));
-  assert.ok(W.askDumbbells(s, new Date(2026, 11, 26, 9)));
-  s.dbAsked = '2026-12-26';
-  assert.ok(!W.askDumbbells(s, new Date(2027, 0, 1, 9)));
-  assert.ok(W.askDumbbells(s, new Date(2027, 0, 2, 9)));
-  assert.strictEqual(W.validate(JSON.parse(JSON.stringify(s))).dbAsked, '2026-12-26', 'kept through a backup');
-  s.equipment = 'adjustable'; assert.ok(!W.askDumbbells(s, new Date(2027, 0, 9, 9)));
+  assert.ok(!W.askDumbbells(s, new Date(2026, 11, 5, 12)));
+  assert.ok(W.askDumbbells(s, new Date(2026, 11, 6, 9)));
+  s.dbAsked = '2026-12-06';
+  assert.ok(!W.askDumbbells(s, new Date(2026, 11, 12, 9)));
+  assert.ok(W.askDumbbells(s, new Date(2026, 11, 13, 9)));
+  assert.strictEqual(W.validate(JSON.parse(JSON.stringify(s))).dbAsked, '2026-12-06', 'kept through a backup');
+  s.equipment = 'adjustable'; assert.ok(!W.askDumbbells(s, new Date(2026, 11, 20, 9)));
 });
 t('logging for an earlier week: weekStats, weekVolume and coach ignore sessions in later weeks', () => {
   const s = W.defaults();
@@ -261,6 +282,18 @@ t('465: the first workout after a sick day goes lighter, once; not while still u
   assert.ok(!back.test(W.coach(t3, at(27, 9), { unwell: false, unwellOn: () => false })), 'the note said fine after all');
   W.logRest(t3, '2026-11-25', 'Sick', at(25, 9)); // chosen on Move by hand: always counts
   assert.ok(back.test(W.coach(t3, at(27, 9), { unwell: false, unwellOn: () => false })));
+  // Unwell check-in within the last 7 days WITHOUT a Sick rest day (e.g. too sick to open Move): still triggers go lighter
+  const t4 = W.defaults();
+  W.logSet(t4, 'A', 0, 12, 10, at(20, 9)); W.endSession(t4, at(20, 10));
+  assert.ok(back.test(W.coach(t4, at(27, 9), { unwell: false, unwellOn: (d) => d === '2026-11-22' })), 'unwell check-in 5 days ago triggers go-lighter');
+  assert.ok(!back.test(W.coach(t4, at(27, 9), { unwell: false, unwellOn: (d) => d === '2026-11-19' })), 'unwell check-in before last workout does not trigger');
+  // 539: "Rest today (sick)" tapped at 23:59 counts for that day; a check-in note edited after midnight doesn't move the sick day
+  const t5 = W.defaults();
+  W.logRest(t5, '2026-11-26', 'Sick', at(26, 23, 59), { fromCheckin: true });
+  assert.strictEqual(W.restOn(t5, '2026-11-26'), 'Sick');
+  assert.strictEqual(W.restOn(t5, '2026-11-27'), null, 'after midnight is a new day, not a rest day');
+  assert.ok(back.test(W.coach(t5, at(27, 0, 10), { unwell: false, unwellOn: (d) => d === '2026-11-26' })), 'next day after 23:59 sick rest goes lighter');
+  assert.ok(!back.test(W.coach(t5, at(27, 0, 10), { unwell: false, unwellOn: () => false })), 'if 26th check-in was edited to fine, sick rest does not move or trigger go-lighter');
 });
 t('rest days with a reason: done for the day, kind coach line, not a workout, undo, validate', () => {
   const s = W.defaults();
@@ -661,42 +694,46 @@ t('a workout from 23:30 Sunday to 00:20 Monday counts for Sunday everywhere (las
     assert.ok(!/Done for today/.test(W.coach(s, mon)), W.coach(s, mon));
   }
 });
-t('Pushups two-step harder progression: steps through 3-sec lowering then feet on a chair, and stays compatible with legacy saves', () => {
-  assert.deepStrictEqual(W.hardSteps('Pushups'), ['3-sec lowering on every rep', 'feet on a chair']);
+t('Pushups two-step harder progression: steps through feet on a chair then close-grip (diamond) pushups, and stays compatible with legacy saves', () => {
+  assert.deepStrictEqual(W.hardSteps('Pushups'), ['feet on a chair', 'close-grip (diamond) pushups']);
   assert.deepStrictEqual(W.hardSteps('Walk'), []);
   const s = W.defaults(), it = W.PROGRAM.A.items[1], top = { sets: [20, 20, 20], w: null };
   assert.strictEqual(W.hardLevel(s, 'Pushups'), 0);
-  assert.ok(/Ready for harder: 3-sec lowering on every rep\./.test(W.advice(s, it, top)), W.advice(s, it, top));
-  W.setHard(s, 'Pushups', 1);
-  assert.strictEqual(s.next.Pushups, '3-sec lowering on every rep');
-  assert.strictEqual(W.hardLevel(s, 'Pushups'), 1);
   assert.ok(/Ready for harder: feet on a chair\./.test(W.advice(s, it, top)), W.advice(s, it, top));
-  W.setHard(s, 'Pushups', 2);
+  W.setHard(s, 'Pushups', 1);
   assert.strictEqual(s.next.Pushups, 'feet on a chair');
+  assert.strictEqual(W.hardLevel(s, 'Pushups'), 1);
+  assert.ok(/Ready for harder: close-grip \(diamond\) pushups\./.test(W.advice(s, it, top)), W.advice(s, it, top));
+  W.setHard(s, 'Pushups', 2);
+  assert.strictEqual(s.next.Pushups, 'close-grip (diamond) pushups');
   assert.strictEqual(W.hardLevel(s, 'Pushups'), 2);
-  assert.ok(/add a set or slow/.test(W.advice(s, it, top)), W.advice(s, it, top));
+  assert.ok(/add a set or switch to a harder variation/.test(W.advice(s, it, top)), W.advice(s, it, top));
   // Stepping back from 2 -> 1 -> 0
   W.setHard(s, 'Pushups', 1);
-  assert.strictEqual(s.next.Pushups, '3-sec lowering on every rep');
+  assert.strictEqual(s.next.Pushups, 'feet on a chair');
   W.setHard(s, 'Pushups', 0);
   assert.strictEqual(s.next.Pushups, undefined);
-  // Legacy combined string in older backups maps to full level 2
+  // Legacy combined string in older backups maps to level 1 (feet on a chair) without reviving retired tempo step
   const legacy = W.validate({ sessions: [], next: { Pushups: '3-sec lowering on every rep, then feet on a chair' } });
-  assert.strictEqual(W.hardLevel(legacy, 'Pushups'), 2);
-  assert.strictEqual(W.nextHard(legacy, 'Pushups'), null);
-  assert.ok(/add a set or slow/.test(W.advice(legacy, it, top)));
+  assert.strictEqual(W.hardLevel(legacy, 'Pushups'), 1);
+  assert.strictEqual(W.nextHard(legacy, 'Pushups'), 'close-grip (diamond) pushups');
+  assert.strictEqual(W.doingText(legacy, 'Pushups'), 'feet on a chair');
+  // Legacy tempo-only string drops cleanly from doingText
+  const legacyTempo = W.validate({ sessions: [], next: { Pushups: '3-sec lowering on every rep' } });
+  assert.strictEqual(W.hardLevel(legacyTempo, 'Pushups'), 0);
+  assert.strictEqual(W.doingText(legacyTempo, 'Pushups'), '');
 });
 t('402: "Now doing" names every harder step he has ticked (they add up)', () => {
   const s = W.defaults();
   assert.strictEqual(W.doingText(s, 'Pushups'), '');
   W.setHard(s, 'Pushups', 1);
-  assert.strictEqual(W.doingText(s, 'Pushups'), '3-sec lowering on every rep');
+  assert.strictEqual(W.doingText(s, 'Pushups'), 'feet on a chair');
   W.setHard(s, 'Pushups', 2);
-  assert.strictEqual(W.doingText(s, 'Pushups'), '3-sec lowering on every rep + feet on a chair');
+  assert.strictEqual(W.doingText(s, 'Pushups'), 'feet on a chair + close-grip (diamond) pushups');
   s.next.Pushups = '3-sec lowering on every rep, then feet on a chair'; // an older save
-  assert.strictEqual(W.doingText(s, 'Pushups'), '3-sec lowering on every rep + feet on a chair');
+  assert.strictEqual(W.doingText(s, 'Pushups'), 'feet on a chair');
   W.setHard(s, 'Hammer Curls', 1);
-  assert.strictEqual(W.doingText(s, 'Hammer Curls'), '3-sec lowering');
+  assert.strictEqual(W.doingText(s, 'Hammer Curls'), 'cross-body hammer curls');
 });
 t('436: compact archives closed sessions older than 180 days while preserving all-time bestSet, total workout days, weekly streaks, and validate round-trip', () => {
   const s = W.defaults();
