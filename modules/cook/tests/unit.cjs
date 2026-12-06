@@ -774,4 +774,84 @@ t('492: weekDays, shoppingList/toggleBought, pantry expiry, and 7-day nutrition 
   assert.strictEqual(ch.count, 2);
   assert.deepStrictEqual(ch.liked.sort(), ['DST banana', 'Edge avocado']);
 });
+
+t('Week-long batch cooking, 2+baby / 3+baby scaling, shopping list dedup, weekPlanNutrition gaps, and menu chat', () => {
+  const s = K.defaults();
+  assert.strictEqual(K.servingMode(s), '2+baby');
+  assert.strictEqual(K.servingScale(s), 1);
+  assert.strictEqual(K.batchMode(s), false);
+
+  // Switch to 3 adults + baby and batch cooking every 2-3 days
+  K.setPrefs(s, { servings: '3+baby', batch: true });
+  assert.strictEqual(K.servingMode(s), '3+baby');
+  assert.strictEqual(K.servingScale(s), 1.5);
+  assert.strictEqual(K.batchMode(s), true);
+  K.ensureWeekPlan(s, new Date(2026, 10, 23, 9, 0), { force: true }); // Mon 23 Nov
+  const days = K.weekDays(new Date(2026, 10, 23, 9, 0));
+  const dinners = days.map((d) => s.plan.days[d].dinner);
+  assert.strictEqual(dinners[0].cookDays, 3, 'Mon dinner covers 3 days');
+  assert.strictEqual(dinners[1].leftover, true, 'Tue dinner is leftovers');
+  assert.strictEqual(dinners[2].leftover, true, 'Wed dinner is leftovers');
+  assert.strictEqual(dinners[3].cookDays, 2, 'Thu dinner covers 2 days');
+  assert.strictEqual(dinners[4].leftover, true, 'Fri dinner is leftovers');
+  // Mixes Filipino family dishes with non-Filipino dishes
+  const dinnerRecipes = [dinners[0], dinners[3], dinners[5]].map((x) => K.recipeById(s, x.recipeId));
+  assert.ok(dinnerRecipes.some((r) => r && r.filipino), 'includes at least one Filipino family dish');
+  assert.ok(dinnerRecipes.some((r) => r && !r.filipino), 'includes at least one non-Filipino dish');
+
+  // Shopping list skips leftover days and scales cook-day ingredients by servingScale * cookDays
+  const sOne = K.defaults();
+  K.setPrefs(sOne, { servings: '3+baby', batch: true });
+  K.ensureWeekPlan(sOne, new Date(2026, 10, 23, 9, 0), { force: true });
+  days.forEach((d) => {
+    K.MEALS.forEach((m) => { sOne.plan.days[d][m] = { recipeId: null, title: '', status: 'skipped', note: '' }; });
+  });
+  // Only Mon dinner = salmon-tray (salmon 400g) for 2 days, Tue = Leftovers: salmon-tray
+  sOne.plan.days[days[0]].dinner = { recipeId: 'salmon-tray', title: '20-minute baked salmon, spinach & potatoes', status: 'planned', note: '', cookDays: 2 };
+  sOne.plan.days[days[1]].dinner = { recipeId: 'salmon-tray', title: 'Leftovers: 20-minute baked salmon, spinach & potatoes', status: 'planned', note: '', leftover: true };
+  const shop3 = K.shoppingList(sOne, new Date(2026, 10, 23, 9, 0));
+  const sal3 = shop3.find((x) => x.name === 'salmon');
+  assert.strictEqual(sal3.qty, 400 * 1.5 * 2, '400g * 1.5 (3+baby) * 2 (cookDays) = 1200g; leftover day not double-counted');
+
+  // weekPlanNutrition computes 7-day average macros + micros and spots glaring gaps (< 65%)
+  const wnMe = K.weekPlanNutrition(s, new Date(2026, 10, 23, 9, 0), 'me');
+  assert.strictEqual(wnMe.daysPlanned, 7);
+  assert.strictEqual(wnMe.bars.length, 9, 'all 9 macro + micro bars');
+  assert.ok(wnMe.totals.kcal > 800 && wnMe.totals.pro > 40);
+  // Sparse plan (1 egg/day) flags glaring gaps with plain food-first fixes
+  const sLow = K.defaults();
+  K.ensureWeekPlan(sLow, new Date(2026, 10, 23, 9, 0));
+  days.forEach((d) => {
+    sLow.plan.days[d].breakfast = { recipeId: null, title: '1 egg', status: 'planned', note: '' };
+    sLow.plan.days[d].lunch = { recipeId: null, title: '', status: 'skipped', note: '' };
+    sLow.plan.days[d].dinner = { recipeId: null, title: '', status: 'skipped', note: '' };
+  });
+  const wnLow = K.weekPlanNutrition(sLow, new Date(2026, 10, 23, 9, 0), 'me');
+  assert.ok(wnLow.gaps.length >= 5, 'sparse plan detects glaring gaps: ' + wnLow.gaps.length);
+  assert.ok(wnLow.gaps.every((g) => g.pct < 65 && g.fix.length > 10));
+
+  // Conversational menu chat + AI batch reply + validate round-trip
+  K.addPlanChat(s, 'user', 'Make Mon-Wed sinigang and boost calcium', new Date(2026, 10, 23, 10, 0));
+  const okAi = K.applyAiPlan(s, {
+    reply: 'Swapped Mon-Wed dinner to Sinigang and added yogurt for calcium.',
+    note: 'Batch plan with extra calcium.',
+    days: [
+      { date: days[0], dinner: { recipeId: 'sinigang', title: 'Sinigang na baboy (sour pork soup)', cookDays: 3 } },
+      { date: days[1], dinner: { recipeId: 'sinigang', title: 'Leftovers: Sinigang na baboy (sour pork soup)', leftover: true } }
+    ]
+  }, new Date(2026, 10, 23, 10, 1));
+  assert.strictEqual(okAi, true);
+  assert.strictEqual(s.plan.chat.length, 2);
+  assert.strictEqual(s.plan.chat[1].role, 'ai');
+  assert.strictEqual(s.plan.days[days[0]].dinner.cookDays, 3);
+  assert.strictEqual(s.plan.days[days[1]].dinner.leftover, true);
+  const v = K.validate(JSON.parse(JSON.stringify(s)));
+  assert.deepStrictEqual(v.prefs, { servings: '3+baby', batch: true });
+  assert.strictEqual(v.plan.chat.length, 2);
+  assert.strictEqual(v.plan.days[days[0]].dinner.cookDays, 3);
+  assert.strictEqual(v.plan.days[days[1]].dinner.leftover, true);
+  assert.deepStrictEqual(K.validate(JSON.parse(JSON.stringify(v))), v, 'validate round-trip is idempotent');
+  K.clearPlanChat(v);
+  assert.strictEqual(v.plan.chat, undefined);
+});
 console.log(n + ' cook unit tests passed');

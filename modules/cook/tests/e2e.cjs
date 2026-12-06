@@ -737,6 +737,73 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual(after3.recipeId, 'arroz-caldo');
   });
 
+  await t.step('Week-long batch planner: 3+baby scaling, batch leftovers, macro/micro gap check, menu chat, and per-day log', async () => {
+    await page.goto(base + '#cook/week');
+    await page.waitForSelector('#ck-week-setup');
+    // Toggle 3 adults + baby & Cook every 2-3 days
+    await page.click('[data-ck-serv="3+baby"]');
+    assert.strictEqual(await page.getAttribute('[data-ck-serv="3+baby"]', 'aria-pressed'), 'true');
+    await page.click('[data-ck-batch="1"]');
+    assert.strictEqual(await page.getAttribute('[data-ck-batch="1"]', 'aria-pressed'), 'true');
+    const weekTxt = await page.textContent('#view');
+    assert.ok(/Cook for 3 days/.test(weekTxt) && /Leftovers/.test(weekTxt), 'batch cook and leftover badges rendered');
+    assert.ok(/Scaled for:/.test(weekTxt) && /3 adults \+ baby/.test(weekTxt), 'recipe details show serving scaling');
+
+    // Week nutrition check renders bars and toggles Me / {child}
+    await page.waitForSelector('#ck-week-nutri');
+    await page.click('[data-wk-nwho="child"]');
+    assert.strictEqual(await page.getAttribute('[data-wk-nwho="child"]', 'aria-pressed'), 'true');
+    await page.click('[data-wk-nwho="me"]');
+    assert.strictEqual(await page.getAttribute('[data-wk-nwho="me"]', 'aria-pressed'), 'true');
+
+    // Conversational menu update sends prefs, currentPlan, weekBreakdown, chat, message and saves AI reply
+    await page.evaluate(() => {
+      window.WL.pc = Object.assign({}, window.WL.pc || {}, {
+        canAsk: () => true, ready: () => true, queued: () => [],
+        ask: (task, inp) => {
+          window.__lastMenuChat = { task, inp };
+          return Promise.resolve({
+            reply: 'Updated Mon–Wed dinner to Sinigang and boosted calcium with yogurt.',
+            note: 'Batch week with Sinigang and extra calcium.',
+            days: [{ date: '2026-11-23', dinner: { recipeId: 'sinigang', title: 'Sinigang na baboy (sour pork soup)', cookDays: 3 } }]
+          });
+        }
+      });
+    });
+    await page.goto(base + '#cook'); await page.goto(base + '#cook/week');
+    await page.waitForSelector('#ck-chat-in');
+    await page.fill('#ck-chat-in', 'Cook Sinigang for 3 days for Mama and boost calcium');
+    await page.click('#ck-chat-send');
+    await page.waitForSelector('#ck-chat-log');
+    const chatTxt = await page.textContent('#ck-chat-log');
+    assert.ok(chatTxt.includes('Sinigang for 3 days') && chatTxt.includes('Updated Mon–Wed dinner'), chatTxt);
+    const sent = await page.evaluate(() => window.__lastMenuChat);
+    assert.strictEqual(sent.task, 'cook-plan');
+    assert.strictEqual(sent.inp.prefs.servings, '3+baby');
+    assert.strictEqual(sent.inp.prefs.batch, true);
+    assert.ok(Array.isArray(sent.inp.currentPlan) && sent.inp.currentPlan.length === 7);
+    assert.ok(sent.inp.weekBreakdown && sent.inp.weekBreakdown.me);
+    assert.ok(sent.inp.message.includes('Sinigang'));
+
+    // Per-day "Log what we ate" jumps to #cook/log for that date and logs on that exact day
+    await page.click('[data-wk-logday="2026-11-24"]');
+    await page.waitForSelector('#ck-log-daybar');
+    assert.ok((await page.textContent('#ck-log-daybar')).includes('Tue'), await page.textContent('#ck-log-daybar'));
+    await page.fill('#ck-m-text', 'Leftover sinigang and rice');
+    await page.click('#ck-m-save');
+    const savedOnTue = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.cook.v1')).logs.some((x) => x.date === '2026-11-24' && x.text === 'Leftover sinigang and rice'));
+    assert.strictEqual(savedOnTue, true, 'logged actual meal on chosen week day');
+    await page.click('#ck-log-today');
+    await page.waitForFunction(() => !document.getElementById('ck-log-daybar'));
+    assert.strictEqual(!!(await page.$('#ck-log-daybar')), false);
+
+    // 320 px / 1.3x overflow check on updated #cook/week
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(base + '#cook/week');
+    const ov = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(ov <= 1, 'no horizontal overflow on updated #cook/week at 320 px: ' + ov);
+  });
+
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('cook e2e');
 })().catch((e) => { console.error(String(e && e.stack || e).slice(0, 3000)); process.exit(1); });

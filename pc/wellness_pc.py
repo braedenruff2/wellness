@@ -903,7 +903,7 @@ def prompt_values(task, inp):
     v["summary"] = str(inp.get("summary") or "")
     v["phone"] = j({"checkins": inp.get("checkins"), "feedback": inp.get("feedback")})[:20000]
     v["pantry"] = j(inp.get("pantry") or [])[:12000]
-    v["cookdata"] = j({k: inp.get(k) for k in ("weekStart", "expiring", "pantry", "workout", "childAge", "childSummary", "recentMeals") if k in inp})[:20000]
+    v["cookdata"] = j({k: inp.get(k) for k in ("weekStart", "prefs", "currentPlan", "weekBreakdown", "chat", "message", "expiring", "pantry", "workout", "childAge", "childSummary", "recentMeals") if k in inp})[:24000]
     v["photopath"] = str(inp.get("photopath") or "(photo attached in request)")
     v["can"] = can_do(inp); v["tips"] = tip_notes(inp); v["skills"] = j(SKILLS); v["rules"] = read_prompt("rules")
     v["practising"] = practising(inp)
