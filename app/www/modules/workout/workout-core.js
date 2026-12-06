@@ -11,25 +11,25 @@
   'use strict';
   var WLD = root.WLDates || require('../../lib/dates.js');
 
-  /* track: reps | sec | min.  range = target per set.  hard = what to do once every set reaches the top with fixed weight.
-     load: how much to add when the dumbbells can change (lb per dumbbell).  side: true = each side counts separately. */
+  /* track: reps | sec | min.  range = target per set.  hard = mechanical/load variation once every set reaches the top
+     (no tempo/pause counting).  load: default lb step per dumbbell when adjustable.  side: true = each side counts separately. */
   var EX = {
-    'Bulgarian Split Squats': { track: 'reps', range: [8, 15], side: true, hard: '3-sec lowering + 1-sec pause at the bottom', load: 5, cue: 'Back foot on a chair. Most weight on the front leg; knee tracks over toes.' },
-    'Pushups': { track: 'reps', range: [8, 20], hard: ['3-sec lowering on every rep', 'feet on a chair'], cue: 'Body in one line, elbows about 45° from your sides, chest to a fist’s height from the floor.' },
-    'One-Arm Rows': { track: 'reps', range: [10, 20], side: true, hard: '2-sec squeeze at the top + 3-sec lowering', load: 5, cue: 'Hand and knee on a chair, flat back, pull the dumbbell to your hip.' },
-    'Overhead Press': { track: 'reps', range: [10, 20], hard: '1.5 reps (extra half rep at the bottom)', load: 5, cue: 'Standing, ribs down, squeeze your glutes; press straight up.' },
-    'Plank': { track: 'sec', range: [30, 90], hard: 'RKC plank: squeeze glutes, pull elbows toward toes', cue: 'Elbows under shoulders, straight line from head to heels.' },
-    'Single Leg RDL': { track: 'reps', range: [8, 15], side: true, hard: '3-sec lowering + pause at the bottom', load: 5, cue: 'Hinge at the hip with a soft knee; back flat; hold a chair for balance if needed.' },
+    'Bulgarian Split Squats': { track: 'reps', range: [8, 15], side: true, hard: 'elevate your front foot on a sturdy book or low step', load: 5, cue: 'Back foot on a chair. Most weight on the front leg; knee tracks over toes.' },
+    'Pushups': { track: 'reps', range: [8, 20], hard: ['feet on a chair', 'close-grip (diamond) pushups'], cue: 'Body in one line, elbows about 45° from your sides, chest to a fist’s height from the floor.' },
+    'One-Arm Rows': { track: 'reps', range: [10, 20], side: true, hard: 'pull higher toward your chest for upper back', load: 5, cue: 'Hand and knee on a chair, flat back, pull the dumbbell to your hip.' },
+    'Overhead Press': { track: 'reps', range: [10, 20], hard: 'half-kneeling (one knee on the floor)', load: 5, cue: 'Standing, ribs down, squeeze your glutes; press straight up.' },
+    'Plank': { track: 'sec', range: [30, 90], hard: 'plank shoulder taps (keep hips still)', cue: 'Elbows under shoulders, straight line from head to heels.' },
+    'Single Leg RDL': { track: 'reps', range: [8, 15], side: true, hard: 'hold a dumbbell in each hand', load: 5, cue: 'Hinge at the hip with a soft knee; back flat; hold a chair for balance if needed.' },
     'Pike Pushups': { track: 'reps', range: [6, 15], hard: 'feet on a chair', cue: 'Hips high, head goes forward of your hands, elbows back.' },
-    'Rear Delt Flys': { track: 'reps', range: [12, 25], hard: '2-sec hold at the top', load: 2.5, cue: 'Bent over, slight bend in the elbows, lead with the elbows.' },
-    'Reverse Lunges': { track: 'reps', range: [10, 20], side: true, hard: '1-sec pause with the back knee just off the floor', load: 5, cue: 'Step back, drop straight down, push through the front heel.' },
-    'Dead Bug': { track: 'reps', range: [8, 16], side: true, hard: 'hold a dumbbell in your hands overhead', cue: 'Low back pressed to the floor the whole time; move slowly.' },
+    'Rear Delt Flys': { track: 'reps', range: [12, 25], hard: 'chest supported on an inclined chair back', load: 2.5, cue: 'Bent over, slight bend in the elbows, lead with the elbows.' },
+    'Reverse Lunges': { track: 'reps', range: [10, 20], side: true, hard: 'front foot on a low step or sturdy book', load: 5, cue: 'Step back, drop straight down, push through the front heel.' },
+    'Dead Bug': { track: 'reps', range: [8, 16], side: true, hard: 'hold a dumbbell in your hands overhead', cue: 'Low back pressed to the floor the whole time; move with control.' },
     'Split Squats': { track: 'reps', range: [10, 20], side: true, hard: 'front foot on a step or book', load: 5, cue: 'Both feet on the floor, long stance, straight down and up.' },
     'Dumbbell Pullovers': { track: 'reps', range: [12, 25], hard: 'hold both dumbbells together', load: 5, cue: 'Lying on the floor, arms nearly straight, lower behind your head only as far as is comfortable.' },
-    'Hammer Curls': { track: 'reps', range: [10, 20], hard: '3-sec lowering', load: 2.5, cue: 'Elbows still at your sides, palms facing each other.' },
-    'Single Leg Glute Bridge': { track: 'reps', range: [10, 20], side: true, hard: 'dumbbell on the hip + 2-sec squeeze', cue: 'Drive through the heel, squeeze at the top, don’t arch your back.' },
-    'Calf Raises': { track: 'reps', range: [15, 30], hard: 'single-leg, holding both dumbbells', load: 5, cue: 'Full stretch at the bottom, pause at the top. Hold a wall for balance.' },
-    'Russian Twists': { track: 'reps', range: [16, 40], hard: 'feet off the floor, both dumbbells together', cue: 'Turn your chest, not just your arms.' },
+    'Hammer Curls': { track: 'reps', range: [10, 20], hard: 'cross-body hammer curls', load: 2.5, cue: 'Elbows still at your sides, palms facing each other.' },
+    'Single Leg Glute Bridge': { track: 'reps', range: [10, 20], side: true, hard: 'hold a dumbbell across your hips', load: 5, bodyweightFirst: true, cue: 'Drive through the heel, lift your hips high, don’t arch your back.' },
+    'Calf Raises': { track: 'reps', range: [15, 30], hard: 'single-leg, holding a dumbbell', load: 5, cue: 'Full stretch at the bottom, rise all the way onto the balls of your feet. Hold a wall for balance.' },
+    'Russian Twists': { track: 'reps', range: [16, 40], hard: 'feet off the floor, holding a heavier dumbbell', load: 5, cue: 'Turn your chest, not just your arms.' },
     'Walk': { track: 'min', range: [10, 40], cue: 'Treadmill or a stroller walk with the baby. Brisk enough to breathe a little harder.' }
   };
 
@@ -396,12 +396,14 @@
     if (!e || !e.hard) return [];
     return Array.isArray(e.hard) ? e.hard.slice() : [e.hard];
   }
+  var RETIRED_TEMPO = /^(3-sec lowering|2-sec |1-sec |1\.5 reps|dumbbell on the hip \+ 2-sec)/i;
   function hardLevel(state, name) {
     var steps = hardSteps(name), cur = state && state.next && state.next[name];
     if (!steps.length || !cur) return 0;
     var idx = steps.indexOf(cur);
     if (idx >= 0) return idx + 1;
-    // Backwards compatibility: older saves stored multi-step progressions joined by ", then "
+    // Backwards compatibility: older saves stored multi-step Pushups joined by ", then " (with retired tempo step)
+    if (name === 'Pushups' && cur === '3-sec lowering on every rep, then feet on a chair') return 1;
     if (steps.length > 1 && cur === steps.join(', then ')) return steps.length;
     return 0;
   }
@@ -409,12 +411,13 @@
     var steps = hardSteps(name), lvl = hardLevel(state, name);
     return steps[lvl] || null;
   }
-  /* What he is doing now for an exercise's harder versions: every step up to his level ("3-sec lowering on every rep +
-     feet on a chair"), since the steps add up; '' if none. */
+  /* What he is doing now for an exercise's harder versions: every step up to his level ("feet on a chair +
+     close-grip (diamond) pushups"), since the steps add up; '' if none or retired tempo cue. */
   function doingText(state, name) {
     var steps = hardSteps(name), lvl = hardLevel(state, name), cur = state && state.next && state.next[name];
     if (lvl > 0) return steps.slice(0, lvl).join(' + ');
-    return typeof cur === 'string' ? cur : '';
+    if (typeof cur === 'string' && !RETIRED_TEMPO.test(cur)) return cur;
+    return '';
   }
   function setHard(state, name, level) {
     var steps = hardSteps(name);
@@ -423,6 +426,22 @@
     if (lvl <= 0) delete state.next[name];
     else state.next[name] = steps[lvl - 1];
     return lvl;
+  }
+
+  /* Weight jump (lb per dumbbell) when on adjustable dumbbells: user's chosen step (2.5 or 5), else the exercise's default. */
+  function stepFor(state, name) {
+    var e = EX[name];
+    if (!e || !e.load) return 0;
+    if (state && (state.weightStep === 2.5 || state.weightStep === 5)) return state.weightStep;
+    return e.load;
+  }
+  /* Recommended next weight in lb when on adjustable dumbbells and ready to move up, else null. */
+  function nextWeight(state, item, lastPerf) {
+    var e = item && EX[item.ex];
+    if (!state || state.equipment !== 'adjustable' || !e || !e.load || !ready(item, lastPerf)) return null;
+    var step = stepFor(state, item.ex);
+    var cur = lastPerf && lastPerf.w > 0 ? +lastPerf.w : (e.bodyweightFirst ? 0 : 10);
+    return Math.round((cur + (cur === 0 && e.bodyweightFirst ? Math.max(10, step) : step)) * 10) / 10;
   }
 
   /* What to do this time, in plain words. */
@@ -434,13 +453,13 @@
     if (!lastPerf) return target + '. Start comfortably; stop with 1–2 good reps left in the tank.';
     var lastTxt = 'Last: ' + lastPerf.sets.join('/') + (lastPerf.w ? ' @ ' + lastPerf.w + ' lb' : '');
     if (ready(item, lastPerf)) {
-      if (state.equipment === 'adjustable' && e.load) {
-        var w = (+lastPerf.w || 10) + e.load;
-        return target + '. ' + lastTxt + '. ⬆ You hit the top on every set: go up to ' + w + ' lb and aim for the bottom of the range again.';
+      var nw = nextWeight(state, item, lastPerf);
+      if (nw != null) {
+        return target + '. ' + lastTxt + '. ⬆ You hit the top on every set: go up to ' + nw + ' lb and aim for the bottom of the range again.';
       }
       var nh = nextHard(state, item.ex);
       if (nh) return target + '. ' + lastTxt + '. ⬆ Ready for harder: ' + nh + '.';
-      return target + '. ' + lastTxt + '. ⬆ Top of the range: add a set or slow the lowering to 3–4 seconds.';
+      return target + '. ' + lastTxt + '. ⬆ Top of the range: add a set or switch to a harder variation.';
     }
     var lowest = Math.min.apply(null, lastPerf.sets.map(Number));
     if (lowest < e.range[0] && lastPerf.sets.length) return target + '. ' + lastTxt + '. Below the range last time: same again, or use the easier version.';
@@ -536,14 +555,16 @@
     var yIso = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
     if (restOn(state, yIso) === 'Sore') return 'Still sore? Do two sets of each today and keep the weights the same; moving usually eases it. If it still hurts to move, rest one more day.';
     if (restOn(state, yIso) === 'Tired') return 'Rested yesterday: today’s workout as planned, or two sets of each if you’re still tired.';
-    // back after being sick (a "Sick" rest day in the last week, no workout since, and today's check-in isn't unwell): go lighter once
+    // back after being sick (a "Sick" rest day or unwell check-in in the last week, no workout since, and today's check-in isn't unwell): go lighter once
     if (!(opts && opts.unwell)) {
       for (var sd = 1; sd <= 7; sd++) {
         var sIso = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - sd));
         if (lastDate && lastDate >= sIso) break; // trained since
+        var rWhy = restOn(state, sIso);
         // a sick rest tapped from Home whose day's note was later changed to fine (451) wasn't a sick day after all
-        if (restOn(state, sIso) === 'Sick' && state.rest[sIso].fromCheckin && opts && opts.unwellOn && !opts.unwellOn(sIso)) continue;
-        if (restOn(state, sIso) === 'Sick') return 'First workout after being sick: go lighter today (two sets of each, same weights) and stop if it feels wrong. Rest another day if you’re not really better.';
+        var validSickRest = rWhy === 'Sick' && !(state.rest[sIso].fromCheckin && opts && opts.unwellOn && !opts.unwellOn(sIso));
+        var unwellCheckin = !!(opts && opts.unwellOn && opts.unwellOn(sIso));
+        if (validSickRest || unwellCheckin) return 'First workout after being sick: go lighter today (two sets of each, same weights) and stop if it feels wrong. Rest another day if you’re not really better.';
       }
     }
     if (gap != null && gap > 10) return 'It’s been ' + gap + ' days. Start easy today: do two sets of each, not three.';
@@ -559,11 +580,10 @@
     return st.thisWeek + ' of ' + st.target + ' this week. ' + (st.streak >= 2 ? st.streak + ' good weeks in a row.' : 'About 30 minutes, any time today.');
   }
 
-  /* He expects adjustable dumbbells after Christmas: from 26 Dec, while still on the 10 lb pair, ask (again a week
-     after "Not yet"). */
+  /* Adjustable dumbbells prompt: from 6 Dec 2026 onward, while still on the 10 lb pair, ask (again a week after "Not yet"). */
   function askDumbbells(state, now) {
     now = now || new Date();
-    if (state.equipment !== 'fixed10' || iso(now) < '2026-12-26') return false;
+    if (state.equipment !== 'fixed10' || iso(now) < '2026-12-06') return false;
     return !state.dbAsked || (new Date(iso(now)) - new Date(state.dbAsked)) / 864e5 >= 7;
   }
 
@@ -723,6 +743,7 @@
     if (!s || typeof s !== 'object' || !Array.isArray(s.sessions)) return null;
     var d = defaults(), isDate = WLD.isDate;
     d.equipment = s.equipment === 'adjustable' ? 'adjustable' : 'fixed10';
+    if (s.weightStep === 2.5 || s.weightStep === 5) d.weightStep = s.weightStep;
     if (isDate(s.dbAsked)) d.dbAsked = s.dbAsked;
     if (s.target === 2) d.target = 2;
     if (isDate(s.twoAsked)) d.twoAsked = s.twoAsked;
@@ -784,7 +805,7 @@
 
   var api = { fourWeeks: fourWeeks, SORE_LEVELS: SORE_LEVELS, askSore: askSore, setSore: setSore, soreOn: soreOn, targetOf: targetOf, offerTwo: offerTwo, REST_REASONS: REST_REASONS, restOn: restOn, logRest: logRest, clearRest: clearRest, restThisWeek: restThisWeek, askDumbbells: askDumbbells, today: today, EX: EX, PROGRAM: PROGRAM, ORDER: ORDER, WEEK_TARGET: WEEK_TARGET, ARCHIVE_DAYS: ARCHIVE_DAYS, defaults: defaults, nextDay: nextDay, openSession: openSession, activeTime: activeTime, finishedToday: finishedToday, reopen: reopen, editSet: editSet,
     startSession: startSession, endSession: endSession, compact: compact, restInfo: restInfo, logSet: logSet, undoSet: undoSet, performances: performances,
-    last: last, bestSet: bestSet, ready: ready, hardSteps: hardSteps, hardLevel: hardLevel, nextHard: nextHard, setHard: setHard, doingText: doingText, advice: advice, weekStats: weekStats, weekVolume: weekVolume, volumeAdvice: volumeAdvice, AREA: AREA, AREAS: AREAS, coach: coach, parseCsv: parseCsv, importSheetCsv: importSheetCsv,
+    last: last, bestSet: bestSet, ready: ready, hardSteps: hardSteps, hardLevel: hardLevel, nextHard: nextHard, setHard: setHard, doingText: doingText, stepFor: stepFor, nextWeight: nextWeight, advice: advice, weekStats: weekStats, weekVolume: weekVolume, volumeAdvice: volumeAdvice, AREA: AREA, AREAS: AREAS, coach: coach, parseCsv: parseCsv, importSheetCsv: importSheetCsv,
     AGE_NORMS: AGE_NORMS, cleanAge: cleanAge, ageBracket: ageBracket, benchmark: benchmark, weeklyTrend: weeklyTrend, exerciseSeries: exerciseSeries,
     validate: validate, iso: iso };
   root.WorkoutCore = api;

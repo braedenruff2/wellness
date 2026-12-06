@@ -89,7 +89,7 @@
     if (!open) h += '<div class="chips ui" style="margin-bottom:10px">' + W.ORDER.map(function (d) {
       return '<button class="chip" data-day="' + d + '" aria-pressed="' + (d === day) + '">' + W.PROGRAM[d].title.replace('Full body ', 'Day ') + '</button>';
     }).join('') + '</div>';
-    if (W.askDumbbells(S, new Date())) h += '<div class="card ui" id="wo-db"><p><b>Got the adjustable dumbbells?</b> Then the app switches from “make it harder” (slower, pauses) to adding weight: when you hit the top of the range on every set, go up 5 lb (2.5 lb for small muscles) and start again at the bottom.</p>' +
+    if (W.askDumbbells(S, new Date())) h += '<div class="card ui" id="wo-db"><p><b>Got the adjustable dumbbells?</b> Switch to adding weight: when you hit the top of the range on every set, go up 5 lb (2.5 lb for small muscles) and start again at the bottom.</p>' +
       '<div class="row"><button class="primary" id="wo-db-yes">Yes, switch</button><button id="wo-db-no">Not yet</button></div></div>';
     if (!open && W.offerTwo(S, now())) h += '<div class="card ui" id="wo-two"><p><b>Busy weeks lately.</b> Would 2 workouts a week fit better right now? Full-body days still work every muscle twice a week. You can change it back in Setup.</p>' +
       '<div class="row"><button class="primary" id="wo-two-yes">Yes, 2 a week</button><button id="wo-two-no">Not now</button></div></div>';
@@ -99,7 +99,9 @@
       var e = W.EX[it.ex], lp = W.last(S, it.ex, open && open.id);
       var done = open ? open.sets.filter(function (x) { return x.i === idx; }) : [];
       var full = done.length >= it.sets;
-      var w = S.weights[it.ex] != null ? S.weights[it.ex] : lp && lp.w != null ? lp.w : (e.track === 'reps' && e.load ? 10 : '');
+      var w = S.weights[it.ex] != null ? S.weights[it.ex] : lp && lp.w != null ? lp.w : (e.track === 'reps' && e.load && !e.bodyweightFirst ? 10 : '');
+      var showWtIn = e.track === 'reps' && ((e.load && (!e.bodyweightFirst || S.equipment === 'adjustable')) || w !== '');
+      var nw = !done.length && W.nextWeight ? W.nextWeight(S, it, lp) : null;
       var suggest = done.length ? done[done.length - 1].val : lp && lp.sets[Math.min(done.length, lp.sets.length - 1)] != null ? lp.sets[Math.min(done.length, lp.sets.length - 1)] : e.range[0];
       var head = it.group !== 'Z' && !groupSeen[it.group] ? '<div class="sslabel ui">Superset ' + it.group + '</div>' : '';
       groupSeen[it.group] = 1;
@@ -109,9 +111,10 @@
           return done[k] ? '<button class="sc on" data-edit="' + k + '" aria-label="Set ' + (k + 1) + ': ' + done[k].val + '. Tap to fix">' + done[k].val + '</button>' : '<span class="sc"></span>';
         }).join('') + '</span></div><div class="editrow ui" hidden></div>' +
         '<p class="meta ui adv">' + esc(W.advice(S, it, lp)) + (done.length ? ' <span class="meta">Tap a set’s number to fix it.</span>' : '') + '</p>' +
+        (nw != null && !full ? '<div class="chips ui" style="margin:4px 0 6px"><button class="chip primary" type="button" data-stepup="' + idx + '" data-w="' + esc(nw) + '" data-reps="' + esc(e.range[0]) + '">Use ' + esc(nw) + ' lb (aim for ' + esc(e.range[0]) + ')</button></div>' : '') +
         '<details class="ui"><summary class="meta">How</summary><p class="meta">' + esc(e.cue || '') + (W.doingText(S, it.ex) ? ' Now doing: ' + esc(W.doingText(S, it.ex)) + '.' : '') + (window.WLMe ? ' ' + WLMe.fitLink('workout', 'ex:' + it.ex, it.ex + ': ' + (e.cue || '')) : '') + '</p></details>' +
         (full ? '' : '<div class="row ui logrow"><button class="step" data-d="-1" aria-label="One less">−</button><input type="number" inputmode="numeric" class="val" value="' + esc(suggest) + '" aria-label="' + esc(unit(e)) + '"><button class="step" data-d="1" aria-label="One more">+</button><span class="meta">' + unit(e) + '</span>' +
-          (e.track === 'reps' && (e.load || w !== '') ? '<input type="number" inputmode="decimal" class="wt" value="' + esc(w) + '" aria-label="Weight in lb"><span class="meta">lb</span>' : '') +
+          (showWtIn ? '<input type="number" inputmode="decimal" class="wt" value="' + esc(w) + '" aria-label="Weight in lb"><span class="meta">lb</span>' : '') +
           '<button class="primary logbtn">Log set ' + (done.length + 1) + '</button></div>') + '</div>';
     });
     var fin = !open && W.finishedToday(S, now());
@@ -173,6 +176,15 @@
     $$('.ex').forEach(function (card) {
       var idx = +card.dataset.i, val = card.querySelector('.val');
       $$('.step', card).forEach(function (b) { b.onclick = function () { val.value = Math.max(0, (+val.value || 0) + +b.dataset.d); }; });
+      var su = card.querySelector('[data-stepup]');
+      if (su) su.onclick = function () {
+        var wt = card.querySelector('.wt');
+        if (wt) wt.value = su.dataset.w;
+        if (val) val.value = su.dataset.reps;
+        WL.toast('Set to ' + su.dataset.w + ' lb · aim for ' + su.dataset.reps + ' reps');
+        var lb0 = card.querySelector('.logbtn');
+        if (lb0 && lb0.focus) try { lb0.focus(); } catch (e) {}
+      };
       var lb = card.querySelector('.logbtn');
       if (lb) lb.onclick = function (ev) {
         if (ev && ev.detail > 1) return; // the second tap of a double-tap would log the next set too
@@ -471,7 +483,12 @@
   function settings() {
     var h = subnav('settings') + '<h1>Setup</h1><div class="card ui"><h3>Dumbbells</h3><div class="chips">' +
       [['fixed10', 'One pair of 10 lb'], ['adjustable', 'Adjustable']].map(function (o) { return '<button class="chip" data-eq="' + o[0] + '" aria-pressed="' + (S.equipment === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
-      '<p class="meta">With the 10 lb pair, progress means harder versions (slower lowering, pauses). With adjustable dumbbells, the app tells you when to add weight.</p></div>';
+      (S.equipment === 'adjustable' ? '<div class="meta" style="margin:8px 0 4px">Weight jump per dumbbell</div><div class="chips">' +
+        [['auto', 'Auto (2.5 / 5 lb)'], ['2.5', '2.5 lb'], ['5', '5 lb']].map(function (o) {
+          var cur = S.weightStep === 2.5 ? '2.5' : S.weightStep === 5 ? '5' : 'auto';
+          return '<button class="chip" data-wstep="' + o[0] + '" aria-pressed="' + (cur === o[0]) + '">' + o[1] + '</button>';
+        }).join('') + '</div>' : '') +
+      '<p class="meta">With the 10 lb pair, progress uses harder variations (like elevating your feet). With adjustable dumbbells, the app tells you when to add weight and lets you step up in one tap.</p></div>';
     h += '<div class="card ui"><h3>Workouts a week</h3><div class="chips">' + [3, 2].map(function (n) {
       return '<button class="chip" data-target="' + n + '" aria-pressed="' + (W.targetOf(S) === n) + '">' + n + ' a week</button>'; }).join('') + '</div>' +
       '<p class="meta">3 is the plan. 2 still trains every muscle twice a week (full-body days) and fits busy stretches.</p></div>';
@@ -493,13 +510,14 @@
       (S.history.length ? '<p class="meta">' + S.history.length + ' exercises imported from the sheet.</p>' : '') + '</div>';
     h += '<div class="card"><h2>Why this plan</h2><p>Your sheet trained each muscle once a week (push Monday, legs Tuesday...). For beginners, working each muscle two or three times a week builds strength and muscle faster for the same total work, and a missed day doesn’t leave a gap of two weeks.</p>' +
       '<p>So there are three full-body days, A, B and C, about 25–30 minutes each. Do them in order on any three days; the app always shows the next one. Supersets and rests are like your sheet. Stop each set with one or two good reps left: that is enough to grow, and kinder on sleep-deprived joints.</p>' +
-      '<p>Light dumbbells: once you pass about 20–25 reps, more reps mostly train endurance. Slower lowering and pauses keep it challenging until the adjustable dumbbells arrive; then switch Dumbbells to Adjustable and the app tells you when to add weight.</p></div>';
+      '<p>Weight progression: once you hit the top of the rep range on every set with adjustable dumbbells, add weight (usually 5 lb, or 2.5 lb on smaller moves) and start again at the bottom of the range. For bodyweight moves, harder variations (like feet on a chair) keep things progressing without slow tempo counting.</p></div>';
     return h;
   }
 
   function wireSettings() {
     $$('[data-target]').forEach(function (b) { b.onclick = function () { if (+b.dataset.target === 2) S.target = 2; else delete S.target; save(); route(['settings']); }; });
     $$('[data-eq]').forEach(function (b) { b.onclick = function () { S.equipment = b.dataset.eq; save(); route(['settings']); }; });
+    $$('[data-wstep]').forEach(function (b) { b.onclick = function () { var v = +b.dataset.wstep; if (v === 2.5 || v === 5) S.weightStep = v; else delete S.weightStep; save(); route(['settings']); }; });
     var ageBtn = $('#wo-age-save');
     if (ageBtn) ageBtn.onclick = function () {
       var raw = $('#wo-age').value.trim();

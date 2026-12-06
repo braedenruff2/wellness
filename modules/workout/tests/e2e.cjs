@@ -155,13 +155,25 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.click('#wo-areas [data-area=""]');
     assert.strictEqual(await page.locator('.wo-ex:not([hidden])').count(), 5);
   });
-  await t.step('after Christmas the Move screen asks about the adjustable dumbbells; "Yes" switches the advice to adding weight', async () => {
+  await t.step('from 6 Dec the Move screen asks about adjustable dumbbells; "Yes" switches advice & offers one-tap weight step-up', async () => {
     await page.goto(base + '#workout');
-    assert.strictEqual(await page.$('#wo-db'), null, 'not before 26 Dec');
-    await page.clock.setSystemTime(new Date(2026, 11, 26, 9, 0)); await page.reload(); await page.waitForSelector('#wo-db');
+    assert.strictEqual(await page.$('#wo-db'), null, 'not before 6 Dec');
+    await page.clock.setSystemTime(new Date(2026, 11, 6, 9, 0)); await page.reload(); await page.waitForSelector('#wo-db');
     await page.click('#wo-db-yes');
     assert.strictEqual(await page.$('#wo-db'), null);
     assert.ok(/go up to 15 lb/.test(await page.textContent('#ex-0 .adv')));
+    // One-tap step-up chip fills weight=15 and reps=8 (bottom of Single Leg RDL range)
+    await page.waitForSelector('#ex-0 [data-stepup="0"]');
+    await page.click('#ex-0 [data-stepup="0"]');
+    assert.strictEqual(await page.inputValue('#ex-0 .wt'), '15');
+    assert.strictEqual(await page.inputValue('#ex-0 .val'), '8');
+    // Setup shows Weight jump chips when adjustable is chosen
+    await page.goto(base + '#workout/settings');
+    await page.waitForSelector('[data-wstep="5"]');
+    await page.click('[data-wstep="5"]');
+    assert.strictEqual(await page.getAttribute('[data-wstep="5"]', 'aria-pressed'), 'true');
+    await page.click('[data-wstep="auto"]');
+    await page.goto(base + '#workout');
   });
   await t.step('leaving during a rest stops the timer (no beep on another screen); Progress shows weight-aware best set', async () => {
     await page.fill('#ex-0 .val', '9'); await page.fill('#ex-0 .wt', '15'); await page.click('#ex-0 .logbtn');
@@ -183,8 +195,8 @@ const Wb = require('../../../tests/lib/web.cjs');
     const p1 = page.locator('[data-hard="Pushups"][data-hard-step="1"]');
     const p2 = page.locator('[data-hard="Pushups"][data-hard-step="2"]');
     assert.strictEqual(await page.locator('[data-hard="Pushups"]').count(), 2, 'two separate Pushups checkboxes');
-    assert.ok((await p1.locator('xpath=ancestor::label').textContent()).includes('3-sec lowering on every rep'));
-    assert.ok((await p2.locator('xpath=ancestor::label').textContent()).includes('feet on a chair'));
+    assert.ok((await p1.locator('xpath=ancestor::label').textContent()).includes('feet on a chair'));
+    assert.ok((await p2.locator('xpath=ancestor::label').textContent()).includes('close-grip (diamond) pushups'));
     assert.strictEqual(await p1.isChecked(), false);
     assert.strictEqual(await p2.isChecked(), false);
 
@@ -192,7 +204,7 @@ const Wb = require('../../../tests/lib/web.cjs');
     await p1.check();
     assert.strictEqual(await p1.isChecked(), true);
     assert.strictEqual(await p2.isChecked(), false);
-    assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('wl.workout.v1')).next.Pushups), '3-sec lowering on every rep');
+    assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('wl.workout.v1')).next.Pushups), 'feet on a chair');
 
     // Untick step 1 -> clears; tick step 2 directly -> checks both step 1 and step 2
     await p1.uncheck();
@@ -200,13 +212,13 @@ const Wb = require('../../../tests/lib/web.cjs');
     await p2.check();
     assert.strictEqual(await p1.isChecked(), true, 'checking step 2 also checks step 1');
     assert.strictEqual(await p2.isChecked(), true);
-    assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('wl.workout.v1')).next.Pushups), 'feet on a chair');
+    assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('wl.workout.v1')).next.Pushups), 'close-grip (diamond) pushups');
 
     // Untick step 2 -> drops cleanly back to step 1
     await p2.uncheck();
     assert.strictEqual(await p1.isChecked(), true);
     assert.strictEqual(await p2.isChecked(), false);
-    assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('wl.workout.v1')).next.Pushups), '3-sec lowering on every rep');
+    assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('wl.workout.v1')).next.Pushups), 'feet on a chair');
 
     // Untick step 1 -> unchecks both cleanly
     await p2.check();
@@ -229,20 +241,20 @@ const Wb = require('../../../tests/lib/web.cjs');
     // a day with Pushups on it: its How says both steps
     await page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem('wl.workout.v1'));
-      s.next.Pushups = 'feet on a chair'; localStorage.setItem('wl.workout.v1', JSON.stringify(s));
+      s.next.Pushups = 'close-grip (diamond) pushups'; localStorage.setItem('wl.workout.v1', JSON.stringify(s));
     });
     const html = await page.evaluate(() => {
       const W = window.WorkoutCore, s = W.validate(JSON.parse(localStorage.getItem('wl.workout.v1')));
       return W.doingText(s, 'Pushups');
     });
-    assert.strictEqual(html, '3-sec lowering on every rep + feet on a chair');
+    assert.strictEqual(html, 'feet on a chair + close-grip (diamond) pushups');
     await page.goto(base + '#workout');
     const how = await page.evaluate(() => Array.from(document.querySelectorAll('#view details p')).map((p) => p.textContent).filter((t) => /Body in one line/.test(t)));
     // today's day (A/B/C) may not have Pushups (B has Pike Pushups): check it when it does
     const hasPush = await page.evaluate(() => Array.from(document.querySelectorAll('#view h3, #view b, #view .ex-name')).some((e) => e.textContent.trim() === 'Pushups'));
     if (hasPush || how.length) {
       assert.strictEqual(how.length, 1);
-      assert.ok(how[0].includes('Now doing: 3-sec lowering on every rep + feet on a chair.'), how[0]);
+      assert.ok(how[0].includes('Now doing: feet on a chair + close-grip (diamond) pushups.'), how[0]);
     }
     await page.goto(base + '#workout/settings');
     await page.waitForSelector('[data-hard="Pushups"][data-hard-step="1"]');
