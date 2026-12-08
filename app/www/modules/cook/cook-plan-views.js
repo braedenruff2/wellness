@@ -176,8 +176,15 @@
     var h = V().subnav('chat') + '<h1>Plan with Claude</h1>';
     if (!msgs.length) h += '<div class="card ui"><p>Tell Claude about the week: who’s eating, when Mama cooks, parties or days out, what ' + esc(ctx.childLabel()) + ' likes. It plans simple meals that cover what she needs (iron, healthy fats, calcium, vitamin D, omega-3) and what the rest of you need, and puts them on the Week page with the nutrition charts.</p>' +
       '<p class="meta">Change any meal on the Week page any time (Mama cooks, a party, leftovers): Claude sees it with your next message.</p></div>';
-    h += '<ul class="ck-chat" id="ck-chat" aria-live="polite">' + msgs.map(function (m) { return bubble(m, ctx); }).join('') + '</ul>';
+    // 564: an error that a later answer got past ("unknown task", "Could not reach Claude") folds away; an error that
+    // is still the last word gets "Ask again" (the chat is sent again, errors left out)
+    var lastGood = -1; msgs.forEach(function (m, i) { if (m.who === 'claude' && !m.err) lastGood = i; });
+    h += '<ul class="ck-chat" id="ck-chat" aria-live="polite">' + msgs.map(function (m, i) {
+      if (m.err && i < lastGood) return '<li class="ck-msg ck-claude ck-err-old" data-msg="' + esc(m.id) + '"><details><summary class="meta">An earlier try didn’t go through</summary>' + esc(ctx.pers(m.text)) + '</details></li>';
+      return bubble(m, ctx);
+    }).join('') + '</ul>';
     var last = msgs[msgs.length - 1];
+    if (last && last.err && !p.waiting && !ctx.chatBusy) h += '<div class="row ui" id="ck-chat-again-row" style="margin-bottom:8px"><button class="primary" type="button" id="ck-chat-again">Ask again</button></div>';
     if (ctx.chatResult) h += '<p class="meta ck-chat-did" id="ck-chat-did">' + esc(ctx.chatResult) + ' <a href="#cook/week">See the week</a></p>';
     var w = p.waiting;
     if (w) {
