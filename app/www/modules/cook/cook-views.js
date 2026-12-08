@@ -42,8 +42,7 @@
     var cookDays = slot && slot.cookDays > 1 ? slot.cookDays : 1;
     var mult = baseScale * cookDays;
     var ing = (r.ingredients || []).map(function (x) {
-      var q = x.qty ? Math.round(x.qty * mult * 100) / 100 : 0;
-      return (q ? q + (x.unit ? ' ' + x.unit : '') + ' ' : '') + x.name;
+      return K.fmtQty(x.qty ? x.qty * mult : 0, x.unit, x.name).text;
     });
     var scaleNote = [];
     if (servMode === '3+baby') scaleNote.push('3 adults + baby');
@@ -317,10 +316,10 @@
       '<p class="meta">Auto-calculated from remaining planned meals minus what’s plenty in your fridge. Tapping “Bought” adds it straight to your fridge with a default shelf life.</p>';
     if (list.length) {
       h += '<ul class="list">' + list.map(function (x, i) {
-        var qtyTxt = x.qty > 0 ? x.qty + (x.unit ? ' ' + x.unit : '') + ' ' : '';
+        var qtyTxt = x.qty > 0 ? K.fmtQty(x.qty, x.unit, x.name).text : x.name;
         return '<li class="row' + (x.bought ? ' is-done' : '') + '">' +
           '<button class="tick-box" type="button" data-buy="' + i + '" aria-label="' + esc((x.bought ? 'Unmark ' : 'Mark bought: ') + x.name) + '">' + (x.bought ? '✓' : '') + '</button>' +
-          '<div class="grow"><span class="task-text"><b>' + esc(qtyTxt + x.name) + '</b></span>' +
+          '<div class="grow"><span class="task-text"><b>' + esc(qtyTxt) + '</b></span>' +
           '<div class="meta">' + esc(K.CAT_LABEL[x.cat] || x.cat) + (x.haveStatus === 'low' ? ' · running low' : '') + ' · for ' + esc(x.meals.slice(0, 2).join(', ')) + '</div></div></li>';
       }).join('') + '</ul>';
     } else {
@@ -379,7 +378,7 @@
     if (visible.length) {
       h += '<ul class="list">' + visible.map(function (x) {
         var dl = K.daysUntilExpiry(x, d);
-        var qtyTxt = x.qty != null ? ' · ' + x.qty + (x.unit ? ' ' + x.unit : '') : '';
+        var qtyTxt = x.qty != null && x.qty > 0 ? ' · ' + K.fmtQty(x.qty, x.unit, '').amount : '';
         return '<li data-pcat-item="' + esc(x.cat || '') + '"><div class="row"><div class="grow"><b>' + esc(x.name) + '</b>' + esc(qtyTxt) + ' ' + expiryBadge(dl) +
           '<div class="meta">' + esc(K.CAT_LABEL[x.cat] || x.cat) + ' · ' + esc(x.status) + '</div></div></div>' +
           '<div class="chips" style="margin-top:6px">' + K.STATUS.map(function (st) {

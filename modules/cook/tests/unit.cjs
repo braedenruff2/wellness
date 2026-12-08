@@ -854,4 +854,45 @@ t('Week-long batch cooking, 2+baby / 3+baby scaling, shopping list dedup, weekPl
   K.clearPlanChat(v);
   assert.strictEqual(v.plan.chat, undefined);
 });
+t('557: amounts read like a shop list (fmtQty)', () => {
+  const f = (q, u, nm) => K.fmtQty(q, u, nm).text;
+  assert.strictEqual(f(4.5, 'pcs', 'eggs'), '5 eggs', 'half an egg rounds up, no pcs');
+  assert.strictEqual(f(4.0000001, 'pcs', 'eggs'), '4 eggs');
+  assert.strictEqual(f(4.6667 * 1.5, 'pcs', 'eggs'), '7 eggs', 'a pre-divided AI amount times the household comes back whole');
+  assert.strictEqual(f(1, 'pcs', 'apples'), '1 apple');
+  assert.strictEqual(f(1, 'pcs', 'onions (medium)'), '1 onion (medium)');
+  assert.strictEqual(f(1, 'pcs', 'sweet potatoes (large)'), '1 sweet potato (large)');
+  assert.strictEqual(f(1, '', 'peaches'), '1 peach');
+  assert.strictEqual(f(0.3, 'pcs', 'lemons'), '1 lemon', 'never 0 of something on the list');
+  assert.strictEqual(f(1.5, 'head', 'broccoli'), '2 heads broccoli');
+  assert.strictEqual(f(4.5, 'cloves', 'garlic'), '5 cloves garlic');
+  assert.strictEqual(f(1, 'cloves', 'garlic'), '1 clove garlic');
+  assert.strictEqual(f(2, 'cans', 'crushed tomatoes, no salt added (796 ml)'), '2 cans crushed tomatoes, no salt added (796 ml)');
+  assert.strictEqual(f(2000, 'g', 'chicken thighs'), '2 kg chicken thighs');
+  assert.strictEqual(f(1400, 'g', 'ground pork'), '1.4 kg ground pork');
+  assert.strictEqual(f(1250, 'g', 'salmon'), '1.25 kg salmon');
+  assert.strictEqual(f(33.3333, 'g', 'cheddar'), '35 g cheddar');
+  assert.strictEqual(f(450, 'g', 'eggplant'), '450 g eggplant');
+  assert.strictEqual(f(7.4, 'g', 'yeast'), '7 g yeast');
+  assert.strictEqual(f(1500, 'ml', 'broth'), '1.5 L broth');
+  assert.strictEqual(f(1, 'cups', 'frozen peas'), '1 cup frozen peas');
+  assert.strictEqual(f(0.75, 'cups', 'oats'), '¾ cup oats');
+  assert.strictEqual(f(2.75, 'cups', 'oats'), '2¾ cups oats');
+  assert.strictEqual(f(1.5, 'tbsp', 'butter'), '1½ tbsp butter');
+  assert.strictEqual(f(0.6667, 'cup', 'rice'), '⅔ cup rice');
+  assert.strictEqual(f(0.98, 'cups', 'rice'), '1 cup rice');
+  assert.strictEqual(f(0.05, 'tsp', 'salt'), '¼ tsp salt', 'a pinch is never 0');
+  assert.strictEqual(f(13, 'cups', 'whole milk'), '13 cups whole milk (about 3.1 L)');
+  assert.strictEqual(f(2, 'cups', 'whole milk'), '2 cups whole milk', 'small amounts stay in cups');
+  assert.strictEqual(f(1, 'L', 'milk'), '1 L milk');
+  assert.strictEqual(f(2, 'thumb', 'ginger'), '2 thumbs ginger');
+  assert.strictEqual(f(0, 'pcs', 'salt & pepper'), 'salt & pepper', 'no amount: just the name');
+  assert.strictEqual(f(null, '', 'salt'), 'salt');
+  assert.strictEqual(K.fmtQty(4.5, 'pcs', 'eggs').amount, '5');
+  // every built-in recipe at every household scale and batch reads without "pcs", long decimals or "0 "
+  for (const r of K.RECIPES) for (const m of [1, 1.5, 2, 3, 4.5]) for (const x of r.ingredients) {
+    const txt = f(x.qty ? x.qty * m : 0, x.unit, x.name);
+    assert.ok(!/\bpcs\b|\d\.\d{3}|^0 |\b1 cups\b/.test(txt), r.id + ' x' + m + ': ' + txt);
+  }
+});
 console.log(n + ' cook unit tests passed');

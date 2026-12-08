@@ -751,6 +751,18 @@ const Wb = require('../../../tests/lib/web.cjs');
     const weekTxt = await page.textContent('#view');
     assert.ok(/Cook for 3 days/.test(weekTxt) && /Leftovers/.test(weekTxt), 'batch cook and leftover badges rendered');
     assert.ok(/Scaled for:/.test(weekTxt) && /3 adults \+ baby/.test(weekTxt), 'recipe details show serving scaling');
+    // 557: at 3 adults + baby (x1.5, batches x3-4.5) amounts read like a recipe and a shop list: no "pcs",
+    // no half eggs or "1.5 head", kg from 1000 g, kitchen fractions
+    const ingTxt = await page.evaluate(() => [...document.querySelectorAll('#view details')].map((d) => d.textContent).join('\n'));
+    assert.ok(/Ingredients:/.test(ingTxt), 'recipe ingredients shown');
+    assert.ok(!/\bpcs\b|\d\.\d{3}|\b\d+\.5 (?:eggs|head|cloves|slices)|\b1 cups\b|\d{4} g\b/.test(ingTxt), ingTxt.slice(0, 1500));
+    await page.goto(base + '#cook/pantry');
+    await page.waitForSelector('#ck-shop li');
+    const shopTxt = await page.textContent('#ck-shop');
+    assert.ok(!/\bpcs\b|\d\.\d{3}|\b\d+\.5 (?:eggs|head|cloves|slices)|\b1 cups\b|\d{4} g\b/.test(shopTxt), shopTxt.slice(0, 1500));
+    assert.ok(/\d (?:kg|g|cups?|tbsp|cloves?|heads?) |\d [a-z]/.test(shopTxt), 'amounts still shown');
+    await page.goto(base + '#cook/week');
+    await page.waitForSelector('#ck-week-setup');
 
     // Week nutrition (the planner's chart) toggles between the people eating
     await page.waitForSelector('#ck-nutri');

@@ -545,6 +545,60 @@
     if (w.endsWith('s') && w.length > 3 && !w.endsWith('ss')) return w.slice(0, -1);
     return w;
   }
+  /* An amount as a person reads it on a recipe or a shop list (557): whole counts for things you count (rounded up:
+     4.5 eggs -> 5), no "pcs" ("1 egg", "6 bananas"), kg / L from 1000 g / ml, kitchen fractions for cups and spoons
+     ("¾ cup", "1½ cups"), cups of milk also in litres. Returns the text before the name, the name (singular for one
+     piece) and the whole line. Display only: the stored qty stays as it was. */
+  var COUNT_UNITS = { pcs: '', pc: '', piece: '', pieces: '', '': '', whole: '', clove: 'clove', cloves: 'clove', slice: 'slice', slices: 'slice',
+    head: 'head', heads: 'head', can: 'can', cans: 'can', tin: 'tin', tins: 'tin', jar: 'jar', jars: 'jar', pack: 'pack', packs: 'pack',
+    packet: 'packet', packets: 'packet', bag: 'bag', bags: 'bag', bunch: 'bunch', bunches: 'bunch', box: 'box', boxes: 'box', bottle: 'bottle', bottles: 'bottle',
+    carton: 'carton', cartons: 'carton', loaf: 'loaf', loaves: 'loaf', stalk: 'stalk', stalks: 'stalk', sprig: 'sprig', sprigs: 'sprig', thumb: 'thumb', thumbs: 'thumb' };
+  var SPOON_UNITS = { cup: 'cup', cups: 'cup', c: 'cup', tbsp: 'tbsp', tablespoon: 'tbsp', tablespoons: 'tbsp', tsp: 'tsp', teaspoon: 'tsp', teaspoons: 'tsp' };
+  var FRAC = [[0, ''], [0.25, '¼'], [1 / 3, '⅓'], [0.5, '½'], [2 / 3, '⅔'], [0.75, '¾'], [1, '']];
+  function plural(u) { return /(ch|sh|x|s)$/.test(u) ? u + 'es' : u.replace(/f$/, 've') + 's'; }
+  function singular(name) {
+    // the food word before a comma or bracket: "onions (medium)" -> "onion (medium)", "sweet potatoes" -> "sweet potato"
+    var m = /^([^,(]*?)(\s*[,(].*)?$/.exec(String(name || '')), head = m[1], rest = m[2] || '';
+    var w = /(\S+)$/.exec(head);
+    if (!w) return name;
+    var word = w[1], one = word;
+    if (/ies$/i.test(word) && word.length > 4) one = word.slice(0, -3) + 'y';
+    else if (/(tomato|potato|mango|avocado)es$/i.test(word)) one = word.slice(0, -2);
+    else if (/(ches|shes|xes|sses)$/i.test(word)) one = word.slice(0, -2);
+    else if (/[^s]s$/i.test(word) && word.length > 3) one = word.slice(0, -1);
+    return head.slice(0, head.length - word.length) + one + rest;
+  }
+  function trimNum(n, dp) { var f = Math.pow(10, dp); return String(Math.round(n * f) / f); }
+  function fracText(q) {
+    var whole = Math.floor(q + 1e-9), part = q - whole, best = FRAC[0], d = 9;
+    FRAC.forEach(function (f) { if (Math.abs(part - f[0]) < d) { d = Math.abs(part - f[0]); best = f; } });
+    if (best[0] === 1) { whole++; best = FRAC[0]; }
+    if (!whole && !best[1]) best = FRAC[1]; // a pinch of something is still ¼, never 0
+    return { text: (whole ? String(whole) : '') + best[1], value: whole + best[0] };
+  }
+  function fmtQty(qty, unit, name) {
+    var q = +qty, u = String(unit || '').trim(), lu = u.toLowerCase(), nm = String(name || '');
+    if (!(q > 0) || !isFinite(q)) return { amount: '', name: nm, text: nm };
+    var amount, note = '';
+    if (Object.prototype.hasOwnProperty.call(COUNT_UNITS, lu)) {
+      var n = Math.max(1, Math.ceil(q - 0.05)), one = COUNT_UNITS[lu];
+      if (!one) { if (n === 1) nm = singular(nm); amount = String(n); }
+      else amount = n + ' ' + (n === 1 ? one : plural(one));
+    } else if (lu === 'g' || lu === 'ml') {
+      var big = lu === 'g' ? 'kg' : 'L';
+      if (q >= 1000) amount = trimNum(q / 1000, q >= 10000 ? 0 : (Math.round(q / 10) % 10 ? 2 : 1)) + ' ' + big;
+      else amount = String(q < 20 ? Math.max(1, Math.round(q)) : q < 100 ? Math.round(q / 5) * 5 : Math.round(q / 10) * 10) + ' ' + lu;
+    } else if (lu === 'kg' || lu === 'l') {
+      amount = trimNum(q, 2) + ' ' + u;
+    } else if (SPOON_UNITS[lu]) {
+      var su = SPOON_UNITS[lu], ft = fracText(q), many = ft.value > 1 && su === 'cup';
+      amount = ft.text + ' ' + (many ? 'cups' : su);
+      if (su === 'cup' && q >= 4 && /milk/i.test(nm)) note = ' (about ' + trimNum(q * 0.24, 1) + ' L)';
+    } else {
+      amount = trimNum(q, 2) + (u ? ' ' + u : '');
+    }
+    return { amount: amount, name: nm + note, text: amount + ' ' + nm + note };
+  }
   var CUTS = ['thighs', 'breasts', 'drumsticks', 'wings', 'legs', 'fillets', 'mince', 'strips', 'pieces', 'chunks', 'cubes', 'florets', 'leaves', 'slices', 'steaks', 'boneless', 'skinless', 'cloves', 'bulbs', 'heads', 'cans', 'tins', 'jars', 'packs', 'bags', 'bunches', 'shoulder', 'belly', 'loin', 'tenderloin', 'chops', 'ribs'].map(stem);
   // a word before a food that makes it a different food: peanut butter, sweet potato, oat milk, cream cheese, bell
   // pepper, egg noodles (but "sweet onion", "corn tortillas", "baking potatoes" are still onion, tortilla, potato)
@@ -1470,7 +1524,7 @@
     logMe: logMe, logChild: logChild, updateLogNutri: updateLogNutri, removeLog: removeLog, dayLogs: dayLogs, childSummary: childSummary,
     addCustomFood: addCustomFood, removeCustomFood: removeCustomFood, setTargets: setTargets, resetTargets: resetTargets,
     dailyNutrition: dailyNutrition, nutri: CN, slotFood: slotFood, slotLogged: slotLogged,
-    sameFood: sameFood, cleanPhotoItems: cleanPhotoItems, validate: validate
+    sameFood: sameFood, fmtQty: fmtQty, cleanPhotoItems: cleanPhotoItems, validate: validate
   };
   root.CookCore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
