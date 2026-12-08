@@ -358,4 +358,26 @@ test('567: past days before today are not counted unless marked made/cook or log
   assert.strictEqual(wn.counted, 20);
   assert.strictEqual(wn.left.past, 2);
 });
+
+test('579: what he logged for a meal counts in the week chart for him and {child}, also when the meal was out', () => {
+  const s = fresh();
+  const before = P.weekNutrition(s, 'me', NOW);
+  const dayBefore = before.days[1].val.kcal;
+  // Tuesday dinner was out: not counted from the plan
+  K.markSlot(s, DAYS[1], 'dinner', 'out', 'Tita', NOW);
+  const outW = P.weekNutrition(s, 'me', NOW);
+  assert.ok(outW.days[1].val.kcal <= dayBefore);
+  // ...but he logged what he ate there (numbers given by hand): it counts, for him only
+  K.logMe(s, { date: DAYS[1], meal: 'dinner', text: 'Pancit and lechon', portion: 'Regular', tags: [] }, NOW);
+  const id = s.logs[s.logs.length - 1].id;
+  K.updateLogNutri(s, id, { kcal: 900, pro: 40, carb: 90, fat: 40, fib: 4, iron: 4, ca: 100, vitc: 20, k: 700 });
+  const w = P.weekNutrition(s, 'me', NOW);
+  assert.strictEqual(w.logged, 1);
+  assert.ok(Math.abs(w.days[1].val.kcal - (outW.days[1].val.kcal + 900)) < 1, w.days[1].val.kcal + ' vs ' + outW.days[1].val.kcal);
+  assert.strictEqual(w.left.out, outW.left.out - 1, 'that dinner is no longer "left out" for him');
+  assert.strictEqual(P.weekNutrition(s, 'mama', NOW).logged, 0, 'Mama keeps the plan (his log is his)');
+  // an unknown text with no numbers doesn't count (nothing recognised)
+  K.logMe(s, { date: DAYS[2], meal: 'lunch', text: 'zzqx', portion: 'Regular', tags: [] }, NOW);
+  assert.strictEqual(P.weekNutrition(s, 'me', NOW).logged, 1);
+});
 console.log(n + ' planner unit tests passed');
