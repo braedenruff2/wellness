@@ -905,4 +905,32 @@ t('557: amounts read like a shop list (fmtQty)', () => {
     assert.ok(!/\bpcs\b|\d\.\d{3}|^0 |\b1 cups\b/.test(txt), r.id + ' x' + m + ': ' + txt);
   }
 });
+t('566: the shopping list adds one food across unit spellings, keeps other kinds of amount on their own line', () => {
+  const s = K.defaults();
+  K.ensureWeekPlan(s, now);
+  const days = K.weekDays(now).filter((d) => d >= K.iso(now));
+  const meal = (title, ingredients) => ({ title, steps: ['Cook it'], ingredients });
+  const ok = K.applyAiPlan(s, { days: [
+    { date: days[0], dinner: meal('A', [{ name: 'eggs', qty: 4, unit: 'pcs', cat: 'dairy' }, { name: 'garlic', qty: 2, unit: 'clove', cat: 'produce' }, { name: 'rice', qty: 1, unit: 'cup', cat: 'pantry' }, { name: 'chicken', qty: 500, unit: 'g', cat: 'meat' }, { name: 'spinach', qty: 2, unit: 'cups', cat: 'produce' }]) },
+    { date: days[1], dinner: meal('B', [{ name: 'Eggs', qty: 2, unit: '', cat: 'dairy' }, { name: 'garlic', qty: 3, unit: 'cloves', cat: 'produce' }, { name: 'rice', qty: 1.5, unit: 'cups', cat: 'pantry' }, { name: 'chicken', qty: 1, unit: 'kg', cat: 'meat' }, { name: 'spinach', qty: 300, unit: 'g', cat: 'produce' }]) }
+  ] }, now);
+  assert.ok(ok);
+  // only the two dinners above are left to cook
+  for (const d of days) for (const m of K.MEALS) if (!(m === 'dinner' && days.indexOf(d) < 2)) K.markSlot(s, d, m, 'mama', '', now);
+  const list = K.shoppingList(s, now);
+  const sc = K.servingScale(s);
+  const by = (n) => list.filter((x) => x.name.toLowerCase() === n);
+  assert.strictEqual(by('eggs').length, 1, 'pcs + no unit: one line');
+  assert.strictEqual(by('eggs')[0].qty, 6 * sc, 'nothing dropped (was 4: the second recipe\'s eggs were lost)');
+  assert.strictEqual(by('garlic')[0].qty, 5 * sc);
+  assert.strictEqual(K.fmtQty(by('garlic')[0].qty, by('garlic')[0].unit, 'garlic').text, Math.ceil(5 * sc - 0.05) + ' cloves garlic');
+  assert.strictEqual(by('rice')[0].qty, 2.5 * sc, 'cup + cups');
+  assert.strictEqual(by('chicken').length, 1);
+  assert.strictEqual(by('chicken')[0].qty, 1500 * sc, '500 g + 1 kg in grams');
+  assert.strictEqual(by('spinach').length, 2, '2 cups and 300 g of spinach: two lines, neither mixed in nor lost');
+  assert.deepStrictEqual(by('spinach').map((x) => x.unit).sort(), ['cups', 'g']);
+  // ticking one spinach line as bought ticks the food (one key per food)
+  K.toggleBought(s, by('spinach')[0], now);
+  assert.ok(K.shoppingList(s, now).filter((x) => x.name === 'spinach').every((x) => x.bought));
+});
 console.log(n + ' cook unit tests passed');

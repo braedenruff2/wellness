@@ -1070,6 +1070,18 @@
   }
 
   /* ---- Shopping list for the remaining planned meals this week ---- */
+  /* What kind of amount a unit is, so amounts of one food add up only with their own kind: pieces (pcs / piece /
+     none), a counted unit (clove, can...), a spoon or cup, grams (g, kg), millilitres (ml, L), or anything else. */
+  function unitClass(unit) {
+    var lu = String(unit || '').trim().toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(COUNT_UNITS, lu)) return { cls: 'n:' + COUNT_UNITS[lu], unit: COUNT_UNITS[lu] ? plural(COUNT_UNITS[lu]) : '', factor: 1 };
+    if (SPOON_UNITS[lu]) return { cls: 's:' + SPOON_UNITS[lu], unit: SPOON_UNITS[lu] === 'cup' ? 'cups' : SPOON_UNITS[lu], factor: 1 };
+    if (lu === 'g' || lu === 'gram' || lu === 'grams') return { cls: 'g', unit: 'g', factor: 1 };
+    if (lu === 'kg') return { cls: 'g', unit: 'g', factor: 1000 };
+    if (lu === 'ml') return { cls: 'ml', unit: 'ml', factor: 1 };
+    if (lu === 'l' || lu === 'litre' || lu === 'liter' || lu === 'litres' || lu === 'liters') return { cls: 'ml', unit: 'ml', factor: 1000 };
+    return { cls: 'x:' + stem(lu), unit: String(unit || '').trim(), factor: 1 };
+  }
   function shoppingList(state, now) {
     now = now || new Date();
     ensureWeekPlan(state, now);
@@ -1086,15 +1098,20 @@
         var r = recipeById(state, m.recipeId); if (!r) return;
         var mult = scale * (m.cookDays > 1 ? m.cookDays : 1);
         (r.ingredients || []).forEach(function (ing) {
-          var key = norm(ing.name); if (!key) return;
-          if (!need[key]) need[key] = { key: key, name: ing.name, qty: 0, unit: ing.unit || '', cat: ing.cat || 'pantry', shelfDays: ing.shelfDays || guessShelfDays(ing.name, ing.cat), meals: [] };
-          if (ing.qty > 0 && (!need[key].unit || stem(need[key].unit) === stem(ing.unit || ''))) need[key].qty = Math.round((need[key].qty + ing.qty * mult) * 100) / 100;
+          var base = norm(ing.name); if (!base) return;
+          // 566: one food in "pcs" in one recipe and no unit in another, cup/cups, 500 g + 1 kg: one line; a different
+          // kind of amount (2 cups spinach + 300 g spinach) gets its own line instead of being dropped or mixed in
+          var u = unitClass(ing.unit), key = base;
+          if (need[key] && need[key].uclass !== u.cls) key = base + '|' + u.cls;
+          if (!need[key]) need[key] = { key: base, name: ing.name, qty: 0, unit: u.unit, uclass: u.cls, cat: ing.cat || 'pantry', shelfDays: ing.shelfDays || guessShelfDays(ing.name, ing.cat), meals: [] };
+          if (ing.qty > 0) need[key].qty = Math.round((need[key].qty + ing.qty * u.factor * mult) * 100) / 100;
           if (need[key].meals.indexOf(r.title) < 0) need[key].meals.push(r.title);
         });
       });
     });
     return Object.keys(need).map(function (k) {
-      var x = need[k];
+      var x = need[k]; delete x.uclass;
+      k = x.key;
       var have = (state.pantry || []).filter(function (p) { return p && sameFood(p.name, x.name); })[0];
       x.haveStatus = have ? have.status : 'none';
       x.bought = !!boughtMap[k];
