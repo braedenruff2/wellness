@@ -119,6 +119,26 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual(await page.$('#tl-easy'), null, 'no Easy in a repeat');
   });
 
+  await t.step('580: Not yet / Got it / Easy at 320 px and text 1.3 (light, dark, night): 44 px, no overlap, no overflow', async () => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    for (const theme of ['light', 'dark', 'night']) {
+      await page.evaluate((th) => {
+        localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: th, textSize: 1.3, since: '2026-10-01T12:00:00.000Z' }));
+        const cards = {}; for (let n = 0; n < 2; n++) cards['Magandang umaga po ' + n] = { en: 'Good morning (to an elder) ' + n, box: 1, due: '2026-11-10', seen: 1, right: 1, wrong: 0, from: 'x' };
+        localStorage.setItem('wl.tagalog.v1', JSON.stringify({ packs: {}, done: {}, cards, answers: [], reviews: [] }));
+      }, theme);
+      await page.goto(base + '#home'); await page.goto(base + '#tagalog/review'); await page.reload(); await page.waitForSelector('#tl-show');
+      await reveal();
+      const r = await page.evaluate(() => {
+        const bs = [...document.querySelectorAll('#tl-btns button')].map((b) => b.getBoundingClientRect());
+        const overlap = bs.some((a, i) => bs.some((b, j) => i < j && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom));
+        return { n: bs.length, minH: Math.min(...bs.map((b) => b.height)), overlap, over: document.documentElement.scrollWidth - innerWidth };
+      });
+      assert.deepStrictEqual({ n: r.n, tall: r.minH >= 44, overlap: r.overlap, over: r.over }, { n: 3, tall: true, overlap: false, over: 0 }, theme + ' ' + JSON.stringify(r));
+    }
+    await page.setViewportSize({ width: 360, height: 760 });
+  });
+
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('tagalog e2e-rounds');
 })().catch((e) => { console.error(String(e && e.stack || e).slice(0, 3000)); process.exit(1); });
