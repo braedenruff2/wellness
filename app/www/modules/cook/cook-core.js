@@ -581,8 +581,9 @@
   function fmtQty(qty, unit, name, opts) {
     var q = +qty, u = String(unit || '').trim(), lu = u.toLowerCase(), nm = String(name || '');
     if (!(q > 0) || !isFinite(q)) return { amount: '', name: nm, text: nm };
-    // 578: a name Claude wrote with its amount in it ("2 medium carrots", "1 can tuna") isn't counted twice
-    if (/^\s*(\d|[¼½¾⅓⅔]|a |an |one |two |three |half )/i.test(nm)) return { amount: '', name: nm, text: nm };
+    // 578: a name Claude wrote with its amount in it ("2 medium carrots", "1 can tuna") isn't counted twice;
+    // 581: but "2% milk", "3.25% milk", "5-spice powder" start with a grade, not an amount ("2-3 carrots" is one)
+    if (/^\s*(\d+(?:[.,\/]\d+)?(?![\d.,\/]|\s*%|-[a-z])|[¼½¾⅓⅔]|a |an |one |two |three |half )/i.test(nm)) return { amount: '', name: nm, text: nm };
     var amount, note = '';
     if (Object.prototype.hasOwnProperty.call(COUNT_UNITS, lu)) {
       // what's in the fridge is as it is (half a cabbage); recipes and the shop list round up to whole ones
