@@ -306,6 +306,16 @@ const FAKE = `
     assert.deepStrictEqual(t.errors, []);
   });
 
+  await t.step('573: a lunch tapped Leftovers shows the reheat card, not the full recipe scaled again', async () => {
+    const slot = '[data-wk-slot="2026-12-10|lunch"]';
+    await page.goto(base + '#cook'); await page.goto(base + '#cook/week'); await page.waitForSelector(slot);
+    await page.click(slot + ' [data-wk-left]'); await page.waitForTimeout(80);
+    const txt = await page.textContent(slot);
+    assert.ok(/Reheat/.test(txt) && !/Scaled for|Ingredients:/.test(txt), txt.slice(0, 400));
+    await page.click(slot + ' [data-wk-cook]'); await page.waitForTimeout(80);
+    assert.ok(!/Reheat/.test(await page.textContent(slot)));
+  });
+
   await t.step('A backup round trip keeps the planner (chat, people, estimates, days out)', async () => {
     const r = await page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem('wl.cook.v1')), v = CookCore.validate(JSON.parse(JSON.stringify(s)));

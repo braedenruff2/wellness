@@ -889,6 +889,11 @@ t('557: amounts read like a shop list (fmtQty)', () => {
   assert.strictEqual(f(0, 'pcs', 'salt & pepper'), 'salt & pepper', 'no amount: just the name');
   assert.strictEqual(f(null, '', 'salt'), 'salt');
   assert.strictEqual(K.fmtQty(4.5, 'pcs', 'eggs').amount, '5');
+  // 578: the amount already in the name isn't printed twice
+  assert.strictEqual(f(2, 'pcs', '2 medium carrots'), '2 medium carrots');
+  assert.strictEqual(f(1, 'cans', '1 can light tuna'), '1 can light tuna');
+  assert.strictEqual(f(1, '', 'half a cabbage'), 'half a cabbage');
+  assert.strictEqual(f(3, 'pcs', 'apples'), '3 apples', 'a normal name still gets its amount');
   // review fixes: 995 g is 1 kg (not "1000 g"); words that aren't plurals stay; the fridge shows what's there
   assert.strictEqual(f(996, 'g', 'flour'), '1 kg flour');
   assert.strictEqual(f(999.6, 'ml', 'broth'), '1 L broth');

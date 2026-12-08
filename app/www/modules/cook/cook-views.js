@@ -31,7 +31,7 @@
   function recipeDetailsHtml(r, ctx, slot) {
     if (!r) return '';
     var K = root.CookCore;
-    if (slot && slot.leftover) {
+    if (slot && (slot.leftover || slot.status === 'leftovers')) { // 573: a slot tapped Leftovers reheats too
       return '<details class="ui" style="margin-top:6px"><summary class="meta">Leftovers · Reheat &amp; original recipe (' + r.mins + ' min)</summary>' +
         '<p class="meta" style="margin:.2em 0 .5em">Already cooked earlier in the batch — reheat until piping hot (cool ' + esc(ctx.childLabel()) + '’s portion before serving).</p>' +
         (r.babyNote ? '<p class="gentle" style="margin:.4em 0"><b>For ' + esc(ctx.childLabel()) + ':</b> ' + esc(ctx.pers(r.babyNote)) + '</p>' : '') +
