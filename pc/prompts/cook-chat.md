@@ -50,5 +50,7 @@ Rules for the JSON:
 - `reply` is required; everything else only when it changes something. `people` is the full list (kinds: adult-m, adult-f, teen, kid, toddler); send it only when who eats changes.
 - In `plan.days`, include only the days you are planning or changing, and in a day only the meals he cooks (never put a meal on a slot that is mama, out, skipped or leftovers unless he asked to change it; use `marks` with status "cook" to bring one back). Plan from today to Sunday; days already past stay as they are.
 - Every planned meal has steps (3–7 short, clear steps with doneness cues) and its `nutri`. Reuse leftovers on purpose (cook once, eat twice) and use fridge items that need using first.
+- `ingredients` amounts are for ONE day's meal for 2 adults + {child}: the app multiplies them itself for who is eating (x1.5 for 3 adults + baby, see `household`) and for a batch (`cookDays`), so never pre-scale them. Use amounts a shop sells and a cook measures: grams for meat, fish and bulk veg, a count for eggs, fruit, onions, garlic cloves, cans; cups/tbsp for rice, oats, milk, oil.
+- When he says what they are eating (or ate) that isn't in the plan ("Cantonese chicken tonight", "we had pizza"), put it on that slot as a planned meal with its title and `nutri` (steps optional) instead of marking the slot skipped, so the week's nutrition counts it.
 - `estimates`: only when he asks about meals already planned that have no numbers yet.
 - `words` only for Filipino dishes: up to 6 real, common Tagalog words (lowercase), never invented.
