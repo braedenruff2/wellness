@@ -94,7 +94,7 @@
     var todayIso = T.iso(new Date()), doneToday = Object.keys(S.done).some(function (k) { return T.iso(new Date(S.done[k])) === todayIso; });
     var h = subnav('') + '<h1>Tagalog</h1><p class="meta ui">' + esc(T.advice(S, all)) + '</p>' + voiceNudgeHtml();
     h += checksHtml();
-    if (st.due) h += '<div class="card ui"><div class="row"><div class="grow"><b>' + st.due + '</b> word' + (st.due === 1 ? '' : 's') + ' to review</div><a class="btn primary" href="#tagalog/review">Review</a></div></div>';
+    if (st.due) h += '<div class="card ui"><div class="row"><div class="grow"><b>' + st.due + '</b> word' + (st.due === 1 ? '' : 's') + ' to review' + (st.due > 20 ? '<div class="meta">20 at a time: one round is plenty today</div>' : '') + '</div><a class="btn primary" href="#tagalog/review">Review</a></div></div>';
     if (doneToday) {
       h += '<div class="card done-banner ui" id="tl-done-today"><h3 style="margin:.2em 0">\u2713 Lesson done for today</h3>' +
         '<p class="meta" style="margin-bottom:4px">That\u2019s enough for one day. Come back tomorrow' + (nx ? ' for lesson ' + nx.lesson.day + ' (' + esc(nx.lesson.title) + ')' : '') + '.</p>' +
@@ -478,8 +478,10 @@
       // a sick day is a rest day here too: nothing left undone on Home (listening stays one tap away), even when all lessons are done
       if ((nx || st.due) && sick() && T.listenedOn(S, d)) return { label: 'Tagalog: listened while resting', done: true, href: '#tagalog' };
       if ((nx || st.due) && sick()) return { label: 'Tagalog: rest today (listening is optional)', done: true, href: '#tagalog' }; // the page offers the listening; a ticked item never starts audio by itself
-      if (nx) return { label: 'Tagalog: lesson ' + nx.lesson.day + (st.due ? ' + ' + st.due + ' to review' : ''), done: false, href: '#tagalog/l/' + nx.pack.id + '/' + nx.lesson.day };
-      return st.due ? { label: 'Tagalog: ' + st.due + ' to review', done: false, href: '#tagalog/review' } : null;
+      // 568: a big backlog after days away reads as one short round, not a chore (review comes in rounds of 20)
+      var rv = st.due > 20 ? 'a short review (' + st.due + ' due)' : st.due + ' to review';
+      if (nx) return { label: 'Tagalog: lesson ' + nx.lesson.day + (st.due ? ' + ' + rv : ''), done: false, href: '#tagalog/l/' + nx.pack.id + '/' + nx.lesson.day };
+      return st.due ? { label: 'Tagalog: ' + rv, done: false, href: '#tagalog/review' } : null;
     },
     validate: function (k, raw) { try { var s = T.validate(JSON.parse(raw)); return s ? JSON.stringify(s) : null; } catch (e) { return null; } },
     reload: function () { S = store.load(); },

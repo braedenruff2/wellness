@@ -78,6 +78,15 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.evaluate(() => WL.setLogDay(null));
   });
 
+  await t.step('568: Home says "a short review (45 due)" for a big backlog; the Tagalog card says 20 at a time', async () => {
+    await seed();
+    await page.goto(base + '#home'); await page.reload(); await page.waitForTimeout(100);
+    const home = await page.textContent('#view');
+    assert.ok(/Tagalog: lesson \d+ \+ a short review \(45 due\)/.test(home), home.slice(0, 600));
+    await page.goto(base + '#tagalog'); await page.waitForTimeout(100);
+    assert.ok(/20 at a time/.test(await page.textContent('#view')));
+  });
+
   await t.step('20 or fewer due: one pass, no round wording', async () => {
     await page.evaluate(() => {
       const cards = {}; for (let n = 0; n < 3; n++) cards['w' + n] = { en: 'e' + n, box: 2, due: '2026-11-10', seen: 1, right: 1, wrong: 0, from: 'x' };
