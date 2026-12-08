@@ -252,4 +252,20 @@ t('545: plainAnswersFile spots a plain file picked instead of the Google Sheet; 
   assert.strictEqual(C.validate({ answersRows: -1 }).answersRows, null);
   assert.strictEqual(C.validate({ answersRows: 'x' }).answersRows, null);
 });
+t('558: newestDataDay counts edited journal entries, edited autopilot notes, and Cooking planner chat/updates', () => {
+  const now = new Date(2026, 11, 8, 12, 0);
+  const L = (m, d, h) => new Date(2026, m - 1, d, h).toISOString();
+  assert.strictEqual(C.newestDataDay({
+    'fc.v1': JSON.stringify({ journal: [{ id: 'j1', at: L(11, 20, 12), edited: L(12, 7, 15), text: 'Updated' }] })
+  }, now), '2026-12-07', 'edited journal entry timestamp counted');
+  assert.strictEqual(C.newestDataDay({
+    'wl.notes.v1': JSON.stringify({ notes: [{ id: 'n1', at: L(11, 22, 12), edited: L(12, 8, 9), text: 'Clarified note' }] })
+  }, now), '2026-12-08', 'edited autopilot note timestamp counted');
+  assert.strictEqual(C.newestDataDay({
+    'wl.cook.v1': JSON.stringify({ logs: [], pantry: [], planner: { updated: L(12, 6, 18), chat: [{ id: 'm1', who: 'me', at: L(12, 8, 10), text: 'Party Saturday' }] } })
+  }, now), '2026-12-08', 'Cooking planner chat timestamp counted');
+  assert.strictEqual(C.newestDataDay({
+    'wl.cook.v1': JSON.stringify({ logs: [], pantry: [], planner: { updated: L(12, 6, 18), chat: [] } })
+  }, now), '2026-12-06', 'Cooking planner updated timestamp counted');
+});
 console.log(n + ' sync tests passed');

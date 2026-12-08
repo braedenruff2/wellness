@@ -160,6 +160,13 @@ const W = require('./lib/web.cjs');
     await page.press('.wl-edit-ta', 'Escape');
     assert.ok(await page.isVisible('#wl-note-in'), 'Escape in the edit box cancels the edit, not the sheet');
     assert.strictEqual(await page.$('.wl-edit'), null);
+    // 558: Escape while focused on Save/Cancel inside .wl-edit also cancels only the edit, not the Notes sheet
+    await page.click('.wl-note-edit[data-id="e1"]');
+    await page.focus('.wl-edit-save');
+    await page.keyboard.press('Escape');
+    assert.ok(await page.isVisible('#wl-note-in'), 'Escape on Save cancels only the edit, not the sheet');
+    assert.strictEqual(await page.$('.wl-edit'), null);
+    assert.strictEqual(await page.evaluate(() => document.activeElement.dataset.id), 'e1', 'focus restored to Edit button');
     await page.click('.wl-note-edit[data-id="e1"]');
     await page.fill('.wl-edit-ta', 'note 1, said better');
     await page.click('.wl-edit-save');
