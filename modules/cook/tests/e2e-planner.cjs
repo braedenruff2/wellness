@@ -326,5 +326,36 @@ const FAKE = `
     assert.deepStrictEqual(t.errors, []);
   });
 
+  await t.step('567: untouched past days show as "not counted" until marked Cook or logged', async () => {
+    // Advance to Wednesday 9 Dec 2026 on a fresh offline week: Mon 7 & Tue 8 are untouched past days
+    await page.clock.setFixedTime(new Date(2026, 11, 9, 10, 0));
+    await page.evaluate(() => { localStorage.setItem('wl.cook.v1', JSON.stringify(CookCore.defaults())); WL.modules.cook.reload(); });
+    await page.goto(base + '#cook'); await page.goto(base + '#cook/week');
+    await page.waitForSelector('#ck-nutri');
+    const monTip = await page.$eval('.ck-heat-row:nth-child(2) .ck-heat-c:nth-child(2)', (e) => ({ cls: e.className, heat: e.getAttribute('data-heat'), txt: e.textContent }));
+    assert.ok(monTip.cls.includes('ck-heat-none') && /Mon · Energy: not counted/.test(monTip.heat) && monTip.txt === '–', JSON.stringify(monTip));
+    assert.ok(/6 earlier, not counted/.test(await page.textContent('#ck-nutri')), await page.textContent('#ck-nutri'));
+    assert.strictEqual(await page.getAttribute('[data-wk-cook="2026-12-07|dinner"]', 'aria-pressed'), 'false');
+    // Tapping Cook on Monday dinner counts Monday dinner and updates the heatmap square & summary
+    await page.click('[data-wk-cook="2026-12-07|dinner"]');
+    await page.waitForSelector('[data-wk-cook="2026-12-07|dinner"][aria-pressed="true"]');
+    const monAfter = await page.$eval('.ck-heat-row:nth-child(2) .ck-heat-c:nth-child(2)', (e) => ({ cls: e.className, heat: e.getAttribute('data-heat') }));
+    assert.ok(!monAfter.cls.includes('ck-heat-none') && /Mon · Energy: \d+ of \d+ kcal/.test(monAfter.heat), JSON.stringify(monAfter));
+    assert.ok(/5 earlier, not counted/.test(await page.textContent('#ck-nutri')), await page.textContent('#ck-nutri'));
+    // Logging Tuesday breakfast counts Tuesday too
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      CookCore.logMe(s, { date: '2026-12-08', meal: 'breakfast', text: 'Oatmeal' }, new Date());
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      WL.modules.cook.reload();
+    });
+    await page.reload();
+    await page.waitForSelector('#ck-nutri');
+    const tueAfter = await page.$eval('.ck-heat-row:nth-child(2) .ck-heat-c:nth-child(3)', (e) => ({ cls: e.className, heat: e.getAttribute('data-heat') }));
+    assert.ok(!tueAfter.cls.includes('ck-heat-none') && /Tue · Energy: \d+ of \d+ kcal/.test(tueAfter.heat), JSON.stringify(tueAfter));
+    assert.ok(/4 earlier, not counted/.test(await page.textContent('#ck-nutri')), await page.textContent('#ck-nutri'));
+    assert.deepStrictEqual(t.errors, []);
+  });
+
   await t.close('cooking planner');
 })().catch((e) => { console.error(e); process.exit(1); });

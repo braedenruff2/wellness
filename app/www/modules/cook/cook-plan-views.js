@@ -86,6 +86,7 @@
     if (left.mama) parts.push(left.mama + ' Mama’s');
     if (left.out) parts.push(left.out + ' out / party');
     if (left.skipped) parts.push(left.skipped + ' skipped');
+    if (left.past) parts.push(left.past + ' earlier, not counted');
     h += '<p class="meta" style="margin:.5em 0">' + esc('Counting ' + wn.counted + ' meals and snacks at home' + (parts.length ? '; left out: ' + parts.join(', ') : '') +
       '. Each guide is scaled to the meals counted, so a party or Mama’s cooking never shows as a gap.') + '</p>';
     if (!wn.counted) return h + '<p class="gentle">No meals at home this week yet.</p></div>';
@@ -152,7 +153,7 @@
           (guests ? '<button class="link" type="button" data-wk-unguest="' + key + '" aria-label="One guest fewer for ' + esc(K.MEAL_LABEL[meal]) + '">−</button>' : '') +
           '<button class="link" type="button" data-wk-guest="' + key + '" aria-label="Add a guest for ' + esc(K.MEAL_LABEL[meal]) + '">+ guest</button></div>' +
           '<div class="chips ck-st" role="group" aria-label="' + esc(K.MEAL_LABEL[meal] + ', ' + V().dayHeading(iso, d)) + '">' + STATUS_CHIPS.map(function (c) {
-            var on = c[0] === 'planned' ? (m.status === 'planned' || m.status === 'made' || m.status === 'custom') : m.status === c[0];
+            var on = c[0] === 'planned' ? (m.status === 'made' || m.status === 'custom' || (m.status === 'planned' && (!past || P.pastSlotConfirmed(S, iso, meal, m)))) : m.status === c[0];
             return '<button class="chip" type="button" data-' + c[2] + '="' + key + '" aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(c[3]) + '"' + (m.status === 'made' && c[0] !== 'planned' && past ? ' disabled' : '') + '>' + esc(c[1]) + '</button>';
           }).join('') + '</div>' +
           (m.status === 'mama' || m.status === 'out' ? '<form class="row ck-slot-note" data-wk-noteform="' + key + '" style="gap:8px;margin-top:6px"><input class="grow" type="text" maxlength="120" value="' + esc(m.note || '') + '" placeholder="' + (m.status === 'mama' ? 'What she’s making (optional)' : 'Where / what (optional)') + '" aria-label="Note" data-wk-note="' + key + '"><button type="submit">Save</button></form>' : '') +
