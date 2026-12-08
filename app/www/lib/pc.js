@@ -113,8 +113,8 @@
   var QUEUED_CLOUD = 'This will be answered by the next cloud run (within about 5 hours).';
   /* What a waiting request says: "PC isn't answering" only when there is a PC to answer. */
   var NO_SHEET = ' It can’t reach this phone until you choose the answers sheet in Settings › Sync with Google Drive.';
-  function queuedText() {
-    var t = ready() ? QUEUED : QUEUED_CLOUD, d = WL.driveSync;
+  function queuedText(cloudOnly) {
+    var t = ready() && !cloudOnly ? QUEUED : QUEUED_CLOUD, d = WL.driveSync;
     try { var st = d && d.status(); if (st && st.configured && st.answersSupported && !st.answersConfigured) t += NO_SHEET; } catch (e) {}
     return t;
   }
@@ -163,7 +163,7 @@
       var x = new Error((stale ? OLD_PC : String((e && e.message) || e)) + (WL.driveSync && WL.driveSync.available() ? ' Turn on Settings › Sync with Google Drive and the next cloud run can answer instead.' : ''));
       return x;
     }
-    var q = new Error(stale ? OLD_PC + ' ' + QUEUED_CLOUD : queuedText()); q.queued = r; if (stale) q.stale = OLD_PC; return q;
+    var q = new Error(stale ? OLD_PC + ' ' + queuedText(true) : queuedText()); q.queued = r; if (stale) q.stale = OLD_PC; return q;
   }
   /* Asks the PC; if it can't be reached, queues for the cloud. Resolves to the answer, or rejects (e.queued set
      when it went to the cloud). Used where the PC must be reached first (sync) before asking. */

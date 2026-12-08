@@ -26,7 +26,10 @@
   function run(ctx, hard) {
     var T = root.TagalogCore, WL = root.WL, esc = WL.esc, $ = WL.$, S = ctx.state();
     // hard: the words he missed most (Your words > Practise these), shown like a review but not rescheduled
-    var due = hard ? T.weakWords(S, 10) : T.dueCards(S).slice(0, ROUND), i = 0, el = $('#tl-card'), missed = [], again = 0, round = 1; if (!el) return;
+    var due = hard ? T.weakWords(S, 10) : T.dueCards(S).slice(0, ROUND), i = 0, el = $('#tl-card'), missed = [], again = 0, round = 1, seen = {}; if (!el) return;
+    // a card answered this session never comes back in a later round, even if its new due day is today (log day set
+    // to yesterday, or a box-0 card): rounds go through what was due, once
+    var dueLeft = function () { return T.dueCards(S).filter(function (k) { return !seen[k]; }); };
     // again: going through the missed ones once more (round 1, 2...): extra practice that changes no box or due date
     clearKey();
     reviewKey = function (ev) {
@@ -53,7 +56,7 @@
         clearKey();
         // the words he said "Not yet" to, once more with their sound (they come back tomorrow anyway)
         var miss = missed.filter(function (k, j) { return missed.indexOf(k) === j && S.cards[k]; });
-        var left = hard ? 0 : T.dueCards(S).length;
+        var left = hard ? 0 : dueLeft().length;
         var doneTxt = again ? '<p class="ui" id="tl-again-done"><b>Done.</b> ' + (due.length - miss.length) + ' of ' + due.length + ' this time. They come back tomorrow as planned.</p>'
           : hard ? '<p class="ui"><b>Done.</b> ' + (due.length - missed.length) + ' of ' + due.length + ' got. They come back in reviews as usual.</p>'
           : left ? '<p class="ui" id="tl-round-done"><b>Round done:</b> ' + (due.length - miss.length) + ' of ' + due.length + ' got.</p>'
@@ -66,7 +69,7 @@
         ctx.wireHear(el);
         var nr = $('#tl-next-round', el);
         if (nr) nr.onclick = function () {
-          due = T.dueCards(S).slice(0, ROUND); i = 0; missed = []; again = 0; round++;
+          due = dueLeft().slice(0, ROUND); i = 0; missed = []; again = 0; round++;
           reviewKey || document.addEventListener('keydown', reviewKey = keyFn); show();
           var sh = $('#tl-show', el); if (sh) sh.focus();
         };
@@ -91,11 +94,11 @@
         var shownAt = Date.now(), late = function () { return Date.now() - shownAt >= 400; };
         $('#tl-no').onclick = function () {
           if (!late()) return;
-          if (!hard && !again) { T.review(S, k, false, ctx.logNow()); ctx.save(); }
+          if (!hard && !again) { T.review(S, k, false, ctx.logNow()); seen[k] = 1; ctx.save(); }
           else if (again && T.againMiss) { T.againMiss(S, k); ctx.save(); } // still missed on another go: a hard word (no box change)
           missed.push(k); i++; show();
         };
-        $('#tl-yes').onclick = function () { if (!late()) return; if (!hard && !again) { T.review(S, k, true, ctx.logNow()); ctx.save(); } i++; show(); };
+        $('#tl-yes').onclick = function () { if (!late()) return; if (!hard && !again) { T.review(S, k, true, ctx.logNow()); seen[k] = 1; ctx.save(); } i++; show(); };
       };
     }
     show();

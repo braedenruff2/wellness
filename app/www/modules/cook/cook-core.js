@@ -562,7 +562,9 @@
     var w = /(\S+)$/.exec(head);
     if (!w) return name;
     var word = w[1], one = word;
-    if (/ies$/i.test(word) && word.length > 4) one = word.slice(0, -3) + 'y';
+    if (/(us|ss|is)$|molasses$/i.test(word)) one = word; // hummus, asparagus, couscous, molasses: not plurals
+    else if (/(lea|loa|hal)ves$/i.test(word)) one = word.slice(0, -3) + 'f';
+    else if (/ies$/i.test(word) && word.length > 4) one = word.slice(0, -3) + 'y';
     else if (/(tomato|potato|mango|avocado)es$/i.test(word)) one = word.slice(0, -2);
     else if (/(ches|shes|xes|sses)$/i.test(word)) one = word.slice(0, -2);
     else if (/[^s]s$/i.test(word) && word.length > 3) one = word.slice(0, -1);
@@ -576,18 +578,20 @@
     if (!whole && !best[1]) best = FRAC[1]; // a pinch of something is still ¼, never 0
     return { text: (whole ? String(whole) : '') + best[1], value: whole + best[0] };
   }
-  function fmtQty(qty, unit, name) {
+  function fmtQty(qty, unit, name, opts) {
     var q = +qty, u = String(unit || '').trim(), lu = u.toLowerCase(), nm = String(name || '');
     if (!(q > 0) || !isFinite(q)) return { amount: '', name: nm, text: nm };
     var amount, note = '';
     if (Object.prototype.hasOwnProperty.call(COUNT_UNITS, lu)) {
-      var n = Math.max(1, Math.ceil(q - 0.05)), one = COUNT_UNITS[lu];
+      // what's in the fridge is as it is (half a cabbage); recipes and the shop list round up to whole ones
+      var n = opts && opts.exact ? Math.round(q * 100) / 100 : Math.max(1, Math.ceil(q - 0.05)), one = COUNT_UNITS[lu];
       if (!one) { if (n === 1) nm = singular(nm); amount = String(n); }
       else amount = n + ' ' + (n === 1 ? one : plural(one));
     } else if (lu === 'g' || lu === 'ml') {
       var big = lu === 'g' ? 'kg' : 'L';
-      if (q >= 1000) amount = trimNum(q / 1000, q >= 10000 ? 0 : (Math.round(q / 10) % 10 ? 2 : 1)) + ' ' + big;
-      else amount = String(q < 20 ? Math.max(1, Math.round(q)) : q < 100 ? Math.round(q / 5) * 5 : Math.round(q / 10) * 10) + ' ' + lu;
+      var small = q < 20 ? Math.max(1, Math.round(q)) : q < 100 ? Math.round(q / 5) * 5 : Math.round(q / 10) * 10;
+      if (q >= 1000 || small >= 1000) amount = trimNum(q / 1000, q >= 10000 ? 0 : (Math.round(q / 10) % 10 ? 2 : 1)) + ' ' + big;
+      else amount = small + ' ' + lu;
     } else if (lu === 'kg' || lu === 'l') {
       amount = trimNum(q, 2) + ' ' + u;
     } else if (SPOON_UNITS[lu]) {

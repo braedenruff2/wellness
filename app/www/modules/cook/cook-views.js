@@ -378,7 +378,7 @@
     if (visible.length) {
       h += '<ul class="list">' + visible.map(function (x) {
         var dl = K.daysUntilExpiry(x, d);
-        var qtyTxt = x.qty != null && x.qty > 0 ? ' · ' + K.fmtQty(x.qty, x.unit, '').amount : '';
+        var qtyTxt = x.qty != null && x.qty > 0 ? ' · ' + K.fmtQty(x.qty, x.unit, '', { exact: true }).amount : '';
         return '<li data-pcat-item="' + esc(x.cat || '') + '"><div class="row"><div class="grow"><b>' + esc(x.name) + '</b>' + esc(qtyTxt) + ' ' + expiryBadge(dl) +
           '<div class="meta">' + esc(K.CAT_LABEL[x.cat] || x.cat) + ' · ' + esc(x.status) + '</div></div></div>' +
           '<div class="chips" style="margin-top:6px">' + K.STATUS.map(function (st) {
