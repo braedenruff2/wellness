@@ -80,7 +80,9 @@
     // not paired: with Drive sync on, it goes straight to the cloud queue (e.queued), else "pair first"
     if (!ready()) return Promise.reject(orQueue(new Error('Pair the PC link first (Settings › PC link).'), task, input, meta));
     var t0 = Date.now();
-    return post('/v1/ask', { task: task, input: input }).then(function (r) { return poll(r.job, t0, onWait); }, function (e) {
+    return post('/v1/ask', { task: task, input: input }).then(function (r) {
+      return poll(r.job, t0, onWait).catch(function (e) { throw stalePc(e) ? orQueue(e, task, input, meta) : e; });
+    }, function (e) {
       throw orQueue(e, task, input, meta);
     });
   }
@@ -149,14 +151,19 @@
   }
   /* The error a module shows when the PC failed: queued for the cloud (e.queued) when the PC couldn't be reached and
      the module can show a cloud answer; otherwise the PC's own error, with a hint when Drive sync would help. */
+  /* 559: a PC link older than the app answers "unknown task" for a feature it doesn't have yet (the Cooking chat on
+     8 Dec): the request isn't lost: it goes to the cloud queue like an unreachable PC, and says how to update. */
+  var OLD_PC = 'Your PC link is an older version that can’t answer this yet (on the PC, double-click Set up PC link.bat once to update it).';
+  function stalePc(e) { return /unknown task/i.test(String((e && e.message) || e || '')); }
   function orQueue(e, task, input, meta) {
-    if (!unreachable(e) || !handlers[task]) return e;
+    var stale = stalePc(e);
+    if ((!unreachable(e) && !stale) || !handlers[task]) return stale ? new Error(OLD_PC) : e;
     var r = queue(task, input, meta);
     if (!r) {
-      var x = new Error(String((e && e.message) || e) + (WL.driveSync && WL.driveSync.available() ? ' Turn on Settings › Sync with Google Drive and the next cloud run can answer instead.' : ''));
+      var x = new Error((stale ? OLD_PC : String((e && e.message) || e)) + (WL.driveSync && WL.driveSync.available() ? ' Turn on Settings › Sync with Google Drive and the next cloud run can answer instead.' : ''));
       return x;
     }
-    var q = new Error(queuedText()); q.queued = r; return q;
+    var q = new Error(stale ? OLD_PC + ' ' + QUEUED_CLOUD : queuedText()); q.queued = r; if (stale) q.stale = OLD_PC; return q;
   }
   /* Asks the PC; if it can't be reached, queues for the cloud. Resolves to the answer, or rejects (e.queued set
      when it went to the cloud). Used where the PC must be reached first (sync) before asking. */
