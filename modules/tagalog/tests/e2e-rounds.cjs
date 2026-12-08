@@ -1,4 +1,4 @@
-/* 558: after days away 100+ words can be due at once. Review comes in rounds of 20, the least known first, with
+/* 561: after days away 100+ words can be due at once. Review comes in rounds of 20, the least known first, with
    "Another N" at the end of each round; a "Go through again" between rounds changes nothing, and the next round
    reschedules as usual. */
 'use strict';

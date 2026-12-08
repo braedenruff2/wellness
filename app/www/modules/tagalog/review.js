@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   var reviewKey = null;
-  // 558: after a few days away 100+ words can be due at once; they come in rounds, the least known first (dueCards
+  // 561: after a few days away 100+ words can be due at once; they come in rounds, the least known first (dueCards
   // sorts by box), with "Another round" at the end, so a 3-minute review is still a whole one
   var ROUND = 20;
 

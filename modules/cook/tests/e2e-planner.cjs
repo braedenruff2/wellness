@@ -208,7 +208,7 @@ const FAKE = `
     await page.evaluate(() => localStorage.removeItem('test.pc.down'));
   });
 
-  await t.step('559: a PC link too old for the chat ("unknown task") sends it to the cloud and says how to update', async () => {
+  await t.step('562: a PC link too old for the chat ("unknown task") sends it to the cloud and says how to update', async () => {
     await page.evaluate(() => localStorage.setItem('test.pc.old', '1'));
     await page.goto(base + '#cook/chat');
     await page.waitForSelector('#ck-chat-form');
