@@ -532,6 +532,11 @@ def summarize(days=7, today=None):
             if ans: extra = f"; {len(ok)}/{len(ans)} right"
             said = [e for e in ans if (e.get("data") or {}).get("dir") == "say"]
             if said: extra += f"; said in Tagalog {sum(1 for e in said if (e.get('data') or {}).get('right'))}/{len(said)}"
+            # 575: reviews he marked "Easy" (known cold): when most are, new weeks should get harder
+            rv = [(e.get("data") or {}) for e in es if e["kind"] == "review"]
+            rv_ok = [x for x in rv if x.get("right")]
+            ez = sum(1 for x in rv_ok if x.get("easy"))
+            if ez: extra += f"; reviews marked Easy (known cold): {ez} of {len(rv_ok)} right" + (" (most: make new lessons harder)" if ez * 2 > len(rv_ok) else "")
             wrong = [(e.get("data") or {}).get("tl") or (e.get("data") or {}).get("prompt") for e in ans
                      if not ((e.get("data") or {}).get("ok") or (e.get("data") or {}).get("right"))]
             wrong = [w for w in wrong if w]
