@@ -924,6 +924,27 @@ check("565: cook-plan cookdata valid JSON when huge", ok and len(pv["cookdata"])
 small = W.prompt_values("cook-chat", {"today": "2026-12-08", "week": [{"date": "2026-12-08"}], "messages": [{"who": "him", "text": "hi"}]})
 check("565: small plandata unchanged", json.loads(small["plandata"]) == {"today": "2026-12-08", "week": [{"date": "2026-12-08"}], "messages": [{"who": "him", "text": "hi"}]})
 
+# 582: weekly-plan {{phone}} and cook-photo {{pantry}} stay valid JSON when long; the newest answers are kept
+fb = [{"at": 1000 + i, "part": "calm", "note": f"FB{i:03d}_" + "n" * 300} for i in range(150)]
+cks = {f"2026-11-{d:02d}": {"sleep": "7h", "note": "c" * 400} for d in range(10, 25)}
+pv = W.prompt_values("weekly-plan", {"checkins": cks, "feedback": fb, "pantry": [{"name": f"P{i:03d}_" + "q" * 200} for i in range(120)]})
+try: ph = json.loads(pv["phone"]); ok = True
+except ValueError: ok = False; ph = {}
+check("582: phone valid JSON within 20000", ok and len(pv["phone"]) <= 20000, len(pv["phone"]))
+check("582: phone keeps the newest feedback and all check-ins", ph.get("feedback") and ph["feedback"][-1]["note"].startswith("FB149_")
+      and not any(x["note"].startswith("FB000_") for x in ph["feedback"]) and len(ph.get("checkins", {})) == 15, len(ph.get("feedback", [])))
+try: pa = json.loads(pv["pantry"]); ok = True
+except ValueError: ok = False; pa = []
+check("582: pantry valid JSON within 12000, first items kept", ok and len(pv["pantry"]) <= 12000 and pa and pa[0]["name"].startswith("P000_"), len(pv["pantry"]))
+huge_ck = {f"2026-{m:02d}-{d:02d}": {"note": "z" * 900} for m in (10, 11) for d in range(1, 29)}
+ph = json.loads(W.prompt_values("weekly-plan", {"checkins": huge_ck, "feedback": []})["phone"])
+check("582: with only check-ins, the oldest days go first", "2026-11-28" in ph["checkins"] and "2026-10-01" not in ph["checkins"], sorted(ph["checkins"])[:2])
+small = W.prompt_values("weekly-plan", {"checkins": {"2026-12-01": {"sleep": "5h"}}, "feedback": [{"at": 1}], "pantry": [{"name": "rice"}]})
+check("582: small phone/pantry unchanged", json.loads(small["phone"]) == {"checkins": {"2026-12-01": {"sleep": "5h"}}, "feedback": [{"at": 1}]}
+      and json.loads(small["pantry"]) == [{"name": "rice"}], small["phone"])
+none = W.prompt_values("weekly-plan", {})
+check("582: nothing sent stays as before", none["phone"] == '{"checkins": null, "feedback": null}' and none["pantry"] == "[]", none["phone"])
+
 # forget
 W.main(["x", "forget"])
 st, o, _ = req("GET", "/v1/health", token=token)
