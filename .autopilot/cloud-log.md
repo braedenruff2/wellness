@@ -1,5 +1,11 @@
 # Cloud log
 
+## 2026-12-08 16:35-17:20 AST (same run; APK 0.1.20261208.2119, real key, cert 6795e499...)
+- Done 563 (Tagalog review "Easy": box +2, button or key 3, not in repeats), 564 (Cooking chat: an error a later answer got past folds away; an error still last offers Ask again), 565 (PC link: cook-chat plandata / cook-plan cookdata always valid JSON within the limit: fit_json), 566 (shopping list adds one food across unit spellings; a second recipe's eggs with no unit were dropped), 568 (Home: "a short review (N due)" over 20), 570 (shopping list "and N more" meals).
+- Singing Helper rotation turn (short): its run-all 35/35, no changes; found the PC's publish tasks stopped after 26-28 Nov (asked the owner in focus.md).
+- Tested: full suite 143/143 (0 skipped) before each push; APK verified (apksigner, 16 KB aligned).
+- Check on the phone: Tagalog > Review shows Easy; Cooking > Chat shows "An earlier try didn't go through" instead of the old "unknown task" bubble.
+
 ## 2026-12-08 15:13-16:35 AST (run after the usage reset; APK 0.1.20261208.2032, real key, cert 6795e499...)
 - Push access works again (the earlier run today couldn't push). Cross-review: Gemini's 553-555 and 558 (tests + small fixes, pushed during this run): read, no real bugs. My own 553-555 work collided with Gemini's earlier claims and was dropped; my 558/559 were renumbered 561/562 (Gemini's 558-560 came first).
 - Done 557 (CookCore.fmtQty: amounts read like a shop list in How to make it, the shopping list and the fridge), 561 (Tagalog review in rounds of 20, least known first, Another N), 562 (a PC link answering "unknown task" queues the request for the cloud and says to run Set up PC link.bat), 572 (cook-plan.md pre-scaled ingredient amounts, which the app scales again: 1.5x twice at 3 adults + baby; both cook prompts now say one day for 2 adults + baby; cook-chat puts a dish he names on its slot).
