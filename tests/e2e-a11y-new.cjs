@@ -152,7 +152,7 @@ const W = require('./lib/web.cjs');
     const rgb = (s) => (s.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
     const lum = (c) => { c = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
     const bg = (e) => { while (e) { const b = getComputedStyle(e).backgroundColor; if (b && !/rgba\(0, 0, 0, 0\)|transparent/.test(b)) return rgb(b); e = e.parentElement; } return [255, 255, 255]; };
-    const sels = ['p', '.meta', '.no', '.ok', 'b', 'a', 'button', 'summary', '.wk4-rest', '.trow .tl', '.wl-reply-badge', 'input[type="search"]', 'input[type="text"]', 'input[type="date"]', 'input[type="time"]', 'textarea', 'select', 'label'].map((s) => rootSel + ' ' + s).join(', ');
+    const sels = ['p', '.meta', '.no', '.ok', 'b', 'a', 'button', 'summary', '.wk4-rest', '.trow .tl', '.wl-reply-badge', '.ck-heat-k', '.ck-heat-h', '.ck-heat-out', '.ck-heat-none', '.ck-msg', 'input[type="search"]', 'input[type="text"]', 'input[type="date"]', 'input[type="time"]', 'textarea', 'select', 'label'].map((s) => rootSel + ' ' + s).join(', ');
     return Array.from(document.querySelectorAll(sels)).filter((e) => {
       if (e.offsetParent === null) return false;
       if (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA' || e.tagName === 'SELECT') return true;
@@ -1159,6 +1159,103 @@ const W = require('./lib/web.cjs');
       assert.ok(/^Restless a few sits running:/.test(tip3), '484 3rd rotated tip shown: ' + tip3);
       assert.deepStrictEqual(await bad('#c-path'), [], theme + ' #c-path-tip (3rd rotated)');
       assert.ok((await ov()) <= 2, '#calm #c-path-tip (3rd) overflow ' + (await ov()));
+    });
+  }
+  // Task 553: Cooking week rhythm / planner UI (#ck-week-setup, #ck-people, #ck-nutri with day squares, [data-wk-logday],
+  // #ck-log-daybar, #cook/chat) and Move weight-step / step-up chips ([data-wstep], [data-stepup])
+  for (const [ts, theme, vw] of [[1, 'light', 360], [1.3, 'light', 320], [1.3, 'dark', 320], [1.3, 'night', 320]]) {
+    const min = theme === 'night' ? 3 : 4.5;
+    await t.step('553 UI at ' + ts + 'x ' + theme + ' (' + vw + 'px): Cooking planner & Move weight-step/step-up chips', async () => {
+      await page.setViewportSize({ width: vw, height: 760 });
+      await look(ts, theme);
+      const bad = async (sel) => (await contrast(sel)).filter((x) => x.r < min);
+      const ov = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      // Wednesday 9 Dec 2026: past + today + future days in week, adjustable dumbbells active & ready to step up
+      await page.clock.setSystemTime(new Date(2026, 11, 9, 10, 0));
+      await page.evaluate(() => {
+        const now = new Date(2026, 11, 9, 10, 0);
+        const ck = CookCore.defaults();
+        CookCore.ensureWeekPlan(ck, now);
+        const days = CookCore.weekDays(now);
+        CookPlan.setPerson(ck, { name: 'Lola', kind: 'adult-f', eats: true });
+        CookPlan.markDayOut(ck, days[5], true, 'Family party', now);
+        CookPlan.applyChat(ck, {
+          reply: 'Here is a simple week covering iron and DHA for {child}.',
+          chips: ['Looks good', 'Mama cooks Friday'],
+          plan: {
+            note: 'Balanced week with salmon and lentils.',
+            days: [{
+              date: days[2],
+              dinner: {
+                title: 'Salmon & rice', mins: 20, steps: ['Bake salmon', 'Serve with rice'],
+                ingredients: [{ name: 'salmon', qty: 400, unit: 'g', cat: 'meat' }],
+                nutri: {
+                  adult: { kcal: 620, pro: 42, carb: 55, fat: 22, fib: 6, iron: 3.5, ca: 180, vitc: 28, k: 820, vita: 260, vitd: 10, zinc: 2.5, b12: 3.2, fol: 110, dha: 420, na: 450 },
+                  child: { kcal: 240, pro: 16, carb: 22, fat: 9, fib: 3, iron: 1.8, ca: 110, vitc: 15, k: 340, vita: 120, vitd: 4.5, zinc: 1.2, b12: 1.2, fol: 55, dha: 160, na: 120 }
+                }
+              },
+              snack: {
+                title: 'Whole milk and banana',
+                nutri: {
+                  adult: { kcal: 220, pro: 8, carb: 32, fat: 7, fib: 3, iron: 0.5, ca: 280, vitc: 10, k: 500, vita: 90, vitd: 2.5, zinc: 1, b12: 1, fol: 30, dha: 10, na: 100 },
+                  child: { kcal: 260, pro: 10, carb: 30, fat: 11, fib: 2, iron: 0.6, ca: 360, vitc: 10, k: 520, vita: 120, vitd: 3.5, zinc: 1.2, b12: 1.2, fol: 30, dha: 15, na: 110 }
+                }
+              }
+            }]
+          }
+        }, now, now.toISOString());
+        localStorage.setItem('wl.cook.v1', JSON.stringify(ck));
+        const wk = WorkoutCore.defaults();
+        wk.equipment = 'adjustable';
+        wk.weightStep = 2.5;
+        wk.sessions = [{
+          id: 's-step', date: '2026-12-07', day: 'C', start: '2026-12-07T12:00:00.000Z', end: '2026-12-07T12:30:00.000Z',
+          sets: [
+            { i: 0, ex: 'Bulgarian Split Squats', n: 1, val: 15, w: 10, at: '2026-12-07T12:05:00.000Z' },
+            { i: 0, ex: 'Bulgarian Split Squats', n: 2, val: 15, w: 10, at: '2026-12-07T12:08:00.000Z' },
+            { i: 0, ex: 'Bulgarian Split Squats', n: 3, val: 15, w: 10, at: '2026-12-07T12:11:00.000Z' }
+          ]
+        }];
+        localStorage.setItem('wl.workout.v1', JSON.stringify(wk));
+        if (window.WL && WL.modules) Object.keys(WL.modules).forEach((k) => { if (WL.modules[k].reload) WL.modules[k].reload(); });
+      });
+
+      // Cooking Week: #ck-week-setup, #ck-people (open), #ck-nutri (bars + day squares), [data-wk-logday]
+      await page.goto(base + '#cook/week'); await page.reload();
+      await page.waitForSelector('#ck-week-setup'); await page.waitForSelector('#ck-people'); await page.waitForSelector('#ck-nutri');
+      await page.click('#ck-people summary');
+      await page.waitForSelector('#ck-person-add');
+      await page.click('.ck-heat-row:nth-child(2) .ck-heat-c:nth-child(4)');
+      assert.deepStrictEqual(await small('#ck-week-setup button, #ck-people summary, #ck-people input, #ck-people select, #ck-people button, #ck-nutri button, #ck-nutri a.btn, [data-wk-logday], [data-wk-dayout], .ck-st button'), [], theme + ' ' + ts + 'x #cook/week planner targets');
+      assert.deepStrictEqual(await bad('#ck-week-setup'), [], theme + ' #ck-week-setup');
+      assert.deepStrictEqual(await bad('#ck-people'), [], theme + ' #ck-people');
+      assert.deepStrictEqual(await bad('#ck-nutri'), [], theme + ' #ck-nutri');
+      assert.ok((await ov()) <= 2, '#cook/week 553 overflow ' + (await ov()));
+
+      // Cooking Log day-override bar (#ck-log-daybar) via [data-wk-logday]
+      await page.locator('[data-wk-logday]').first().click();
+      await page.waitForSelector('#ck-log-daybar');
+      assert.deepStrictEqual(await small('#ck-log-daybar button'), [], theme + ' ' + ts + 'x #ck-log-daybar targets');
+      assert.deepStrictEqual(await bad('#ck-log-daybar'), [], theme + ' #ck-log-daybar');
+      assert.ok((await ov()) <= 2, '#cook/log daybar 553 overflow ' + (await ov()));
+
+      // Cooking Chat (#cook/chat)
+      await page.goto(base + '#cook/chat'); await page.waitForSelector('#ck-chat-form');
+      assert.deepStrictEqual(await small('#ck-chat-chips button, #ck-chat-form button, #ck-chat-in'), [], theme + ' ' + ts + 'x #cook/chat targets');
+      assert.deepStrictEqual(await bad('#view'), [], theme + ' #cook/chat');
+      assert.ok((await ov()) <= 2, '#cook/chat 553 overflow ' + (await ov()));
+
+      // Move Today: [data-stepup] chip
+      await page.goto(base + '#workout'); await page.waitForSelector('[data-stepup]');
+      assert.deepStrictEqual(await small('[data-stepup]'), [], theme + ' ' + ts + 'x [data-stepup] targets');
+      assert.deepStrictEqual(await bad('#ex-0'), [], theme + ' #workout [data-stepup]');
+      assert.ok((await ov()) <= 2, '#workout [data-stepup] 553 overflow ' + (await ov()));
+
+      // Move Setup: [data-wstep] weight-jump chips
+      await page.goto(base + '#workout/settings'); await page.waitForSelector('[data-wstep]');
+      assert.deepStrictEqual(await small('[data-wstep], [data-eq], [data-target]'), [], theme + ' ' + ts + 'x [data-wstep] targets');
+      assert.deepStrictEqual(await bad('#view'), [], theme + ' #workout/settings [data-wstep]');
+      assert.ok((await ov()) <= 2, '#workout/settings [data-wstep] 553 overflow ' + (await ov()));
     });
   }
   await page.setViewportSize({ width: 360, height: 760 });
