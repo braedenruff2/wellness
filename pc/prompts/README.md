@@ -14,7 +14,7 @@ with exactly the same text, so both paths give the same JSON shape.
 - `{{recent}}`, `{{avoid}}`: JSON lists (`[]` when missing).
 - `{{plandata}}` (cook-chat): the Cooking planner's input as JSON (today, people, the week with each meal's status, nutrition gaps,
   pantry, workout, recent logs, the chat's messages); oldest messages dropped first past 30000 characters.
-- `{{phone}}`: `{"checkins": ..., "feedback": ...}` from the input, as JSON, cut at 20000 characters.
+- `{{phone}}`: `{"checkins": ..., "feedback": ...}` from the input, as JSON, at most 20000 characters (always valid JSON: the oldest feedback, then the oldest check-ins, are left out first).
 - `{{can}}`: the "what she can already do" sentence (`can_do()` in wellness_pc.py), empty when the input has no `can`.
 - `{{tips}}` (coach prompts): his answers on earlier "try this week" tips (`tipNotes` from the phone: tip, tried it,
   not for me + reasons + his note; last 6) as one sentence (`tip_notes()`), empty when there are none.

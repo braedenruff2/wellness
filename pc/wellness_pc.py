@@ -873,6 +873,37 @@ def fit_json(d, limit, drop):
     return out if len(out) <= limit else "{}"
 
 
+def fit_newest(d, limit, keys):
+    """582: JSON for a prompt, at most `limit` characters and always valid: drop the OLDEST entries of each list (or
+    dict keyed by date) in `keys`, in that order, before anything newer; then shorten long texts (fit_json)."""
+    d = dict(d)
+    for k in keys:
+        if len(j(d)) <= limit: break
+        x = d.get(k)
+        if isinstance(x, dict): items, mk = sorted(x.items()), (lambda it: dict(it))
+        elif isinstance(x, list): items, mk = list(x), (lambda it: list(it))
+        else: continue
+        lo, hi = 0, len(items)  # the fewest oldest entries to drop so it fits (binary search: lists can be long)
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if len(j(dict(d, **{k: mk(items[mid:])}))) <= limit: hi = mid
+            else: lo = mid + 1
+        d[k] = mk(items[lo:])
+    return fit_json(d, limit, ())
+
+
+def fit_first(lst, limit):
+    """582: a list as JSON within `limit` characters, always valid: keep the first items (the phone sends the most
+    useful first)."""
+    lst = list(lst or [])
+    lo, hi = 0, len(lst)
+    while lo < hi:  # the most items that fit
+        mid = (lo + hi + 1) // 2
+        if len(j(lst[:mid])) <= limit: lo = mid
+        else: hi = mid - 1
+    return j(lst[:lo])
+
+
 def can_do(inp):
     """What she can do now, from her dad's own setup on the phone: trusted over typical milestones."""
     c = str(inp.get("can") or "").strip()[:500]
@@ -921,8 +952,9 @@ def prompt_values(task, inp):
     v["otherside"] = j(inp.get("otherSide") or ""); v["yearview"] = j(inp.get("yearView") or ""); v["nextstep"] = j(inp.get("nextStep") or "")
     v["recent"] = j(inp.get("recent") or []); v["avoid"] = j(inp.get("avoid") or [])
     v["summary"] = str(inp.get("summary") or "")
-    v["phone"] = j({"checkins": inp.get("checkins"), "feedback": inp.get("feedback")})[:20000]
-    v["pantry"] = j(inp.get("pantry") or [])[:12000]
+    # 582: cut to size as valid JSON (a [:20000] cut broke the object): the oldest answers go first
+    v["phone"] = fit_newest({"checkins": inp.get("checkins"), "feedback": inp.get("feedback")}, 20000, ("feedback", "checkins"))
+    v["pantry"] = fit_first(inp.get("pantry") if isinstance(inp.get("pantry"), list) else [], 12000)
     cd = {k: inp.get(k) for k in ("weekStart", "prefs", "currentPlan", "weekBreakdown", "chat", "message", "expiring", "pantry", "workout", "childAge", "childSummary", "recentMeals") if k in inp}
     while len(j(cd)) > 24000 and isinstance(cd.get("chat"), list) and len(cd["chat"]) > 2: cd["chat"] = cd["chat"][1:]
     v["cookdata"] = fit_json(cd, 24000, ("recentMeals", "pantry", "childSummary", "expiring", "workout", "chat", "weekBreakdown"))
