@@ -894,6 +894,16 @@ t('557: amounts read like a shop list (fmtQty)', () => {
   assert.strictEqual(f(1, 'cans', '1 can light tuna'), '1 can light tuna');
   assert.strictEqual(f(1, '', 'half a cabbage'), 'half a cabbage');
   assert.strictEqual(f(3, 'pcs', 'apples'), '3 apples', 'a normal name still gets its amount');
+  // 581: a name that starts with a percentage or a hyphenated grade isn't an amount
+  assert.strictEqual(f(2, 'cups', '2% milk'), '2 cups 2% milk');
+  assert.strictEqual(f(1, 'L', '3.25% milk'), '1 L 3.25% milk');
+  assert.strictEqual(f(500, 'g', '0% Greek yogurt'), '500 g 0% Greek yogurt');
+  assert.strictEqual(f(1, 'tsp', '5-spice powder'), '1 tsp 5-spice powder');
+  assert.strictEqual(f(1, 'tsp', 'five-spice powder'), '1 tsp five-spice powder');
+  assert.strictEqual(f(250, 'ml', '35 % cream'), '250 ml 35 % cream');
+  assert.strictEqual(f(3, 'pcs', '2-3 medium carrots'), '2-3 medium carrots', 'a range is still an amount');
+  assert.strictEqual(f(1, 'pcs', '1/2 onion'), '1/2 onion');
+  assert.strictEqual(f(1, 'pcs', '1.5 lb pork shoulder'), '1.5 lb pork shoulder');
   // review fixes: 995 g is 1 kg (not "1000 g"); words that aren't plurals stay; the fridge shows what's there
   assert.strictEqual(f(996, 'g', 'flour'), '1 kg flour');
   assert.strictEqual(f(999.6, 'ml', 'broth'), '1 L broth');
