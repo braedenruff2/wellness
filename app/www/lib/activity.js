@@ -140,7 +140,9 @@
     });
     (s.reviews || []).forEach(function (r) {
       if (!r || !okDate(r.at)) return;
-      out.push({ id: 'tagalog/r/' + r.at + '/' + r.tl, at: r.at, part: 'tagalog', kind: 'review', data: r.dir === 'say' ? { tl: r.tl, right: !!r.right, dir: 'say' } : { tl: r.tl, right: !!r.right } });
+      var rd = r.dir === 'say' ? { tl: r.tl, right: !!r.right, dir: 'say' } : { tl: r.tl, right: !!r.right };
+      if (r.right && r.easy) rd.easy = true; // 563/575: "Easy" (known cold): the weekly plan and new lessons step up
+      out.push({ id: 'tagalog/r/' + r.at + '/' + r.tl, at: r.at, part: 'tagalog', kind: 'review', data: rd });
     });
   };
 

@@ -54,6 +54,15 @@ t('workout target: once a day (3 by default, 2 when he chose it), not before any
   const next = A.collect({ 'wl.workout.v1': w }, {}, new Date(now.getTime() + 864e5)).filter((e) => e.kind === 'target');
   assert.strictEqual(next[0].id, 'workout/target/2026-11-20/2', 'sent again the next day');
 });
+t('575: a review marked Easy reaches the PC / cloud summary; Got it and a miss have no easy flag', () => {
+  const g = TG.defaults();
+  TG.finishLesson(g, { id: '2026-11-18' }, { day: 1, words: [{ tl: 'salamat', en: 'thank you' }, { tl: 'opo', en: 'yes (polite)' }] }, new Date(2026, 10, 18, 12));
+  TG.review(g, 'salamat', true, new Date(2026, 10, 18, 13));
+  TG.review(g, 'opo', true, new Date(2026, 10, 18, 13, 1), true);
+  TG.review(g, 'salamat', false, new Date(2026, 10, 18, 13, 2), true);
+  const ev = A.collect({ 'wl.tagalog.v1': g }, {}, now).filter((e) => e.kind === 'review');
+  assert.deepStrictEqual(ev.map((e) => [e.data.tl, e.data.right, !!e.data.easy]), [['salamat', true, false], ['opo', true, true], ['salamat', false, false]]);
+});
 t('collect: every part, oldest first, unique ids', () => {
   const ev = A.collect(states(), {}, now);
   const kinds = ev.map((e) => e.part + '/' + e.kind);

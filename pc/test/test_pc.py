@@ -414,6 +414,10 @@ check("summary: nothing for a part with no events", "- coach: nothing" in summ, 
 req("POST", "/v1/activity", {"events": [{"id": "tl/3", "at": today + "T07:00:00-04:00", "part": "tagalog", "kind": "review", "data": {"tl": "opo", "right": True, "dir": "say"}}]}, token=token)
 summ = W.summarize(7)
 check("summary: Tagalog said (English first) counted apart", "2/3 right" in summ and "said in Tagalog 1/1" in summ, summ)
+check("575: no Easy line when nothing was marked Easy", "marked Easy" not in summ, summ)
+req("POST", "/v1/activity", {"events": [{"id": f"tl/e{i}", "at": today + f"T07:1{i}:00-04:00", "part": "tagalog", "kind": "review", "data": {"tl": f"w{i}", "right": True, "easy": True}} for i in range(3)]}, token=token)
+summ = W.summarize(7)
+check("575: Easy reviews counted (3 of 4 right ones), most -> harder", "reviews marked Easy (known cold): 3 of 4 right (most: make new lessons harder)" in summ, summ)
 # a workout set fixed on the phone (id + /e<ms>, newest wins) and one removed (id + /x)
 b1, b2 = "workout/s1/" + today + "T08:00:00Z/0", "workout/s1/" + today + "T08:05:00Z/1"
 req("POST", "/v1/activity", {"events": [
