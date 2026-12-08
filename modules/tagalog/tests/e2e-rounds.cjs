@@ -78,6 +78,40 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.evaluate(() => WL.setLogDay(null));
   });
 
+  await t.step('576: sent to the background mid-round and back after midnight: the round goes on, nothing twice, "N more due" from the new day', async () => {
+    await page.clock.setSystemTime(new Date(2026, 10, 18, 23, 50));
+    await page.evaluate(() => {
+      const cards = {};
+      for (let n = 0; n < 25; n++) cards['luma ' + n] = { en: 'old ' + n, box: 3, due: '2026-11-10', seen: 3, right: 3, wrong: 0, from: 'x' };
+      for (let n = 0; n < 5; n++) cards['bukas ' + n] = { en: 'tomorrow ' + n, box: 4, due: '2026-11-19', seen: 4, right: 4, wrong: 0, from: 'x' };
+      localStorage.setItem('wl.tagalog.v1', JSON.stringify({ packs: {}, done: {}, cards, answers: [], reviews: [] }));
+    });
+    await page.goto(base + '#home'); await page.goto(base + '#tagalog/review'); await page.reload(); await page.waitForSelector('#tl-show');
+    assert.ok(/25 due/.test(await page.textContent('#tl-due-line')), await page.textContent('#tl-due-line'));
+    const seenA = await answer([false, false].concat(Array(8).fill(true)));
+    // away: the app goes to the background, it is past midnight when he comes back
+    const vis = (hidden) => page.evaluate((h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
+    await vis(true);
+    await page.clock.setSystemTime(new Date(2026, 10, 19, 0, 10));
+    await vis(false); await page.clock.runFor(500);
+    assert.ok(/^11 \/ 20/.test(await page.textContent('#tl-card .meta')), 'the round goes on: ' + await page.textContent('#tl-card .meta'));
+    const seenB = await answer(Array(10).fill(true));
+    // left: the 5 old ones not reached yet + the 5 due today (the new day); the 2 missed before midnight (due "tomorrow" = now) were seen
+    assert.ok(/10 more due/.test(await page.textContent('#tl-left')), await page.textContent('#tl-left'));
+    await page.click('#tl-next-round'); await page.waitForSelector('#tl-show');
+    const seenC = await answer(Array(10).fill(true));
+    assert.ok(/All done/.test(await page.textContent('#tl-card')), await page.textContent('#tl-card'));
+    assert.strictEqual(new Set(seenA.concat(seenB, seenC)).size, 30, 'each card once');
+    const s = await store();
+    assert.strictEqual(s.reviews.length, 30, 'one review per card');
+    assert.ok(s.reviews.slice(0, 10).every((r) => r.at < '2026-11-19T04:00:00.000Z') && s.reviews.slice(10).every((r) => r.at >= '2026-11-19T04:00:00.000Z'));
+    const missed = Object.entries(s.cards).filter(([, c]) => c.box === 1);
+    assert.strictEqual(missed.length, 2);
+    assert.ok(missed.every(([, c]) => c.due === '2026-11-19'), 'the missed ones are due the day after they were missed');
+    await vis(false);
+    await page.clock.setSystemTime(new Date(2026, 10, 18, 10, 0));
+  });
+
   await t.step('568: Home says "a short review (45 due)" for a big backlog; the Tagalog card says 20 at a time', async () => {
     await seed();
     await page.goto(base + '#home'); await page.reload(); await page.waitForTimeout(100);
