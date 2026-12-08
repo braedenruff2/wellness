@@ -1,0 +1,78 @@
+/* 558: after days away 100+ words can be due at once. Review comes in rounds of 20, the least known first, with
+   "Another N" at the end of each round; a "Go through again" between rounds changes nothing, and the next round
+   reschedules as usual. */
+'use strict';
+const assert = require('assert');
+const Wb = require('../../../tests/lib/web.cjs');
+(async () => {
+  const t = await Wb.open();
+  const { page, base } = t;
+  const seed = () => page.evaluate(() => {
+    const cards = {};
+    for (let n = 0; n < 45; n++) cards['salita ' + n] = { en: 'word ' + n, box: n < 5 ? 1 : n < 30 ? 4 : 3, due: '2026-11-10', seen: 3, right: 3, wrong: 0, from: '2026-11-04/1' };
+    localStorage.setItem('wl.tagalog.v1', JSON.stringify({ packs: {}, done: {}, cards, answers: [], reviews: [] }));
+  });
+  const reveal = async () => { await page.click('#tl-show'); await page.clock.runFor(450); };
+  const store = () => page.evaluate(() => JSON.parse(localStorage.getItem('wl.tagalog.v1')));
+  const answer = async (oks) => { const seen = []; for (const ok of oks) { seen.push(await page.textContent('#tl-card .big')); await reveal(); await page.click(ok ? '#tl-yes' : '#tl-no'); } return seen; };
+  await page.goto(base + '#home'); await seed();
+
+  await t.step('45 due: the screen says rounds of 20; round 1 is 20 cards, the least known (box 1) first', async () => {
+    await page.goto(base + '#tagalog/review'); await page.reload(); await page.waitForSelector('#tl-show');
+    assert.ok(/45 due, in rounds of 20/.test(await page.textContent('#tl-due-line')), await page.textContent('#tl-due-line'));
+    assert.ok(/^1 \/ 20/.test(await page.textContent('#tl-card .meta')), await page.textContent('#tl-card .meta'));
+    const seen = await answer([false].concat(Array(19).fill(true)));
+    assert.ok(seen.slice(0, 5).every((w) => /^salita [0-4]\b/.test(w.trim())), 'box-1 words first: ' + seen.slice(0, 5));
+    assert.ok(/Round done:<\/b> 19 of 20|Round done: 19 of 20/.test(await page.textContent('#tl-round-done')), await page.textContent('#tl-round-done'));
+    assert.ok(/25 more due/.test(await page.textContent('#tl-left')));
+    assert.strictEqual((await page.textContent('#tl-next-round')).trim(), 'Another 20');
+    assert.strictEqual(await page.$('#me-ask, .me-ask'), null, 'no quick question until the last round');
+    const s = await store();
+    assert.strictEqual(s.reviews.length, 20, 'one review logged per card');
+  });
+
+  await t.step('"Go through that one again" between rounds reschedules nothing; the next round still does', async () => {
+    const before = await store();
+    await page.click('#tl-repeat');
+    await page.waitForSelector('#tl-show');
+    await answer([true]);
+    assert.ok(/1 of 1 this time/.test(await page.textContent('#tl-again-done')));
+    assert.strictEqual((await store()).reviews.length, before.reviews.length, 'the repeat logs no review');
+    assert.ok(await page.$('#tl-next-round'), 'Another round still offered after the repeat');
+    await page.click('#tl-next-round');
+    await page.waitForSelector('#tl-show');
+    assert.ok(/Round 2 · 1 \/ 20/.test(await page.textContent('#tl-card .meta')), await page.textContent('#tl-card .meta'));
+    assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.id), 'tl-show', 'focus on the first card');
+    await answer(Array(20).fill(true));
+    assert.strictEqual((await store()).reviews.length, 40, 'round 2 rescheduled (not treated as a repeat)');
+    assert.strictEqual((await page.textContent('#tl-next-round')).trim(), 'Another 5');
+  });
+
+  await t.step('the last round ends with All done; every card moved on', async () => {
+    await page.click('#tl-next-round');
+    await page.waitForSelector('#tl-show');
+    assert.ok(/Round 3 · 1 \/ 5/.test(await page.textContent('#tl-card .meta')));
+    await answer(Array(5).fill(true));
+    assert.ok(/All done/.test(await page.textContent('#tl-card')));
+    assert.strictEqual(await page.$('#tl-next-round'), null);
+    const s = await store();
+    const dueLeft = Object.values(s.cards).filter((c) => c.due <= '2026-11-18');
+    assert.deepStrictEqual(dueLeft, [], 'nothing due today any more (the missed one is due tomorrow)');
+    assert.strictEqual(s.reviews.length, 45);
+  });
+
+  await t.step('20 or fewer due: one pass, no round wording', async () => {
+    await page.evaluate(() => {
+      const cards = {}; for (let n = 0; n < 3; n++) cards['w' + n] = { en: 'e' + n, box: 2, due: '2026-11-10', seen: 1, right: 1, wrong: 0, from: 'x' };
+      localStorage.setItem('wl.tagalog.v1', JSON.stringify({ packs: {}, done: {}, cards, answers: [], reviews: [] }));
+    });
+    await page.goto(base + '#home'); await page.goto(base + '#tagalog/review'); await page.reload(); await page.waitForSelector('#tl-show');
+    assert.ok(!/rounds/.test(await page.textContent('#tl-due-line')));
+    await answer([true, true, true]);
+    assert.ok(/All done/.test(await page.textContent('#tl-card')));
+    assert.strictEqual(await page.$('#tl-next-round'), null);
+  });
+
+  await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
+  await t.close('tagalog e2e-rounds');
+})().catch((e) => { console.error(String(e && e.stack || e).slice(0, 3000)); process.exit(1); });

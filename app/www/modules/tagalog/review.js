@@ -3,6 +3,9 @@
 (function (root) {
   'use strict';
   var reviewKey = null;
+  // 558: after a few days away 100+ words can be due at once; they come in rounds, the least known first (dueCards
+  // sorts by box), with "Another round" at the end, so a 3-minute review is still a whole one
+  var ROUND = 20;
 
   function clearKey() {
     if (reviewKey) { document.removeEventListener('keydown', reviewKey); reviewKey = null; }
@@ -17,13 +20,13 @@
     }
     var due = T.dueCards(S);
     if (!due.length) return ctx.subnav('review') + '<h1>Review</h1><p class="ui">Nothing due right now. ' + (Object.keys(S.cards).length ? 'Come back tomorrow.' : 'Finish a lesson and its words will show up here.') + '</p>';
-    return ctx.subnav('review') + '<h1>Review</h1><p class="meta ui">' + due.length + ' due. Say the meaning out loud, then check.</p><div class="card flash" id="tl-card"></div>';
+    return ctx.subnav('review') + '<h1>Review</h1><p class="meta ui" id="tl-due-line">' + due.length + ' due' + (due.length > ROUND ? ', in rounds of ' + ROUND + ' (the ones you know least first)' : '') + '. Say the meaning out loud, then check.</p><div class="card flash" id="tl-card"></div>';
   }
 
   function run(ctx, hard) {
     var T = root.TagalogCore, WL = root.WL, esc = WL.esc, $ = WL.$, S = ctx.state();
     // hard: the words he missed most (Your words > Practise these), shown like a review but not rescheduled
-    var due = hard ? T.weakWords(S, 10) : T.dueCards(S), i = 0, el = $('#tl-card'), missed = [], again = 0; if (!el) return;
+    var due = hard ? T.weakWords(S, 10) : T.dueCards(S).slice(0, ROUND), i = 0, el = $('#tl-card'), missed = [], again = 0, round = 1; if (!el) return;
     // again: going through the missed ones once more (round 1, 2...): extra practice that changes no box or due date
     clearKey();
     reviewKey = function (ev) {
@@ -50,12 +53,23 @@
         clearKey();
         // the words he said "Not yet" to, once more with their sound (they come back tomorrow anyway)
         var miss = missed.filter(function (k, j) { return missed.indexOf(k) === j && S.cards[k]; });
-        el.innerHTML = (again ? '<p class="ui" id="tl-again-done"><b>Done.</b> ' + (due.length - miss.length) + ' of ' + due.length + ' this time. They come back tomorrow as planned.</p>'
-          : hard ? '<p class="ui"><b>Done.</b> ' + (due.length - missed.length) + ' of ' + due.length + ' got. They come back in reviews as usual.</p>' : '<p class="ui"><b>All done.</b> See you tomorrow.</p>') +
-          (miss.length ? '<div class="row ui"><button class="primary" id="tl-repeat">Go through ' + (miss.length === 1 ? 'that one' : 'these ' + miss.length) + ' again</button></div>' : '') +
+        var left = hard ? 0 : T.dueCards(S).length;
+        var doneTxt = again ? '<p class="ui" id="tl-again-done"><b>Done.</b> ' + (due.length - miss.length) + ' of ' + due.length + ' this time. They come back tomorrow as planned.</p>'
+          : hard ? '<p class="ui"><b>Done.</b> ' + (due.length - missed.length) + ' of ' + due.length + ' got. They come back in reviews as usual.</p>'
+          : left ? '<p class="ui" id="tl-round-done"><b>Round done:</b> ' + (due.length - miss.length) + ' of ' + due.length + ' got.</p>'
+          : '<p class="ui"><b>All done.</b> See you tomorrow.</p>';
+        el.innerHTML = doneTxt +
+          (left ? '<p class="ui" id="tl-left">' + left + ' more due; they keep until you have time.</p><div class="row ui"><button class="primary" id="tl-next-round" type="button">Another ' + Math.min(ROUND, left) + '</button></div>' : '') +
+          (miss.length ? '<div class="row ui"><button' + (left ? '' : ' class="primary"') + ' id="tl-repeat">Go through ' + (miss.length === 1 ? 'that one' : 'these ' + miss.length) + ' again</button></div>' : '') +
           (!hard && miss.length >= 3 ? '<p class="ui" id="tl-hard-link"><a class="link" href="#tagalog/review/hard">Practise your hard words now</a></p>' : '') + (miss.length ? '<div id="tl-missed"><p class="meta ui">' + (hard ? 'Once more before you go:' : 'Once more before you go (they’re back tomorrow):') + '</p><ul class="list">' +
-          miss.map(function (k) { return '<li class="row"><span class="grow"><b lang="tl">' + esc(k) + '</b><br><span class="meta">' + esc(S.cards[k].en) + '</span></span>' + ctx.hear(k) + '</li>'; }).join('') + '</ul></div>' : '') + (root.WLMe && due.length && !hard && !again ? root.WLMe.askHtml('tagalog', 'review@' + new Date().toISOString().slice(0, 16), 'Quick question (optional): it shapes next week’s lessons', true) : '') + '<a class="btn" href="#tagalog">Back</a>';
+          miss.map(function (k) { return '<li class="row"><span class="grow"><b lang="tl">' + esc(k) + '</b><br><span class="meta">' + esc(S.cards[k].en) + '</span></span>' + ctx.hear(k) + '</li>'; }).join('') + '</ul></div>' : '') + (root.WLMe && due.length && !hard && !again && !left ? root.WLMe.askHtml('tagalog', 'review@' + new Date().toISOString().slice(0, 16), 'Quick question (optional): it shapes next week’s lessons', true) : '') + '<a class="btn" href="#tagalog">Back</a>';
         ctx.wireHear(el);
+        var nr = $('#tl-next-round', el);
+        if (nr) nr.onclick = function () {
+          due = T.dueCards(S).slice(0, ROUND); i = 0; missed = []; again = 0; round++;
+          reviewKey || document.addEventListener('keydown', reviewKey = keyFn); show();
+          var sh = $('#tl-show', el); if (sh) sh.focus();
+        };
         var rp = $('#tl-repeat', el);
         if (rp) rp.onclick = function () { due = miss.slice(); i = 0; missed = []; again++; reviewKey || document.addEventListener('keydown', reviewKey = keyFn); show(); };
         return;
@@ -64,7 +78,7 @@
       // a word he has missed twice or more comes back with a sentence from the lessons that uses it
       var exm = (c.wrong || 0) >= 2 && T.exampleFor ? T.exampleFor(ctx.packs(), k) : null;
       var exHtml = exm ? '<p class="meta" id="tl-example"><span lang="tl">' + esc(exm.tl) + '</span> ' + ctx.hear(exm.tl) + '<br>' + esc(exm.en) + '</p>' : '';
-      el.innerHTML = '<div class="meta ui">' + (again ? 'Once more · ' : '') + (i + 1) + ' / ' + due.length + (sayIt ? ' · say it in Tagalog' : '') + '</div>' +
+      el.innerHTML = '<div class="meta ui">' + (again ? 'Once more · ' : round > 1 ? 'Round ' + round + ' · ' : '') + (i + 1) + ' / ' + due.length + (sayIt ? ' · say it in Tagalog' : '') + '</div>' +
         (sayIt ? '<p class="big">' + esc(c.en) + '</p><div id="tl-ans" hidden><p class="big" lang="tl">' + esc(k) + ' ' + ctx.hear(k) + '</p>' + exHtml + '</div>'
           : '<p class="big" lang="tl">' + esc(k) + ' ' + ctx.hear(k) + '</p><div id="tl-ans" hidden><p>' + esc(c.en) + '</p>' + exHtml + '</div>') +
         '<div class="row ui" id="tl-btns"><button class="primary" id="tl-show">' + (sayIt ? 'Show the Tagalog' : 'Show meaning') + '</button></div>';
