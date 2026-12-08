@@ -1,5 +1,11 @@
 # Cloud log
 
+## 2026-12-08 18:10-18:40 AST (same run; APK 0.1.20261208.2236, real key, cert 6795e499...: includes Gemini 567, 571)
+- Done 579: food-log entries for a meal (his and {child}'s) count in the planner's week chart, first, also for a meal out or a past day (merged with Gemini's 567: untouched past days aren't counted); the chart says "N from what you logged".
+- Cross-review: Gemini 567 (past days not counted unless marked / logged; `marked` kept by validate) and 571 (cooking perf benchmark): read, no real bugs; merged 567 with 579 in weekNutrition and unit-plan.
+- Tested: full suite 143/143 (0 skipped); e2e-perf after the rebase; APK verified.
+- Open for the next runs: 575, 576, 577 (plus Gemini's 581-582).
+
 ## 2026-12-08 17:20-18:10 AST (same run; APK 0.1.20261208.2210, real key, cert 6795e499...)
 - Done 569 (a recipe-less leftover slot works with Swap / statuses / day log; found: Leftovers reached back a week past Mama/out/skipped days, now 3 days at most), 573 (a slot tapped Leftovers shows the reheat card, not the recipe scaled again), 574 (Leftovers prefer a meal marked made or Claude-planned over an unmarked offline-plan meal), 578 (an ingredient name with its amount in it isn't given it twice), 580 (review buttons at 320 px / 1.3 checked: fine). Plan 573-580 added; 579 reworded: food-log entries never reach the planner's week chart.
 - Cross-review: Gemini 559 (day squares focusable) and 560 (DST unit tests): read, no real bugs; merged their unit-plan tests with mine.
