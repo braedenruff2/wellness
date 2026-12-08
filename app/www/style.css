@@ -269,3 +269,4 @@ summary { min-height: 44px; box-sizing: border-box; padding: 10px 0; cursor: poi
 .ck-claude { align-self: flex-start; background: var(--card); border: 1px solid var(--line); border-bottom-left-radius: 5px; }
 .ck-claude.ck-err { border-style: dashed; color: var(--warn); }
 #ck-chat-in { width: 100%; box-sizing: border-box; }
+.ck-claude.ck-err-old { border-style: dashed; }

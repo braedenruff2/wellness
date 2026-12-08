@@ -750,6 +750,7 @@
       if (ta) ta.onkeydown = function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit ? form.requestSubmit() : form.onsubmit(e); } };
       $$('[data-chat-chip]', view).forEach(function (b) { b.onclick = function () { sendChat(b.dataset.chatChip); }; });
       var rt = $('#ck-chat-retry', view); if (rt) rt.onclick = function () { askChat(); };
+      var ag = $('#ck-chat-again', view); if (ag) ag.onclick = function () { askChat(); };
       var ck = $('#ck-chat-check', view);
       if (ck) ck.onclick = function () {
         ck.disabled = true;

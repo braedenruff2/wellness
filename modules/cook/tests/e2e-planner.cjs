@@ -185,6 +185,13 @@ const FAKE = `
     await page.fill('#ck-chat-in', 'garble please');
     await page.click('#ck-chat-send');
     await page.waitForSelector('.ck-claude.ck-err');
+    // 564: an error as the last word offers Ask again, which sends the chat again
+    await page.waitForSelector('#ck-chat-again');
+    const asksBefore = await page.evaluate(() => window.__pc.asks.length);
+    await page.click('#ck-chat-again');
+    await page.waitForFunction((n) => window.__pc.asks.length === n + 1, asksBefore);
+    await page.waitForFunction(() => document.querySelectorAll('.ck-claude.ck-err').length === 2);
+    assert.strictEqual(await page.$$eval('#ck-chat .ck-err-old', (e) => e.length), 0, 'no reply since: nothing folded yet');
     await page.evaluate(() => localStorage.setItem('test.pc.down', '1'));
     await page.fill('#ck-chat-in', 'Party Saturday after all');
     await page.click('#ck-chat-send');
@@ -204,6 +211,10 @@ const FAKE = `
     }, req.id);
     await page.waitForFunction(() => /Sunday gets salmon/.test(document.querySelector('#ck-chat').textContent));
     assert.strictEqual(await page.$('#ck-chat-wait'), null);
+    // 564: the two garbled errors before that answer fold away; no Ask again under a good answer
+    assert.strictEqual(await page.$$eval('#ck-chat .ck-err-old', (e) => e.length), 2);
+    assert.strictEqual(await page.$$eval('#ck-chat .ck-claude.ck-err', (e) => e.length), 0);
+    assert.strictEqual(await page.$('#ck-chat-again'), null);
     assert.strictEqual((await cook()).planner.waiting, null);
     await page.evaluate(() => localStorage.removeItem('test.pc.down'));
   });
