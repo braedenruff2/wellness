@@ -254,6 +254,7 @@ summary { min-height: 44px; box-sizing: border-box; padding: 10px 0; cursor: poi
 .ck-heat-h { font-size: .72em; text-align: center; color: var(--soft); }
 .ck-heat-h.ck-heat-today { color: var(--accent); font-weight: 600; }
 .ck-heat-c { position: relative; height: 24px; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: .7em; color: var(--soft); cursor: pointer; }
+.ck-heat-c:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ck-heat-0 { background: color-mix(in srgb, var(--accent) 8%, var(--card)); border: 1px solid var(--line); }
 .ck-heat-1 { background: color-mix(in srgb, var(--accent) 25%, var(--card)); }
 .ck-heat-2 { background: color-mix(in srgb, var(--accent) 45%, var(--card)); }
