@@ -87,7 +87,7 @@
     if (left.out) parts.push(left.out + ' out / party');
     if (left.skipped) parts.push(left.skipped + ' skipped');
     if (left.past) parts.push(left.past + ' earlier, not counted');
-    h += '<p class="meta" style="margin:.5em 0">' + esc('Counting ' + wn.counted + ' meals and snacks at home' + (parts.length ? '; left out: ' + parts.join(', ') : '') +
+    h += '<p class="meta" style="margin:.5em 0">' + esc('Counting ' + wn.counted + ' meals and snacks at home' + (wn.logged ? ' (' + wn.logged + ' from what you logged)' : '') + (parts.length ? '; left out: ' + parts.join(', ') : '') +
       '. Each guide is scaled to the meals counted, so a party or Mama’s cooking never shows as a gap.') + '</p>';
     if (!wn.counted) return h + '<p class="gentle">No meals at home this week yet.</p></div>';
     var more = g.filter(function (x) { return !x.limit; }), less = g.filter(function (x) { return x.limit; });

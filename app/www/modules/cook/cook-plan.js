@@ -261,12 +261,30 @@
   /* The week's nutrition for one person: per nutrient the amount from the meals counted, against the daily guide
      scaled to the share of the day those meals carry (a meal out or Mama's cooking is left out of both, so it never
      reads as a gap). Also per day, and what was left out. */
+  /* 579: what he logged for a meal ("Log what we ate", the food log) is what was really eaten: for him ('me') and
+     {child} it replaces the plan's estimate, also for a meal out or Mama's. Summed over that meal's log entries the
+     estimator recognises; null when there are none. Only the food log's nutrients (kcal..potassium) are known. */
+  function logEstimate(state, date, meal, person) {
+    var Kc = K(), CN = Kc.nutri;
+    var who = person.id === 'me' ? 'me' : person.id === 'child' ? 'child' : null;
+    if (!who || !CN || !CN.estimateEntry || !Array.isArray(state.logs)) return null;
+    var est = null;
+    state.logs.forEach(function (x) {
+      if (!x || x.who !== who || x.date !== date || x.meal !== meal) return;
+      var e = CN.estimateEntry(x, state.customFoods, Kc.RECIPES);
+      if (!e || !e.matched) return;
+      if (!est) est = {};
+      Object.keys(e.nutri).forEach(function (k) { if (KEYS.indexOf(k) >= 0) est[k] = (est[k] || 0) + (+e.nutri[k] || 0); });
+    });
+    return est ? { est: est, source: 'log' } : null;
+  }
+
   function weekNutrition(state, personId, now) {
     var Kc = K(), p = get(state);
     var person = p.people.filter(function (q) { return q.id === personId; })[0] || p.people[0];
     var ref = now || new Date(), todayIso = iso(ref);
     var days = Kc.weekDays(ref), share = slotShare(person.kind), tg = targetsFor(state, person);
-    var val = {}, tgt = {}, left = { mama: 0, out: 0, skipped: 0, unknown: 0, past: 0 }, counted = 0, outDays = 0;
+    var val = {}, tgt = {}, left = { mama: 0, out: 0, skipped: 0, unknown: 0, past: 0 }, counted = 0, outDays = 0, logged = 0;
     KEYS.forEach(function (k) { val[k] = 0; tgt[k] = 0; });
     var perDay = days.map(function (date) {
       var dv = {}, dt = {}, dayShare = 0, past = date < todayIso, dayMeals = 0;
@@ -275,12 +293,17 @@
       if (dayOut) outDays++;
       SLOTS.forEach(function (meal) {
         var slot = meal !== 'snack' && state.plan && state.plan.days && state.plan.days[date] && state.plan.days[date][meal];
-        if (slot && OUT_LABEL[slot.status]) { left[slot.status]++; return; }
-        if (past) {
-          if (meal === 'snack') { if (!dayMeals && !hasLog(state, date, 'snack')) return; }
-          else if (!pastSlotConfirmed(state, date, meal, slot)) { if (slot) left.past++; return; }
+        // 579: what he logged is what was eaten, for him and {child}: it counts first, also for a meal out or a past day
+        var e = logEstimate(state, date, meal, person);
+        if (e) logged++;
+        else {
+          if (slot && OUT_LABEL[slot.status]) { left[slot.status]++; return; }
+          if (past) {
+            if (meal === 'snack') { if (!dayMeals && !hasLog(state, date, 'snack')) return; }
+            else if (!pastSlotConfirmed(state, date, meal, slot)) { if (slot) left.past++; return; }
+          }
+          e = slotEstimate(state, date, meal, person.kind);
         }
-        var e = slotEstimate(state, date, meal, person.kind);
         if (!e) { if (meal !== 'snack' || !dayOut) left.unknown++; return; }
         counted++; if (meal !== 'snack') dayMeals++; dayShare += share[meal];
         KEYS.forEach(function (k) {
@@ -297,7 +320,7 @@
         val: m.dec ? Math.round(v * 10) / 10 : Math.round(v), target: m.dec ? Math.round(t * 10) / 10 : Math.round(t),
         pct: t > 0 ? Math.round(v / t * 100) : null, daily: tg[k], known: t > 0 };
     });
-    return { person: person, days: perDay, bars: bars, left: left, counted: counted, outDays: outDays, targets: tg };
+    return { person: person, days: perDay, bars: bars, left: left, counted: counted, logged: logged, outDays: outDays, targets: tg };
   }
 
   /* Short notes on what the week is low or high on (for the chart and for Claude): nutrients under 70 % or a limit
