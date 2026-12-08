@@ -61,6 +61,23 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual(s.reviews.length, 45);
   });
 
+  await t.step('logging for yesterday: a card missed (due "tomorrow" = today) never comes back in a later round', async () => {
+    await seed();
+    await page.goto(base + '#home'); await page.goto(base + '#tagalog/review'); await page.reload();
+    await page.evaluate(() => WL.setLogDay('2026-11-17'));
+    await page.waitForSelector('#tl-show');
+    await answer([false, false].concat(Array(18).fill(true)));
+    assert.ok(/25 more due/.test(await page.textContent('#tl-left')), await page.textContent('#tl-left'));
+    await page.click('#tl-next-round'); await page.waitForSelector('#tl-show');
+    const seen2 = await answer(Array(20).fill(true));
+    await page.click('#tl-next-round'); await page.waitForSelector('#tl-show');
+    const seen3 = await answer(Array(5).fill(true));
+    assert.ok(/All done/.test(await page.textContent('#tl-card')), 'ends after 45, no loop');
+    assert.strictEqual((await store()).reviews.length, 45, 'each card reviewed once');
+    assert.strictEqual(new Set(seen2.concat(seen3)).size, 25);
+    await page.evaluate(() => WL.setLogDay(null));
+  });
+
   await t.step('20 or fewer due: one pass, no round wording', async () => {
     await page.evaluate(() => {
       const cards = {}; for (let n = 0; n < 3; n++) cards['w' + n] = { en: 'e' + n, box: 2, due: '2026-11-10', seen: 1, right: 1, wrong: 0, from: 'x' };

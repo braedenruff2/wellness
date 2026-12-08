@@ -889,6 +889,16 @@ t('557: amounts read like a shop list (fmtQty)', () => {
   assert.strictEqual(f(0, 'pcs', 'salt & pepper'), 'salt & pepper', 'no amount: just the name');
   assert.strictEqual(f(null, '', 'salt'), 'salt');
   assert.strictEqual(K.fmtQty(4.5, 'pcs', 'eggs').amount, '5');
+  // review fixes: 995 g is 1 kg (not "1000 g"); words that aren't plurals stay; the fridge shows what's there
+  assert.strictEqual(f(996, 'g', 'flour'), '1 kg flour');
+  assert.strictEqual(f(999.6, 'ml', 'broth'), '1 L broth');
+  assert.strictEqual(f(994, 'g', 'flour'), '990 g flour');
+  assert.strictEqual(f(1, 'pcs', 'hummus'), '1 hummus');
+  assert.strictEqual(f(1, '', 'asparagus'), '1 asparagus');
+  assert.strictEqual(f(1, 'pcs', 'bay leaves'), '1 bay leaf');
+  assert.strictEqual(f(1, '', 'molasses'), '1 molasses');
+  assert.strictEqual(K.fmtQty(0.5, 'pcs', 'cabbage', { exact: true }).amount, '0.5', 'the fridge: half a cabbage stays half');
+  assert.strictEqual(K.fmtQty(0.5, 'pcs', 'cabbage').amount, '1', 'the shop list: buy one');
   // every built-in recipe at every household scale and batch reads without "pcs", long decimals or "0 "
   for (const r of K.RECIPES) for (const m of [1, 1.5, 2, 3, 4.5]) for (const x of r.ingredients) {
     const txt = f(x.qty ? x.qty * m : 0, x.unit, x.name);
