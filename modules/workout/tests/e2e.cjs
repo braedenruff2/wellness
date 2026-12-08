@@ -295,6 +295,85 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual(await page.$('#wo-chart-card'), null, 'no graph when no recent sessions');
     assert.ok((await page.textContent('.wo-ex[data-ex="Single Leg RDL"]')).includes('30 lb'));
   });
+  await t.step('555: weightStep (2.5 / 5) and legacy retired-tempo hard state survive Save a backup -> Restore cleanly without tempo wording', async () => {
+    const fs = require('fs'), path = require('path'), os = require('os');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wl-555-'));
+    const tempoRe = /3-sec|2-sec|1-sec|1\.5 reps|pause at the bottom|squeeze at the top/i;
+
+    // Seed adjustable dumbbells, weightStep 2.5, and legacy retired-tempo hard entries; save backup JSON
+    const bk25 = await page.evaluate(() => {
+      const s = WorkoutCore.defaults();
+      s.equipment = 'adjustable';
+      s.weightStep = 2.5;
+      s.next = {
+        'Bulgarian Split Squats': '3-sec lowering + 1-sec pause at the bottom',
+        'Pushups': '3-sec lowering on every rep, then feet on a chair',
+        'One-Arm Rows': '2-sec squeeze at the top + 3-sec lowering',
+        'Single Leg Glute Bridge': 'dumbbell on the hip + 2-sec squeeze'
+      };
+      localStorage.setItem('wl.workout.v1', JSON.stringify(s));
+      WL.modules.workout.reload();
+      return WL.backupText();
+    });
+    const f25 = path.join(dir, 'backup-25.json');
+    fs.writeFileSync(f25, bk25);
+
+    // Overwrite localStorage with plain defaults and restore through Settings > #wl-import
+    await page.goto(base + '#settings');
+    await page.waitForSelector('#wl-import');
+    await page.evaluate(() => {
+      window.confirm = () => true;
+      localStorage.setItem('wl.workout.v1', JSON.stringify(WorkoutCore.defaults()));
+      WL.modules.workout.reload();
+    });
+    await page.setInputFiles('#wl-import', f25);
+    await page.waitForFunction(() => /Backup restored/.test(document.getElementById('toast').textContent));
+
+    // Verify weightStep 2.5 and clean retired-tempo migration in Setup
+    await page.goto(base + '#workout/settings');
+    await page.waitForSelector('[data-wstep="2.5"]');
+    assert.strictEqual(await page.getAttribute('[data-wstep="2.5"]', 'aria-pressed'), 'true', 'weightStep 2.5 restored');
+    assert.strictEqual(await page.getAttribute('[data-wstep="5"]', 'aria-pressed'), 'false');
+    assert.strictEqual(await page.locator('[data-hard="Pushups"][data-hard-step="1"]').isChecked(), true, 'legacy Pushups step maps to feet on a chair');
+    assert.strictEqual(await page.locator('[data-hard="Pushups"][data-hard-step="2"]').isChecked(), false);
+    assert.strictEqual(await page.locator('[data-hard="Bulgarian Split Squats"]').isChecked(), false, 'retired tempo unchecked');
+    assert.strictEqual(await page.locator('[data-hard="One-Arm Rows"]').isChecked(), false, 'retired tempo unchecked');
+    const setupTxt = await page.textContent('#view');
+    assert.ok(!tempoRe.test(setupTxt), 'no tempo wording in Setup: ' + setupTxt);
+
+    // Verify Today (Day A) shows Pushups mechanical step and zero tempo wording
+    await page.goto(base + '#workout');
+    await page.waitForSelector('#ex-0');
+    await page.click('[data-day="A"]');
+    await page.waitForSelector('#ex-1 details summary');
+    await page.evaluate(() => document.querySelectorAll('#view details').forEach((d) => { d.open = true; }));
+    const todayTxt = await page.textContent('#view');
+    assert.ok(todayTxt.includes('Now doing: feet on a chair.'), 'Pushups Now doing keeps mechanical step');
+    assert.ok(!tempoRe.test(todayTxt), 'no tempo wording on Today: ' + todayTxt);
+
+    // Switch to weightStep 5 in Setup, back up, reset, and restore -> verify weightStep 5 survives round-trip too
+    await page.goto(base + '#workout/settings');
+    await page.waitForSelector('[data-wstep="5"]');
+    await page.click('[data-wstep="5"]');
+    assert.strictEqual(await page.getAttribute('[data-wstep="5"]', 'aria-pressed'), 'true');
+    const bk5 = await page.evaluate(() => WL.backupText());
+    const f5 = path.join(dir, 'backup-5.json');
+    fs.writeFileSync(f5, bk5);
+    await page.goto(base + '#settings');
+    await page.waitForSelector('#wl-import');
+    await page.evaluate(() => {
+      window.confirm = () => true;
+      localStorage.setItem('wl.workout.v1', JSON.stringify(WorkoutCore.defaults()));
+      WL.modules.workout.reload();
+    });
+    await page.setInputFiles('#wl-import', f5);
+    await page.waitForFunction(() => /Backup restored/.test(document.getElementById('toast').textContent));
+    await page.goto(base + '#workout/settings');
+    await page.waitForSelector('[data-wstep="5"]');
+    assert.strictEqual(await page.getAttribute('[data-wstep="5"]', 'aria-pressed'), 'true', 'weightStep 5 restored');
+    assert.strictEqual(await page.getAttribute('[data-wstep="2.5"]', 'aria-pressed'), 'false');
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
   await t.step('no overflow, no errors', async () => {
     await t.noOverflow(['#workout', '#workout/history', '#workout/settings']);
     assert.deepStrictEqual(t.errors, []);
