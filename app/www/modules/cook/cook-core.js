@@ -611,10 +611,11 @@
   // pepper, egg noodles (but "sweet onion", "corn tortillas", "baking potatoes" are still onion, tortilla, potato)
   var OTHER_FOOD = { butter: ['peanut', 'almond', 'cashew', 'nut', 'apple', 'cocoa', 'shea'], milk: ['oat', 'soy', 'rice', 'almond', 'coconut', 'cashew'],
     potato: ['sweet'], cheese: ['cream'], cream: ['sour', 'ice'], pepper: ['bell', 'chili', 'chilli', 'hot', 'sweet'], noodle: ['egg', 'rice'],
+    onion: ['green', 'spring'], water: ['coconut'],
     flour: ['corn', 'rice', 'almond', 'coconut'], sugar: ['icing'], sauce: ['fish', 'soy', 'oyster', 'hot', 'tomato'] };
   function sameFood(a, b) {
-    // "onion, diced" / "garlic (minced)" are onion and garlic
-    var cut = function (x) { return String(x || '').split(/[,(]/)[0]; };
+    // "onion, diced" / "garlic (minced)" / "tomatoes - diced" / "salmon fillets x2" are onion, garlic, tomato, salmon
+    var cut = function (x) { return String(x || '').split(/[,(]|\s[-–—]\s/)[0].replace(/\s+x\s*\d+\s*$/i, ''); };
     var na = norm(cut(a)), nb = norm(cut(b));
     if (!na || !nb) return false;
     if (na === nb || stem(na) === stem(nb)) return true;

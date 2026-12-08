@@ -191,6 +191,10 @@ t('sameFood: whole words; a describing word before or a cut after still matches,
   yes.push(['blueberries', 'berries'], ['strawberries', 'berries'], ['garlic cloves', 'garlic'], ['onion, diced', 'onion'], ['garlic (minced)', 'garlic'], ['cherry tomatoes, halved', 'cherry tomatoes'], ['sweet onion', 'onion'], ['corn tortillas', 'tortilla'], ['baking potatoes', 'potato'], ['canned tuna', 'tuna']);
   const no = [['blueberries', 'strawberries'], ['pineapple', 'apple'], ['fish sauce', 'fish'], ['bell pepper', 'pepper'],
     ['peanut butter', 'butter'], ['chicken broth', 'chicken'], ['tomato sauce', 'tomato'], ['sweet potato', 'potatoes'], ['oat milk', 'milk'], ['rice noodles', 'rice'], ['cream cheese', 'cheese'], ['egg noodles', 'eggs'], ['carrots', 'car']];
+  // 577: names Claude writes: brackets, sizes, " - diced", "x2"; green / spring onions are not onions
+  yes.push(['chicken thighs (bone-in)', 'Chicken thigh'], ['onions (medium)', 'onion'], ['bone-in chicken thighs', 'chicken thigh'], ['large eggs', 'egg'],
+    ['tomatoes - diced', 'tomato'], ['salmon fillets x2', 'salmon'], ['salmon fillets x 2', 'salmon fillet'], ['eggs (large)', 'eggs'], ['ground pork (lean)', 'pork'], ['2% milk', 'milk']);
+  no.push(['green onions', 'onion'], ['spring onions', 'onions'], ['green onions (scallions)', 'onion'], ['coconut water', 'water'], ['garlic powder', 'garlic'], ['onion powder', 'onion']);
   for (const [a, b] of yes) { assert.strictEqual(K.sameFood(a, b), true, a + ' ~ ' + b); assert.strictEqual(K.sameFood(b, a), true, b + ' ~ ' + a); }
   for (const [a, b] of no) { assert.strictEqual(K.sameFood(a, b), false, a + ' !~ ' + b); assert.strictEqual(K.sameFood(b, a), false, b + ' !~ ' + a); }
 });
