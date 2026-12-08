@@ -34,6 +34,7 @@ const FAKE = `
       pcRequest: function (id, op, a, b) {
         Promise.resolve().then(function () {
           if (ls('test.pc.down') === '1') return window.FCPcDone(id, false, "couldn't reach the PC at 192.168.1.20. Is the PC link running there, and the phone on the same Wi-Fi?");
+          if (ls('test.pc.old') === '1' && op === 'post' && a === '/v1/ask') { pc.oldAsks = (pc.oldAsks || 0) + 1; return window.FCPcDone(id, false, 'unknown task'); }
           if (op === 'post' && a === '/v1/ask') {
             var body = JSON.parse(b), job = 'j' + pc.asks.length; pc.asks.push(body);
             pc.jobs[job] = body.task === 'cook-chat' ? answer(body.input) : {};
@@ -205,6 +206,27 @@ const FAKE = `
     assert.strictEqual(await page.$('#ck-chat-wait'), null);
     assert.strictEqual((await cook()).planner.waiting, null);
     await page.evaluate(() => localStorage.removeItem('test.pc.down'));
+  });
+
+  await t.step('559: a PC link too old for the chat ("unknown task") sends it to the cloud and says how to update', async () => {
+    await page.evaluate(() => localStorage.setItem('test.pc.old', '1'));
+    await page.goto(base + '#cook/chat');
+    await page.waitForSelector('#ck-chat-form');
+    await page.fill('#ck-chat-in', 'Plan my week with me');
+    await page.click('#ck-chat-send');
+    await page.waitForSelector('#ck-chat-wait');
+    const txt = await page.textContent('#ck-chat-wait');
+    assert.ok(/older version/.test(txt) && /Set up PC link\.bat/.test(txt) && /^.*This will be answered by the next cloud run/.test(txt), txt);
+    assert.ok(!/isn’t answering/.test(txt), 'not "isn’t answering": the PC answered');
+    assert.ok(!/unknown task/.test(await page.textContent('#ck-chat')), 'no bare "unknown task" bubble');
+    await page.waitForFunction(() => (JSON.parse(window.__drive.content || '{}').requests || []).some((r) => r.task === 'cook-chat' && r.input.messages.some((m) => /Plan my week with me/.test(m.text))));
+    assert.strictEqual(await page.evaluate(() => window.__pc.oldAsks), 1);
+    // after a reload the note is still there (kept with the waiting request)
+    await page.reload(); await page.waitForSelector('#ck-chat-wait');
+    assert.ok(/older version/.test(await page.textContent('#ck-chat-wait')));
+    await page.click('#ck-chat-wait [data-cloud-cancel]');
+    await page.evaluate(() => localStorage.removeItem('test.pc.old'));
+    await page.waitForFunction(() => !document.getElementById('ck-chat-wait'));
   });
 
   await t.step('Chat: an answer the cloud left on the PC arrives through the PC link (Check now)', async () => {

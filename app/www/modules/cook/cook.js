@@ -247,7 +247,7 @@
       else { P.get(S).unread = true; save(); WL.toast('Claude answered in Cooking › Chat'); }
     }, function (e) {
       chatBusy = false;
-      if (e && e.queued) P.get(S).waiting = { id: e.queued.id, at: at, text: '' };
+      if (e && e.queued) P.get(S).waiting = { id: e.queued.id, at: at, text: e.stale || '' }; // 559: why it went to the cloud
       else { P.get(S).waiting = null; P.addMessage(S, 'claude', (e && e.message) || 'Could not reach Claude.', realNow(), { err: true }); }
       save(); if (onCook()) render();
     });
