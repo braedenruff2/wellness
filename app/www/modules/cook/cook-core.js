@@ -893,9 +893,11 @@
   var SLOT_STATUS = ['planned', 'made', 'mama', 'custom', 'skipped', 'out', 'leftovers'];
   var KEEP_ON_REFRESH = ['made', 'mama', 'custom', 'skipped', 'out', 'leftovers'];
   /* The lunch or dinner before date|meal (back to a week) that was cooked at home (planned or made, with a title): what leftovers are. */
+  /* 569: leftovers come from a lunch or dinner at most 3 days earlier (cooked food keeps 3-4 days in the fridge):
+     with the days before marked Mama / out / skipped it used to reach back a whole week. */
   function leftoversFrom(state, date, meal) {
     var days = (state.plan && state.plan.days) || {}, d = date, mi = MEALS.indexOf(meal);
-    for (var guard = 0; guard < 8; guard++) {
+    for (var guard = 0; guard < 4; guard++) {
       for (var i = mi - 1; i >= 1; i--) {   // a lunch or dinner before it (breakfast isn't leftovers)
         var m = days[d] && days[d][MEALS[i]];
         if (m && (m.status === 'planned' || m.status === 'made') && m.title) return { recipeId: m.recipeId || null, title: m.title.replace(/^Leftovers:\s*/i, ''), date: d, meal: MEALS[i] };

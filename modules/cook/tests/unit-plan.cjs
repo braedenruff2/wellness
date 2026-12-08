@@ -282,4 +282,15 @@ test('560: Halifax DST fall-back (1 Nov 2026) and Monday 00:01 week rollover', (
   assert.strictEqual(s.plan.days['2026-11-02'].dinner.status, 'mama');
 });
 
+test('569: leftovers never come from a meal more than 3 days earlier', () => {
+  const s = fresh();
+  // Sunday lunch, with Thu-Sat lunches and dinners all Mama's: the nearest own-cooked meal is Wednesday dinner (4 days)
+  for (const d of DAYS.slice(3, 6)) for (const m of ['lunch', 'dinner']) K.markSlot(s, d, m, 'mama', '', NOW);
+  K.markSlot(s, DAYS[6], 'breakfast', 'mama', '', NOW);
+  assert.strictEqual(K.markSlot(s, DAYS[6], 'lunch', 'leftovers', undefined, NOW), null, 'Wednesday dinner is too old for Sunday');
+  // Saturday lunch: Wednesday dinner is 3 days back: fine
+  K.markSlot(s, DAYS[5], 'lunch', 'planned', '', NOW);
+  const l = K.markSlot(s, DAYS[5], 'lunch', 'leftovers', undefined, NOW);
+  assert.ok(l && l.from === DAYS[2] + '|dinner', JSON.stringify(l));
+});
 console.log(n + ' planner unit tests passed');
