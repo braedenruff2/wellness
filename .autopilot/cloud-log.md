@@ -1,5 +1,10 @@
 # Cloud log
 
+## 2026-12-08 17:20-18:10 AST (same run; APK 0.1.20261208.2210, real key, cert 6795e499...)
+- Done 569 (a recipe-less leftover slot works with Swap / statuses / day log; found: Leftovers reached back a week past Mama/out/skipped days, now 3 days at most), 573 (a slot tapped Leftovers shows the reheat card, not the recipe scaled again), 574 (Leftovers prefer a meal marked made or Claude-planned over an unmarked offline-plan meal), 578 (an ingredient name with its amount in it isn't given it twice), 580 (review buttons at 320 px / 1.3 checked: fine). Plan 573-580 added; 579 reworded: food-log entries never reach the planner's week chart.
+- Cross-review: Gemini 559 (day squares focusable) and 560 (DST unit tests): read, no real bugs; merged their unit-plan tests with mine.
+- Tested: full suite 143/143 (0 skipped); APK verified (apksigner, 16 KB aligned).
+
 ## 2026-12-08 16:35-17:20 AST (same run; APK 0.1.20261208.2119, real key, cert 6795e499...)
 - Done 563 (Tagalog review "Easy": box +2, button or key 3, not in repeats), 564 (Cooking chat: an error a later answer got past folds away; an error still last offers Ask again), 565 (PC link: cook-chat plandata / cook-plan cookdata always valid JSON within the limit: fit_json), 566 (shopping list adds one food across unit spellings; a second recipe's eggs with no unit were dropped), 568 (Home: "a short review (N due)" over 20), 570 (shopping list "and N more" meals).
 - Singing Helper rotation turn (short): its run-all 35/35, no changes; found the PC's publish tasks stopped after 26-28 Nov (asked the owner in focus.md).
