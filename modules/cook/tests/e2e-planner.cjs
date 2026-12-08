@@ -287,6 +287,25 @@ const FAKE = `
     assert.strictEqual(n, 1);
   });
 
+  await t.step('569: a leftover slot with no recipe (from a Claude plan) takes Swap, the statuses and the day log without errors', async () => {
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      s.plan.days['2026-12-09'].lunch = { recipeId: null, title: 'Leftover Cantonese chicken with rice', status: 'planned', note: '', leftover: true };
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s)); WL.modules.cook.reload();
+    });
+    const slot = '[data-wk-slot="2026-12-09|lunch"]';
+    await page.goto(base + '#cook'); await page.goto(base + '#cook/week'); await page.waitForSelector(slot);
+    assert.ok(/Leftover Cantonese chicken/.test(await page.textContent(slot)));
+    for (const sel of ['[data-wk-mama]', '[data-wk-cook]', '[data-wk-skip]', '[data-wk-cook]', '[data-wk-swap]']) {
+      await page.click(slot + ' ' + sel); await page.waitForTimeout(60);
+    }
+    const l = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.cook.v1')).plan.days['2026-12-09'].lunch);
+    assert.ok(l.recipeId && l.status === 'planned' && !/Cantonese/.test(l.title), JSON.stringify(l));
+    await page.click('[data-wk-logday]');
+    await page.waitForSelector('#ck-log-daybar');
+    assert.deepStrictEqual(t.errors, []);
+  });
+
   await t.step('A backup round trip keeps the planner (chat, people, estimates, days out)', async () => {
     const r = await page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem('wl.cook.v1')), v = CookCore.validate(JSON.parse(JSON.stringify(s)));
