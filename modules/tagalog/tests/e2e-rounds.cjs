@@ -90,6 +90,26 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual(await page.$('#tl-next-round'), null);
   });
 
+  await t.step('563: Easy (button or key 3) skips a box; not offered when going through missed ones again', async () => {
+    await page.evaluate(() => {
+      const cards = {}; for (let n = 0; n < 3; n++) cards['e' + n] = { en: 'easy ' + n, box: 2, due: '2026-11-10', seen: 2, right: 2, wrong: 0, from: 'x' };
+      localStorage.setItem('wl.tagalog.v1', JSON.stringify({ packs: {}, done: {}, cards, answers: [], reviews: [] }));
+    });
+    await page.goto(base + '#home'); await page.goto(base + '#tagalog/review'); await page.reload(); await page.waitForSelector('#tl-show');
+    await reveal();
+    const eb = await page.$('#tl-easy');
+    assert.ok(eb, 'Easy offered');
+    assert.ok((await eb.boundingBox()).height >= 44, '44 px');
+    await page.click('#tl-easy');
+    await reveal(); await page.keyboard.press('3');
+    await reveal(); await page.click('#tl-no');
+    const s = await store();
+    assert.deepStrictEqual(Object.values(s.cards).map((c) => c.box).sort(), [1, 4, 4]);
+    assert.deepStrictEqual(s.reviews.map((r) => !!r.easy), [true, true, false]);
+    await page.click('#tl-repeat'); await page.waitForSelector('#tl-show'); await reveal();
+    assert.strictEqual(await page.$('#tl-easy'), null, 'no Easy in a repeat');
+  });
+
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('tagalog e2e-rounds');
 })().catch((e) => { console.error(String(e && e.stack || e).slice(0, 3000)); process.exit(1); });

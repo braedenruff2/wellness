@@ -47,6 +47,9 @@
       } else if (ev.key === '2') {
         var yes = $('#tl-yes', el);
         if (yes) { ev.preventDefault(); yes.click(); }
+      } else if (ev.key === '3') {
+        var easyB = $('#tl-easy', el);
+        if (easyB) { ev.preventDefault(); easyB.click(); }
       }
     };
     var keyFn = reviewKey;
@@ -89,7 +92,7 @@
       $('#tl-show').onclick = function () {
         $('#tl-ans').hidden = false;
         if (sayIt) ctx.say(k); // hear it right after saying it yourself
-        $('#tl-btns').innerHTML = '<button id="tl-no">Not yet</button><button class="primary" id="tl-yes">Got it</button>';
+        $('#tl-btns').innerHTML = '<button id="tl-no">Not yet</button><button class="primary" id="tl-yes">Got it</button>' + (!hard && !again ? '<button id="tl-easy" aria-label="Easy: knew it at once (comes back later)">Easy</button>' : '');
         // a double-tap on Show would land on "Not yet" (now where Show was): ignore taps for a moment
         var shownAt = Date.now(), late = function () { return Date.now() - shownAt >= 400; };
         $('#tl-no').onclick = function () {
@@ -99,6 +102,7 @@
           missed.push(k); i++; show();
         };
         $('#tl-yes').onclick = function () { if (!late()) return; if (!hard && !again) { T.review(S, k, true, ctx.logNow()); seen[k] = 1; ctx.save(); } i++; show(); };
+        var ez = $('#tl-easy'); if (ez) ez.onclick = function () { if (!late()) return; T.review(S, k, true, ctx.logNow(), true); seen[k] = 1; ctx.save(); i++; show(); };
       };
     }
     show();

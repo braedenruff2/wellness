@@ -444,16 +444,19 @@
   function direction(card) { return card && card.box >= 2 ? 'say' : 'meaning'; }
 
   /* Review answer: right moves the card up a box (longer wait), wrong sends it back to box 1 (tomorrow). */
-  function review(state, tl, right, now) {
+  function review(state, tl, right, now, easy) {
     var c = state.cards[tl]; if (!c) return null;
     var t = iso(now || new Date()), dir = direction(c);
     c.seen++;
-    if (right) { c.right++; c.box = Math.min(INTERVALS.length - 1, c.box + 1); }
+    // 563: "Easy" (a word known cold) skips a box: it comes back after twice the wait
+    if (right) { c.right++; c.box = Math.min(INTERVALS.length - 1, c.box + (easy ? 2 : 1)); }
     else { c.wrong++; c.box = 1; }
     c.due = addDays(t, INTERVALS[c.box]);
     c.last = t;
     if (!Array.isArray(state.reviews)) state.reviews = [];
-    state.reviews.push({ at: (now || new Date()).toISOString(), tl: tl, right: !!right, dir: dir });
+    var rec = { at: (now || new Date()).toISOString(), tl: tl, right: !!right, dir: dir };
+    if (right && easy) rec.easy = true;
+    state.reviews.push(rec);
     if (state.reviews.length > 600) state.reviews.splice(0, state.reviews.length - 600);
     return c;
   }
@@ -591,7 +594,7 @@
       d.answers.push(x);
     });
     (Array.isArray(s.reviews) ? s.reviews : []).slice(-600).forEach(function (r) {
-      if (r && typeof r.tl === 'string' && r.tl.length < 120 && !isNaN(new Date(r.at).getTime())) d.reviews.push({ at: new Date(r.at).toISOString(), tl: r.tl, right: !!r.right, dir: r.dir === 'say' ? 'say' : 'meaning' });
+      if (r && typeof r.tl === 'string' && r.tl.length < 120 && !isNaN(new Date(r.at).getTime())) d.reviews.push(Object.assign({ at: new Date(r.at).toISOString(), tl: r.tl, right: !!r.right, dir: r.dir === 'say' ? 'say' : 'meaning' }, r.right && r.easy === true ? { easy: true } : {}));
     });
     Object.keys(s.packs || {}).forEach(function (k) { if (!checkPack(s.packs[k]).length) d.packs[k] = s.packs[k]; });
     if (s.settings && typeof s.settings.slow === 'boolean') d.settings.slow = s.settings.slow;

@@ -781,4 +781,22 @@ t('529: the weekly pack shape is enforced from week 3 on', () => {
   const old = require('../packs/2026-11-18.json');
   if (T.lintPack(old).some((x) => /no type exercise|6-11|dialogue/.test(x))) throw new Error('week 1 is not held to the new shape');
 });
+t('563: Easy skips a box (twice the wait), is logged as easy and survives validate', () => {
+  const s = T.defaults();
+  s.cards.salamat = { en: 'thank you', box: 2, due: '2026-11-20', seen: 2, right: 2, wrong: 0, from: 'x' };
+  s.cards.tubig = { en: 'water', box: 2, due: '2026-11-20', seen: 2, right: 2, wrong: 0, from: 'x' };
+  const day = new Date(2026, 10, 20, 9, 0);
+  T.review(s, 'salamat', true, day, true);
+  T.review(s, 'tubig', true, day);
+  assert.strictEqual(s.cards.salamat.box, 4); assert.strictEqual(s.cards.salamat.due, '2026-11-28');
+  assert.strictEqual(s.cards.tubig.box, 3); assert.strictEqual(s.cards.tubig.due, '2026-11-24');
+  assert.strictEqual(s.cards.salamat.right, 3);
+  s.cards.salamat.box = T.INTERVALS.length - 2; T.review(s, 'salamat', true, day, true);
+  assert.strictEqual(s.cards.salamat.box, T.INTERVALS.length - 1, 'capped');
+  T.review(s, 'tubig', false, day, true);
+  assert.strictEqual(s.cards.tubig.box, 1, 'a miss is a miss');
+  assert.deepStrictEqual(s.reviews.map((r) => !!r.easy), [true, false, true, false]);
+  const v = T.validate(JSON.parse(JSON.stringify(s)));
+  assert.deepStrictEqual(v.reviews.map((r) => !!r.easy), [true, false, true, false]);
+});
 console.log(n + ' tagalog unit tests passed');
