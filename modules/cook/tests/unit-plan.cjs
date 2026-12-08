@@ -173,4 +173,113 @@ test('558: applyChat single-meal mark off "out" clears outAllDay flag/note so sn
   assert.strictEqual(s.planner.days[DAYS[4]], undefined, 'empty day object removed');
 });
 
+test('560: Halifax DST spring-forward (8 Mar 2026) and Monday 00:01 week rollover', () => {
+  const dstSun = new Date(2026, 2, 8, 23, 30); // Sunday 8 Mar 2026 (23-hour spring-forward day in Halifax/NY)
+  const dstDays = K.weekDays(dstSun);
+  assert.deepStrictEqual(dstDays, ['2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05', '2026-03-06', '2026-03-07', '2026-03-08']);
+  const s = K.defaults(); K.ensureWeekPlan(s, dstSun);
+  // markDayOut on DST Sunday removes it from weekNutrition and restores cleanly
+  const before = P.weekNutrition(s, 'child', dstSun);
+  assert.strictEqual(before.days.length, 7);
+  assert.strictEqual(before.days[6].date, '2026-03-08');
+  assert.ok(P.markDayOut(s, '2026-03-08', true, 'Spring outing', dstSun));
+  const outWn = P.weekNutrition(s, 'child', dstSun);
+  assert.strictEqual(outWn.outDays, 1);
+  assert.strictEqual(outWn.days[6].out, true);
+  assert.strictEqual(outWn.days[6].target.kcal, 0);
+  assert.strictEqual(outWn.left.out, 3);
+  assert.strictEqual(outWn.counted, before.counted - 3);
+  P.setGuests(s, '2026-03-07', 'dinner', 2);
+  K.addPantryItem(s, { name: 'Spinach', status: 'plenty', cat: 'produce', expiresInDays: 2 }, dstSun);
+  const inpSun = P.chatInput(s, dstSun);
+  assert.strictEqual(inpSun.today, '2026-03-08');
+  assert.strictEqual(inpSun.weekStart, '2026-03-02');
+  assert.deepStrictEqual(inpSun.week.map((w) => w.weekday), ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']);
+  assert.strictEqual(inpSun.week[6].outAllDay, 'Spring outing');
+  assert.strictEqual(inpSun.week[5].dinner.guests, 2);
+  assert.ok(inpSun.pantry.some((x) => /Spinach \(use in 2 d\)/.test(x)), inpSun.pantry.join(', '));
+  // toggling markDayOut off on DST Sunday restores planned meals & nutrition
+  assert.ok(P.markDayOut(s, '2026-03-08', false, '', dstSun));
+  assert.strictEqual(s.planner.days['2026-03-08'], undefined);
+  assert.strictEqual(P.weekNutrition(s, 'child', dstSun).counted, before.counted);
+
+  // Monday 00:01 rollover: new week 2026-03-09..2026-03-15; prune keeps last week (2026-03-02..08), drops 2026-03-01
+  const mon = new Date(2026, 2, 9, 0, 1);
+  K.ensureWeekPlan(s, mon);
+  s.planner.meals['2026-03-01|dinner'] = { title: 'Old', adult: E(500) };
+  s.planner.meals['2026-03-02|dinner'] = { title: 'KeepMon', adult: E(500) };
+  s.planner.meals['2026-03-08|dinner'] = { title: 'KeepDstSun', adult: E(500) };
+  s.planner.days['2026-03-01'] = { out: true, note: 'Old' };
+  s.planner.days['2026-03-02'] = { out: true, note: 'Keep' };
+  s.planner.guests['2026-03-01|lunch'] = 1;
+  s.planner.guests['2026-03-02|lunch'] = 1;
+  P.prune(s, mon);
+  assert.strictEqual(s.planner.meals['2026-03-01|dinner'], undefined, '2 weeks ago meal pruned');
+  assert.ok(s.planner.meals['2026-03-02|dinner'], 'last Monday meal kept');
+  assert.ok(s.planner.meals['2026-03-08|dinner'], 'DST Sunday meal kept');
+  assert.strictEqual(s.planner.days['2026-03-01'], undefined, '2 weeks ago day pruned');
+  assert.ok(s.planner.days['2026-03-02'], 'last Monday day kept');
+  assert.strictEqual(s.planner.guests['2026-03-01|lunch'], undefined, '2 weeks ago guest pruned');
+  assert.strictEqual(s.planner.guests['2026-03-02|lunch'], 1, 'last Monday guest kept');
+  const inpMon = P.chatInput(s, mon);
+  assert.strictEqual(inpMon.today, '2026-03-09');
+  assert.strictEqual(inpMon.weekStart, '2026-03-09');
+  assert.strictEqual(inpMon.week[0].date, '2026-03-09');
+  assert.strictEqual(inpMon.week[0].weekday, 'Monday');
+  assert.strictEqual(inpMon.week[6].date, '2026-03-15');
+  assert.strictEqual(inpMon.week[5].dinner.guests, undefined, 'previous week guests do not leak');
+  const wnMon = P.weekNutrition(s, 'child', mon);
+  assert.strictEqual(wnMon.days[0].date, '2026-03-09');
+  assert.strictEqual(wnMon.outDays, 0);
+});
+
+test('560: Halifax DST fall-back (1 Nov 2026) and Monday 00:01 week rollover', () => {
+  const dstSun = new Date(2026, 10, 1, 23, 55); // Sunday 1 Nov 2026 (25-hour fall-back day in Halifax/NY)
+  const dstDays = K.weekDays(dstSun);
+  assert.deepStrictEqual(dstDays, ['2026-10-26', '2026-10-27', '2026-10-28', '2026-10-29', '2026-10-30', '2026-10-31', '2026-11-01']);
+  const s = K.defaults(); K.ensureWeekPlan(s, dstSun);
+  const before = P.weekNutrition(s, 'me', dstSun);
+  assert.ok(P.markDayOut(s, '2026-11-01', true, 'Fall-back dinner out', dstSun));
+  const outWn = P.weekNutrition(s, 'me', dstSun);
+  assert.strictEqual(outWn.outDays, 1);
+  assert.strictEqual(outWn.days[6].date, '2026-11-01');
+  assert.strictEqual(outWn.days[6].out, true);
+  assert.strictEqual(outWn.counted, before.counted - 3);
+  const inpSun = P.chatInput(s, dstSun);
+  assert.strictEqual(inpSun.today, '2026-11-01');
+  assert.strictEqual(inpSun.weekStart, '2026-10-26');
+  assert.deepStrictEqual(inpSun.week.map((w) => w.weekday), ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']);
+  assert.strictEqual(inpSun.week[6].outAllDay, 'Fall-back dinner out');
+
+  // Monday 00:01 rollover after 25-hour Sunday: prune keeps 2026-10-26..2026-11-01, drops 2026-10-25
+  const mon = new Date(2026, 10, 2, 0, 1);
+  K.ensureWeekPlan(s, mon);
+  s.planner.meals['2026-10-25|dinner'] = { title: 'Old', adult: E(500) };
+  s.planner.meals['2026-10-26|dinner'] = { title: 'KeepMon', adult: E(500) };
+  s.planner.meals['2026-11-01|dinner'] = { title: 'KeepDstSun', adult: E(500) };
+  s.planner.days['2026-10-25'] = { out: true, note: 'Old' };
+  s.planner.days['2026-10-26'] = { out: true, note: 'Keep' };
+  s.planner.guests['2026-10-25|dinner'] = 3;
+  s.planner.guests['2026-10-26|dinner'] = 2;
+  P.prune(s, mon);
+  assert.strictEqual(s.planner.meals['2026-10-25|dinner'], undefined);
+  assert.ok(s.planner.meals['2026-10-26|dinner']);
+  assert.ok(s.planner.meals['2026-11-01|dinner']);
+  assert.strictEqual(s.planner.days['2026-10-25'], undefined);
+  assert.ok(s.planner.days['2026-10-26']);
+  assert.ok(s.planner.days['2026-11-01'], 'DST fall-back Sunday kept');
+  assert.strictEqual(s.planner.guests['2026-10-25|dinner'], undefined);
+  assert.strictEqual(s.planner.guests['2026-10-26|dinner'], 2);
+  const inpMon = P.chatInput(s, mon);
+  assert.strictEqual(inpMon.today, '2026-11-02');
+  assert.strictEqual(inpMon.weekStart, '2026-11-02');
+  assert.strictEqual(inpMon.week[0].date, '2026-11-02');
+  assert.strictEqual(inpMon.week[6].date, '2026-11-08');
+  assert.strictEqual(inpMon.week[6].outAllDay, undefined);
+  // Stale chat mark for previous DST Sunday is ignored on new Monday
+  const r = P.applyChat(s, { reply: 'New week.', marks: [{ date: '2026-11-01', meal: 'dinner', status: 'mama' }, { date: '2026-11-02', meal: 'dinner', status: 'mama', note: 'tinola' }] }, mon);
+  assert.strictEqual(r.marked, 1);
+  assert.strictEqual(s.plan.days['2026-11-02'].dinner.status, 'mama');
+});
+
 console.log(n + ' planner unit tests passed');
