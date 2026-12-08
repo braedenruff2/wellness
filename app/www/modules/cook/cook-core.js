@@ -898,16 +898,23 @@
   /* 569: leftovers come from a lunch or dinner at most 3 days earlier (cooked food keeps 3-4 days in the fridge):
      with the days before marked Mama / out / skipped it used to reach back a whole week. */
   function leftoversFrom(state, date, meal) {
-    var days = (state.plan && state.plan.days) || {}, d = date, mi = MEALS.indexOf(meal);
+    var days = (state.plan && state.plan.days) || {}, d = date, mi = MEALS.indexOf(meal), found = [];
+    var pm = state.planner && state.planner.meals || {};
     for (var guard = 0; guard < 4; guard++) {
       for (var i = mi - 1; i >= 1; i--) {   // a lunch or dinner before it (breakfast isn't leftovers)
         var m = days[d] && days[d][MEALS[i]];
-        if (m && (m.status === 'planned' || m.status === 'made') && m.title) return { recipeId: m.recipeId || null, title: m.title.replace(/^Leftovers:\s*/i, ''), date: d, meal: MEALS[i] };
+        if (m && (m.status === 'planned' || m.status === 'made') && m.title) found.push({ recipeId: m.recipeId || null, title: m.title.replace(/^Leftovers:\s*/i, ''), date: d, meal: MEALS[i],
+          // 574: a meal he marked made, or one Claude planned with him, really happened more likely than an offline-plan
+          // meal from before he started planning the week
+          sure: m.status === 'made' || /^ai-/.test(m.recipeId || '') || !!pm[d + '|' + MEALS[i]] });
       }
       d = addDays(d, -1); mi = MEALS.length;
       if (!days[d]) break;
     }
-    return null;
+    var pick = found.filter(function (x) { return x.sure; })[0] || found[0];
+    if (!pick) return null;
+    delete pick.sure;
+    return pick;
   }
   function markSlot(state, date, meal, status, note, now) {
     if (!isDate(date) || MEALS.indexOf(meal) < 0) return null;

@@ -293,4 +293,21 @@ test('569: leftovers never come from a meal more than 3 days earlier', () => {
   const l = K.markSlot(s, DAYS[5], 'lunch', 'leftovers', undefined, NOW);
   assert.ok(l && l.from === DAYS[2] + '|dinner', JSON.stringify(l));
 });
+test('574: leftovers prefer a meal he marked made or Claude planned over an offline-plan meal never marked', () => {
+  const s = fresh();
+  // Wednesday lunch: Tuesday dinner is Mama's, Tuesday lunch is the offline plan (never marked), Monday dinner was made
+  K.markSlot(s, DAYS[1], 'dinner', 'mama', '', NOW);
+  K.markSlot(s, DAYS[0], 'dinner', 'made', '', NOW);
+  const l = K.markSlot(s, DAYS[2], 'lunch', 'leftovers', undefined, NOW);
+  assert.strictEqual(l.from, DAYS[0] + '|dinner', 'the made dinner, not the unmarked lunch');
+  // nothing marked or planned with Claude: the nearest meal, as before
+  const s2 = fresh();
+  K.markSlot(s2, DAYS[1], 'dinner', 'mama', '', NOW);
+  assert.strictEqual(K.markSlot(s2, DAYS[2], 'lunch', 'leftovers', undefined, NOW).from, DAYS[1] + '|lunch');
+  // a Claude-planned dinner (ai- recipe) counts as sure
+  const s3 = fresh();
+  K.applyAiPlan(s3, { days: [{ date: DAYS[0], dinner: { title: 'Tinola', steps: ['Cook'], ingredients: [{ name: 'chicken', qty: 500, unit: 'g' }] } }] }, NOW);
+  K.markSlot(s3, DAYS[1], 'dinner', 'mama', '', NOW);
+  assert.strictEqual(K.markSlot(s3, DAYS[2], 'lunch', 'leftovers', undefined, NOW).title, 'Tinola');
+});
 console.log(n + ' planner unit tests passed');
