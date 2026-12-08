@@ -105,6 +105,21 @@ const FAKE = `
     assert.strictEqual(await page.$$eval('.ck-heat-row', (r) => r.length), 9);
     await page.click('.ck-heat-row:nth-child(2) .ck-heat-c:nth-child(4)');
     assert.ok(/Wed · Energy: \d+ of \d+ kcal/.test(await page.textContent('#ck-heat-tip')), await page.textContent('#ck-heat-tip'));
+    // 559: day squares are keyboard-focusable with accessible names; focus / Enter / Space update #ck-heat-tip
+    const heatA11y = await page.$$eval('.ck-heat-c', (cs) => ({
+      n: cs.length,
+      allFocusable: cs.every((c) => c.getAttribute('tabindex') === '0' && !!c.getAttribute('aria-label'))
+    }));
+    assert.deepStrictEqual(heatA11y, { n: 56, allFocusable: true });
+    await page.focus('.ck-heat-row:nth-child(3) .ck-heat-c:nth-child(5)');
+    assert.ok(/Thu · Protein: \d+ of \d+ g/.test(await page.textContent('#ck-heat-tip')), await page.textContent('#ck-heat-tip'));
+    await page.evaluate(() => { document.getElementById('ck-heat-tip').textContent = 'reset'; });
+    await page.keyboard.press('Enter');
+    assert.ok(/Thu · Protein: \d+ of \d+ g/.test(await page.textContent('#ck-heat-tip')), await page.textContent('#ck-heat-tip'));
+    await page.focus('.ck-heat-row:nth-child(4) .ck-heat-c:nth-child(6)');
+    await page.evaluate(() => { document.getElementById('ck-heat-tip').textContent = 'reset'; });
+    await page.keyboard.press('Space');
+    assert.ok(/Fri · Iron: /.test(await page.textContent('#ck-heat-tip')), await page.textContent('#ck-heat-tip'));
     await page.click('[data-chart-who="mama"]');
     await page.waitForSelector('[data-chart-who="mama"][aria-pressed="true"]');
     assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-chart-who')), 'mama');

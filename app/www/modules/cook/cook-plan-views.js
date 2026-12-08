@@ -61,11 +61,11 @@
       wn.days.forEach(function (d) {
         var t = d.target[k], v = d.val[k];
         var label = dayShort(d.date) + ' · ' + M.label + ': ';
-        if (d.out && !t) { h += '<span class="ck-heat-c ck-heat-out" role="cell" data-heat="' + esc(label + 'out all day') + '" title="' + esc(label + 'out all day') + '">out</span>'; return; }
-        if (!t) { h += '<span class="ck-heat-c ck-heat-none" role="cell" data-heat="' + esc(label + 'not counted') + '" title="' + esc(label + 'not counted') + '">–</span>'; return; }
+        if (d.out && !t) { h += '<span class="ck-heat-c ck-heat-out" role="cell" tabindex="0" data-heat="' + esc(label + 'out all day') + '" aria-label="' + esc(label + 'out all day') + '" title="' + esc(label + 'out all day') + '">out</span>'; return; }
+        if (!t) { h += '<span class="ck-heat-c ck-heat-none" role="cell" tabindex="0" data-heat="' + esc(label + 'not counted') + '" aria-label="' + esc(label + 'not counted') + '" title="' + esc(label + 'not counted') + '">–</span>'; return; }
         var pct = Math.round(v / t * 100), lvl = Math.max(0, Math.min(4, Math.floor(pct / 25)));
         var tip = label + fmt(v, M.dec) + ' of ' + fmt(t, M.dec) + ' ' + M.unit + ' (' + pct + '%)';
-        h += '<span class="ck-heat-c ck-heat-' + lvl + '" role="cell" data-heat="' + esc(tip) + '" title="' + esc(tip) + '"><span class="sr">' + esc(pct + '%') + '</span></span>';
+        h += '<span class="ck-heat-c ck-heat-' + lvl + '" role="cell" tabindex="0" data-heat="' + esc(tip) + '" aria-label="' + esc(tip) + '" title="' + esc(tip) + '"><span class="sr">' + esc(pct + '%') + '</span></span>';
       });
       h += '</div>';
     });

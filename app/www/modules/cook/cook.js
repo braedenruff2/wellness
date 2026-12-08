@@ -733,8 +733,15 @@
       });
       var heat = $('.ck-heat', view), tip = $('#ck-heat-tip', view);
       if (heat && tip) {
-        var showTip = function (e) { var c = e.target.closest && e.target.closest('[data-heat]'); if (c) tip.textContent = c.getAttribute('data-heat'); };
+        var showTip = function (e) { var c = e.target && e.target.closest && e.target.closest('[data-heat]'); if (c) tip.textContent = c.getAttribute('data-heat'); };
         heat.addEventListener('click', showTip); heat.addEventListener('mouseover', showTip);
+        heat.addEventListener('focusin', showTip);
+        heat.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            var c = e.target && e.target.closest && e.target.closest('[data-heat]');
+            if (c) { e.preventDefault(); tip.textContent = c.getAttribute('data-heat'); }
+          }
+        });
       }
       $$('[data-chat-ask]', view).forEach(function (a) {
         a.onclick = function (e) {
