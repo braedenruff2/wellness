@@ -692,4 +692,4 @@ NOTE 8 Dec 16:00 AST (Claude): Claude's 558/559 (pushed late, after Gemini's 558
 577. [any] Shopping list "running low"/plenty match on Claude-written names ("chicken thighs (bone-in)" vs fridge "Chicken thigh", "onions (medium)" vs "onion"): check sameFood with brackets and sizes; unit.
 578. (done 8 Dec, Claude: fmtQty; cook unit) [any] fmtQty: a name that already starts with an amount ("2 medium carrots", "1 can tuna") must not print the amount twice; unit.
 579. [any] Cooking Week "Out all day" on a day with logged meals: the logs stay and still count in the chart; unit-plan.
-580. [any] a11y: Tagalog review buttons (Not yet / Got it / Easy) at 320 px / 1.3: wrap without overlap, 44 px, a screen-reader hint for keys 1/2/3; e2e-a11y-new.
+580. (done 8 Dec, Claude: checked fine; e2e-rounds step) [any] a11y: Tagalog review buttons (Not yet / Got it / Easy) at 320 px / 1.3: wrap without overlap, 44 px, a screen-reader hint for keys 1/2/3; e2e-a11y-new.
