@@ -124,6 +124,91 @@ const { simulate } = require('./lib/year.cjs');
     assert.ok(ms < 500, 'took ' + ms.toFixed(0) + ' ms');
     assert.ok(await page.$('#me-hidden'), 'the hidden list is there');
   });
+  await t.step('571: #cook/week, #cook/pantry and #cook/chat with a Claude-planned week (21 aiRecipes x 10 ing, 4 people, 40 chat msgs) at CPU 4x: each under 300 ms', async () => {
+    const res = await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1')) || CookCore.defaults();
+      const now = new Date(), days = CookCore.weekDays(now), meals = ['breakfast', 'lunch', 'dinner'];
+      const est = (k) => ({ kcal: k, pro: Math.round(k / 18), carb: Math.round(k / 8), fat: Math.round(k / 28), fib: 7, iron: 3.2, ca: 280, vitc: 28, k: 620, vita: 240, vitd: 3.5, zinc: 2.8, b12: 1.1, fol: 110, dha: 120, na: 420 });
+      const ingPool = [
+        ['chicken thighs', 500, 'g', 'meat'], ['yellow onions', 2, 'pcs', 'produce'], ['garlic', 4, 'cloves', 'produce'],
+        ['spinach', 200, 'g', 'produce'], ['carrots', 3, 'pcs', 'produce'], ['brown rice', 2, 'cups', 'pantry'],
+        ['whole milk', 2, 'cups', 'dairy'], ['eggs', 4, 'pcs', 'dairy'], ['olive oil', 2, 'tbsp', 'pantry'],
+        ['salmon fillets', 450, 'g', 'meat'], ['broccoli', 1, 'head', 'produce'], ['tomatoes', 3, 'pcs', 'produce'],
+        ['rolled oats', 1.5, 'cups', 'pantry'], ['bananas', 4, 'pcs', 'produce'], ['tofu', 350, 'g', 'meat'],
+        ['ginger', 2, 'tbsp', 'produce'], ['bell pepper', 2, 'pcs', 'produce'], ['lentils', 1, 'cup', 'pantry'],
+        ['cheddar cheese', 150, 'g', 'dairy'], ['sweet potatoes', 2, 'pcs', 'produce']
+      ];
+      s.plan = { week: days[0], days: {}, note: 'Balanced Filipino & everyday week for {child} and family.', source: 'ai', updated: now.toISOString() };
+      s.aiRecipes = {};
+      s.planner = CookPlan.defaults();
+      s.planner.people = [
+        { id: 'me', name: 'You', kind: 'adult-m', eats: true },
+        { id: 'mama', name: 'Mama', kind: 'adult-f', eats: true },
+        { id: 'child', name: '{child}', kind: 'toddler', eats: true },
+        { id: 'lola', name: 'Lola', kind: 'adult-f', eats: true }
+      ];
+      s.planner.meals = {}; s.planner.days = {}; s.planner.guests = {};
+      days.forEach((d, di) => {
+        s.plan.days[d] = {};
+        s.planner.days[d] = { snack: { title: 'Whole milk and banana for {child}', adult: est(220), child: est(310) } };
+        meals.forEach((m, mi) => {
+          const rid = 'ai-' + d + '-' + m, idx = di * 3 + mi;
+          const title = (idx % 2 === 0 ? 'Tinolang manok ' : 'Baked salmon bowl ') + (idx + 1);
+          const ings = [];
+          for (let j = 0; j < 10; j++) {
+            const p = ingPool[(idx + j) % ingPool.length];
+            ings.push({ name: p[0], qty: p[1], unit: p[2], cat: p[3] });
+          }
+          s.aiRecipes[rid] = {
+            id: rid, title, meal: m, mins: 25, protein: 'High protein',
+            babyNote: 'Serve soft pieces for {child} before seasoning.',
+            tip: 'Keep warm until dinner.',
+            ingredients: ings,
+            steps: ['Prep ingredients for ' + title, 'Heat oil in pot', 'Cook protein through', 'Add vegetables and simmer', 'Cool {child} portion before serving'],
+            words: idx % 2 === 0 ? ['manok', 'luya', 'bawang'] : undefined
+          };
+          s.plan.days[d][m] = { recipeId: rid, title, status: 'planned', note: '', marked: true };
+          s.planner.meals[d + '|' + m] = { title, adult: est(m === 'dinner' ? 680 : 480), child: est(m === 'dinner' ? 230 : 170) };
+        });
+      });
+      s.planner.chat = [];
+      for (let i = 0; i < 40; i++) {
+        s.planner.chat.push({
+          id: 'cm' + i, who: i % 2 ? 'claude' : 'me',
+          text: (i % 2 ? 'Here is a balanced update for {child} covering iron, calcium, and DHA across the week. ' : 'Can we keep Tuesday simple for {child} and Mama? ') + 'Message #' + i,
+          at: new Date(now.getTime() - (40 - i) * 60000).toISOString(),
+          chips: i === 39 ? ['Looks good', 'Swap Friday dinner'] : undefined
+        });
+      }
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      WL.modules.cook.reload();
+      const measure = (hash) => {
+        const one = () => {
+          history.replaceState(null, '', '#home'); window.dispatchEvent(new HashChangeEvent('hashchange'));
+          history.replaceState(null, '', hash);
+          const t0 = performance.now(); window.dispatchEvent(new HashChangeEvent('hashchange'));
+          return performance.now() - t0;
+        };
+        one(); // warm
+        const xs = [one(), one(), one()].sort((a, b) => a - b);
+        return xs[1];
+      };
+      const weekMs = measure('#cook/week');
+      const weekChecks = { slots: document.querySelectorAll('.ck-slot').length, people: document.querySelectorAll('[data-chart-who]').length };
+      const pantryMs = measure('#cook/pantry');
+      const pantryChecks = { buy: document.querySelectorAll('[data-buy]').length };
+      const chatMs = measure('#cook/chat');
+      const chatChecks = { msgs: document.querySelectorAll('#ck-chat .ck-msg').length };
+      return { weekMs, pantryMs, chatMs, weekChecks, pantryChecks, chatChecks };
+    });
+    console.log('   571 Claude-planned Cooking (CPU 4x): #cook/week ' + res.weekMs.toFixed(0) + ' ms, #cook/pantry ' + res.pantryMs.toFixed(0) + ' ms, #cook/chat ' + res.chatMs.toFixed(0) + ' ms');
+    assert.ok(res.weekChecks.slots >= 21 && res.weekChecks.people === 4, JSON.stringify(res.weekChecks));
+    assert.ok(res.pantryChecks.buy >= 10, JSON.stringify(res.pantryChecks));
+    assert.strictEqual(res.chatChecks.msgs, 40, JSON.stringify(res.chatChecks));
+    assert.ok(res.weekMs < 300, '#cook/week took ' + res.weekMs.toFixed(0) + ' ms');
+    assert.ok(res.pantryMs < 300, '#cook/pantry took ' + res.pantryMs.toFixed(0) + ' ms');
+    assert.ok(res.chatMs < 300, '#cook/chat took ' + res.chatMs.toFixed(0) + ' ms');
+  });
   await t.step('Drive sync of a heavy year: Home first draw stays under 200 ms at CPU 4x and 30-min throttle skips repeats', async () => {
     const p2 = await page.context().newPage();
     const cdp2 = await p2.context().newCDPSession(p2);
