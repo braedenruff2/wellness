@@ -932,6 +932,7 @@
       cur.recipeId = src.recipeId; cur.title = src.title; cur.from = src.date + '|' + src.meal;
     }
     cur.status = status;
+    cur.marked = true;
     if (note !== undefined) cur.note = String(note || '').trim().slice(0, 200);
     if (status === 'custom' && cur.note) { cur.title = cur.note; cur.recipeId = null; }
     day[meal] = cur;
@@ -949,7 +950,7 @@
       var idx = cur && cur.recipeId ? pool.findIndex(function (r) { return r.id === cur.recipeId; }) : -1;
       pick = pool[(idx + 1) % pool.length];
     }
-    day[meal] = { recipeId: pick.id, title: pick.title, status: 'planned', note: '' };
+    day[meal] = { recipeId: pick.id, title: pick.title, status: 'planned', note: '', marked: true };
     return day[meal];
   }
 
@@ -1426,6 +1427,7 @@
               status: SLOT_STATUS.indexOf(m.status) >= 0 ? m.status : 'planned',
               note: typeof m.note === 'string' ? m.note.slice(0, 200) : ''
             };
+            if (m.marked === true) rec.marked = true;
             if (m.leftover === true) rec.leftover = true;
             else if (typeof m.cookDays === 'number' && isFinite(m.cookDays) && Math.round(m.cookDays) >= 2 && Math.round(m.cookDays) <= 4) rec.cookDays = Math.round(m.cookDays);
             if (rec.status === 'leftovers') {

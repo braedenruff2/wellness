@@ -246,26 +246,43 @@
     return t;
   }
 
+  /* 567: a meal on a day before today only counts in the week's nutrition if it was explicitly marked (made, Cook,
+     leftovers, custom, swapped, or named to Claude for that day) or logged in the food log — never an untouched
+     offline auto-plan slot from before he started planning this week. */
+  function hasLog(state, date, meal) {
+    return (state.logs || []).some(function (l) { return l && l.date === date && l.meal === meal; });
+  }
+  function pastSlotConfirmed(state, date, meal, slot) {
+    if (!slot) return false;
+    if (slot.status === 'made' || slot.status === 'custom' || slot.status === 'leftovers' || slot.marked === true) return true;
+    return hasLog(state, date, meal);
+  }
+
   /* The week's nutrition for one person: per nutrient the amount from the meals counted, against the daily guide
      scaled to the share of the day those meals carry (a meal out or Mama's cooking is left out of both, so it never
      reads as a gap). Also per day, and what was left out. */
   function weekNutrition(state, personId, now) {
     var Kc = K(), p = get(state);
     var person = p.people.filter(function (q) { return q.id === personId; })[0] || p.people[0];
-    var days = Kc.weekDays(now || new Date()), share = slotShare(person.kind), tg = targetsFor(state, person);
-    var val = {}, tgt = {}, left = { mama: 0, out: 0, skipped: 0, unknown: 0 }, counted = 0, outDays = 0;
+    var ref = now || new Date(), todayIso = iso(ref);
+    var days = Kc.weekDays(ref), share = slotShare(person.kind), tg = targetsFor(state, person);
+    var val = {}, tgt = {}, left = { mama: 0, out: 0, skipped: 0, unknown: 0, past: 0 }, counted = 0, outDays = 0;
     KEYS.forEach(function (k) { val[k] = 0; tgt[k] = 0; });
     var perDay = days.map(function (date) {
-      var dv = {}, dt = {}, dayShare = 0;
+      var dv = {}, dt = {}, dayShare = 0, past = date < todayIso, dayMeals = 0;
       KEYS.forEach(function (k) { dv[k] = 0; dt[k] = 0; });
       var dayOut = !!(p.days[date] && p.days[date].out);
       if (dayOut) outDays++;
       SLOTS.forEach(function (meal) {
         var slot = meal !== 'snack' && state.plan && state.plan.days && state.plan.days[date] && state.plan.days[date][meal];
         if (slot && OUT_LABEL[slot.status]) { left[slot.status]++; return; }
+        if (past) {
+          if (meal === 'snack') { if (!dayMeals && !hasLog(state, date, 'snack')) return; }
+          else if (!pastSlotConfirmed(state, date, meal, slot)) { if (slot) left.past++; return; }
+        }
         var e = slotEstimate(state, date, meal, person.kind);
         if (!e) { if (meal !== 'snack' || !dayOut) left.unknown++; return; }
-        counted++; dayShare += share[meal];
+        counted++; if (meal !== 'snack') dayMeals++; dayShare += share[meal];
         KEYS.forEach(function (k) {
           if (e.est[k] == null) return;
           dv[k] += e.est[k]; dt[k] += tg[k] * share[meal];
@@ -400,6 +417,7 @@
       var forAi = { note: typeof plan.note === 'string' ? plan.note : undefined, days: cleaned.map(function (d) { if (!d) return null; var y = { date: d.date }; MEALS.forEach(function (m) { if (d[m]) y[m] = d[m]; }); return y; }) };
       var hasMeals = forAi.days.some(function (d) { return d && MEALS.some(function (m) { return d[m]; }); });
       if (hasMeals && Kc.applyAiPlan(state, forAi, now, askedAt)) res.planned = forAi.days.filter(function (d) { return d && days.indexOf(d.date) >= 0; }).length;
+      var todayIso = iso(now);
       cleaned.forEach(function (d, idx) {
         if (!d) return;
         var date = isDate(d.date) ? d.date : days[idx];
@@ -408,7 +426,9 @@
           var m = d[meal]; if (!m) return;
           var slot = state.plan.days[date] && state.plan.days[date][meal];
           // only for the meal the plan now has (a made / Mama's / out meal kept its own)
-          if (!slot || slot.title !== m.title.trim().slice(0, 120) || (!m._adult && !m._child)) return;
+          if (!slot || slot.title !== m.title.trim().slice(0, 120)) return;
+          if (date < todayIso) slot.marked = true; // 567: Claude explicitly named what they ate on a past day
+          if (!m._adult && !m._child) return;
           var e = { title: slot.title }; if (m._adult) e.adult = m._adult; if (m._child) e.child = m._child;
           p.meals[date + '|' + meal] = e;
         });
@@ -449,7 +469,7 @@
     KEYS: KEYS, META: META, KINDS: KINDS, KIND_IDS: KIND_IDS, SLOTS: SLOTS, COUNTED: COUNTED, OUT_LABEL: OUT_LABEL,
     defaults: defaults, validate: validate, get: get, cleanEst: cleanEst,
     setPerson: setPerson, removePerson: removePerson, setGuests: setGuests, eaters: eaters, markDayOut: markDayOut,
-    slotEstimate: slotEstimate, targetsFor: targetsFor, weekNutrition: weekNutrition, gaps: gaps,
+    slotEstimate: slotEstimate, targetsFor: targetsFor, pastSlotConfirmed: pastSlotConfirmed, weekNutrition: weekNutrition, gaps: gaps,
     addMessage: addMessage, chatInput: chatInput, applyChat: applyChat, prune: prune
   };
   root.CookPlan = api;

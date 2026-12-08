@@ -310,4 +310,52 @@ test('574: leftovers prefer a meal he marked made or Claude planned over an offl
   K.markSlot(s3, DAYS[1], 'dinner', 'mama', '', NOW);
   assert.strictEqual(K.markSlot(s3, DAYS[2], 'lunch', 'leftovers', undefined, NOW).title, 'Tinola');
 });
+
+test('567: past days before today are not counted unless marked made/cook or logged', () => {
+  // NOW is Wed 9 Dec 2026; DAYS[0] Mon 7 and DAYS[1] Tue 8 are in the past
+  const s = fresh();
+  let wn = P.weekNutrition(s, 'child', NOW);
+  assert.strictEqual(wn.counted, 15, 'only Wed..Sun (5 x 3) counted on fresh mid-week offline plan');
+  assert.strictEqual(wn.left.past, 6, 'Mon & Tue (2 x 3) left out as earlier');
+  assert.strictEqual(wn.days[0].target.kcal, 0, 'Monday not counted');
+  assert.strictEqual(wn.days[1].target.kcal, 0, 'Tuesday not counted');
+  assert.ok(wn.days[2].target.kcal > 0, 'Wednesday (today) counted');
+
+  // Orphan snack on an uncounted past day is not counted either
+  s.planner.days[DAYS[0]] = { snack: { title: 'Milk and banana', child: E(250) } };
+  assert.strictEqual(P.weekNutrition(s, 'child', NOW).days[0].target.kcal, 0, 'orphan past snack ignored');
+
+  // Marking Monday dinner made counts Monday dinner (and Monday snack)
+  K.markSlot(s, DAYS[0], 'dinner', 'made', '', NOW);
+  wn = P.weekNutrition(s, 'child', NOW);
+  assert.strictEqual(wn.counted, 17, 'Monday dinner + snack counted');
+  assert.strictEqual(wn.left.past, 5);
+  assert.ok(wn.days[0].target.kcal > 0);
+
+  // Marking Tuesday lunch Cook (planned) sets marked:true, survives validate(), and counts
+  K.markSlot(s, DAYS[1], 'lunch', 'planned', '', NOW);
+  assert.strictEqual(s.plan.days[DAYS[1]].lunch.marked, true);
+  const restored = K.validate(JSON.parse(JSON.stringify(s)));
+  assert.strictEqual(restored.plan.days[DAYS[1]].lunch.marked, true, 'marked preserved on backup/restore');
+  wn = P.weekNutrition(restored, 'child', NOW);
+  assert.strictEqual(wn.counted, 18);
+  assert.strictEqual(wn.left.past, 4);
+  assert.ok(wn.days[1].target.kcal > 0);
+
+  // Logging Monday breakfast in the food log counts Monday breakfast
+  K.logMe(restored, { date: DAYS[0], meal: 'breakfast', text: 'Oatmeal' }, NOW);
+  wn = P.weekNutrition(restored, 'child', NOW);
+  assert.strictEqual(wn.counted, 19);
+  assert.strictEqual(wn.left.past, 3);
+
+  // Telling Claude in chat what they ate on a past day marks and counts that past meal
+  P.applyChat(restored, {
+    reply: 'Counted your Tuesday dinner.',
+    plan: { days: [{ date: DAYS[1], dinner: { title: 'Cantonese chicken', nutri: { adult: E(600), child: E(200) } } }] }
+  }, NOW);
+  assert.strictEqual(restored.plan.days[DAYS[1]].dinner.marked, true);
+  wn = P.weekNutrition(restored, 'child', NOW);
+  assert.strictEqual(wn.counted, 20);
+  assert.strictEqual(wn.left.past, 2);
+});
 console.log(n + ' planner unit tests passed');
