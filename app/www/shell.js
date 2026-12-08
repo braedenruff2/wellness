@@ -897,7 +897,7 @@
     }
     box.querySelector('.wl-edit-save').onclick = save;
     box.querySelector('.wl-edit-cancel').onclick = cancel;
-    ta.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); cancel(); } });
+    box.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); cancel(); } });
     try { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) {}
     return box;
   }

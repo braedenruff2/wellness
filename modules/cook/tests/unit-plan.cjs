@@ -156,4 +156,21 @@ test('backup round trip keeps the planner; junk is dropped', () => {
   assert.strictEqual(old.planner, undefined);
 });
 
+test('558: applyChat single-meal mark off "out" clears outAllDay flag/note so snacks count again', () => {
+  const s = fresh();
+  P.markDayOut(s, DAYS[5], true, 'Family party', NOW);
+  s.planner.days[DAYS[5]].snack = { title: 'Milk and banana', child: E(250) };
+  assert.strictEqual(s.planner.days[DAYS[5]].out, true);
+  assert.strictEqual(P.slotEstimate(s, DAYS[5], 'snack', 'toddler'), null, 'snack ignored while outAllDay');
+  P.applyChat(s, { reply: 'Back home for dinner Saturday.', marks: [{ date: DAYS[5], meal: 'dinner', status: 'cook' }] }, NOW);
+  assert.strictEqual(s.plan.days[DAYS[5]].dinner.status, 'planned');
+  assert.strictEqual(s.planner.days[DAYS[5]].out, undefined, 'outAllDay cleared');
+  assert.strictEqual(s.planner.days[DAYS[5]].note, undefined, 'outAllDay note cleared');
+  assert.ok(P.slotEstimate(s, DAYS[5], 'snack', 'toddler'), 'snack counts again once not out all day');
+  // Day without snack cleans up empty days[date] entry completely
+  P.markDayOut(s, DAYS[4], true, 'Trip', NOW);
+  P.applyChat(s, { reply: 'Mama cooks Friday dinner.', marks: [{ date: DAYS[4], meal: 'dinner', status: 'mama', note: 'adobo' }] }, NOW);
+  assert.strictEqual(s.planner.days[DAYS[4]], undefined, 'empty day object removed');
+});
+
 console.log(n + ' planner unit tests passed');

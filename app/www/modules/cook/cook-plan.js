@@ -377,7 +377,14 @@
       var st = mk.status === 'cook' ? 'planned' : mk.status;
       if (mk.meal === 'day' || mk.meal === 'all') { if (markDayOut(state, mk.date, st === 'out', cleanText(mk.note, 120), now)) res.marked++; return; }
       if (MEALS.indexOf(mk.meal) < 0 || ['planned', 'mama', 'out', 'skipped', 'leftovers'].indexOf(st) < 0) return;
-      if (Kc.markSlot(state, mk.date, mk.meal, st, st === 'leftovers' ? undefined : cleanText(mk.note, 120), now)) res.marked++;
+      if (Kc.markSlot(state, mk.date, mk.meal, st, st === 'leftovers' ? undefined : cleanText(mk.note, 120), now)) {
+        res.marked++;
+        // a day marked out all day isn't any more once a meal is moved off "out" (matches cook.js manual tap)
+        if (st !== 'out' && p.days[mk.date] && p.days[mk.date].out) {
+          delete p.days[mk.date].out; delete p.days[mk.date].note;
+          if (!Object.keys(p.days[mk.date]).length) delete p.days[mk.date];
+        }
+      }
       if (mk.guests != null) setGuests(state, mk.date, mk.meal, mk.guests);
     });
     var plan = ans.plan && typeof ans.plan === 'object' ? ans.plan : null;

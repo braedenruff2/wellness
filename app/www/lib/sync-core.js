@@ -313,7 +313,7 @@
     if (fc) {
       Object.keys(fc.done || {}).forEach(function (k) { take(fc.done[k]); });
       (fc.pastRounds || []).forEach(function (r) { Object.keys((r && r.done) || {}).forEach(function (k) { take(r.done[k]); }); });
-      (fc.journal || []).forEach(function (e) { if (e) take(e.at); });
+      (fc.journal || []).forEach(function (e) { if (e) { take(e.at); take(e.edited); } });
       (fc.prayers || []).forEach(function (p) { if (p) { take(p.at); take(p.answered); take(p.answeredAt); } });
       (fc.sessions || []).forEach(function (s) { if (s) take(s.at); });
     }
@@ -363,9 +363,13 @@
           if (s && s.status && s.status !== 'planned') take(s.at || d);
         });
       });
+      if (ck.planner && typeof ck.planner === 'object') {
+        take(ck.planner.updated);
+        (ck.planner.chat || []).forEach(function (m) { if (m) take(m.at); });
+      }
     }
     var nt = parse('wl.notes.v1');
-    if (nt) (nt.notes || []).forEach(function (x) { if (x) take(x.at); });
+    if (nt) (nt.notes || []).forEach(function (x) { if (x) { take(x.at); take(x.edited); } });
     var ws = parse('wl.wisdom.v1');
     if (ws) {
       (ws.zoomouts || []).forEach(function (x) { if (x) take(x.at); });
