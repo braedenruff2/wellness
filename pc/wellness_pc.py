@@ -854,6 +854,25 @@ SKILLS = ["Connection", "Calm under stress", "Sleep", "Feeding", "Play and learn
 def j(x): return json.dumps(x, ensure_ascii=False)
 
 
+def fit_json(d, limit, drop):
+    """565: JSON for a prompt, at most `limit` characters and always valid (a cut in the middle of the JSON left Claude
+    a broken object): leave out the least needed parts first (`drop`, in order), then shorten the longest texts."""
+    d = dict(d)
+    for k in drop:
+        if len(j(d)) <= limit: break
+        d.pop(k, None)
+    cap = 2000
+    while len(j(d)) > limit and cap >= 50:
+        def cut(x):
+            if isinstance(x, str): return x[:cap]
+            if isinstance(x, list): return [cut(y) for y in x]
+            if isinstance(x, dict): return {k: cut(y) for k, y in x.items()}
+            return x
+        d = cut(d); cap //= 2
+    out = j(d)
+    return out if len(out) <= limit else "{}"
+
+
 def can_do(inp):
     """What she can do now, from her dad's own setup on the phone: trusted over typical milestones."""
     c = str(inp.get("can") or "").strip()[:500]
@@ -904,11 +923,13 @@ def prompt_values(task, inp):
     v["summary"] = str(inp.get("summary") or "")
     v["phone"] = j({"checkins": inp.get("checkins"), "feedback": inp.get("feedback")})[:20000]
     v["pantry"] = j(inp.get("pantry") or [])[:12000]
-    v["cookdata"] = j({k: inp.get(k) for k in ("weekStart", "prefs", "currentPlan", "weekBreakdown", "chat", "message", "expiring", "pantry", "workout", "childAge", "childSummary", "recentMeals") if k in inp})[:24000]
+    cd = {k: inp.get(k) for k in ("weekStart", "prefs", "currentPlan", "weekBreakdown", "chat", "message", "expiring", "pantry", "workout", "childAge", "childSummary", "recentMeals") if k in inp}
+    while len(j(cd)) > 24000 and isinstance(cd.get("chat"), list) and len(cd["chat"]) > 2: cd["chat"] = cd["chat"][1:]
+    v["cookdata"] = fit_json(cd, 24000, ("recentMeals", "pantry", "childSummary", "expiring", "workout", "chat", "weekBreakdown"))
     # the Cooking planner chat (cook-chat): the whole conversation and week, newest messages kept if it is long
     pd = {k: inp.get(k) for k in ("today", "weekStart", "people", "household", "childAge", "week", "nutrition", "pantry", "workout", "recentMeals", "messages") if k in inp}
     while len(j(pd)) > 30000 and isinstance(pd.get("messages"), list) and len(pd["messages"]) > 2: pd["messages"] = pd["messages"][1:]
-    v["plandata"] = j(pd)[:30000]
+    v["plandata"] = fit_json(pd, 30000, ("recentMeals", "pantry", "workout", "nutrition"))
     v["photopath"] = str(inp.get("photopath") or "(photo attached in request)")
     v["can"] = can_do(inp); v["tips"] = tip_notes(inp); v["skills"] = j(SKILLS); v["rules"] = read_prompt("rules")
     v["practising"] = practising(inp)

@@ -909,6 +909,21 @@ check("554 summarize: feedback and not-for-me text kept up to 180 chars and tail
       and ("NF_" + "e" * 177) in _sm_cap and "NF_TAIL_DROPPED" not in _sm_cap, _sm_cap)
 W.PROGRESS = _old
 
+# 565: Cooking prompt data stays valid JSON whatever the size (a [:30000] cut used to break it mid-object)
+big_week = [{"date": f"2026-12-{7 + i:02d}", "dinner": {"title": "T" * 3000, "nutri": {"kcal": 600}}} for i in range(7)]
+pv = W.prompt_values("cook-chat", {"today": "2026-12-08", "week": big_week, "pantry": [{"name": "p" * 500}] * 40,
+                                   "messages": [{"who": "him", "text": "m" * 1400}, {"who": "claude", "text": "r" * 1400}]})
+try: pdj = json.loads(pv["plandata"]); ok = True
+except ValueError: ok = False; pdj = {}
+check("565: cook-chat plandata valid JSON when huge", ok and len(pv["plandata"]) <= 30000, len(pv["plandata"]))
+check("565: the week and messages kept, pantry dropped first", "pantry" not in pdj and len(pdj.get("week", [])) == 7 and len(pdj.get("messages", [])) == 2, list(pdj))
+pv = W.prompt_values("cook-plan", {"weekStart": "2026-12-07", "currentPlan": big_week * 2, "message": "hi", "recentMeals": ["x" * 900] * 30})
+try: cdj = json.loads(pv["cookdata"]); ok = True
+except ValueError: ok = False; cdj = {}
+check("565: cook-plan cookdata valid JSON when huge", ok and len(pv["cookdata"]) <= 24000 and cdj.get("message") == "hi", len(pv["cookdata"]))
+small = W.prompt_values("cook-chat", {"today": "2026-12-08", "week": [{"date": "2026-12-08"}], "messages": [{"who": "him", "text": "hi"}]})
+check("565: small plandata unchanged", json.loads(small["plandata"]) == {"today": "2026-12-08", "week": [{"date": "2026-12-08"}], "messages": [{"who": "him", "text": "hi"}]})
+
 # forget
 W.main(["x", "forget"])
 st, o, _ = req("GET", "/v1/health", token=token)
