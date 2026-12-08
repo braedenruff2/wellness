@@ -157,6 +157,32 @@ check("cook-chat: the planner's week and his message are in the prompt, no tools
       and "ONE JSON object" in _cc[0] and _cc[1] == "", _cc[0][:400])
 _long = W.prompt_values("cook-chat", {"messages": [{"who": "him", "text": "m%d " % i + "x" * 3000} for i in range(30)]})["plandata"]
 check("cook-chat: a long chat keeps the newest messages under 30000 characters", len(_long) <= 30000 and "m29 " in _long and "m0 " not in _long, len(_long))
+# 554: cook-plan prompt values carry prefs, currentPlan, weekBreakdown, chat, and message (capped at 24000, allowlisted)
+_cp_inp = {
+    "weekStart": "2026-12-07",
+    "prefs": {"servings": "3+baby", "batch": True},
+    "currentPlan": {"days": {"2026-12-07": {"dinner": "Tinola"}}},
+    "weekBreakdown": {"gaps": ["iron", "dha"]},
+    "chat": [{"who": "me", "text": "More salmon please"}],
+    "message": "Adjust Tuesday for Mama's sinigang",
+    "ignoredSecret": "should-not-appear",
+}
+_cp_vals = W.prompt_values("cook-plan", _cp_inp)
+_cp_cd = json.loads(_cp_vals["cookdata"])
+check("554 cook-plan: cookdata carries prefs, currentPlan, weekBreakdown, chat, and message",
+      all(k in _cp_cd for k in ("prefs", "currentPlan", "weekBreakdown", "chat", "message"))
+      and _cp_cd["prefs"] == _cp_inp["prefs"]
+      and _cp_cd["currentPlan"] == _cp_inp["currentPlan"]
+      and _cp_cd["weekBreakdown"] == _cp_inp["weekBreakdown"]
+      and _cp_cd["chat"] == _cp_inp["chat"]
+      and _cp_cd["message"] == _cp_inp["message"]
+      and "ignoredSecret" not in _cp_cd, _cp_cd)
+_cp_prompt, _cp_tools = W.prompt_for("cook-plan", _cp_inp)
+check("554 cook-plan: prompt renders cookdata fields cleanly with no tools",
+      all(s in _cp_prompt for s in ("3+baby", "Tinola", "More salmon please", "Adjust Tuesday for Mama's sinigang"))
+      and "ignoredSecret" not in _cp_prompt and "{{cookdata}}" not in _cp_prompt and _cp_tools == "", _cp_prompt[:400])
+_cp_big = W.prompt_values("cook-plan", {"message": "z" * 30000})["cookdata"]
+check("554 cook-plan: cookdata capped at 24000 characters", len(_cp_big) <= 24000, len(_cp_big))
 _ca = W.progress("cloud-answers.json")
 with open(_ca, "w", encoding="utf-8") as _f:
     json.dump({"answers": {"rabc-1": {"task": "cook-chat", "answer": {"reply": "hi"}}, "../evil": {"task": "x"}, "big": {"x": "y" * 70000}, "n": 5}}, _f)
@@ -856,6 +882,31 @@ check("save_events ignores impossible dates without crashing", W.save_events([
     {"id": "bad1", "at": "2026-02-30T10:00:00Z", "part": "faith", "kind": "awe"},
     {"id": "good1", "at": "2026-11-21T15:00:00Z", "part": "faith", "kind": "awe"}
 ]) == 1)
+# 554: summarize() caps long check-in notes (180), calm sit notes (300), autopilot notes (300), and feedback/not-for-me text (180)
+_cap_prog = tempfile.mkdtemp(prefix="wpc-caps-")
+W.PROGRESS = _cap_prog
+_ck_long = "CK_" + "a" * 177 + "CK_TAIL_DROPPED"
+_sit_long = "SIT_" + "b" * 296 + "SIT_TAIL_DROPPED"
+_ap_long = "AP_" + "c" * 297 + "AP_TAIL_DROPPED"
+_fb_long = "FB_" + "d" * 177 + "FB_TAIL_DROPPED"
+_nf_long = "NF_" + "e" * 177 + "NF_TAIL_DROPPED"
+W.append_lines(W.day_file("2026-12-07"), [
+    {"id": "ck/cap", "at": "2026-12-07T14:00:00Z", "part": "checkin", "kind": "checkin", "text": _ck_long, "data": {"mood": "OK"}},
+    {"id": "ca/cap", "at": "2026-12-07T15:00:00Z", "part": "calm", "kind": "session", "data": {"practice": "count", "mins": 15, "focus": 2, "note": _sit_long}},
+    {"id": "ap/cap", "at": "2026-12-07T16:00:00Z", "part": "app", "kind": "autopilot-note", "text": _ap_long, "data": {"nid": "n-cap"}},
+    {"id": "fb/cap", "at": "2026-12-07T17:00:00Z", "part": "faith", "kind": "feedback", "text": _fb_long, "data": {"about": "day:1", "a": {"felt": "Peaceful"}}},
+    {"id": "nf/cap", "at": "2026-12-07T18:00:00Z", "part": "workout", "kind": "not-for-me", "text": _nf_long, "data": {"about": "ex:Plank", "a": {"reasons": ["Not now"]}}},
+])
+_sm_cap = W.summarize(7, datetime.date(2026, 12, 7))
+check("554 summarize: check-in note kept up to 180 chars and tail dropped",
+      ("CK_" + "a" * 177) in _sm_cap and "CK_TAIL_DROPPED" not in _sm_cap, _sm_cap)
+check("554 summarize: calm sit note kept up to 300 chars and tail dropped",
+      ("SIT_" + "b" * 296) in _sm_cap and "SIT_TAIL_DROPPED" not in _sm_cap, _sm_cap)
+check("554 summarize: autopilot note kept up to 300 chars and tail dropped",
+      ("AP_" + "c" * 297) in _sm_cap and "AP_TAIL_DROPPED" not in _sm_cap, _sm_cap)
+check("554 summarize: feedback and not-for-me text kept up to 180 chars and tail dropped",
+      ("FB_" + "d" * 177) in _sm_cap and "FB_TAIL_DROPPED" not in _sm_cap
+      and ("NF_" + "e" * 177) in _sm_cap and "NF_TAIL_DROPPED" not in _sm_cap, _sm_cap)
 W.PROGRESS = _old
 
 # forget
