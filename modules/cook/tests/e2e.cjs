@@ -761,6 +761,10 @@ const Wb = require('../../../tests/lib/web.cjs');
     const shopTxt = await page.textContent('#ck-shop');
     assert.ok(!/\bpcs\b|\d\.\d{3}|\b\d+\.5 (?:eggs|head|cloves|slices)|\b1 cups\b|\d{4} g\b/.test(shopTxt), shopTxt.slice(0, 1500));
     assert.ok(/\d (?:kg|g|cups?|tbsp|cloves?|heads?) |\d [a-z]/.test(shopTxt), 'amounts still shown');
+    // 570: a food in more than two meals says how many more
+    const many = await page.evaluate(() => CookCore.shoppingList(JSON.parse(localStorage.getItem('wl.cook.v1')), new Date()).filter((x) => x.meals.length > 2).map((x) => x.meals.length));
+    assert.ok(many.length, 'some food is in 3+ meals this week');
+    assert.ok(new RegExp('and ' + (many[0] - 2) + ' more').test(shopTxt), 'and N more: ' + shopTxt.slice(0, 600));
     await page.goto(base + '#cook/week');
     await page.waitForSelector('#ck-week-setup');
 

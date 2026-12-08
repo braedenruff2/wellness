@@ -320,7 +320,7 @@
         return '<li class="row' + (x.bought ? ' is-done' : '') + '">' +
           '<button class="tick-box" type="button" data-buy="' + i + '" aria-label="' + esc((x.bought ? 'Unmark ' : 'Mark bought: ') + x.name) + '">' + (x.bought ? '✓' : '') + '</button>' +
           '<div class="grow"><span class="task-text"><b>' + esc(qtyTxt) + '</b></span>' +
-          '<div class="meta">' + esc(K.CAT_LABEL[x.cat] || x.cat) + (x.haveStatus === 'low' ? ' · running low' : '') + ' · for ' + esc(x.meals.slice(0, 2).join(', ')) + '</div></div></li>';
+          '<div class="meta">' + esc(K.CAT_LABEL[x.cat] || x.cat) + (x.haveStatus === 'low' ? ' · running low' : '') + ' · for ' + esc(x.meals.slice(0, 2).join(', ') + (x.meals.length > 2 ? ' and ' + (x.meals.length - 2) + ' more' : '')) + '</div></div></li>';
       }).join('') + '</ul>';
     } else {
       h += '<p class="meta">You already have everything for this week’s planned meals (or all slots are marked done / Mama cooked / skipped).</p>';
