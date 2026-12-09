@@ -982,7 +982,7 @@ t('557: amounts read like a shop list (fmtQty)', () => {
   assert.strictEqual(f(1.5, 'tbsp', 'butter'), '1½ tbsp butter');
   assert.strictEqual(f(0.6667, 'cup', 'rice'), '⅔ cup rice');
   assert.strictEqual(f(0.98, 'cups', 'rice'), '1 cup rice');
-  assert.strictEqual(f(0.05, 'tsp', 'salt'), '¼ tsp salt', 'a pinch is never 0');
+  assert.strictEqual(f(0.05, 'tsp', 'salt'), 'a pinch of salt', 'a pinch is never 0 (634: says a pinch)');
   assert.strictEqual(f(13, 'cups', 'whole milk'), '13 cups whole milk (about 3.1 L)');
   assert.strictEqual(f(2, 'cups', 'whole milk'), '2 cups whole milk', 'small amounts stay in cups');
   assert.strictEqual(f(1, 'L', 'milk'), '1 L milk');
@@ -1075,6 +1075,70 @@ t('629: trailing x-counts need a space or bracket before the x; a bare qty 1 tak
   }] }, now);
   const r = K.recipeById(s, s.plan.days[days[0]].dinner.recipeId);
   assert.deepStrictEqual(r.ingredients.map((x) => [x.name, x.qty]), [['salmon fillets', 2], ['Weetabix 2', 1], ['tilapia', 2], ['cod', 1]]);
+});
+t('630/634: pounds and ounces, small spoon amounts read as you measure them; lb+oz and tbsp+tsp add up on one line', () => {
+  const f = (q, u, nm) => K.fmtQty(q, u, nm).text;
+  assert.strictEqual(f(1.5, 'lb', 'ground beef'), '1½ lb ground beef');
+  assert.strictEqual(f(2, 'lbs', 'chicken thighs'), '2 lb chicken thighs');
+  assert.strictEqual(f(0.5, 'lb', 'pork'), '½ lb pork');
+  assert.strictEqual(f(0.1, 'lb', 'bacon'), '2 oz bacon');
+  assert.strictEqual(f(16, 'oz', 'cheddar'), '1 lb cheddar');
+  assert.strictEqual(f(24, 'oz', 'beef'), '1½ lb beef');
+  assert.strictEqual(f(8, 'oz', 'cream cheese'), '8 oz cream cheese');
+  assert.strictEqual(f(0.333, 'tbsp', 'soy sauce'), '1 tsp soy sauce');
+  assert.strictEqual(f(3, 'tsp', 'salt'), '1 tbsp salt');
+  assert.strictEqual(f(4.5, 'tsp', 'cumin'), '1½ tbsp cumin');
+  assert.strictEqual(f(1.5, 'tsp', 'salt'), '1½ tsp salt');
+  assert.strictEqual(f(0.125, 'tsp', 'chili flakes'), 'a pinch of chili flakes');
+  assert.strictEqual(f(0.1, 'cup', 'milk'), '1½ tbsp milk');
+  assert.strictEqual(f(0.25, 'cup', 'oil'), '¼ cup oil', 'a quarter cup stays in cups');
+  assert.strictEqual(f(6, 'tbsp', 'soy sauce'), '6 tbsp soy sauce');
+  assert.strictEqual(K.fmtQty(0.5, 'lb', 'pork', { exact: true }).amount, '0.5 lb', 'the fridge shows what he typed');
+  const s = K.defaults();
+  const days = K.weekDays(now).filter((d) => d >= K.iso(now));
+  K.applyAiPlan(s, { days: [
+    { date: days[0], dinner: { title: 'Burgers', steps: ['Cook'], ingredients: [{ name: 'ground beef', qty: 1, unit: 'lb', cat: 'meat' }, { name: 'soy sauce', qty: 1, unit: 'tbsp', cat: 'pantry' }] } },
+    { date: days[1], dinner: { title: 'Meatballs', steps: ['Cook'], ingredients: [{ name: 'ground beef', qty: 8, unit: 'oz', cat: 'meat' }, { name: 'soy sauce', qty: 2, unit: 'tsp', cat: 'pantry' }] } }
+  ] }, now);
+  for (const d of days) for (const m of K.MEALS) if (!(m === 'dinner' && days.indexOf(d) < 2)) K.markSlot(s, d, m, 'skipped', '', now);
+  const list = K.shoppingList(s, now);
+  const beef = list.filter((x) => /beef/.test(x.name)), soy = list.filter((x) => /soy/.test(x.name));
+  assert.strictEqual(beef.length, 1, JSON.stringify(beef));
+  assert.strictEqual(soy.length, 1, JSON.stringify(soy));
+  assert.strictEqual(beef[0].unit, 'oz');
+  assert.ok(beef[0].qty >= 24, 'at least 1 lb + 8 oz: ' + JSON.stringify(beef[0]));
+  assert.ok(/ lb ground beef$/.test(K.fmtQty(beef[0].qty, beef[0].unit, beef[0].name).text), K.fmtQty(beef[0].qty, beef[0].unit, beef[0].name).text);
+  assert.ok(/ tbsp soy sauce$/.test(K.fmtQty(soy[0].qty, soy[0].unit, soy[0].name).text), K.fmtQty(soy[0].qty, soy[0].unit, soy[0].name).text);
+});
+t('637: ticks belong to their week: a Sunday tick does not mark the Monday list; a Monday untick puts back the Monday fridge state', () => {
+  const sun = new Date(2026, 10, 29, 20, 0), mon = new Date(2026, 10, 30, 9, 0);
+  const s = K.defaults();
+  const only = (d0, when) => { for (const d of K.weekDays(when)) for (const m of K.MEALS) if (!(m === 'dinner' && d === d0)) K.markSlot(s, d, m, 'skipped', '', when); };
+  K.ensureWeekPlan(s, sun);
+  K.applyAiPlan(s, { days: [{ date: K.iso(sun), dinner: { title: 'Spinach eggs', steps: ['Cook'], ingredients: [{ name: 'spinach', qty: 1, unit: 'bag', cat: 'produce' }] } }] }, sun);
+  only(K.iso(sun), sun);
+  let list = K.shoppingList(s, sun).filter((x) => x.name === 'spinach');
+  assert.strictEqual(list.length, 1);
+  assert.strictEqual(K.toggleBought(s, list[0], sun), true);
+  const p = s.pantry.find((x) => /spinach/i.test(x.name));
+  assert.ok(p && p.status === 'plenty' && p.boughtFor && p.boughtFor.wk === K.weekDays(sun)[0]);
+  // Monday: the spinach is used up (he marks it low), the new week's plan needs it again
+  p.status = 'low'; p.updated = new Date(2026, 10, 30, 8, 0).toISOString();
+  K.ensureWeekPlan(s, mon);
+  K.applyAiPlan(s, { days: [{ date: K.iso(mon), dinner: { title: 'Spinach soup', steps: ['Cook'], ingredients: [{ name: 'spinach', qty: 1, unit: 'bag', cat: 'produce' }] } }] }, mon);
+  only(K.iso(mon), mon);
+  list = K.shoppingList(s, mon).filter((x) => x.name === 'spinach');
+  assert.strictEqual(list.length, 1);
+  assert.strictEqual(list[0].bought, false, "last week's tick doesn't count");
+  assert.strictEqual(list[0].haveStatus, 'low');
+  assert.strictEqual(K.toggleBought(s, list[0], mon), true);
+  assert.strictEqual(s.pantry.filter((x) => /spinach/i.test(x.name)).length, 1, 'no second spinach');
+  list = K.shoppingList(s, mon).filter((x) => x.name === 'spinach');
+  assert.strictEqual(K.toggleBought(s, list[0], mon), false);
+  const after = s.pantry.filter((x) => /spinach/i.test(x.name));
+  assert.strictEqual(after.length, 1);
+  assert.strictEqual(after[0].status, 'low', "untick puts back Monday's state, not last week's");
+  assert.ok(Object.keys(s.bought).every((wk) => wk <= K.weekDays(mon)[0]));
 });
 t('627: toggleBought replenishes existing sameFood fridge item (no duplicate / stale low) and unticks cleanly after recipe spelling swap while respecting fridge rename', () => {
   const s = K.defaults();
