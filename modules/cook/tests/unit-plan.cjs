@@ -384,8 +384,8 @@ test('586: only {child} has a log for a dinner: her bars use the log, his the pl
   const s = fresh();
   const meBefore = P.weekNutrition(s, 'me', NOW), kidBefore = P.weekNutrition(s, 'child', NOW);
   const log = (day) => {
-    K.logChild(s, { date: DAYS[day], meal: 'dinner', offered: 'Arroz caldo', ate: 'Most', tags: [] }, NOW);
-    K.updateLogNutri(s, s.logs[s.logs.length - 1].id, { kcal: 250, pro: 9, carb: 35, fat: 6, fib: 1, iron: 2, ca: 60, vitc: 5, k: 200 });
+    const e = K.logChild(s, { date: DAYS[day], meal: 'dinner', offered: 'Arroz caldo', ate: 'Most', tags: [] }, NOW); // newest first in s.logs
+    K.updateLogNutri(s, e.id, { kcal: 250, pro: 9, carb: 35, fat: 6, fib: 1, iron: 2, ca: 60, vitc: 5, k: 200 });
   };
   log(3); // Thursday (today or later: planned meals count anyway)
   let me = P.weekNutrition(s, 'me', NOW), kid = P.weekNutrition(s, 'child', NOW);
@@ -412,5 +412,13 @@ test('617: a day "Out all day" with a dinner he logged: that dinner shows in the
   assert.strictEqual(w.days[4].out, true);
   assert.ok(Math.abs(w.days[4].val.kcal - 1100) < 1, 'only the logged dinner: ' + w.days[4].val.kcal);
   assert.ok(w.days[4].share > 0 && w.days[4].target.kcal > 0, 'its share of the day is the guide for it');
+  // 623: {child}'s snack logged that day counts for her too (not left out)
+  const kidBefore = P.weekNutrition(s, 'child', NOW);
+  const snack = K.logChild(s, { date: DAYS[4], meal: 'snack', offered: 'Banana', ate: 'About half', tags: [] }, NOW);
+  K.updateLogNutri(s, snack.id, { kcal: 105, pro: 1, carb: 27, fat: 0, fib: 3, iron: 0.3, ca: 6, vitc: 10, k: 420 });
+  const kid = P.weekNutrition(s, 'child', NOW);
+  assert.strictEqual(kid.logged, kidBefore.logged + 1);
+  const est = K.nutri.estimateEntry(s.logs.find((x) => x.id === snack.id), s.customFoods, K.RECIPES).nutri.kcal;
+  assert.ok(est > 0 && Math.abs(kid.days[4].val.kcal - kidBefore.days[4].val.kcal - est) < 1, kid.days[4].val.kcal + ' vs ' + kidBefore.days[4].val.kcal + ' + ' + est);
 });
 console.log(n + ' planner unit tests passed');

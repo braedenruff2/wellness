@@ -731,9 +731,11 @@ NOTE 8 Dec 16:00 AST (Claude): Claude's 558/559 (pushed late, after Gemini's 558
 616. (done 9 Dec, Claude: checked fine; test_pc) [any] pc summarize: Calm line says "N sits, M minutes, steadiest ..." — check a week with only quiet timer sessions (no path) reads sensibly; test_pc.
 617. (done 9 Dec, Claude: checked fine; unit-plan) [any] Cooking week chart: a day marked "Out all day" with a logged dinner (579) shows that dinner in the day squares (not blank); e2e-planner.
 618. [any] Settings storage breakdown (591): wl.notes.draft goes under "App", wl.tagalog.sitting under "Tagalog"; e2e-a11y-new #wl-space-parts.
-619. [any] Shopping list undo (613) with the fridge item renamed by him between tick and untick (e.g. "Onion" -> "Red onion"): nothing is restored onto the renamed item; unit.
-620. [any] Cooking: 'Made it' (deductRecipe) on a recipe whose ingredients were ticked bought this week: the fridge item loses its boughtFor so a later untick can't bring back the old "low"; unit.
-621. [any] PC link: wellness_pc.py fit_newest (582) with checkins as a list instead of a dict (an older phone) keeps the newest entries; test_pc.
-622. [any] Tagalog lesson pack check (tools/build-packs.cjs): fail when an exercise's prompt asks "How do you say ..." to an elder without po in the answer (27 Nov slip); tagalog unit.
-623. [any] Cooking week: "Log what we ate" for {child} at a snack on an out-all-day day counts for her (not left out); unit-plan.
+619. (done 9 Dec, Claude: checked by reading: the undo finds the fridge item by its exact name, so a renamed item is left alone) [any] Shopping list undo (613) with the fridge item renamed by him between tick and untick (e.g. "Onion" -> "Red onion"): nothing is restored onto the renamed item; unit.
+620. (done 9 Dec, Claude: checked by reading: deductRecipe sets p.updated, and 613 only undoes while updated === boughtFor.at) [any] Cooking: 'Made it' (deductRecipe) on a recipe whose ingredients were ticked bought this week: the fridge item loses its boughtFor so a later untick can't bring back the old "low"; unit.
+621. (done 9 Dec, Claude: checked by reading: a list is trimmed from its start, oldest first when the phone sends it in time order) [any] PC link: wellness_pc.py fit_newest (582) with checkins as a list instead of a dict (an older phone) keeps the newest entries; test_pc.
+622. (exists: TagalogCore.lintPack, 437) [any] Tagalog lesson pack check (tools/build-packs.cjs): fail when an exercise's prompt asks "How do you say ..." to an elder without po in the answer (27 Nov slip); tagalog unit.
+623. (done 9 Dec, Claude: checked fine; unit-plan) [any] Cooking week: "Log what we ate" for {child} at a snack on an out-all-day day counts for her (not left out); unit-plan.
 624. [any] e2e-a11y: Cooking shopping list tick buttons (data-buy) at 320 px / text 1.3: 44 px and the aria-label says Mark bought / Unmark; e2e-a11y-new.
+625. [any] Shopping list: a food in the fridge as "low" with a tick this week (613) shows "bought" and is listed once, not under both "running low" and the bought section; e2e (modules/cook/tests/e2e.cjs).
+626. [any] Tagalog review rounds (561) with the log day set to yesterday AND a restart (584): the sitting's cards (due/last from yesterday's log day) still match and stay out; e2e-rounds.
