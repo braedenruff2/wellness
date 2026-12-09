@@ -1,5 +1,11 @@
 # Cloud log
 
+## 2026-12-08 19:43-20:40 AST (run after the usage reset; main PC answered, Desktop folder granted)
+- Done 581 (fmtQty: "2% milk", "3.25% milk", "0% Greek yogurt", "5-spice powder" keep their amount; "2-3 carrots" is still an amount), 582 (PC link {{phone}} / {{pantry}} cut as valid JSON: oldest feedback, then oldest check-ins first), 575 (Tagalog Easy reviews reach the PC / cloud summary: "reviews marked Easy (known cold): N of M right"), 577 (sameFood: " - diced", "x2", brackets; green / spring onions aren't onions), 576 (review across midnight: checked fine, e2e step).
+- Cross-review: no new Gemini commits since the last run's review (567, 571); no gemini-work branch.
+- Plan 583-590 added.
+- Tested: full suite 143/143 (0 skipped) after the rebase.
+
 ## 2026-12-08 18:10-18:40 AST (same run; APK 0.1.20261208.2236, real key, cert 6795e499...: includes Gemini 567, 571)
 - Done 579: food-log entries for a meal (his and {child}'s) count in the planner's week chart, first, also for a meal out or a past day (merged with Gemini's 567: untouched past days aren't counted); the chart says "N from what you logged".
 - Cross-review: Gemini 567 (past days not counted unless marked / logged; `marked` kept by validate) and 571 (cooking perf benchmark): read, no real bugs; merged 567 with 579 in weekNutrition and unit-plan.
