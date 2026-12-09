@@ -401,4 +401,16 @@ test('586: only {child} has a log for a dinner: her bars use the log, his the pl
   me = P.weekNutrition(s, 'me', NOW);
   assert.ok(me.days[1].val.kcal > 0 && me.logged === 0 && me.counted === meBefore.counted + 1, JSON.stringify([me.days[1].val.kcal, me.logged, me.counted, meBefore.counted]));
 });
+test('617: a day "Out all day" with a dinner he logged: that dinner shows in the day square (not blank), the rest of the day stays out', () => {
+  const s = fresh();
+  P.markDayOut(s, DAYS[4], true, 'Wedding', NOW);
+  const before = P.weekNutrition(s, 'me', NOW);
+  assert.strictEqual(before.days[4].out, true); assert.strictEqual(before.days[4].val.kcal, 0, 'out all day: nothing counted');
+  K.logMe(s, { date: DAYS[4], meal: 'dinner', text: 'Lechon and rice', portion: 'Large', tags: [] }, NOW);
+  K.updateLogNutri(s, s.logs[s.logs.length - 1].id, { kcal: 1100, pro: 50, carb: 110, fat: 50, fib: 3, iron: 4, ca: 80, vitc: 10, k: 800 });
+  const w = P.weekNutrition(s, 'me', NOW);
+  assert.strictEqual(w.days[4].out, true);
+  assert.ok(Math.abs(w.days[4].val.kcal - 1100) < 1, 'only the logged dinner: ' + w.days[4].val.kcal);
+  assert.ok(w.days[4].share > 0 && w.days[4].target.kcal > 0, 'its share of the day is the guide for it');
+});
 console.log(n + ' planner unit tests passed');
