@@ -112,6 +112,30 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.clock.setSystemTime(new Date(2026, 10, 18, 10, 0));
   });
 
+  await t.step('584: the app closed by Android and the review started again after midnight: a card missed at 23:55 is not asked again at once', async () => {
+    await page.clock.setSystemTime(new Date(2026, 10, 18, 23, 50));
+    await page.evaluate(() => {
+      localStorage.removeItem('wl.tagalog.sitting');
+      const cards = {}; for (let n = 0; n < 3; n++) cards['sandali ' + n] = { en: 'moment ' + n, box: 2, due: '2026-11-10', seen: 2, right: 2, wrong: 0, from: 'x' };
+      localStorage.setItem('wl.tagalog.v1', JSON.stringify({ packs: {}, done: {}, cards, answers: [], reviews: [] }));
+    });
+    await page.goto(base + '#home'); await page.goto(base + '#tagalog/review'); await page.reload(); await page.waitForSelector('#tl-show');
+    const first = await answer([false, true]);
+    await page.clock.setSystemTime(new Date(2026, 10, 19, 0, 10));
+    await page.reload(); await page.waitForSelector('#tl-show');
+    assert.ok(/^1 due/.test(await page.textContent('#tl-due-line')), await page.textContent('#tl-due-line'));
+    const next = await answer([true]);
+    assert.ok(!first.includes(next[0]), 'the one not reached yet: ' + next + ' after ' + first);
+    assert.ok(/All done/.test(await page.textContent('#tl-card')));
+    // hours later it is a new sitting: the missed card is due as planned
+    await page.clock.setSystemTime(new Date(2026, 10, 19, 9, 0));
+    await page.reload(); await page.waitForSelector('#tl-show');
+    assert.ok(/^1 due/.test(await page.textContent('#tl-due-line')), await page.textContent('#tl-due-line'));
+    assert.strictEqual((await page.textContent('#tl-card .big')).match(/\d+/)[0], first[0].match(/\d+/)[0], 'the missed one');
+    await page.evaluate(() => localStorage.removeItem('wl.tagalog.sitting'));
+    await page.clock.setSystemTime(new Date(2026, 10, 18, 10, 0));
+  });
+
   await t.step('568: Home says "a short review (45 due)" for a big backlog; the Tagalog card says 20 at a time', async () => {
     await seed();
     await page.goto(base + '#home'); await page.reload(); await page.waitForTimeout(100);

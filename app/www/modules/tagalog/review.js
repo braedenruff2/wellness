@@ -7,6 +7,25 @@
   // sorts by box), with "Another round" at the end, so a 3-minute review is still a whole one
   var ROUND = 20;
 
+  // 584: the cards reviewed in this sitting (3 h), kept on the phone: when Android closes the app in the background and
+  // the review starts again (after midnight, say), a card he just missed isn't asked again because its "tomorrow" came.
+  // A card counts only while it is as the review left it (same due day and last review), so a restore or a reseeded
+  // card is asked as usual.
+  var SIT_KEY = 'wl.tagalog.sitting', SIT_MS = 3 * 3600e3;
+  function readSit() {
+    try { var o = JSON.parse(localStorage.getItem(SIT_KEY) || 'null'); return o && o.k && Date.now() - o.at < SIT_MS && Date.now() >= o.at ? o : null; } catch (e) { return null; }
+  }
+  function sitting(S) {
+    var o = readSit(), out = {}; if (!o) return out;
+    Object.keys(o.k).forEach(function (k) { var c = S.cards[k], v = o.k[k]; if (c && Array.isArray(v) && c.due === v[0] && c.last === v[1]) out[k] = 1; });
+    return out;
+  }
+  function remember(S, k) {
+    var c = S.cards[k]; if (!c) return;
+    try { var o = readSit() || { k: {} }; o.at = Date.now(); o.k[k] = [c.due, c.last]; localStorage.setItem(SIT_KEY, JSON.stringify(o)); } catch (e) {}
+  }
+  function dueNow(T, S) { var sit = sitting(S); return T.dueCards(S).filter(function (k) { return !sit[k]; }); }
+
   function clearKey() {
     if (reviewKey) { document.removeEventListener('keydown', reviewKey); reviewKey = null; }
   }
@@ -18,7 +37,7 @@
       if (!hw.length) return ctx.subnav('review') + '<h1>Practise hard words</h1><p class="ui">No hard words yet. <a class="link" href="#tagalog/words">Your words</a></p>';
       return ctx.subnav('review') + '<h1>Practise hard words</h1><p class="meta ui">' + hw.length + ' words you missed most. Extra practice: this doesn’t change when they come back for review.</p><div class="card flash" id="tl-card"></div>';
     }
-    var due = T.dueCards(S);
+    var due = dueNow(T, S);
     if (!due.length) return ctx.subnav('review') + '<h1>Review</h1><p class="ui">Nothing due right now. ' + (Object.keys(S.cards).length ? 'Come back tomorrow.' : 'Finish a lesson and its words will show up here.') + '</p>';
     return ctx.subnav('review') + '<h1>Review</h1><p class="meta ui" id="tl-due-line">' + due.length + ' due' + (due.length > ROUND ? ', in rounds of ' + ROUND + ' (the ones you know least first)' : '') + '. Say the meaning out loud, then check.</p><div class="card flash" id="tl-card"></div>';
   }
@@ -26,10 +45,10 @@
   function run(ctx, hard) {
     var T = root.TagalogCore, WL = root.WL, esc = WL.esc, $ = WL.$, S = ctx.state();
     // hard: the words he missed most (Your words > Practise these), shown like a review but not rescheduled
-    var due = hard ? T.weakWords(S, 10) : T.dueCards(S).slice(0, ROUND), i = 0, el = $('#tl-card'), missed = [], again = 0, round = 1, seen = {}; if (!el) return;
+    var due = hard ? T.weakWords(S, 10) : dueNow(T, S).slice(0, ROUND), i = 0, el = $('#tl-card'), missed = [], again = 0, round = 1, seen = {}; if (!el) return;
     // a card answered this session never comes back in a later round, even if its new due day is today (log day set
     // to yesterday, or a box-0 card): rounds go through what was due, once
-    var dueLeft = function () { return T.dueCards(S).filter(function (k) { return !seen[k]; }); };
+    var dueLeft = function () { return dueNow(T, S).filter(function (k) { return !seen[k]; }); };
     // again: going through the missed ones once more (round 1, 2...): extra practice that changes no box or due date
     clearKey();
     reviewKey = function (ev) {
@@ -97,12 +116,12 @@
         var shownAt = Date.now(), late = function () { return Date.now() - shownAt >= 400; };
         $('#tl-no').onclick = function () {
           if (!late()) return;
-          if (!hard && !again) { T.review(S, k, false, ctx.logNow()); seen[k] = 1; ctx.save(); }
+          if (!hard && !again) { T.review(S, k, false, ctx.logNow()); seen[k] = 1; ctx.save(); remember(S, k); }
           else if (again && T.againMiss) { T.againMiss(S, k); ctx.save(); } // still missed on another go: a hard word (no box change)
           missed.push(k); i++; show();
         };
-        $('#tl-yes').onclick = function () { if (!late()) return; if (!hard && !again) { T.review(S, k, true, ctx.logNow()); seen[k] = 1; ctx.save(); } i++; show(); };
-        var ez = $('#tl-easy'); if (ez) ez.onclick = function () { if (!late()) return; T.review(S, k, true, ctx.logNow(), true); seen[k] = 1; ctx.save(); i++; show(); };
+        $('#tl-yes').onclick = function () { if (!late()) return; if (!hard && !again) { T.review(S, k, true, ctx.logNow()); seen[k] = 1; ctx.save(); remember(S, k); } i++; show(); };
+        var ez = $('#tl-easy'); if (ez) ez.onclick = function () { if (!late()) return; T.review(S, k, true, ctx.logNow(), true); seen[k] = 1; ctx.save(); remember(S, k); i++; show(); };
       };
     }
     show();
