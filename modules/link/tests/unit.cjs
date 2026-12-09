@@ -232,6 +232,28 @@ t('workout-done: reports active training minutes (excludes breaks > 90 min, clam
   assert.strictEqual(byDay['bad-1'], null, 'missing start stays null');
   assert.strictEqual(done.find((e) => e.text === 'Day A' && e.data.sets === 2).data.mins, 29);
 });
+t('638: the Cooking planner sends who eats and this week\'s marks once a day (a setting, kind target)', () => {
+  const CK3 = require('../../../app/www/modules/cook/cook-core.js');
+  const P = require('../../../app/www/modules/cook/cook-plan.js');
+  const cs = CK3.defaults();
+  CK3.ensureWeekPlan(cs, now);
+  P.get(cs).people.push({ id: 'lola', name: 'Mom', kind: 'adult-f', eats: true });
+  const days = CK3.weekDays(now);
+  CK3.markSlot(cs, days[0], 'dinner', 'mama', '', now);
+  CK3.markSlot(cs, days[1], 'dinner', 'out', '', now);
+  CK3.markSlot(cs, days[2], 'lunch', 'skipped', '', now);
+  CK3.markSlot(cs, days[2], 'dinner', 'skipped', '', now);
+  const ev = A.collect({ 'wl.cook.v1': cs }, {}, now).filter((e) => e.part === 'cook' && e.kind === 'target');
+  assert.strictEqual(ev.length, 1, JSON.stringify(ev));
+  const d = ev[0].data;
+  assert.deepStrictEqual([d.adults, d.little, d.mama, d.out, d.skipped], [3, 1, 1, 1, 2], JSON.stringify(d));
+  assert.strictEqual(d.week, days[0]);
+  assert.ok(/^cook\/week\//.test(ev[0].id));
+  // the same marks the same day: the same id (the PC keeps one); a new mark: a new event
+  assert.strictEqual(A.collect({ 'wl.cook.v1': cs }, {}, now).filter((e) => e.kind === 'target')[0].id, ev[0].id);
+  CK3.markSlot(cs, days[3], 'dinner', 'mama', '', now);
+  assert.notStrictEqual(A.collect({ 'wl.cook.v1': cs }, {}, now).filter((e) => e.kind === 'target')[0].id, ev[0].id);
+});
 t('autopilot notes (wl.notes.v1) and cooking logs (wl.cook.v1) emit activity events with readable descriptions', () => {
   const N = require('../../../app/www/lib/notes.js');
   const CK2 = require('../../../app/www/modules/cook/cook-core.js');
