@@ -1,5 +1,9 @@
 # Cloud log
 
+## 2026-12-08 21:50-22:30 AST (same run)
+- Done 591 (the review's sitting stays out of backups; storage breakdown files wl.<part>.* under the part), 594 (round result announced, focus on Another N / Back), 596 (pc summarize: how many meals he and {child} logged, on how many days), 597 (fridge photo names "eggs (x12)", "milk 2L" cleaned), 590 (perf: fine), 588 / 589 / 595 (checked fine).
+- Plan 599-606 added.
+
 ## 2026-12-08 20:40-21:50 AST (same run; APK 0.1.20261209.0050, real key, cert 6795e499...)
 - Done 583 (shopping list vs the fridge with Claude's names), 584 (Tagalog review: a card missed late at night isn't asked again when Android closed the app and the review starts again; `wl.tagalog.sitting`, 3 h), 585 (sameFood: "sitaw / long beans", "patis (fish sauce)" match either name; brackets never match brackets), 586 and 587 (checked fine, tests added).
 - Singing Helper rotation turn (PC folder): review of lyrics/Spotify/charts; 5 fixes (log there).
