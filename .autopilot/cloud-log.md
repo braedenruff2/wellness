@@ -1,5 +1,9 @@
 # Cloud log
 
+## 2026-12-08 22:40-23:10 AST (same run)
+- Done 607 (shopping list ticks keyed by the food's names, so a tick stays when the other recipe's spelling comes first), 608 (checked fine); 598, 609, 611, 612 checked by reading (noted in the plan).
+- Plan 613-618 added.
+
 ## 2026-12-08 21:50-22:40 AST (same run; APK 0.1.20261209.0115, real key, cert 6795e499...)
 - Done 591 (the review's sitting stays out of backups; storage breakdown files wl.<part>.* under the part), 594 (round result announced, focus on Another N / Back), 596 (pc summarize: how many meals he and {child} logged, on how many days), 597 (fridge photo names "eggs (x12)", "milk 2L" cleaned), 590 (perf: fine), 588 / 589 / 595 (checked fine).
 - Done 599 (shopping list: one food written two ways by two recipes is one line), 601 (pc summarize: most-missed Tagalog words first), 602 (fridge photo: "1/2 cabbage" = 0.5), 603 / 606 (checked fine).
