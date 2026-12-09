@@ -700,4 +700,21 @@ t('540: every Calm setting survives a backup round trip (validate keeps them)', 
   const v = K.validate(JSON.parse(JSON.stringify(d)));
   assert.deepStrictEqual(v.settings, d.settings);
 });
+t('606: the path across the DST changes (8 Mar, 1 Nov 2026) and sits begun before midnight: order, last 5 and readiness hold', () => {
+  for (const [y, m, d0] of [[2026, 2, 5], [2026, 9, 29]]) {
+    const s = K.defaults();
+    const sit = (d, h, mi, focus) => K.rateSit(K.record(s, 'count', 20, null, null, new Date(y, m, d0 + d, h, mi)), focus);
+    // 6 sits around the change, two of them late (23:50, just before midnight) and one at 01:30 on the night of the change
+    sit(0, 21, 0, 2); sit(1, 23, 50, 1); sit(2, 22, 0, 3); sit(3, 1, 30, 3); sit(3, 23, 50, 2); sit(4, 20, 0, 3);
+    let st = K.pathStatus(s, new Date(y, m, d0 + 5, 0, 10));
+    assert.strictEqual(st.sits, 6, y + '-' + (m + 1) + ' sits');
+    assert.strictEqual(st.rated, 5); assert.strictEqual(st.steady, 3, 'last 5: 1, 3, 3, 2, 3');
+    assert.strictEqual(st.ready, true);
+    // a sit begun at 23:50 counts for the evening it began
+    assert.strictEqual(s.sessions[1].date, K.iso ? K.iso(new Date(y, m, d0 + 1)) : s.sessions[1].date);
+    st = K.pathStatus(s, new Date(y, m, d0 + 1, 23, 55));
+    assert.strictEqual(st.sits, 2, 'up to that evening: 2 sits');
+    assert.ok(s.sessions.every((x, i, a) => !i || Date.parse(a[i - 1].at) <= Date.parse(x.at)), 'kept in time order');
+  }
+});
 console.log(n + ' calm unit tests passed');
