@@ -1128,7 +1128,7 @@
     ensureWeekPlan(state, now);
     var days = weekDays(now), todayIso = iso(now), wk = days[0];
     var boughtMap = (state.bought && state.bought[wk]) || {};
-    var need = {};
+    var need = {}, alias = {};
     var scale = servingScale(state);
     days.forEach(function (d) {
       if (d < todayIso) return;
@@ -1140,10 +1140,16 @@
         var mult = scale * (m.cookDays > 1 ? m.cookDays : 1);
         (r.ingredients || []).forEach(function (ing) {
           var base = norm(ing.name); if (!base) return;
+          // 599: one food written differently by two recipes ("onions (medium)" / "onion", "eggs" / "egg", "sitaw / long
+          // beans" / "long beans") is one line: lines are found by the food's names, singular, without brackets
+          var names = foodNames(ing.name).main.map(function (n) { return nameWords(n).w.join(' '); }).filter(Boolean);
+          var canon = names[0] || base;
+          for (var ni = 0; ni < names.length; ni++) if (need[names[ni]] || alias[names[ni]]) { canon = alias[names[ni]] || names[ni]; break; }
+          names.forEach(function (n) { if (n !== canon && !need[n]) alias[n] = canon; });
           // 566: one food in "pcs" in one recipe and no unit in another, cup/cups, 500 g + 1 kg: one line; a different
           // kind of amount (2 cups spinach + 300 g spinach) gets its own line instead of being dropped or mixed in
-          var u = unitClass(ing.unit), key = base;
-          if (need[key] && need[key].uclass !== u.cls) key = base + '|' + u.cls;
+          var u = unitClass(ing.unit), key = canon;
+          if (need[key] && need[key].uclass !== u.cls) key = canon + '|' + u.cls;
           if (!need[key]) need[key] = { key: base, name: ing.name, qty: 0, unit: u.unit, uclass: u.cls, cat: ing.cat || 'pantry', shelfDays: ing.shelfDays || guessShelfDays(ing.name, ing.cat), meals: [] };
           if (ing.qty > 0) need[key].qty = Math.round((need[key].qty + ing.qty * u.factor * mult) * 100) / 100;
           if (need[key].meals.indexOf(r.title) < 0) need[key].meals.push(r.title);
