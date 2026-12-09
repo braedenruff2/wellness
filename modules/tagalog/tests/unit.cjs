@@ -799,4 +799,17 @@ t('563: Easy skips a box (twice the wait), is logged as easy and survives valida
   const v = T.validate(JSON.parse(JSON.stringify(s)));
   assert.deepStrictEqual(v.reviews.map((r) => !!r.easy), [true, false, true, false]);
 });
+t('587: Easy at the top box stays there (32 days); Easy on a box-0 card goes to box 2; direction follows the box', () => {
+  const s = T.defaults();
+  const top = T.INTERVALS.length - 1;
+  s.cards.top = { en: 'top', box: top, due: '2026-11-20', seen: 9, right: 9, wrong: 0, from: 'x' };
+  s.cards.zero = { en: 'zero', box: 0, due: '2026-11-20', seen: 0, right: 0, wrong: 0, from: 'x' };
+  const day = new Date(2026, 10, 20, 9, 0);
+  T.review(s, 'top', true, day, true);
+  assert.strictEqual(s.cards.top.box, top); assert.strictEqual(s.cards.top.due, '2026-12-22', 'the longest wait, 32 days');
+  T.review(s, 'zero', true, day, true);
+  assert.strictEqual(s.cards.zero.box, 2); assert.strictEqual(s.cards.zero.due, '2026-11-22');
+  assert.strictEqual(T.direction(s.cards.zero), 'say', 'box 2: asked English first next time');
+  assert.ok(!T.dueCards(s, day).length, 'nothing due again the same day');
+});
 console.log(n + ' tagalog unit tests passed');
