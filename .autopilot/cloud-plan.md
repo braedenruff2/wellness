@@ -711,11 +711,17 @@ NOTE 8 Dec 16:00 AST (Claude): Claude's 558/559 (pushed late, after Gemini's 558
 596. (done 9 Dec, Claude: test_pc) [any] pc summarize: the cook line counts {child}'s logged meals (child-meal) and his (me-meal) per day for the weekly plan ("logged 5 of her meals this week"); test_pc.
 597. (done 9 Dec, Claude: cleanPhotoItems; cook unit) [any] Cooking fridge photo (cook-photo): items Claude returns with amounts or alternates in the name ("eggs (x12)", "milk 2L", "pechay / bok choy") are cleaned to a name + qty before they're added (cleanPhotoItems); unit.
 598. [any] Tagalog review "Hard words" (#tagalog/review/hard) after a restart mid-way: nothing logged twice (it logs nothing), the list is the same; e2e-rounds.
-599. [any] Shopping list merge with alternate names (585): "sitaw / long beans" in one recipe and "long beans" in another make ONE line (shoppingList keys by name); unit.
+599. (done 9 Dec, Claude: shoppingList merges by the food's names; cook unit) [any] Shopping list merge with alternate names (585): "sitaw / long beans" in one recipe and "long beans" in another make ONE line (shoppingList keys by name); unit.
 600. [any] a11y: #tl-live (594) and the focused "Another N" at 320 px / text 1.3 / night: no overflow, focus ring visible; e2e-a11y-new.
-601. [any] pc summarize, Tagalog "missed": it lists sorted(set(wrong))[:12] (alphabetical): list the most-missed, then the newest, so the lesson pack sees what matters; test_pc.
-602. [any] cleanPhotoItems (597): a leading fraction or unicode fraction ("1/2 cabbage", "½ cabbage") becomes qty 0.5; unit.
-603. [any] Sync file (sync-core payload): never carries `wl.tagalog.sitting` or `wl.notes.draft` (same as backups); tests/sync.cjs.
+601. (done 9 Dec, Claude: test_pc) [any] pc summarize, Tagalog "missed": it lists sorted(set(wrong))[:12] (alphabetical): list the most-missed, then the newest, so the lesson pack sees what matters; test_pc.
+602. (done 9 Dec, Claude: cook unit) [any] cleanPhotoItems (597): a leading fraction or unicode fraction ("1/2 cabbage", "½ cabbage") becomes qty 0.5; unit.
+603. (done 9 Dec, Claude: checked: the sync file is built from WL.backupObj, the same stores as a backup, which 591's e2e checks) [any] Sync file (sync-core payload): never carries `wl.tagalog.sitting` or `wl.notes.draft` (same as backups); tests/sync.cjs.
 604. [any] Tagalog on a sick day after a restart (584 + sick day): Home's line and "Listen while resting" stay consistent with the held-back count; tagalog e2e-sick.
 605. [any] Cooking: one Claude week with "x2" / bracketed / slash names: "How to make it" (fmtQty) and the shopping list agree (one line per food, the right amount); e2e-planner.
-606. [any] Calm meditation path: "Move on" and "go back a step" counting across the DST change (8 Mar, 1 Nov) and sits that start before midnight; calm unit.
+606. (done 9 Dec, Claude: checked fine; calm unit) [any] Calm meditation path: "Move on" and "go back a step" counting across the DST change (8 Mar, 1 Nov) and sits that start before midnight; calm unit.
+607. [any] Shopping list ticks (599): a food bought (ticked) under "onions (medium)" stays ticked when a later plan change makes "onion" the first recipe's name (the key follows the first recipe); keep ticks by the merged food; unit.
+608. [any] Cooking: the shopping list's "for A, B and N more" names each meal once when two recipes write the food differently (599 merges them); e2e.
+609. [any] Tagalog review: "Go through these again" after a restart (584) lists only the misses of this sitting; e2e-rounds.
+610. [any] PC link prompt cook-photo: {{pantry}} (582 fit_first) with 30 long fridge names stays under 12,000 and keeps the first 30 when they fit; test_pc.
+611. [any] Calm path card "steadiest sits" (pathWhen) counts a 23:50 sit as late, by its start hour, across DST; calm unit.
+612. [any] Tagalog review a11y (594): with a screen reader the live text isn't read twice when "Go through again" ends; e2e (tl-live cleared before each round's end).
