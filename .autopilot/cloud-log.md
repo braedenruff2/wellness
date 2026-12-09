@@ -1,5 +1,9 @@
 # Cloud log
 
+## 2026-12-08 23:10-23:30 AST (same run)
+- Done 616, 617 (checked fine, tests added); 614 checked by reading. Plan 619-624 added. No app change since APK 0.1.20261209.0128.
+- Tested: full suite 143/143 (0 skipped) after the rebase.
+
 ## 2026-12-08 22:40-23:10 AST (same run; APK 0.1.20261209.0128, real key, cert 6795e499...)
 - Done 607 (shopping list ticks keyed by the food's names, so a tick stays when the other recipe's spelling comes first), 608 (checked fine); 598, 609, 611, 612 checked by reading (noted in the plan).
 - Done 613 (unticking a bought item puts the fridge back as it was, so the line comes back).
