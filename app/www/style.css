@@ -47,6 +47,7 @@ button.big { width: 100%; min-height: 56px; font-size: 1.05em; }
 button.link { border: 0; background: none; color: var(--accent); padding: 8px 4px; min-height: 44px; }
 a.link { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 4px; color: var(--accent); }
 button:disabled { opacity: .5; }
+button:focus-visible, .btn:focus-visible, a:focus-visible, .chip:focus-visible, summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .row > .grow { flex: 1; }
 textarea, input[type="text"], input[type="search"], input[type="date"], input[type="time"], input[type="number"], select {
