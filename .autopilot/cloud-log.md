@@ -1,5 +1,10 @@
 # Cloud log
 
+## 2026-12-09 08:15-09:25 AST (live session with the owner; APK 0.1.20261209.1321, real key, cert 6795e499...)
+- Done 649 (his request): Cooking > Fridge & shopping list > "Price this list at my stores": stores he types once (and what an extra stop must save), task cook-shop (PC link with WebSearch/WebFetch, 40 turns, 8 min; or the cloud queue), the answer by store with prices, options compared, sale / estimate marks, stale when the list changes, Copy by store. Added 650-652 (652: pickup cart in his own browser, stopping before checkout).
+- Tested: full suite 149/149 (0 skipped); APK verified.
+- Check on the phone: Fridge & shopping list > "Price this list at my stores": type the stores, Save, Check prices (the PC link on the main PC is old, so it waits for the cloud: the hourly cooking task answers it).
+
 ## 2026-12-08 23:42 - 2026-12-09 08:00 AST (run after the usage reset; APKs 0.1.20261209.0419 and the next, real key, cert 6795e499...)
 - Cross-review of Gemini 600, 604, 605, 610, 615, 618, 627: fixed 629 (605's trailing "x2" strip matched an x glued to a word, "Weetabix 2", and dropped the count when qty 1 was also sent) and 600's test luminance formula (blue weight 0.722 -> 0.0722). The rest read fine.
 - Done 624/628 (shopping ticks and review buttons: 44 px, labels, focus ring >= 3:1 in light/dark/night), 625, 626, 632, 633, 636, 637 (checked fine, tests added).
