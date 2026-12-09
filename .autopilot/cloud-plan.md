@@ -704,8 +704,8 @@ NOTE 8 Dec 16:00 AST (Claude): Claude's 558/559 (pushed late, after Gemini's 558
 589. [any] a11y: Cooking Week with 4 people at 320 px and text 1.3 (light/dark/night): person tabs, day squares and Cook/Mama/Out chips: no overflow, 44 px targets; e2e-a11y-new.
 590. [any] Perf: Tagalog review with 1500 cards and 600 reviews at CPU 4x: #tagalog/review opens and "Another 20" draws under 300 ms each; e2e-perf.
 591. [any] Tagalog: `wl.tagalog.sitting` (584) stays out of backups and the Drive sync file (it's only for a restart), and Settings' storage breakdown files it under Tagalog; e2e.
-592. [any] Home's Tagalog line and card count "N due" from TagalogCore.stats(), which still includes the cards 584 holds back for 3 h after a restart: count the same as the review screen; e2e-rounds.
-593. [any] Perf (585): sameFood now builds the names with regexes on every call; shoppingList with 200 fridge items and a 21-meal Claude week, #cook/pantry and #cook/week at CPU 4x under 300 ms; e2e-perf (cache foodNames per string if needed).
+592. (done 9 Dec, Claude: TagalogReview.dueCount; e2e-rounds) [any] Home's Tagalog line and card count "N due" from TagalogCore.stats(), which still includes the cards 584 holds back for 3 h after a restart: count the same as the review screen; e2e-rounds.
+593. (done 9 Dec, Claude: nameWords/foodNames cache: 42,000 comparisons 299 -> 39 ms in node) [any] Perf (585): sameFood now builds the names with regexes on every call; shoppingList with 200 fridge items and a 21-meal Claude week, #cook/pantry and #cook/week at CPU 4x under 300 ms; e2e-perf (cache foodNames per string if needed).
 594. [any] a11y: Tagalog review "Round done" / "All done" are announced (aria-live on #tl-card's result) and focus moves to "Another N" (or Back); e2e-a11y-new.
 595. [any] Cooking chat "Ask again" (564) tapped twice quickly sends one request; e2e-planner.
 596. [any] pc summarize: the cook line counts {child}'s logged meals (child-meal) and his (me-meal) per day for the weekly plan ("logged 5 of her meals this week"); test_pc.

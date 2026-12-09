@@ -3,6 +3,7 @@
 ## 2026-12-08 20:40-21:10 AST (same run)
 - Done 583 (shopping list vs the fridge with Claude's names), 584 (Tagalog review: a card missed late at night isn't asked again when Android closed the app and the review starts again; `wl.tagalog.sitting`, 3 h), 585 (sameFood: "sitaw / long beans", "patis (fish sauce)" match either name; brackets never match brackets), 586 and 587 (checked fine, tests added).
 - Singing Helper rotation turn (PC folder): review of lyrics/Spotify/charts; 5 fixes (log there).
+- Done 592 (Home counts Tagalog due like the review screen), 593 (sameFood caches each name's words: about 8x faster).
 - Plan 591-598 added.
 
 ## 2026-12-08 19:43-20:40 AST (run after the usage reset; APK 0.1.20261209.0025, real key, cert 6795e499...)
