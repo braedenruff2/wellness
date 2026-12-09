@@ -418,6 +418,8 @@
   function partOfKey(k) {
     for (var id in modules) if (modules[id].storageKeys && modules[id].storageKeys.indexOf(k) >= 0) return modules[id].title;
     if (/^fc\./.test(k)) return 'Faith';
+    // a part's small on-phone helpers (wl.tagalog.sitting, 584) belong to that part
+    var pm = /^wl\.([a-z]+)\./.exec(k); if (pm && modules[pm[1]]) return modules[pm[1]].title;
     return 'App';
   }
   function spaceHtml() {

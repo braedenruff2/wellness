@@ -131,6 +131,8 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.ok(/^1 due/.test(await page.textContent('#tl-due-line')), await page.textContent('#tl-due-line'));
     const next = await answer([true]);
     assert.ok(!first.includes(next[0]), 'the one not reached yet: ' + next + ' after ' + first);
+    // 591: it stays on this phone: not in a backup (or the Drive sync file, built the same way)
+    assert.ok(await page.evaluate(() => !!localStorage.getItem('wl.tagalog.sitting') && !WL.backupText().includes('wl.tagalog.sitting')), 'sitting kept, not backed up');
     assert.ok(/All done/.test(await page.textContent('#tl-card')));
     // hours later it is a new sitting: the missed card is due as planned
     await page.clock.setSystemTime(new Date(2026, 10, 19, 9, 0));
