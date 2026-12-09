@@ -1049,4 +1049,18 @@ t('566: the shopping list adds one food across unit spellings, keeps other kinds
   K.toggleBought(s, by('spinach')[0], now);
   assert.ok(K.shoppingList(s, now).filter((x) => x.name === 'spinach').every((x) => x.bought));
 });
+t('605: fmtQty and applyAiPlan clean trailing x2/(x2) so recipes and shopping list agree without duplicate counts', () => {
+  assert.strictEqual(K.fmtQty(2, 'pcs', 'salmon fillets x2').text, '2 salmon fillets');
+  assert.strictEqual(K.fmtQty(4, '', 'salmon fillets (x2)').text, '4 salmon fillets');
+  assert.strictEqual(K.fmtQty(1, 'pcs', 'salmon fillets ×2').text, '1 salmon fillet');
+  assert.strictEqual(K.fmtQty(4, '', 'eggs (x4)').text, '4 eggs');
+  const s = K.defaults();
+  const days = K.weekDays(now).filter((d) => d >= K.iso(now));
+  K.applyAiPlan(s, { days: [{
+    date: days[0],
+    dinner: { title: 'Pan salmon', steps: ['Sear'], ingredients: ['salmon fillets x2', { name: 'eggs (x3)', cat: 'dairy' }, { name: 'cod fillets x2', qty: 4, unit: 'pcs', cat: 'meat' }] }
+  }] }, now);
+  const r = K.recipeById(s, s.plan.days[days[0]].dinner.recipeId);
+  assert.deepStrictEqual(r.ingredients.map((x) => [x.name, x.qty]), [['salmon fillets', 2], ['eggs', 3], ['cod fillets', 4]]);
+});
 console.log(n + ' cook unit tests passed');

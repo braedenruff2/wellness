@@ -584,6 +584,9 @@
     // 578: a name Claude wrote with its amount in it ("2 medium carrots", "1 can tuna") isn't counted twice;
     // 581: but "2% milk", "3.25% milk", "5-spice powder" start with a grade, not an amount ("2-3 carrots" is one)
     if (/^\s*(\d+(?:[.,\/]\d+)?(?![\d.,\/]|\s*%|-[a-z])|[¼½¾⅓⅔]|a |an |one |two |three |half )/i.test(nm)) return { amount: '', name: nm, text: nm };
+    // 605: strip trailing "x2" / "(x2)" when we already have a computed amount, so neither recipes nor the shop list print "4 salmon fillets x2"
+    var stripped = nm.replace(/\s*\(?\s*[x×]\s*\d{1,3}\s*\)?\s*$/i, '').trim();
+    if (stripped) nm = stripped;
     var amount, note = '';
     if (Object.prototype.hasOwnProperty.call(COUNT_UNITS, lu)) {
       // what's in the fridge is as it is (half a cabbage); recipes and the shop list round up to whole ones
@@ -624,7 +627,7 @@
   }
   function foodNamesOf(str) {
     // "onion, diced" / "garlic (minced)" / "tomatoes - diced" / "salmon fillets x2" are onion, garlic, tomato, salmon
-    var head = str.split(/[,(]|\s[-–—]\s/)[0].replace(/\s+x\s*\d+\s*$/i, '');
+    var head = str.split(/[,(]|\s[-–—]\s/)[0].replace(/\s+[x×]\s*\d+\s*$/i, '');
     var main = head.split('/').map(function (w) { return w.trim(); }).filter(Boolean);
     var br = []; str.replace(/\(([^()]*)\)/g, function (_, w) { w.split('/').forEach(function (v) { if (v.trim()) br.push(v.trim()); }); return ''; });
     return { main: main.length ? main : [head], other: br };
@@ -1073,10 +1076,17 @@
               babyNote: typeof m.babyNote === 'string' ? m.babyNote.slice(0, 300) : '',
               tip: typeof m.tip === 'string' ? m.tip.slice(0, 300) : '',
               ingredients: (Array.isArray(m.ingredients) ? m.ingredients : []).slice(0, 15).map(function (x) {
-                if (typeof x === 'string') return { name: x.slice(0, 60), qty: 1, unit: '', cat: 'produce' };
-                if (!x || typeof x !== 'object') return null;
-                return { name: String(x.name || '').slice(0, 60), qty: isFinite(+x.qty) && +x.qty > 0 ? +x.qty : 1, unit: String(x.unit || '').slice(0, 20), cat: CATS.indexOf(x.cat) >= 0 ? x.cat : 'produce' };
-              }).filter(function (x) { return x && x.name; }),
+                var rawName, rawQty, rawUnit, rawCat;
+                if (typeof x === 'string') { rawName = x; rawQty = null; rawUnit = ''; rawCat = 'produce'; }
+                else if (x && typeof x === 'object') { rawName = String(x.name || ''); rawQty = isFinite(+x.qty) && +x.qty > 0 ? +x.qty : null; rawUnit = String(x.unit || ''); rawCat = x.cat; }
+                else return null;
+                rawName = rawName.trim().slice(0, 60);
+                // 605: "salmon fillets x2" / "eggs (x4)" -> clean name, using the trailing count when no qty was given
+                var xm = /^(.*?\S)\s*\(?\s*[x×]\s*(\d{1,3})\s*\)?$/i.exec(rawName);
+                if (xm) { rawName = xm[1].trim(); if (rawQty == null) rawQty = +xm[2]; }
+                if (!rawName) return null;
+                return { name: rawName, qty: rawQty != null ? rawQty : 1, unit: rawUnit.slice(0, 20), cat: CATS.indexOf(rawCat) >= 0 ? rawCat : 'produce' };
+              }).filter(Boolean),
               steps: m.steps.filter(function (s) { return typeof s === 'string' && s.trim(); }).slice(0, 10).map(function (s) { return s.trim().slice(0, 300); })
             };
             var aw = cleanWords(m.words); if (aw.length) state.aiRecipes[rid].words = aw;
