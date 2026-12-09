@@ -44,6 +44,24 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual(await page.$('#tl-card-weeks'), null);
   });
 
+  await t.step('a week that is no longer new (its Wednesday over a week ago): Home stays short, the card still says it', async () => {
+    const [w1, w2] = packs;
+    await page.clock.setSystemTime(new Date(2026, 11, 12, 18, 0)); // Sat 12 Dec: week 3 (2 Dec) is 10 days old
+    await page.evaluate(([w1id, w2id]) => {
+      const done = {};
+      (window.TL_PACKS || []).forEach((p) => p.lessons.forEach((l) => {
+        if (p.id === w1id || (p.id === w2id && l.day < 7)) done[p.id + '/' + l.day] = '2026-12-01T20:00:00.000Z';
+      }));
+      localStorage.setItem('wl.tagalog.v1', JSON.stringify({ packs: {}, done, cards: {}, answers: [], reviews: [] }));
+    }, [w1.id, w2.id]);
+    await page.goto(base + '#home'); await page.reload(); await page.waitForTimeout(100);
+    const txt = await page.textContent('#view');
+    if (packs.every((p) => p.id < '2026-12-05')) {
+      assert.ok(/Tagalog: lesson 7(?!\d)/.test(txt) && !/Tagalog: lesson 7 of week/.test(txt), txt.slice(0, 600));
+    }
+    assert.ok(await page.$('#tl-card-weeks'), 'the card still names the waiting week');
+  });
+
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('tagalog e2e-weeks');
 })().catch((e) => { console.error(String(e && e.stack || e).slice(0, 3000)); process.exit(1); });

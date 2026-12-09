@@ -453,7 +453,11 @@
     var i = all.indexOf(nx.pack); if (i < 0) return { n: 0, txt: '' };
     var later = all.slice(i + 1).filter(function (p) { return p.lessons.some(function (l) { return !S.done[p.id + '/' + l.day]; }); });
     if (!later.length) return { n: 0, txt: '' };
-    return { n: later.length, txt: later.length === 1 ? (later[0].week ? 'week ' + later[0].week : 'a new week') + ' is ready' : later.length + ' new weeks are ready' };
+    // Home mentions it only while a week is new (its Wednesday in the last 7 days), so a first install with the
+    // bundled weeks doesn't read as falling behind
+    var today = T.iso(new Date()), weekAgo = T.iso(new Date(Date.now() - 7 * 864e5));
+    var fresh = later.some(function (p) { return /^\d{4}-\d\d-\d\d/.test(p.id) && p.id.slice(0, 10) <= today && p.id.slice(0, 10) >= weekAgo; });
+    return { n: later.length, fresh: fresh, txt: later.length === 1 ? (later[0].week ? 'week ' + later[0].week : 'a new week') + ' is ready' : later.length + ' new weeks are ready' };
   }
   function weekOf(nx) { return nx && nx.pack.week ? ' of week ' + nx.pack.week : ''; }
   function card() {
@@ -493,7 +497,7 @@
       // 568: a big backlog after days away reads as one short round, not a chore (review comes in rounds of 20)
       var rv = st.due > 20 ? 'a short review (' + st.due + ' due)' : st.due + ' to review';
       var wa = weeksAfter(allP, nx);
-      if (nx) return { label: 'Tagalog: lesson ' + nx.lesson.day + (wa.n ? weekOf(nx) : '') + (st.due ? ' + ' + rv : '') + (wa.n ? ' (' + wa.txt + ')' : ''), done: false, href: '#tagalog/l/' + nx.pack.id + '/' + nx.lesson.day };
+      if (nx) return { label: 'Tagalog: lesson ' + nx.lesson.day + (wa.fresh ? weekOf(nx) : '') + (st.due ? ' + ' + rv : '') + (wa.fresh ? ' (' + wa.txt + ')' : ''), done: false, href: '#tagalog/l/' + nx.pack.id + '/' + nx.lesson.day };
       return st.due ? { label: 'Tagalog: ' + rv, done: false, href: '#tagalog/review' } : null;
     },
     validate: function (k, raw) { try { var s = T.validate(JSON.parse(raw)); return s ? JSON.stringify(s) : null; } catch (e) { return null; } },
