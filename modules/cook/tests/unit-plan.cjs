@@ -380,4 +380,25 @@ test('579: what he logged for a meal counts in the week chart for him and {child
   K.logMe(s, { date: DAYS[2], meal: 'lunch', text: 'zzqx', portion: 'Regular', tags: [] }, NOW);
   assert.strictEqual(P.weekNutrition(s, 'me', NOW).logged, 1);
 });
+test('586: only {child} has a log for a dinner: her bars use the log, his the plan; "from what you logged" counts per person', () => {
+  const s = fresh();
+  const meBefore = P.weekNutrition(s, 'me', NOW), kidBefore = P.weekNutrition(s, 'child', NOW);
+  const log = (day) => {
+    K.logChild(s, { date: DAYS[day], meal: 'dinner', offered: 'Arroz caldo', ate: 'Most', tags: [] }, NOW);
+    K.updateLogNutri(s, s.logs[s.logs.length - 1].id, { kcal: 250, pro: 9, carb: 35, fat: 6, fib: 1, iron: 2, ca: 60, vitc: 5, k: 200 });
+  };
+  log(3); // Thursday (today or later: planned meals count anyway)
+  let me = P.weekNutrition(s, 'me', NOW), kid = P.weekNutrition(s, 'child', NOW);
+  assert.strictEqual(kid.logged, 1, 'hers counts as logged');
+  assert.strictEqual(me.logged, 0, 'his does not');
+  assert.strictEqual(me.days[3].val.kcal, meBefore.days[3].val.kcal, 'his Thursday is the plan');
+  const kidDinnerPlan = kidBefore.days[3].val.kcal;
+  assert.ok(kid.days[3].val.kcal !== kidDinnerPlan || kidDinnerPlan === 250, 'her Thursday dinner from the log');
+  assert.strictEqual(P.weekNutrition(s, 'mama', NOW).logged, 0);
+  // Tuesday (past, never marked): her log says the dinner happened, so it counts for him too, from the plan
+  assert.strictEqual(meBefore.days[1].val.kcal, 0);
+  log(1);
+  me = P.weekNutrition(s, 'me', NOW);
+  assert.ok(me.days[1].val.kcal > 0 && me.logged === 0 && me.counted === meBefore.counted + 1, JSON.stringify([me.days[1].val.kcal, me.logged, me.counted, meBefore.counted]));
+});
 console.log(n + ' planner unit tests passed');
