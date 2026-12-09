@@ -197,6 +197,26 @@ test('632: a chat answer asked Sunday night that lands Monday: old-week marks ar
   assert.strictEqual(r.marked, 1, 'only the new week mark counts');
 });
 
+test('635: a guest for one meal adds half a recipe to the shopping list (once, even for a batch); family nutrition unchanged', () => {
+  const s = fresh();
+  K.applyAiPlan(s, { days: [{ date: DAYS[3], dinner: { title: 'Adobo', steps: ['Cook'], ingredients: [{ name: 'chicken thighs', qty: 1000, unit: 'g', cat: 'meat' }, { name: 'rice', qty: 2, unit: 'cup', cat: 'pantry' }] } }] }, NOW);
+  for (const d of DAYS) for (const m of K.MEALS) if (!(m === 'dinner' && d === DAYS[3])) K.markSlot(s, d, m, 'skipped', '', NOW);
+  const amt = (n) => K.shoppingList(s, NOW).filter((x) => x.name === n)[0].qty;
+  const before = amt('chicken thighs');
+  const nutBefore = JSON.stringify(P.weekNutrition(s, 'me', NOW).total || P.weekNutrition(s, 'me', NOW));
+  P.setGuests(s, DAYS[3], 'dinner', 2);
+  assert.strictEqual(K.guestsFor(s, DAYS[3], 'dinner'), 2);
+  assert.strictEqual(amt('chicken thighs'), before + 1000, '2 guests = one more recipe');
+  assert.strictEqual(JSON.stringify(P.weekNutrition(s, 'me', NOW).total || P.weekNutrition(s, 'me', NOW)), nutBefore, 'his bars are unchanged');
+  // a batch cooked for 2 days: the guests eat once
+  s.plan.days[DAYS[3]].dinner.cookDays = 2;
+  assert.strictEqual(amt('chicken thighs'), K.servingScale(s) * 2 * 1000 + 1000);
+  P.setGuests(s, DAYS[3], 'dinner', 0);
+  assert.strictEqual(K.guestsFor(s, DAYS[3], 'dinner'), 0);
+  assert.strictEqual(K.guestsFor(s, 'nonsense', 'dinner'), 0);
+  assert.strictEqual(K.guestsFor({}, DAYS[3], 'dinner'), 0);
+});
+
 test('560: Halifax DST spring-forward (8 Mar 2026) and Monday 00:01 week rollover', () => {
   const dstSun = new Date(2026, 2, 8, 23, 30); // Sunday 8 Mar 2026 (23-hour spring-forward day in Halifax/NY)
   const dstDays = K.weekDays(dstSun);

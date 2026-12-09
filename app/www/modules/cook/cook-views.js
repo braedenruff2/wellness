@@ -28,7 +28,7 @@
     return '<span class="ck-urg ck-ok">' + daysLeft + ' d</span>';
   }
 
-  function recipeDetailsHtml(r, ctx, slot) {
+  function recipeDetailsHtml(r, ctx, slot, key) {
     if (!r) return '';
     var K = root.CookCore;
     if (slot && (slot.leftover || slot.status === 'leftovers')) { // 573: a slot tapped Leftovers reheats too
@@ -40,13 +40,16 @@
     var servMode = ctx.state && K.servingMode ? K.servingMode(ctx.state) : '2+baby';
     var baseScale = ctx.state && K.servingScale ? K.servingScale(ctx.state) : 1;
     var cookDays = slot && slot.cookDays > 1 ? slot.cookDays : 1;
-    var mult = baseScale * cookDays;
+    // 635: guests for this meal cook a bit more (once, not every batch day)
+    var kp = typeof key === 'string' ? key.split('|') : [], guests = kp.length === 2 && ctx.state && K.guestsFor ? K.guestsFor(ctx.state, kp[0], kp[1]) : 0;
+    var mult = baseScale * cookDays + (guests ? K.GUEST_SHARE * guests : 0);
     var ing = (r.ingredients || []).map(function (x) {
       return K.fmtQty(x.qty ? x.qty * mult : 0, x.unit, x.name).text;
     });
     var scaleNote = [];
     if (servMode === '3+baby') scaleNote.push('3 adults + baby');
     if (cookDays > 1) scaleNote.push('batch for ' + cookDays + ' days');
+    if (guests) scaleNote.push('+' + guests + ' guest' + (guests === 1 ? '' : 's'));
     return '<details class="ui" style="margin-top:6px"><summary class="meta">How to make it (' + r.mins + ' min' + (r.protein ? ' · ' + esc(r.protein) : '') + ')</summary>' +
       (scaleNote.length ? '<p class="meta" style="margin:.2em 0"><b>Scaled for:</b> ' + esc(scaleNote.join(' · ')) + ' (×' + esc(Math.round(mult * 100) / 100) + ')</p>' : '') +
       (ing.length ? '<p class="meta" style="margin:.2em 0 .5em"><b>Ingredients:</b> ' + esc(ing.join(', ')) + '.</p>' : '') +
@@ -185,7 +188,7 @@
       h += '<div class="card" data-ck-meal="' + meal + '">' +
         '<div class="meta ui">' + esc(K.MEAL_LABEL[meal]) + (slot.cookDays > 1 ? ' · Cook for ' + slot.cookDays + ' days' : slot.leftover ? ' · Leftovers' : '') + statusBadge + '</div>' +
         '<h3 style="margin:.2em 0">' + esc(slot.status === 'mama' ? (slot.note || 'Mama’s cooking') : (slot.title || 'Open slot')) + '</h3>' +
-        (slot.status !== 'mama' ? recipeDetailsHtml(r, ctx, slot) : (slot.title ? '<p class="meta ui">Original plan (' + esc(slot.title) + ') moved off the shopping list.</p>' : '') +
+        (slot.status !== 'mama' ? recipeDetailsHtml(r, ctx, slot, tIso + '|' + meal) : (slot.title ? '<p class="meta ui">Original plan (' + esc(slot.title) + ') moved off the shopping list.</p>' : '') +
           // what she made (optional), right on the card: no system dialog + 1-tap Filipino dish chips
           '<form class="row ui ck-mama-form" data-ck-mama-form="' + meal + '" style="margin-top:6px"><label class="sr" for="ck-mama-' + meal + '">What did Mama cook? (optional)</label>' +
           '<input type="text" class="grow" id="ck-mama-' + meal + '" maxlength="200" placeholder="What did Mama cook? (optional)" value="' + esc(slot.note || '') + '" autocomplete="off">' +

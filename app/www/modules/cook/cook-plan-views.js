@@ -157,7 +157,7 @@
             return '<button class="chip" type="button" data-' + c[2] + '="' + key + '" aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(c[3]) + '"' + (m.status === 'made' && c[0] !== 'planned' && past ? ' disabled' : '') + '>' + esc(c[1]) + '</button>';
           }).join('') + '</div>' +
           (m.status === 'mama' || m.status === 'out' ? '<form class="row ck-slot-note" data-wk-noteform="' + key + '" style="gap:8px;margin-top:6px"><input class="grow" type="text" maxlength="120" value="' + esc(m.note || '') + '" placeholder="' + (m.status === 'mama' ? 'What she’s making (optional)' : 'Where / what (optional)') + '" aria-label="Note" data-wk-note="' + key + '"><button type="submit">Save</button></form>' : '') +
-          V().recipeDetailsHtml(r, ctx, m) + '</div>';
+          V().recipeDetailsHtml(r, ctx, m, key) + '</div>';
       });
       if (dd.snack && !dd.out) h += '<div class="ck-slot"><span class="meta">Snacks & milk</span><br><b>' + esc(ctx.pers(dd.snack.title)) + '</b></div>';
       h += '</div>';
