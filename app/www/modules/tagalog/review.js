@@ -122,14 +122,17 @@
         $('#tl-btns').innerHTML = '<button id="tl-no">Not yet</button><button class="primary" id="tl-yes">Got it</button>' + (!hard && !again ? '<button id="tl-easy" aria-label="Easy: knew it at once (comes back later)">Easy</button>' : '');
         // a double-tap on Show would land on "Not yet" (now where Show was): ignore taps for a moment
         var shownAt = Date.now(), late = function () { return Date.now() - shownAt >= 400; };
+        // 615: stop the previous card's spoken Tagalog before moving to the next card
+        var stopSay = function () { if (WL.speech && WL.speech.stop) WL.speech.stop(); };
         $('#tl-no').onclick = function () {
           if (!late()) return;
+          stopSay();
           if (!hard && !again) { T.review(S, k, false, ctx.logNow()); seen[k] = 1; ctx.save(); remember(S, k); }
           else if (again && T.againMiss) { T.againMiss(S, k); ctx.save(); } // still missed on another go: a hard word (no box change)
           missed.push(k); i++; show();
         };
-        $('#tl-yes').onclick = function () { if (!late()) return; if (!hard && !again) { T.review(S, k, true, ctx.logNow()); seen[k] = 1; ctx.save(); remember(S, k); } i++; show(); };
-        var ez = $('#tl-easy'); if (ez) ez.onclick = function () { if (!late()) return; T.review(S, k, true, ctx.logNow(), true); seen[k] = 1; ctx.save(); remember(S, k); i++; show(); };
+        $('#tl-yes').onclick = function () { if (!late()) return; stopSay(); if (!hard && !again) { T.review(S, k, true, ctx.logNow()); seen[k] = 1; ctx.save(); remember(S, k); } i++; show(); };
+        var ez = $('#tl-easy'); if (ez) ez.onclick = function () { if (!late()) return; stopSay(); T.review(S, k, true, ctx.logNow(), true); seen[k] = 1; ctx.save(); remember(S, k); i++; show(); };
       };
     }
     show();

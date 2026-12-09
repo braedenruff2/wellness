@@ -192,6 +192,33 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual(await page.$('#tl-easy'), null, 'no Easy in a repeat');
   });
 
+  await t.step('615: say-direction cards play Tagalog on Show; Easy, Got it, and Not yet each stop audio before the next card', async () => {
+    await page.evaluate(() => {
+      localStorage.removeItem('wl.tagalog.sitting');
+      const cards = {
+        salamat: { en: 'thank you', box: 2, due: '2026-11-10', seen: 2, right: 2, wrong: 0, from: 'x' },
+        tubig: { en: 'water', box: 2, due: '2026-11-10', seen: 2, right: 2, wrong: 0, from: 'x' },
+        bahay: { en: 'house', box: 2, due: '2026-11-10', seen: 2, right: 2, wrong: 0, from: 'x' }
+      };
+      localStorage.setItem('wl.tagalog.v1', JSON.stringify({ packs: {}, done: {}, cards, answers: [], reviews: [] }));
+    });
+    await page.goto(base + '#home'); await page.goto(base + '#tagalog/review'); await page.reload(); await page.waitForSelector('#tl-show');
+    for (const btn of ['#tl-easy', '#tl-yes', '#tl-no']) {
+      await page.evaluate(() => { window.__spoken = []; window.__cancels = 0; });
+      await page.click('#tl-show');
+      const spoken = await page.evaluate(() => window.__spoken.slice());
+      assert.strictEqual(spoken.length, 1, btn + ': Show spoke the Tagalog word once');
+      assert.strictEqual(spoken[0].lang, 'fil-PH');
+      const cancelsBefore = await page.evaluate(() => window.__cancels);
+      await page.clock.runFor(450);
+      await page.click(btn);
+      const cancelsAfter = await page.evaluate(() => window.__cancels);
+      assert.ok(cancelsAfter > cancelsBefore, btn + ' stopped speech before the next card (' + cancelsBefore + ' -> ' + cancelsAfter + ')');
+    }
+    assert.ok(/All done/.test(await page.textContent('#tl-card')));
+    await page.evaluate(() => localStorage.removeItem('wl.tagalog.sitting'));
+  });
+
   await t.step('580: Not yet / Got it / Easy at 320 px and text 1.3 (light, dark, night): 44 px, no overlap, no overflow', async () => {
     await page.setViewportSize({ width: 320, height: 640 });
     for (const theme of ['light', 'dark', 'night']) {
