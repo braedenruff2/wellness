@@ -1,5 +1,14 @@
 # Cloud log
 
+## 2026-12-08 23:42 - 2026-12-09 08:00 AST (run after the usage reset; APKs 0.1.20261209.0419 and the next, real key, cert 6795e499...)
+- Cross-review of Gemini 600, 604, 605, 610, 615, 618, 627: fixed 629 (605's trailing "x2" strip matched an x glued to a word, "Weetabix 2", and dropped the count when qty 1 was also sent) and 600's test luminance formula (blue weight 0.722 -> 0.0722). The rest read fine.
+- Done 624/628 (shopping ticks and review buttons: 44 px, labels, focus ring >= 3:1 in light/dark/night), 625, 626, 632, 633, 636, 637 (checked fine, tests added).
+- Done 630/634 (lb/oz and small spoon amounts read as measured; lb+oz and tbsp+tsp add up on one line), 631 (Tagalog: "lesson 7 of week 2 (week 3 is ready)" while a week is new), 635 (guests add half a recipe to the list and How to make it), 638 (the planner sends who eats and the week's marks; the weekly plan reads Mama / out as planned), 641 (a spoonful of salt is just "salt" on the list).
+- Done 647 (from the owner, live, with a screenshot): breakfasts in a Claude week listed the day's snack food (cheese, pear, avocado, yogurt, 2 cups milk) because the plan's snack had no ingredients field. Recipes now show only what the dish names; the rest is its own line and on the list as "snacks <day>"; prompts ask for snack.ingredients. 648 added (the "splash of milk" amount).
+- Overlap: 639 was done by both agents (I hadn't claimed it): Gemini's kept, mine dropped in the rebase. 641 was claimed by Gemini while I was on it: mine landed first; noted in the plan.
+- Tested: full suite after each rebase (144-145 suites, 0 skipped); APK verified (apksigner, 16 KB aligned).
+- Check on the phone: Cooking > Today, Wednesday's breakfast: Ingredients are eggs, bread, butter, mandarins, milk; a second line has the snack food; the shopping list says "for snacks Wed".
+
 ## 2026-12-08 23:10-23:30 AST (same run)
 - Done 616, 617, 623 (checked fine, tests added); 614, 619-621 checked by reading; 622 exists (lintPack). Plan 619-626 added. No app change since APK 0.1.20261209.0128.
 - Tested: full suite 143/143 (0 skipped) after the rebase.
