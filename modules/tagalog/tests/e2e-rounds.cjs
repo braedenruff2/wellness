@@ -122,7 +122,12 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.goto(base + '#home'); await page.goto(base + '#tagalog/review'); await page.reload(); await page.waitForSelector('#tl-show');
     const first = await answer([false, true]);
     await page.clock.setSystemTime(new Date(2026, 10, 19, 0, 10));
-    await page.reload(); await page.waitForSelector('#tl-show');
+    await page.goto(base + '#home'); await page.reload(); await page.waitForTimeout(100);
+    // 592: Home counts the same as the review screen
+    assert.ok(/Tagalog: (lesson \d+ \+ )?1 to review/.test(await page.textContent('#view')), (await page.textContent('#view')).slice(0, 400));
+    await page.goto(base + '#tagalog'); await page.waitForTimeout(100);
+    assert.ok(/\b1\b\s*word to review/.test(await page.textContent('#view')), (await page.textContent('#view')).slice(0, 400));
+    await page.goto(base + '#tagalog/review'); await page.waitForSelector('#tl-show');
     assert.ok(/^1 due/.test(await page.textContent('#tl-due-line')), await page.textContent('#tl-due-line'));
     const next = await answer([true]);
     assert.ok(!first.includes(next[0]), 'the one not reached yet: ' + next + ' after ' + first);
