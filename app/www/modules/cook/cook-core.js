@@ -1150,7 +1150,9 @@
           // kind of amount (2 cups spinach + 300 g spinach) gets its own line instead of being dropped or mixed in
           var u = unitClass(ing.unit), key = canon;
           if (need[key] && need[key].uclass !== u.cls) key = canon + '|' + u.cls;
-          if (!need[key]) need[key] = { key: base, name: ing.name, qty: 0, unit: u.unit, uclass: u.cls, cat: ing.cat || 'pantry', shelfDays: ing.shelfDays || guessShelfDays(ing.name, ing.cat), meals: [] };
+          if (!need[key]) need[key] = { key: base, name: ing.name, qty: 0, unit: u.unit, uclass: u.cls, cat: ing.cat || 'pantry', shelfDays: ing.shelfDays || guessShelfDays(ing.name, ing.cat), meals: [], names: [] };
+          // 607: every name this line goes by, so a tick stays whichever recipe's name comes first
+          names.forEach(function (n) { if (need[key].names.indexOf(n) < 0) need[key].names.push(n); });
           if (ing.qty > 0) need[key].qty = Math.round((need[key].qty + ing.qty * u.factor * mult) * 100) / 100;
           if (need[key].meals.indexOf(r.title) < 0) need[key].meals.push(r.title);
         });
@@ -1161,7 +1163,7 @@
       k = x.key;
       var have = (state.pantry || []).filter(function (p) { return p && sameFood(p.name, x.name); })[0];
       x.haveStatus = have ? have.status : 'none';
-      x.bought = !!boughtMap[k];
+      x.bought = !!boughtMap[k] || x.names.some(function (n) { return !!boughtMap['=' + n]; });
       return x;
     }).filter(function (x) {
       // skip items already plenty in pantry (unless he just ticked them bought this week so he can undo)
@@ -1177,8 +1179,12 @@
     if (!state.bought || typeof state.bought !== 'object') state.bought = {};
     var m = state.bought[wk] = state.bought[wk] || {};
     var key = norm(item.name);
-    if (m[key]) { delete m[key]; return false; }
-    m[key] = true;
+    // 607: ticked by the food's names ('=onion'), so the tick stays when another recipe's spelling comes first;
+    // older ticks (by the exact name) still count and are cleared with it
+    var names = Array.isArray(item.names) && item.names.length ? item.names : [foodNames(item.name).main[0]].map(function (n) { return nameWords(n).w.join(' '); }).filter(Boolean);
+    var on = !!m[key] || names.some(function (n) { return !!m['=' + n]; });
+    if (on) { delete m[key]; names.forEach(function (n) { delete m['=' + n]; }); return false; }
+    if (names.length) names.forEach(function (n) { m['=' + n] = true; }); else m[key] = true;
     var wks = Object.keys(state.bought).sort();
     while (wks.length > 4) delete state.bought[wks.shift()];
     // Automatically add/replenish in fridge/pantry with smart default shelf life so tracking is zero extra work
