@@ -1,5 +1,10 @@
 # Cloud log
 
+## 2026-12-08 20:40-21:10 AST (same run)
+- Done 583 (shopping list vs the fridge with Claude's names), 584 (Tagalog review: a card missed late at night isn't asked again when Android closed the app and the review starts again; `wl.tagalog.sitting`, 3 h), 585 (sameFood: "sitaw / long beans", "patis (fish sauce)" match either name; brackets never match brackets), 586 and 587 (checked fine, tests added).
+- Singing Helper rotation turn (PC folder): review of lyrics/Spotify/charts; 5 fixes (log there).
+- Plan 591-598 added.
+
 ## 2026-12-08 19:43-20:40 AST (run after the usage reset; APK 0.1.20261209.0025, real key, cert 6795e499...)
 - Done 581 (fmtQty: "2% milk", "3.25% milk", "0% Greek yogurt", "5-spice powder" keep their amount; "2-3 carrots" is still an amount), 582 (PC link {{phone}} / {{pantry}} cut as valid JSON: oldest feedback, then oldest check-ins first), 575 (Tagalog Easy reviews reach the PC / cloud summary: "reviews marked Easy (known cold): N of M right"), 577 (sameFood: " - diced", "x2", brackets; green / spring onions aren't onions), 576 (review across midnight: checked fine, e2e step).
 - Cross-review: no new Gemini commits since the last run's review (567, 571); no gemini-work branch.
