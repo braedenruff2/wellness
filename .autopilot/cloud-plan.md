@@ -710,7 +710,7 @@ NOTE 8 Dec 16:00 AST (Claude): Claude's 558/559 (pushed late, after Gemini's 558
 595. (done 9 Dec, Claude: checked fine; e2e-planner) [any] Cooking chat "Ask again" (564) tapped twice quickly sends one request; e2e-planner.
 596. (done 9 Dec, Claude: test_pc) [any] pc summarize: the cook line counts {child}'s logged meals (child-meal) and his (me-meal) per day for the weekly plan ("logged 5 of her meals this week"); test_pc.
 597. (done 9 Dec, Claude: cleanPhotoItems; cook unit) [any] Cooking fridge photo (cook-photo): items Claude returns with amounts or alternates in the name ("eggs (x12)", "milk 2L", "pechay / bok choy") are cleaned to a name + qty before they're added (cleanPhotoItems); unit.
-598. [any] Tagalog review "Hard words" (#tagalog/review/hard) after a restart mid-way: nothing logged twice (it logs nothing), the list is the same; e2e-rounds.
+598. (done 9 Dec, Claude: checked by reading: hard-word practice logs nothing and its list comes from weakWords, so a restart changes nothing) [any] Tagalog review "Hard words" (#tagalog/review/hard) after a restart mid-way: nothing logged twice (it logs nothing), the list is the same; e2e-rounds.
 599. (done 9 Dec, Claude: shoppingList merges by the food's names; cook unit) [any] Shopping list merge with alternate names (585): "sitaw / long beans" in one recipe and "long beans" in another make ONE line (shoppingList keys by name); unit.
 600. [any] a11y: #tl-live (594) and the focused "Another N" at 320 px / text 1.3 / night: no overflow, focus ring visible; e2e-a11y-new.
 601. (done 9 Dec, Claude: test_pc) [any] pc summarize, Tagalog "missed": it lists sorted(set(wrong))[:12] (alphabetical): list the most-missed, then the newest, so the lesson pack sees what matters; test_pc.
@@ -719,9 +719,15 @@ NOTE 8 Dec 16:00 AST (Claude): Claude's 558/559 (pushed late, after Gemini's 558
 604. [any] Tagalog on a sick day after a restart (584 + sick day): Home's line and "Listen while resting" stay consistent with the held-back count; tagalog e2e-sick.
 605. [any] Cooking: one Claude week with "x2" / bracketed / slash names: "How to make it" (fmtQty) and the shopping list agree (one line per food, the right amount); e2e-planner.
 606. (done 9 Dec, Claude: checked fine; calm unit) [any] Calm meditation path: "Move on" and "go back a step" counting across the DST change (8 Mar, 1 Nov) and sits that start before midnight; calm unit.
-607. [any] Shopping list ticks (599): a food bought (ticked) under "onions (medium)" stays ticked when a later plan change makes "onion" the first recipe's name (the key follows the first recipe); keep ticks by the merged food; unit.
-608. [any] Cooking: the shopping list's "for A, B and N more" names each meal once when two recipes write the food differently (599 merges them); e2e.
-609. [any] Tagalog review: "Go through these again" after a restart (584) lists only the misses of this sitting; e2e-rounds.
+607. (done 9 Dec, Claude: ticks by '=<food name>'; cook unit) [any] Shopping list ticks (599): a food bought (ticked) under "onions (medium)" stays ticked when a later plan change makes "onion" the first recipe's name (the key follows the first recipe); keep ticks by the merged food; unit.
+608. (done 9 Dec, Claude: checked fine; cook unit) [any] Cooking: the shopping list's "for A, B and N more" names each meal once when two recipes write the food differently (599 merges them); e2e.
+609. (done 9 Dec, Claude: checked by reading: the missed list lives in the screen, so after a restart it only has this sitting's misses) [any] Tagalog review: "Go through these again" after a restart (584) lists only the misses of this sitting; e2e-rounds.
 610. [any] PC link prompt cook-photo: {{pantry}} (582 fit_first) with 30 long fridge names stays under 12,000 and keeps the first 30 when they fit; test_pc.
-611. [any] Calm path card "steadiest sits" (pathWhen) counts a 23:50 sit as late, by its start hour, across DST; calm unit.
-612. [any] Tagalog review a11y (594): with a screen reader the live text isn't read twice when "Go through again" ends; e2e (tl-live cleared before each round's end).
+611. (done 9 Dec, Claude: checked by reading: pathWhen uses the start hour of s.at in local time, which DST doesn't change) [any] Calm path card "steadiest sits" (pathWhen) counts a 23:50 sit as late, by its start hour, across DST; calm unit.
+612. (done 9 Dec, Claude: checked by reading: #tl-live is emptied, then filled 50 ms later, once per round end) [any] Tagalog review a11y (594): with a screen reader the live text isn't read twice when "Go through again" ends; e2e (tl-live cleared before each round's end).
+613. [any] Shopping list (599/607): an item ticked bought goes into the fridge as "plenty" and the line disappears; unticking leaves the fridge item, so the line never comes back. Untick within 10 minutes should also undo the fridge add (or the line should stay while ticked this week); unit + e2e.
+614. [any] cook-views: the shopping list's "for A, B" shows recipe titles; with merged lines (599) check a Claude recipe without a title falls back to the slot's title, not its id; e2e.
+615. [any] Tagalog: "Easy" (563) on a card in the 'say' direction plays the word after Show (sayIt) — check Easy and Got it both stop the audio before the next card; e2e (fake speech).
+616. [any] pc summarize: Calm line says "N sits, M minutes, steadiest ..." — check a week with only quiet timer sessions (no path) reads sensibly; test_pc.
+617. [any] Cooking week chart: a day marked "Out all day" with a logged dinner (579) shows that dinner in the day squares (not blank); e2e-planner.
+618. [any] Settings storage breakdown (591): wl.notes.draft goes under "App", wl.tagalog.sitting under "Tagalog"; e2e-a11y-new #wl-space-parts.
