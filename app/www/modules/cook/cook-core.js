@@ -585,7 +585,8 @@
     // 581: but "2% milk", "3.25% milk", "5-spice powder" start with a grade, not an amount ("2-3 carrots" is one)
     if (/^\s*(\d+(?:[.,\/]\d+)?(?![\d.,\/]|\s*%|-[a-z])|[¼½¾⅓⅔]|a |an |one |two |three |half )/i.test(nm)) return { amount: '', name: nm, text: nm };
     // 605: strip trailing "x2" / "(x2)" when we already have a computed amount, so neither recipes nor the shop list print "4 salmon fillets x2"
-    var stripped = nm.replace(/\s*\(?\s*[x×]\s*\d{1,3}\s*\)?\s*$/i, '').trim();
+    // 629: only an x after a space or '(' ("Weetabix 2" / "Chex 3" keep their names)
+    var stripped = nm.replace(/(?:\s+\(?|\()\s*[x×]\s*\d{1,3}\s*\)?\s*$/i, '').trim();
     if (stripped) nm = stripped;
     var amount, note = '';
     if (Object.prototype.hasOwnProperty.call(COUNT_UNITS, lu)) {
@@ -1082,8 +1083,9 @@
                 else return null;
                 rawName = rawName.trim().slice(0, 60);
                 // 605: "salmon fillets x2" / "eggs (x4)" -> clean name, using the trailing count when no qty was given
-                var xm = /^(.*?\S)\s*\(?\s*[x×]\s*(\d{1,3})\s*\)?$/i.exec(rawName);
-                if (xm) { rawName = xm[1].trim(); if (rawQty == null) rawQty = +xm[2]; }
+                var xm = /^(.*?\S)(?:\s+\(?|\()\s*[x×]\s*(\d{1,3})\s*\)?$/i.exec(rawName);
+                // 629: {name: "salmon fillets x2", qty: 1} means two fillets (the x count wins over a bare 1)
+                if (xm) { rawName = xm[1].trim(); if (rawQty == null || rawQty === 1) rawQty = +xm[2] || rawQty; }
                 if (!rawName) return null;
                 return { name: rawName, qty: rawQty != null ? rawQty : 1, unit: rawUnit.slice(0, 20), cat: CATS.indexOf(rawCat) >= 0 ? rawCat : 'produce' };
               }).filter(Boolean),
