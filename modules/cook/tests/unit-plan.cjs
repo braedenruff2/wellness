@@ -173,6 +173,30 @@ test('558: applyChat single-meal mark off "out" clears outAllDay flag/note so sn
   assert.strictEqual(s.planner.days[DAYS[4]], undefined, 'empty day object removed');
 });
 
+test('632: a chat answer asked Sunday night that lands Monday: old-week marks are dropped, the new week keeps his own marks', () => {
+  const sun = new Date(2026, 11, 13, 23, 50), mon = new Date(2026, 11, 14, 7, 0);
+  const s = K.defaults(); K.ensureWeekPlan(s, sun);
+  // Monday morning, before the answer: a new week, and he marks Monday lunch as Mama's
+  K.ensureWeekPlan(s, mon);
+  const NEW = K.weekDays(mon);
+  assert.strictEqual(NEW[0], '2026-12-14');
+  K.markSlot(s, NEW[0], 'lunch', 'mama', 'Pancit', mon);
+  const r = P.applyChat(s, {
+    reply: 'Here is the week.',
+    marks: [{ date: '2026-12-13', meal: 'dinner', status: 'mama' }, { date: NEW[1], meal: 'dinner', status: 'out', note: 'Party' }],
+    plan: { days: [
+      { date: '2026-12-13', dinner: { title: 'Sunday roast', ingredients: [{ name: 'chicken', qty: 1, unit: 'kg' }], steps: ['Roast'] } },
+      { date: NEW[0], lunch: { title: 'Tinola', ingredients: [{ name: 'chicken', qty: 500, unit: 'g' }], steps: ['Simmer'] }, dinner: { title: 'Ginisang monggo', ingredients: [{ name: 'mung beans', qty: 1, unit: 'cup' }], steps: ['Cook'] } }
+    ] }
+  }, mon, sun.toISOString());
+  assert.ok(r.ok);
+  assert.strictEqual(s.plan.week, NEW[0], 'the plan stays on the new week');
+  assert.ok(!s.plan.days['2026-12-13'], 'nothing written into last week');
+  assert.strictEqual(s.plan.days[NEW[0]].lunch.status, 'mama', 'his own Monday mark stays');
+  assert.strictEqual(s.plan.days[NEW[1]].dinner.status, 'out');
+  assert.strictEqual(r.marked, 1, 'only the new week mark counts');
+});
+
 test('560: Halifax DST spring-forward (8 Mar 2026) and Monday 00:01 week rollover', () => {
   const dstSun = new Date(2026, 2, 8, 23, 30); // Sunday 8 Mar 2026 (23-hour spring-forward day in Halifax/NY)
   const dstDays = K.weekDays(dstSun);
