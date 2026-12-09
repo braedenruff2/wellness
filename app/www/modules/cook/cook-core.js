@@ -1571,6 +1571,7 @@
       // "2% milk" and "5-spice powder" stay as they are
       var nm = o.name, m;
       if ((m = nm.match(/^(.*?\S)\s*\(?\s*[x×]\s*(\d{1,3})\s*\)?$/i))) { nm = m[1]; if (o.qty == null) o.qty = +m[2]; }
+      else if ((m = nm.match(/^(½|¼|¾|1\/2|1\/4|3\/4)\s*(?![\d%])([a-z].*\S)$/i)) && m[2].length >= 3 && !/^(g|kg|ml|l|lb|lbs|oz|cups?|tbsp|tsp)\b/i.test(m[2])) { nm = m[2]; if (o.qty == null) o.qty = { '½': 0.5, '1/2': 0.5, '¼': 0.25, '1/4': 0.25, '¾': 0.75, '3/4': 0.75 }[m[1]]; }
       else if ((m = nm.match(/^(\d{1,3})\s+(?![\d%])(.*\S)$/)) && m[2].length >= 3 && !/^(g|kg|ml|l|lb|lbs|oz|cups?|tbsp|tsp)\b/i.test(m[2])) { nm = m[2]; if (o.qty == null) o.qty = +m[1]; }
       if ((m = nm.match(/^(.*?\S)\s+(\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l|lb|lbs|oz))$/i))) { nm = m[1]; if (!o.amount && o.qty == null) o.amount = m[2]; }
       if (nm.trim()) o.name = nm.trim();
