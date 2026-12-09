@@ -553,6 +553,23 @@ def summarize(days=7, today=None):
             done = [e.get("text", "") for e in es if e["kind"] == "done"]
             if done: extra = "; done: " + ", ".join(t for t in done[-8:] if t)
         elif part == "cook":
+            # 638: who he cooks for and this week's marks (a setting; the last one sent wins), not something he did
+            tg = sorted([e for e in es if e["kind"] == "target" and isinstance(e.get("data"), dict)], key=lambda e: e["at"])
+            es = [e for e in es if e["kind"] != "target"]
+            wk_txt = ""
+            if tg:
+                w = tg[-1]["data"]
+                num = lambda k: w.get(k) if isinstance(w.get(k), int) and w.get(k) >= 0 else 0
+                a, l = num("adults"), num("little")
+                who = " + ".join(x for x in [f"{a} adult{'s' if a != 1 else ''}" if a else "", f"{l} little one{'s' if l != 1 else ''}" if l else ""] if x)
+                marks = [f"{num(k)} {lab}" for k, lab in (("made", "cooked"), ("mama", "Mama cooks"), ("out", "eating out"),
+                         ("skipped", "not making"), ("leftovers", "leftovers")) if num(k)]
+                od = num("outDays")
+                wk_txt = ("cooking for " + who if who else "") + (("; " if who else "") + "this week's meals marked: " + ", ".join(marks) if marks else "") \
+                    + (f", {od} day(s) out all day" if od else "") + (" (Mama cooking, meals out and not making are planned, not missed)" if marks else "")
+            if not es:
+                lines.append("- cook: nothing logged" + (f"; {wk_txt}" if wk_txt else "")); continue
+            d = len({local_day(e["at"]) for e in es})
             me_e = [e for e in es if e["kind"] == "me-meal"]
             ch_e = [e for e in es if e["kind"] == "child-meal"]
             # 596: how much he logs (so the plan can tell a quiet week from one he didn't log), then the newest meals
@@ -562,6 +579,7 @@ def summarize(days=7, today=None):
             bits = []
             if me_e: bits.append(logged(me_e, "his meals"))
             if ch_e: bits.append(logged(ch_e, "little one"))
+            if wk_txt: bits.append(wk_txt)
             if bits: extra = "; " + "; ".join(bits)
         lines.append(f"- {part}: {kinds(es)} on {d} day(s){extra}")
     notes = [e for e in ev if e["part"] == "app" and e["kind"] == "autopilot-note" and e.get("text")]

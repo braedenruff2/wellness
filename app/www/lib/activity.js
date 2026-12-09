@@ -231,6 +231,23 @@
         });
       }
     });
+    // 638: who he cooks for and this week's marks (a setting, once a day like Move's target), so the weekly plan reads
+    // Mama cooking or a party as planned, not as cooking he skipped
+    var pl = s.plan, pp = s.planner && Array.isArray(s.planner.people) ? s.planner.people : null;
+    if (o.now && pl && pl.days && typeof pl.days === 'object' && /^\d{4}-\d\d-\d\d$/.test(pl.week || '')) {
+      var n2 = o.now, day2 = n2.getFullYear() + '-' + ('0' + (n2.getMonth() + 1)).slice(-2) + '-' + ('0' + n2.getDate()).slice(-2);
+      var cnt = { mama: 0, out: 0, skipped: 0, made: 0, leftovers: 0 }, outDays = 0;
+      Object.keys(pl.days).forEach(function (d) {
+        var dd = pl.days[d]; if (!dd || typeof dd !== 'object') return;
+        ['breakfast', 'lunch', 'dinner'].forEach(function (m) { var st = dd[m] && dd[m].status; if (Object.prototype.hasOwnProperty.call(cnt, st)) cnt[st]++; });
+        var pd = s.planner && s.planner.days && s.planner.days[d]; if (pd && pd.out) outDays++;
+      });
+      var eat = (pp || []).filter(function (q) { return q && q.eats !== false; });
+      var little = eat.filter(function (q) { return q.kind === 'toddler' || q.kind === 'kid' || q.kind === 'baby'; }).length;
+      var data = { week: pl.week, adults: eat.length - little, little: little, outDays: outDays };
+      Object.keys(cnt).forEach(function (k) { data[k] = cnt[k]; });
+      out.push({ id: 'cook/week/' + day2 + '/' + JSON.stringify(data).replace(/[^0-9a-z]+/gi, '.'), at: localNoon(day2), part: 'cook', kind: 'target', data: data });
+    }
   };
 
   /* All events from the saved data ({storageKey: parsed state}), oldest first, last MAX_DAYS days only. */

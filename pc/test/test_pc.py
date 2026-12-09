@@ -612,6 +612,15 @@ check("autopilot notes and cook events accepted", st == 200 and o.get("saved") =
 _sm2 = W.summarize(7)
 check("summary includes cook counts and autopilot notes section",
       "his meals: 1 logged on 1 day(s), newest: Baked salmon" in _sm2 and "little one: 1 logged on 1 day(s), newest: Soft egg" in _sm2 and "Notes he left for the autopilot" in _sm2 and "Add exact timer to Calm" in _sm2, _sm2)
+# 638: who he cooks for and this week's marks (a setting, not an active day; the last one sent wins)
+st, o, _ = req("POST", "/v1/activity", {"events": [
+    {"id": "cook/week/a", "at": today + "T12:00:00-04:00", "part": "cook", "kind": "target", "data": {"week": today, "adults": 2, "little": 1, "mama": 1, "out": 0, "skipped": 0, "made": 0, "leftovers": 0, "outDays": 0}},
+    {"id": "cook/week/b", "at": today + "T12:00:00-04:00", "part": "cook", "kind": "target", "data": {"week": today, "adults": 3, "little": 1, "mama": 2, "out": 1, "skipped": 3, "made": 4, "leftovers": 0, "outDays": 1}}
+]}, token=token)
+_sm3 = W.summarize(7)
+check("638: summary says who he cooks for and the week's marks as planned, not missed",
+      "cooking for 3 adults + 1 little one; this week's meals marked: 4 cooked, 2 Mama cooks, 1 eating out, 3 not making, 1 day(s) out all day (Mama cooking, meals out and not making are planned, not missed)" in _sm3
+      and "cooking for 2 adults" not in _sm3 and "1 target" not in _sm3, _sm3)
 check("summary: one line per note, read ones marked, new ones NEW",
       _sm2.count("Add exact timer to Calm") == 1 and "[read] Add exact timer to Calm" in _sm2 and "[NEW] More Filipino recipes" in _sm2, _sm2)
 
