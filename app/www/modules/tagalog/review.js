@@ -26,6 +26,9 @@
   }
   function dueNow(T, S) { var sit = sitting(S); return T.dueCards(S).filter(function (k) { return !sit[k]; }); }
 
+  // 594: a screen reader hears how a round went (the card's contents are replaced, which it doesn't announce)
+  var LIVE = '<p id="tl-live" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;margin:0"></p>';
+
   function clearKey() {
     if (reviewKey) { document.removeEventListener('keydown', reviewKey); reviewKey = null; }
   }
@@ -35,11 +38,11 @@
     if (hard) {
       var hw = T.weakWords(S, 10);
       if (!hw.length) return ctx.subnav('review') + '<h1>Practise hard words</h1><p class="ui">No hard words yet. <a class="link" href="#tagalog/words">Your words</a></p>';
-      return ctx.subnav('review') + '<h1>Practise hard words</h1><p class="meta ui">' + hw.length + ' words you missed most. Extra practice: this doesn’t change when they come back for review.</p><div class="card flash" id="tl-card"></div>';
+      return ctx.subnav('review') + '<h1>Practise hard words</h1><p class="meta ui">' + hw.length + ' words you missed most. Extra practice: this doesn’t change when they come back for review.</p><div class="card flash" id="tl-card"></div>' + LIVE;
     }
     var due = dueNow(T, S);
     if (!due.length) return ctx.subnav('review') + '<h1>Review</h1><p class="ui">Nothing due right now. ' + (Object.keys(S.cards).length ? 'Come back tomorrow.' : 'Finish a lesson and its words will show up here.') + '</p>';
-    return ctx.subnav('review') + '<h1>Review</h1><p class="meta ui" id="tl-due-line">' + due.length + ' due' + (due.length > ROUND ? ', in rounds of ' + ROUND + ' (the ones you know least first)' : '') + '. Say the meaning out loud, then check.</p><div class="card flash" id="tl-card"></div>';
+    return ctx.subnav('review') + '<h1>Review</h1><p class="meta ui" id="tl-due-line">' + due.length + ' due' + (due.length > ROUND ? ', in rounds of ' + ROUND + ' (the ones you know least first)' : '') + '. Say the meaning out loud, then check.</p><div class="card flash" id="tl-card"></div>' + LIVE;
   }
 
   function run(ctx, hard) {
@@ -87,8 +90,13 @@
           (left ? '<p class="ui" id="tl-left">' + left + ' more due; they keep until you have time.</p><div class="row ui"><button class="primary" id="tl-next-round" type="button">Another ' + Math.min(ROUND, left) + '</button></div>' : '') +
           (miss.length ? '<div class="row ui"><button' + (left ? '' : ' class="primary"') + ' id="tl-repeat">Go through ' + (miss.length === 1 ? 'that one' : 'these ' + miss.length) + ' again</button></div>' : '') +
           (!hard && miss.length >= 3 ? '<p class="ui" id="tl-hard-link"><a class="link" href="#tagalog/review/hard">Practise your hard words now</a></p>' : '') + (miss.length ? '<div id="tl-missed"><p class="meta ui">' + (hard ? 'Once more before you go:' : 'Once more before you go (they’re back tomorrow):') + '</p><ul class="list">' +
-          miss.map(function (k) { return '<li class="row"><span class="grow"><b lang="tl">' + esc(k) + '</b><br><span class="meta">' + esc(S.cards[k].en) + '</span></span>' + ctx.hear(k) + '</li>'; }).join('') + '</ul></div>' : '') + (root.WLMe && due.length && !hard && !again && !left ? root.WLMe.askHtml('tagalog', 'review@' + new Date().toISOString().slice(0, 16), 'Quick question (optional): it shapes next week’s lessons', true) : '') + '<a class="btn" href="#tagalog">Back</a>';
+          miss.map(function (k) { return '<li class="row"><span class="grow"><b lang="tl">' + esc(k) + '</b><br><span class="meta">' + esc(S.cards[k].en) + '</span></span>' + ctx.hear(k) + '</li>'; }).join('') + '</ul></div>' : '') + (root.WLMe && due.length && !hard && !again && !left ? root.WLMe.askHtml('tagalog', 'review@' + new Date().toISOString().slice(0, 16), 'Quick question (optional): it shapes next week’s lessons', true) : '') + '<a class="btn" id="tl-back" href="#tagalog">Back</a>';
         ctx.wireHear(el);
+        // 594: say how it went, and put the next step under the finger / keyboard
+        var live = $('#tl-live'), firstP = el.querySelector('p');
+        if (live) { live.textContent = ''; setTimeout(function () { if (live.isConnected) live.textContent = (firstP ? firstP.textContent : '') + (left ? ' ' + left + ' more due.' : ''); }, 50); }
+        var nxt = $('#tl-next-round', el) || $('#tl-repeat', el) || $('#tl-back', el);
+        if (nxt && nxt.focus) try { nxt.focus({ preventScroll: true }); } catch (e) {}
         var nr = $('#tl-next-round', el);
         if (nr) nr.onclick = function () {
           due = dueLeft().slice(0, ROUND); i = 0; missed = []; again = 0; round++;
