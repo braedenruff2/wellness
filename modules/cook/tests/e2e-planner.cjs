@@ -147,6 +147,8 @@ const FAKE = `
     await page.click('[data-wk-guest="2026-12-11|dinner"]');
     await page.waitForSelector('[data-wk-unguest="2026-12-11|dinner"]');
     assert.ok((await page.textContent('[data-wk-slot="2026-12-11|dinner"]')).includes('+1 guest'));
+    // 635: How to make it is scaled for the guest too
+    assert.ok(/Scaled for:[^(]*\+1 guest \(×[\d.]+\)/.test(await page.textContent('[data-wk-slot="2026-12-11|dinner"]')), await page.textContent('[data-wk-slot="2026-12-11|dinner"]'));
     // out for one meal with a note
     await page.click('[data-wk-out="2026-12-13|lunch"]');
     await page.fill('[data-wk-note="2026-12-13|lunch"]', 'Tita’s birthday');

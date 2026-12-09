@@ -1158,6 +1158,13 @@
     if (lu === 'l' || lu === 'litre' || lu === 'liter' || lu === 'litres' || lu === 'liters') return { cls: 'ml', unit: 'ml', factor: 1000 };
     return { cls: 'x:' + stem(lu), unit: String(unit || '').trim(), factor: 1 };
   }
+  // 635: a guest for one meal (Week > "+ guest") eats like one more adult: recipes are for 2 adults + baby (3 + baby
+  // is x1.5), so a guest adds half a recipe, once (not for every day of a batch)
+  var GUEST_SHARE = 0.5;
+  function guestsFor(state, date, meal) {
+    var g = state && state.planner && state.planner.guests, n = g && typeof g === 'object' ? Math.round(+g[date + '|' + meal]) : 0;
+    return n > 0 && n <= 30 ? n : 0;
+  }
   function shoppingList(state, now) {
     now = now || new Date();
     ensureWeekPlan(state, now);
@@ -1172,7 +1179,7 @@
         var m = slot[meal];
         if (!m || m.status !== 'planned' || m.leftover || !m.recipeId) return;
         var r = recipeById(state, m.recipeId); if (!r) return;
-        var mult = scale * (m.cookDays > 1 ? m.cookDays : 1);
+        var mult = scale * (m.cookDays > 1 ? m.cookDays : 1) + GUEST_SHARE * guestsFor(state, d, meal);
         (r.ingredients || []).forEach(function (ing) {
           var base = norm(ing.name); if (!base) return;
           // 599: one food written differently by two recipes ("onions (medium)" / "onion", "eggs" / "egg", "sitaw / long
@@ -1674,7 +1681,7 @@
     removePantryItem: removePantryItem, expiringSoon: expiringSoon, sortedPantry: sortedPantry,
     matchExpiring: matchExpiring, deductRecipe: deductRecipe, applyPhotoScan: applyPhotoScan,
     ensureWeekPlan: ensureWeekPlan, markSlot: markSlot, SLOT_STATUS: SLOT_STATUS, leftoversFrom: leftoversFrom, swapSlot: swapSlot, restoreSlot: restoreSlot, sickSoupOffer: sickSoupOffer, SOUP_IDS: SOUP_IDS, applyAiPlan: applyAiPlan,
-    shoppingList: shoppingList, toggleBought: toggleBought,
+    shoppingList: shoppingList, toggleBought: toggleBought, guestsFor: guestsFor, GUEST_SHARE: GUEST_SHARE,
     logMe: logMe, logChild: logChild, updateLogNutri: updateLogNutri, removeLog: removeLog, dayLogs: dayLogs, childSummary: childSummary,
     addCustomFood: addCustomFood, removeCustomFood: removeCustomFood, setTargets: setTargets, resetTargets: resetTargets,
     dailyNutrition: dailyNutrition, nutri: CN, slotFood: slotFood, slotLogged: slotLogged,
