@@ -613,10 +613,22 @@
     potato: ['sweet'], cheese: ['cream'], cream: ['sour', 'ice'], pepper: ['bell', 'chili', 'chilli', 'hot', 'sweet'], noodle: ['egg', 'rice'],
     onion: ['green', 'spring'], water: ['coconut'],
     flour: ['corn', 'rice', 'almond', 'coconut'], sugar: ['icing'], sauce: ['fish', 'soy', 'oyster', 'hot', 'tomato'] };
-  function sameFood(a, b) {
+  // the names a food goes by: "sitaw / long beans" is either; "patis (fish sauce)" is also fish sauce (585)
+  function foodNames(x) {
     // "onion, diced" / "garlic (minced)" / "tomatoes - diced" / "salmon fillets x2" are onion, garlic, tomato, salmon
-    var cut = function (x) { return String(x || '').split(/[,(]|\s[-–—]\s/)[0].replace(/\s+x\s*\d+\s*$/i, ''); };
-    var na = norm(cut(a)), nb = norm(cut(b));
+    var str = String(x || ''), head = str.split(/[,(]|\s[-–—]\s/)[0].replace(/\s+x\s*\d+\s*$/i, '');
+    var main = head.split('/').map(function (w) { return w.trim(); }).filter(Boolean);
+    var br = []; str.replace(/\(([^()]*)\)/g, function (_, w) { w.split('/').forEach(function (v) { if (v.trim()) br.push(v.trim()); }); return ''; });
+    return { main: main.length ? main : [head], other: br };
+  }
+  function sameFood(a, b) {
+    var fa = foodNames(a), fb = foodNames(b);
+    // a name in brackets only matches the other's main name, so "salt (optional)" and "pepper (optional)" stay apart
+    return fa.main.some(function (x) { return fb.main.concat(fb.other).some(function (y) { return sameName(x, y); }); }) ||
+      fa.other.some(function (x) { return fb.main.some(function (y) { return sameName(x, y); }); });
+  }
+  function sameName(a, b) {
+    var na = norm(a), nb = norm(b);
     if (!na || !nb) return false;
     if (na === nb || stem(na) === stem(nb)) return true;
     // whole words: the shorter name inside the longer one, with only describing words before it ("red lentils",
