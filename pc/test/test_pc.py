@@ -960,6 +960,23 @@ check("582: small phone/pantry unchanged", json.loads(small["phone"]) == {"check
 none = W.prompt_values("weekly-plan", {})
 check("582: nothing sent stays as before", none["phone"] == '{"checkins": null, "feedback": null}' and none["pantry"] == "[]", none["phone"])
 
+# 610: cook-photo {{pantry}} with 30 long fridge names stays under 12,000 and keeps all 30 when they fit
+p30_fit = [{"name": f"Item{i:02d}_" + "a" * 300, "status": "plenty", "cat": "produce"} for i in range(30)]
+pv_fit = W.prompt_values("cook-photo", {"pantry": p30_fit, "note": "top shelf", "photopath": "/tmp/p.jpg"})
+pa_fit = json.loads(pv_fit["pantry"])
+check("610: cook-photo keeps all 30 long pantry items when they fit under 12000",
+      len(pv_fit["pantry"]) <= 12000 and len(pa_fit) == 30 and pa_fit[0]["name"].startswith("Item00_") and pa_fit[-1]["name"].startswith("Item29_"),
+      (len(pv_fit["pantry"]), len(pa_fit)))
+p30_big = [{"name": f"Long{i:02d}_" + "b" * 500, "status": "low", "cat": "dairy"} for i in range(30)]
+pv_big = W.prompt_values("cook-photo", {"pantry": p30_big, "note": "door", "photopath": "/tmp/p2.jpg"})
+pa_big = json.loads(pv_big["pantry"])
+check("610: cook-photo trims 30 oversized pantry items to valid JSON <= 12000 keeping the first items",
+      len(pv_big["pantry"]) <= 12000 and 0 < len(pa_big) < 30 and pa_big[0]["name"].startswith("Long00_") and pa_big[-1]["name"].startswith(f"Long{len(pa_big)-1:02d}_"),
+      (len(pv_big["pantry"]), len(pa_big)))
+filled_photo = W.fill(W.read_prompt("cook-photo"), pv_big)
+check("610: filled cook-photo prompt carries trimmed pantry JSON and leaves no placeholders",
+      "{{" not in filled_photo and "Long00_" in filled_photo and "Long29_" not in filled_photo, len(filled_photo))
+
 # forget
 W.main(["x", "forget"])
 st, o, _ = req("GET", "/v1/health", token=token)
