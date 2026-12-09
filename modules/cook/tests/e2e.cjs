@@ -823,6 +823,40 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.ok(ov <= 1, 'no horizontal overflow on updated #cook/week at 320 px: ' + ov);
   });
 
+  await t.step('625: a food low in the fridge, ticked bought, is one row (bought, not running low); unticking brings back low', async () => {
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      const d = new Date(2026, 10, 26, 17, 0);
+      s.pantry = [];
+      CookCore.addPantryItem(s, { name: 'Onion', cat: 'produce', status: 'low' }, new Date(2026, 10, 24, 12, 0));
+      const day = CookCore.iso(d);
+      CookCore.applyAiPlan(s, { days: [{ date: day, dinner: { title: 'Onion soup', steps: ['Cook'], ingredients: [{ name: 'onions (medium)', qty: 2, unit: 'pcs', cat: 'produce' }] } }] }, d);
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      WL.modules.cook.reload();
+    });
+    await page.goto(base + '#cook'); await page.goto(base + '#cook/pantry');
+    await page.waitForSelector('#ck-shop [data-buy]');
+    const onionRows = () => page.$$eval('#ck-shop li', (ls) => ls.filter((l) => /onion/i.test(l.textContent)).map((l) => ({ done: l.classList.contains('is-done'), txt: l.textContent })));
+    let rows = await onionRows();
+    assert.strictEqual(rows.length, 1, JSON.stringify(rows));
+    assert.ok(/running low/.test(rows[0].txt) && !rows[0].done, rows[0].txt);
+    const idx = await page.$$eval('#ck-shop li', (ls) => ls.findIndex((l) => /onion/i.test(l.textContent)));
+    await page.click('#ck-shop li:nth-child(' + (idx + 1) + ') [data-buy]');
+    await page.waitForFunction(() => [...document.querySelectorAll('#ck-shop li')].some((l) => /onion/i.test(l.textContent) && l.classList.contains('is-done')));
+    rows = await onionRows();
+    assert.strictEqual(rows.length, 1, JSON.stringify(rows));
+    assert.ok(rows[0].done && !/running low/.test(rows[0].txt), rows[0].txt);
+    let pantry = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.cook.v1')).pantry.filter((p) => /onion/i.test(p.name)).map((p) => [p.name, p.status]));
+    assert.deepStrictEqual(pantry, [['Onion', 'plenty']]);
+    const idx2 = await page.$$eval('#ck-shop li', (ls) => ls.findIndex((l) => /onion/i.test(l.textContent))); // bought rows sort last
+    await page.click('#ck-shop li:nth-child(' + (idx2 + 1) + ') [data-buy]');
+    await page.waitForFunction(() => [...document.querySelectorAll('#ck-shop li')].some((l) => /onion/i.test(l.textContent) && !l.classList.contains('is-done')));
+    rows = await onionRows();
+    assert.ok(rows.length === 1 && /running low/.test(rows[0].txt), JSON.stringify(rows));
+    pantry = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.cook.v1')).pantry.filter((p) => /onion/i.test(p.name)).map((p) => [p.name, p.status]));
+    assert.deepStrictEqual(pantry, [['Onion', 'low']]);
+  });
+
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('cook e2e');
 })().catch((e) => { console.error(String(e && e.stack || e).slice(0, 3000)); process.exit(1); });
