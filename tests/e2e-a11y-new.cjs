@@ -1289,7 +1289,7 @@ const W = require('./lib/web.cjs');
         const cs = btn ? getComputedStyle(btn) : null;
         const cardBg = getComputedStyle(document.getElementById('tl-card')).backgroundColor;
         const rgb = (s) => (s.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
-        const lum = (c) => { c = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.722 * c[2]; };
+        const lum = (c) => { c = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
         const ol = cs ? lum(rgb(cs.outlineColor)) : 0, bl = lum(rgb(cardBg));
         const ringContrast = cs ? (Math.max(ol, bl) + 0.05) / (Math.min(ol, bl) + 0.05) : 0;
         const lr = live ? live.getBoundingClientRect() : null;
@@ -1341,6 +1341,71 @@ const W = require('./lib/web.cjs');
     assert.ok((await ov()) <= 2, '#settings #wl-space-parts overflow ' + (await ov()));
     await page.evaluate(() => { localStorage.removeItem('wl.tagalog.sitting'); localStorage.removeItem('wl.notes.draft'); });
   });
+  // Tasks 624 + 628: Cooking shopping list ticks ([data-buy]) and Tagalog review rating buttons at 320 px / 1.3x:
+  // 44 px, aria-label Mark bought / Unmark, and a keyboard focus ring that stands out from what's behind it
+  const ringInfo = (sel) => page.evaluate((sel) => {
+    const el = document.querySelector(sel); if (!el) return null;
+    const cs = getComputedStyle(el);
+    const rgb = (s) => (s.match(/[\d.]+/g) || [0, 0, 0]).map(Number);
+    const lum = (c) => { c = c.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+    let bgEl = el.parentElement, bg = null; // the ring is drawn outside the button: compare with what's behind it
+    while (bgEl) { const b = rgb(getComputedStyle(bgEl).backgroundColor); if (b.length < 4 || b[3] > 0) { bg = b; break; } bgEl = bgEl.parentElement; }
+    bg = bg || [255, 255, 255];
+    const a = lum(rgb(cs.outlineColor)), b = lum(bg);
+    return { focusVisible: el.matches(':focus-visible'), style: cs.outlineStyle, width: parseFloat(cs.outlineWidth),
+      ring: Math.round((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) * 10) / 10, label: el.getAttribute('aria-label') || '' };
+  }, sel);
+  for (const theme of ['light', 'dark', 'night']) {
+    const min = 3; // WCAG 1.4.11: a focus indicator needs 3:1 against what's next to it
+    await t.step('624/628 shopping ticks and review buttons at 1.3x ' + theme + ' (320px): 44 px, labels, focus ring', async () => {
+      await page.setViewportSize({ width: 320, height: 760 });
+      await look(1.3, theme);
+      const ov = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      await page.evaluate(() => {
+        const s = JSON.parse(localStorage.getItem('wl.cook.v1') || 'null') || CookCore.defaults();
+        const d = new Date(Date.now());
+        s.pantry = []; s.bought = {};
+        CookCore.applyAiPlan(s, { days: [{ date: CookCore.iso(d), dinner: { title: 'Garlic rice', steps: ['Cook'], ingredients: [{ name: 'garlic', qty: 4, unit: 'clove', cat: 'produce' }, { name: 'jasmine rice', qty: 2, unit: 'cup', cat: 'pantry' }] } }] }, d);
+        localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      });
+      await page.goto(base + '#home'); await page.goto(base + '#cook/pantry'); await page.reload();
+      await page.waitForSelector('#ck-shop [data-buy]');
+      assert.deepStrictEqual(await small('#ck-shop [data-buy]'), [], theme + ' [data-buy] targets');
+      const labels = await page.$$eval('#ck-shop [data-buy]', (els) => els.map((e) => e.getAttribute('aria-label')));
+      assert.ok(labels.length >= 2 && labels.every((l) => /^Mark bought: \S/.test(l)), JSON.stringify(labels));
+      await page.keyboard.press('Shift'); // keyboard modality, so focus() shows :focus-visible
+      await page.focus('#ck-shop [data-buy="0"]');
+      let r = await ringInfo('#ck-shop [data-buy="0"]');
+      assert.ok(r.focusVisible && r.style !== 'none' && r.width >= 2, theme + ' tick focus ring ' + JSON.stringify(r));
+      assert.ok(r.ring >= min, theme + ' tick focus ring contrast ' + JSON.stringify(r));
+      await page.keyboard.press('Enter');
+      await page.waitForSelector('#ck-shop li.is-done [data-buy]');
+      const done = await page.$eval('#ck-shop li.is-done [data-buy]', (e) => e.getAttribute('aria-label'));
+      assert.ok(/^Unmark \S/.test(done), done);
+      assert.deepStrictEqual(await small('#ck-shop [data-buy]'), [], theme + ' [data-buy] targets after a tick');
+      assert.ok((await ov()) <= 2, theme + ' #cook/pantry overflow ' + (await ov()));
+
+      await page.evaluate(() => {
+        localStorage.removeItem('wl.tagalog.sitting');
+        const cards = {};
+        for (let n = 0; n < 3; n++) cards['salita ' + n] = { en: 'word ' + n, box: 2, due: '2026-11-10', seen: 2, right: 2, wrong: 0, from: 'x' };
+        localStorage.setItem('wl.tagalog.v1', JSON.stringify({ packs: {}, done: {}, cards, answers: [], reviews: [] }));
+      });
+      await page.goto(base + '#home'); await page.goto(base + '#tagalog/review'); await page.reload();
+      await page.waitForSelector('#tl-show');
+      await page.keyboard.press('Space');
+      await page.waitForSelector('#tl-yes');
+      assert.deepStrictEqual(await small('#tl-no, #tl-yes, #tl-easy'), [], theme + ' review buttons targets');
+      for (const id of ['#tl-no', '#tl-yes', '#tl-easy']) {
+        await page.keyboard.press('Shift');
+        await page.focus(id);
+        r = await ringInfo(id);
+        assert.ok(r && r.focusVisible && r.style !== 'none' && r.width >= 2, theme + ' ' + id + ' focus ring ' + JSON.stringify(r));
+        assert.ok(r.ring >= min, theme + ' ' + id + ' focus ring contrast ' + JSON.stringify(r));
+      }
+      assert.ok((await ov()) <= 2, theme + ' #tagalog/review overflow ' + (await ov()));
+    });
+  }
   await page.setViewportSize({ width: 360, height: 760 });
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('a11y of new UI');
