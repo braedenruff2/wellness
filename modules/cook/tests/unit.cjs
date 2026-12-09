@@ -251,6 +251,24 @@ t('597: a count or size in a photo item\'s name moves out of it; grades and odd 
   assert.deepStrictEqual(h.map((x) => [x.name, x.qty]), [['cabbage', 0.5], ['cabbage', 0.5], ['watermelon', 1], ['1/2 cup rice', undefined]]);
 });
 
+t('599: one food written differently by two recipes is one shopping line (onions (medium) / onion, eggs / egg, sitaw / long beans); green onions stay apart', () => {
+  const s = K.defaults();
+  K.ensureWeekPlan(s, now);
+  Object.values(s.plan.days).forEach((day) => Object.keys(day).forEach((m) => { day[m].status = 'made'; }));
+  const add = (id, ings) => { s.aiRecipes[id] = { id, title: id, meal: 'dinner', mins: 30, protein: '', babyNote: '', tip: '', steps: ['a'], ingredients: ings }; };
+  add('ai-2026-11-27-dinner', [{ name: 'onions (medium)', qty: 1, unit: 'pcs', cat: 'produce' }, { name: 'eggs', qty: 2, unit: 'pcs', cat: 'dairy' }, { name: 'sitaw / long beans', qty: 200, unit: 'g', cat: 'produce' }, { name: 'green onions', qty: 2, unit: 'pcs', cat: 'produce' }]);
+  add('ai-2026-11-28-dinner', [{ name: 'onion', qty: 2, unit: 'pcs', cat: 'produce' }, { name: 'egg', qty: 1, unit: '', cat: 'dairy' }, { name: 'long beans', qty: 300, unit: 'g', cat: 'produce' }]);
+  s.plan.days['2026-11-27'].dinner = { recipeId: 'ai-2026-11-27-dinner', title: 'A', status: 'planned', note: '' };
+  s.plan.days['2026-11-28'].dinner = { recipeId: 'ai-2026-11-28-dinner', title: 'B', status: 'planned', note: '' };
+  const list = K.shoppingList(s, now);
+  const by = (re) => list.filter((x) => re.test(x.name));
+  assert.strictEqual(by(/^onions? ?(\(|$)/).length, 1, JSON.stringify(list.map((x) => x.name)));
+  assert.strictEqual(by(/^onions? ?(\(|$)/)[0].qty, 3);
+  assert.strictEqual(by(/^eggs?$/).length, 1); assert.strictEqual(by(/^eggs?$/)[0].qty, 3);
+  assert.strictEqual(by(/long beans/).length, 1); assert.strictEqual(by(/long beans/)[0].qty, 500);
+  assert.strictEqual(by(/green onions/).length, 1, 'green onions are their own line');
+});
+
 t('AI plan: a null or odd ingredient is skipped, not a crash', () => {
   const s = K.defaults();
   const ok = K.applyAiPlan(s, { days: [{ dinner: { title: 'Rice bowl', steps: ['Cook rice'], ingredients: [null, 7, 'rice', { name: 'eggs', qty: 2 }] } }] }, now);
