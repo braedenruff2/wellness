@@ -1258,6 +1258,64 @@ const W = require('./lib/web.cjs');
       assert.ok((await ov()) <= 2, '#workout/settings [data-wstep] 553 overflow ' + (await ov()));
     });
   }
+  // Task 600: Tagalog review round-end #tl-live and focused "Another N" at 320 px / 1.3x / night (and light/dark): no overflow, visible focus ring, >= 44 px target
+  for (const [ts, theme] of [[1.3, 'night'], [1.3, 'light'], [1.3, 'dark']]) {
+    const min = theme === 'night' ? 3 : 4.5;
+    await t.step('600 Tagalog review round-end at ' + ts + 'x ' + theme + ' (320px): #tl-live, focused #tl-next-round ring, no overflow', async () => {
+      await page.setViewportSize({ width: 320, height: 760 });
+      await look(ts, theme);
+      const bad = async (sel) => (await contrast(sel)).filter((x) => x.r < min);
+      const ov = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      await page.evaluate(() => {
+        localStorage.removeItem('wl.tagalog.sitting');
+        const cards = {};
+        for (let n = 0; n < 25; n++) cards['salita ' + n] = { en: 'word ' + n, box: 2, due: '2026-11-10', seen: 2, right: 2, wrong: 0, from: 'x' };
+        localStorage.setItem('wl.tagalog.v1', JSON.stringify({ packs: {}, done: {}, cards, answers: [], reviews: [] }));
+        if (window.WL && WL.modules.tagalog) WL.modules.tagalog.reload();
+      });
+      await page.goto(base + '#home'); await page.goto(base + '#tagalog/review'); await page.reload();
+      await page.waitForSelector('#tl-show');
+      // Finish the 20-card round via keyboard (Space + 2) so focus-visible matches on the focused "Another 5" button
+      for (let i = 0; i < 20; i++) {
+        await page.keyboard.press('Space');
+        await page.clock.runFor(450);
+        await page.keyboard.press('2');
+      }
+      await page.waitForSelector('#tl-next-round');
+      await page.clock.runFor(100);
+      const info = await page.evaluate(() => {
+        const live = document.getElementById('tl-live');
+        const btn = document.getElementById('tl-next-round');
+        const cs = btn ? getComputedStyle(btn) : null;
+        const cardBg = getComputedStyle(document.getElementById('tl-card')).backgroundColor;
+        const rgb = (s) => (s.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
+        const lum = (c) => { c = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.722 * c[2]; };
+        const ol = cs ? lum(rgb(cs.outlineColor)) : 0, bl = lum(rgb(cardBg));
+        const ringContrast = cs ? (Math.max(ol, bl) + 0.05) / (Math.min(ol, bl) + 0.05) : 0;
+        const lr = live ? live.getBoundingClientRect() : null;
+        return {
+          activeId: document.activeElement && document.activeElement.id,
+          liveAttr: live && live.getAttribute('aria-live'),
+          liveText: live && live.textContent,
+          liveClipped: !!(lr && lr.width <= 1 && lr.height <= 1),
+          focusVisible: !!(btn && btn.matches(':focus-visible')),
+          outlineStyle: cs && cs.outlineStyle,
+          outlineWidth: cs ? parseFloat(cs.outlineWidth) : 0,
+          ringContrast: Math.round(ringContrast * 10) / 10
+        };
+      });
+      assert.strictEqual(info.activeId, 'tl-next-round', 'focus moved to Another N: ' + JSON.stringify(info));
+      assert.strictEqual(info.liveAttr, 'polite');
+      assert.ok(/Round done: 20 of 20 got\. 5 more due\./.test(info.liveText), info.liveText);
+      assert.strictEqual(info.liveClipped, true, '#tl-live stays visually clipped (1x1): ' + JSON.stringify(info));
+      assert.strictEqual(info.focusVisible, true, 'Another N matches :focus-visible: ' + JSON.stringify(info));
+      assert.ok(info.outlineStyle !== 'none' && info.outlineWidth >= 2, 'visible focus ring: ' + JSON.stringify(info));
+      assert.ok(info.ringContrast >= min, theme + ' focus ring contrast >= ' + min + ': ' + JSON.stringify(info));
+      assert.deepStrictEqual(await small('#tl-next-round, #tl-back'), [], theme + ' #tl-next-round/#tl-back targets');
+      assert.deepStrictEqual(await bad('#tl-card'), [], theme + ' #tl-card round-end contrast');
+      assert.ok((await ov()) <= 2, theme + ' #tagalog/review round-end overflow ' + (await ov()));
+    });
+  }
   await page.setViewportSize({ width: 360, height: 760 });
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('a11y of new UI');
