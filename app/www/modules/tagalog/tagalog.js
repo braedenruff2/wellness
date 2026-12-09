@@ -447,8 +447,17 @@
     return sum;
   }
 
+  // 631: a new week arrived while the last one isn't finished: name the week of the next lesson and what's waiting
+  function weeksAfter(all, nx) {
+    if (!nx) return { n: 0, txt: '' };
+    var i = all.indexOf(nx.pack); if (i < 0) return { n: 0, txt: '' };
+    var later = all.slice(i + 1).filter(function (p) { return p.lessons.some(function (l) { return !S.done[p.id + '/' + l.day]; }); });
+    if (!later.length) return { n: 0, txt: '' };
+    return { n: later.length, txt: later.length === 1 ? (later[0].week ? 'week ' + later[0].week : 'a new week') + ' is ready' : later.length + ' new weeks are ready' };
+  }
+  function weekOf(nx) { return nx && nx.pack.week ? ' of week ' + nx.pack.week : ''; }
   function card() {
-    var all = packs(), nx = T.nextLesson(S, all), st = statsNow();
+    var all = packs(), nx = T.nextLesson(S, all), st = statsNow(), wa = weeksAfter(all, nx);
     var todayIso = T.iso(new Date()), doneToday = Object.keys(S.done).some(function (k) { return T.iso(new Date(S.done[k])) === todayIso; });
     if (doneToday) {
       return '<div class="meta ui">Tagalog</div><h3>\u2713 Lesson done today</h3>' +
@@ -465,6 +474,7 @@
         '<div class="row ui"><a class="btn primary" id="tl-card-listen" href="' + restHref(restL) + '">🎧 Listen while resting</a><a class="btn" href="#tagalog">Open</a></div>';
     }
     return '<div class="meta ui">Tagalog</div><h3>' + (nx ? 'Lesson ' + nx.lesson.day + ': ' + esc(nx.lesson.title) : 'All lessons done') + '</h3>' +
+      (wa.n ? '<p class="meta ui" id="tl-card-weeks">Lesson ' + nx.lesson.day + weekOf(nx) + ' first, then ' + esc(wa.txt.replace(/ is ready$| are ready$/, '')) + ' (ready now).</p>' : '') +
       '<p class="meta ui">' + (st.due ? st.due + ' word' + (st.due === 1 ? '' : 's') + ' to review · ' : '') + st.known + ' words known well</p>' +
       '<div class="row ui">' + (nx ? '<a class="btn primary" href="#tagalog/l/' + nx.pack.id + '/' + nx.lesson.day + '">Start</a>' : '') + (st.due ? '<a class="btn" href="#tagalog/review">Review</a>' : '') + '</div>';
   }
@@ -475,14 +485,15 @@
     week: function () { var st = statsNow(); return st.weekLessons ? st.weekLessons + ' Tagalog lesson' + (st.weekLessons === 1 ? '' : 's') : ''; },
     today: function () {
       var d = T.iso(new Date()), lessonToday = Object.keys(S.done).some(function (k) { return T.iso(new Date(S.done[k])) === d; });
-      var st = statsNow(), nx = T.nextLesson(S, packs());
+      var st = statsNow(), allP = packs(), nx = T.nextLesson(S, allP);
       if (lessonToday) return { label: 'Tagalog: lesson done' + (st.due ? ' (' + st.due + ' to review, optional)' : ''), done: true, href: '#tagalog' };
       // a sick day is a rest day here too: nothing left undone on Home (listening stays one tap away), even when all lessons are done
       if (sick() && T.listenedOn(S, d)) return { label: 'Tagalog: listened while resting', done: true, href: '#tagalog' };
       if ((nx || st.due) && sick()) return { label: 'Tagalog: rest today (listening is optional)', done: true, href: '#tagalog' }; // the page offers the listening; a ticked item never starts audio by itself
       // 568: a big backlog after days away reads as one short round, not a chore (review comes in rounds of 20)
       var rv = st.due > 20 ? 'a short review (' + st.due + ' due)' : st.due + ' to review';
-      if (nx) return { label: 'Tagalog: lesson ' + nx.lesson.day + (st.due ? ' + ' + rv : ''), done: false, href: '#tagalog/l/' + nx.pack.id + '/' + nx.lesson.day };
+      var wa = weeksAfter(allP, nx);
+      if (nx) return { label: 'Tagalog: lesson ' + nx.lesson.day + (wa.n ? weekOf(nx) : '') + (st.due ? ' + ' + rv : '') + (wa.n ? ' (' + wa.txt + ')' : ''), done: false, href: '#tagalog/l/' + nx.pack.id + '/' + nx.lesson.day };
       return st.due ? { label: 'Tagalog: ' + rv, done: false, href: '#tagalog/review' } : null;
     },
     validate: function (k, raw) { try { var s = T.validate(JSON.parse(raw)); return s ? JSON.stringify(s) : null; } catch (e) { return null; } },
