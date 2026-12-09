@@ -892,6 +892,11 @@ check("save_events ignores impossible dates without crashing", W.save_events([
     {"id": "bad1", "at": "2026-02-30T10:00:00Z", "part": "faith", "kind": "awe"},
     {"id": "good1", "at": "2026-11-21T15:00:00Z", "part": "faith", "kind": "awe"}
 ]) == 1)
+# 616: a week with only quiet-timer sessions (no meditation path): a plain calm line, no path wording
+W.PROGRESS = tempfile.mkdtemp(prefix="wpc-timer-")
+W.append_lines(W.day_file("2026-12-02"), [{"id": f"t{i}", "at": f"2026-12-0{2 + i}T21:00:00-04:00", "part": "calm", "kind": "session", "data": {"practice": "timer", "mins": 15, "before": None, "after": None}} for i in range(3)])
+_cl616 = [l for l in W.summarize(7, datetime.date(2026, 12, 6)).splitlines() if l.startswith("- calm:")][0]
+check("616: quiet-timer week: sessions and minutes, nothing about path sits or stress", "45 min" in _cl616 and "meditation-path" not in _cl616 and "stress" not in _cl616 and "last sit" not in _cl616, _cl616)
 # 554: summarize() caps long check-in notes (180), calm sit notes (300), autopilot notes (300), and feedback/not-for-me text (180)
 _cap_prog = tempfile.mkdtemp(prefix="wpc-caps-")
 W.PROGRESS = _cap_prog
