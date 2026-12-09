@@ -272,3 +272,5 @@ summary { min-height: 44px; box-sizing: border-box; padding: 10px 0; cursor: poi
 .ck-claude.ck-err { border-style: dashed; color: var(--warn); }
 #ck-chat-in { width: 100%; box-sizing: border-box; }
 .ck-claude.ck-err-old { border-style: dashed; }
+.ck-cut { font-size: .88em; color: var(--muted); }
+.ck-me .ck-cut { color: var(--accent-ink); }

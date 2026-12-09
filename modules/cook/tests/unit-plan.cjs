@@ -465,4 +465,33 @@ test('617: a day "Out all day" with a dinner he logged: that dinner shows in the
   const est = K.nutri.estimateEntry(s.logs.find((x) => x.id === snack.id), s.customFoods, K.RECIPES).nutri.kcal;
   assert.ok(est > 0 && Math.abs(kid.days[4].val.kcal - kidBefore.days[4].val.kcal - est) < 1, kid.days[4].val.kcal + ' vs ' + kidBefore.days[4].val.kcal + ' + ' + est);
 });
+test('639: chat keeps newest 30 whole and shortens older long messages to 600 chars (addMessage + validate)', () => {
+  const s = fresh();
+  const longText = 'word '.repeat(500).trim(); // ~2500 chars
+  // add 35 messages: first 5 become older than the newest 30; make index 1 short so it is NOT marked cut
+  for (let i = 0; i < 35; i++) {
+    const txt = i === 1 ? 'Short older message' : ('msg' + i + ' ' + longText);
+    P.addMessage(s, i % 2 ? 'claude' : 'me', txt, new Date(NOW.getTime() + i * 6e4));
+  }
+  const chat = P.get(s).chat;
+  assert.strictEqual(chat.length, 35);
+  assert.ok(chat[0].text.length <= 600 && chat[0].cut === true, 'older long message cut to <= 600 with cut=true');
+  assert.strictEqual(chat[1].text, 'Short older message');
+  assert.ok(!chat[1].cut, 'older short message is not marked cut');
+  assert.ok(chat[4].text.length <= 600 && chat[4].cut === true, '31st-from-newest long message is cut');
+  assert.ok(chat[5].text.length > 2000 && !chat[5].cut, '30th-from-newest long message stays whole');
+  assert.ok(chat[34].text.length > 2000 && !chat[34].cut, 'newest long message stays whole');
+  // chatInput still sends the last 16 unshortened (capped at 1500 per chatInput)
+  const inp = P.chatInput(s, NOW);
+  assert.strictEqual(inp.messages.length, 16);
+  assert.ok(inp.messages.every((m) => m.text.length === 1500), 'newest 16 messages arrive whole in chatInput');
+  // validate() trims legacy untrimmed older messages and preserves cut flag on reload
+  const raw = JSON.parse(JSON.stringify(s));
+  raw.planner.chat[0].text = 'legacy ' + longText;
+  delete raw.planner.chat[0].cut;
+  const loaded = K.validate(raw);
+  assert.ok(loaded.planner.chat[0].text.length <= 600 && loaded.planner.chat[0].cut === true, 'validate trims legacy older long messages');
+  assert.ok(loaded.planner.chat[4].cut === true, 'validate preserves cut flag');
+  assert.ok(loaded.planner.chat[5].text.length > 2000 && !loaded.planner.chat[5].cut, 'validate keeps newest 30 whole');
+});
 console.log(n + ' planner unit tests passed');

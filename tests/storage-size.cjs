@@ -71,8 +71,11 @@ assert.ok(td.tasks.some((x) => x.repeat === 'weekly') && td.tasks.some((x) => x.
   const sz = JSON.stringify(loaded).length;
   console.log('a full Cooking planner:', raw, 'chars as kept,', sz, 'after a load');
   assert.ok(P.get(ck).chat.length <= 80, 'chat capped at 80 messages');
-  assert.ok(raw < 800000, 'a full Cooking planner as kept stays under 800k chars: ' + raw);
-  assert.ok(sz < 500000, 'and under 500k after the app loads it (fridge capped at 150): ' + sz);
+  // 639: newest 30 chat messages stay whole, older 50 trim to 600 chars so the full planner stays well under 350k
+  assert.ok(P.get(ck).chat.slice(0, 50).every((m) => m.text.length <= 600 && m.cut === true), 'older 50 long messages trimmed to 600 chars with cut flag');
+  assert.ok(P.get(ck).chat.slice(50).every((m) => m.text.length > 2900 && !m.cut), 'newest 30 long messages kept whole');
+  assert.ok(raw < 650000, 'a full Cooking planner as kept stays under 650k chars: ' + raw);
+  assert.ok(sz < 350000, 'and under 350k after the app loads it (fridge capped at 150, older chat trimmed): ' + sz);
   assert.ok(loaded.pantry.length <= 150 && Object.keys(loaded.planner.meals).length <= 120 && Object.keys(loaded.planner.days).length <= 40, 'fridge and planner capped on load');
 }
 console.log('storage size checks passed');
