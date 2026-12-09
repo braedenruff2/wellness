@@ -203,8 +203,11 @@ const FAKE = `
     // 564: an error as the last word offers Ask again, which sends the chat again
     await page.waitForSelector('#ck-chat-again');
     const asksBefore = await page.evaluate(() => window.__pc.asks.length);
-    await page.click('#ck-chat-again');
+    // 595: tapped twice quickly (the second tap lands on the old button): one request
+    await page.$eval('#ck-chat-again', (b) => { b.click(); b.click(); });
     await page.waitForFunction((n) => window.__pc.asks.length === n + 1, asksBefore);
+    await page.waitForTimeout(300);
+    assert.strictEqual(await page.evaluate(() => window.__pc.asks.length), asksBefore + 1, 'one request for a double tap');
     await page.waitForFunction(() => document.querySelectorAll('.ck-claude.ck-err').length === 2);
     assert.strictEqual(await page.$$eval('#ck-chat .ck-err-old', (e) => e.length), 0, 'no reply since: nothing folded yet');
     await page.evaluate(() => localStorage.setItem('test.pc.down', '1'));
