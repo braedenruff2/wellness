@@ -614,9 +614,17 @@
     onion: ['green', 'spring'], water: ['coconut'],
     flour: ['corn', 'rice', 'almond', 'coconut'], sugar: ['icing'], sauce: ['fish', 'soy', 'oyster', 'hot', 'tomato'] };
   // the names a food goes by: "sitaw / long beans" is either; "patis (fish sauce)" is also fish sauce (585)
+  // 593: the shopping list compares every ingredient with every fridge item: names are worked out once per text
+  var namesCache = {}, namesCount = 0;
   function foodNames(x) {
+    var str = String(x || '');
+    if (Object.prototype.hasOwnProperty.call(namesCache, str)) return namesCache[str];
+    if (++namesCount > 3000) { namesCache = {}; namesCount = 1; }
+    return (namesCache[str] = foodNamesOf(str));
+  }
+  function foodNamesOf(str) {
     // "onion, diced" / "garlic (minced)" / "tomatoes - diced" / "salmon fillets x2" are onion, garlic, tomato, salmon
-    var str = String(x || ''), head = str.split(/[,(]|\s[-–—]\s/)[0].replace(/\s+x\s*\d+\s*$/i, '');
+    var head = str.split(/[,(]|\s[-–—]\s/)[0].replace(/\s+x\s*\d+\s*$/i, '');
     var main = head.split('/').map(function (w) { return w.trim(); }).filter(Boolean);
     var br = []; str.replace(/\(([^()]*)\)/g, function (_, w) { w.split('/').forEach(function (v) { if (v.trim()) br.push(v.trim()); }); return ''; });
     return { main: main.length ? main : [head], other: br };
@@ -627,14 +635,21 @@
     return fa.main.some(function (x) { return fb.main.concat(fb.other).some(function (y) { return sameName(x, y); }); }) ||
       fa.other.some(function (x) { return fb.main.some(function (y) { return sameName(x, y); }); });
   }
+  var wordCache = {}, wordCount = 0;
+  function nameWords(x) { // {n: normalised, s: its stem, w: its words' stems}, once per text
+    if (Object.prototype.hasOwnProperty.call(wordCache, x)) return wordCache[x];
+    if (++wordCount > 3000) { wordCache = {}; wordCount = 1; }
+    var n = norm(x);
+    return (wordCache[x] = { n: n, s: stem(n), w: n ? n.split(' ').map(stem) : [] });
+  }
   function sameName(a, b) {
-    var na = norm(a), nb = norm(b);
+    var A = nameWords(a), B = nameWords(b), na = A.n, nb = B.n;
     if (!na || !nb) return false;
-    if (na === nb || stem(na) === stem(nb)) return true;
+    if (na === nb || A.s === B.s) return true;
     // whole words: the shorter name inside the longer one, with only describing words before it ("red lentils",
     // "ground beef", "boneless chicken") and only a cut or part after it ("chicken thighs", "broccoli florets"). So
     // "peanut butter" is not butter, "sweet potato" not potato, "chicken broth" not chicken, "tomato sauce" not tomato.
-    var wa = na.split(' ').map(stem), wb = nb.split(' ').map(stem);
+    var wa = A.w, wb = B.w;
     var lng = wa.length >= wb.length ? wa : wb, sht = lng === wa ? wb : wa, n = sht.length;
     // blueberries, strawberries ... are berries
     if (n === 1 && (sht[0] === 'berry' && /berry$/.test(lng[lng.length - 1]) || lng.length === 1 && lng[0] === 'berry' && /berry$/.test(sht[0]))) return true;
