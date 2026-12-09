@@ -1158,9 +1158,45 @@
     if (lu === 'l' || lu === 'litre' || lu === 'liter' || lu === 'litres' || lu === 'liters') return { cls: 'ml', unit: 'ml', factor: 1000 };
     return { cls: 'x:' + stem(lu), unit: String(unit || '').trim(), factor: 1 };
   }
+  // 647: Claude sometimes lists the day's other food (the toddler's snacks: cheese, pear, avocado, milk) under a meal's
+  // ingredients. In a Claude recipe, an ingredient the dish never names (title, steps, notes) is kept apart as "for the
+  // day's snacks": still bought, but not shown as part of the dish. Built-in recipes are left as written.
+  var DESCRIBE = { plain: 1, whole: 1, fresh: 1, frozen: 1, large: 1, medium: 1, small: 1, ripe: 1, smooth: 1, quick: 1, green: 1,
+    red: 1, yellow: 1, lean: 1, boneless: 1, skinless: 1, low: 1, light: 1, dark: 1, extra: 1, virgin: 1, ground: 1, unsalted: 1, salted: 1, grain: 1, soft: 1, hard: 1, firm: 1 };
+  var splitCache = {};
+  function dishSplit(r) {
+    var all = (r && r.ingredients) || [];
+    if (!r || !/^ai-/.test(String(r.id || '')) || !Array.isArray(r.steps) || !r.steps.length || !all.length) return { dish: all, extra: [] };
+    var text = [r.title, r.note, r.babyNote, r.tip].concat(r.steps).filter(function (x) { return typeof x === 'string'; }).join(' ');
+    var ck = text + '\u0001' + all.map(function (x) { return x.name; }).join('|');
+    if (splitCache[r.id] && splitCache[r.id].k === ck) return splitCache[r.id].v;
+    var seen = {}; norm(text).split(' ').forEach(function (w) { if (w) { seen[w] = 1; seen[stem(w)] = 1; } });
+    var dish = [], extra = [];
+    all.forEach(function (ing) {
+      var fn = foodNames(ing.name), names = fn.main.concat(fn.other);
+      var named = names.some(function (n) {
+        var ws = norm(n).split(' ').filter(Boolean); if (!ws.length) return false;
+        var cand = [ws[ws.length - 1]]; if (!DESCRIBE[ws[0]]) cand.push(ws[0]);
+        return cand.some(function (w) { return seen[w] || seen[stem(w)]; });
+      });
+      (named ? dish : extra).push(ing);
+    });
+    var v = dish.length ? { dish: dish, extra: extra } : { dish: all, extra: [] };
+    splitCache[r.id] = { k: ck, v: v };
+    return v;
+  }
+  // 641: a shopping-list line: a spoonful of something (under 1 tbsp: salt, cumin, baking soda) is just its name, since
+  // you buy the jar, not the teaspoon; everything else as fmtQty says it
+  function shopText(item) {
+    if (!item || !(item.qty > 0)) return item ? item.name : '';
+    var lu = String(item.unit || '').trim().toLowerCase(), su = SPOON_UNITS[lu];
+    if (su && su !== 'cup' && item.qty * SPOON_TSP[su] < 3 - 1e-9) return item.name;
+    return fmtQty(item.qty, item.unit, item.name).text;
+  }
   // 635: a guest for one meal (Week > "+ guest") eats like one more adult: recipes are for 2 adults + baby (3 + baby
   // is x1.5), so a guest adds half a recipe, once (not for every day of a batch)
   var GUEST_SHARE = 0.5;
+  var DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   function guestsFor(state, date, meal) {
     var g = state && state.planner && state.planner.guests, n = g && typeof g === 'object' ? Math.round(+g[date + '|' + meal]) : 0;
     return n > 0 && n <= 30 ? n : 0;
@@ -1180,7 +1216,17 @@
         if (!m || m.status !== 'planned' || m.leftover || !m.recipeId) return;
         var r = recipeById(state, m.recipeId); if (!r) return;
         var mult = scale * (m.cookDays > 1 ? m.cookDays : 1) + GUEST_SHARE * guestsFor(state, d, meal);
+        var extraOf = dishSplit(r).extra;
         (r.ingredients || []).forEach(function (ing) {
+          add(ing, mult, extraOf.indexOf(ing) >= 0 ? snackLabel(d) : r.title); // 647: the day's snack food Claude put under a meal
+        });
+      });
+      // 647: the day's snacks Claude planned with their own shopping (for {child}: as given, not scaled for the adults)
+      var pd = state.planner && state.planner.days && state.planner.days[d], sn = pd && pd.snack;
+      if (sn && Array.isArray(sn.ingredients)) sn.ingredients.forEach(function (ing) { add(ing, 1, snackLabel(d)); });
+    });
+    function snackLabel(d) { return 'snacks ' + DAY_SHORT[new Date(d + 'T12:00:00').getDay()]; }
+    function add(ing, mult, forWhat) {
           var base = norm(ing.name); if (!base) return;
           // 599: one food written differently by two recipes ("onions (medium)" / "onion", "eggs" / "egg", "sitaw / long
           // beans" / "long beans") is one line: lines are found by the food's names, singular, without brackets
@@ -1196,10 +1242,8 @@
           // 607: every name this line goes by, so a tick stays whichever recipe's name comes first
           names.forEach(function (n) { if (need[key].names.indexOf(n) < 0) need[key].names.push(n); });
           if (ing.qty > 0) need[key].qty = Math.round((need[key].qty + ing.qty * u.factor * mult) * 100) / 100;
-          if (need[key].meals.indexOf(r.title) < 0) need[key].meals.push(r.title);
-        });
-      });
-    });
+          if (need[key].meals.indexOf(forWhat) < 0) need[key].meals.push(forWhat);
+    }
     return Object.keys(need).map(function (k) {
       var x = need[k]; delete x.uclass;
       k = x.key;
@@ -1698,7 +1742,7 @@
     removePantryItem: removePantryItem, expiringSoon: expiringSoon, sortedPantry: sortedPantry,
     matchExpiring: matchExpiring, deductRecipe: deductRecipe, applyPhotoScan: applyPhotoScan,
     ensureWeekPlan: ensureWeekPlan, markSlot: markSlot, SLOT_STATUS: SLOT_STATUS, leftoversFrom: leftoversFrom, swapSlot: swapSlot, restoreSlot: restoreSlot, sickSoupOffer: sickSoupOffer, SOUP_IDS: SOUP_IDS, applyAiPlan: applyAiPlan,
-    shoppingList: shoppingList, shoppingListText: shoppingListText, toggleBought: toggleBought, guestsFor: guestsFor, GUEST_SHARE: GUEST_SHARE,
+    shoppingList: shoppingList, shoppingListText: shoppingListText, toggleBought: toggleBought, guestsFor: guestsFor, GUEST_SHARE: GUEST_SHARE, shopText: shopText, dishSplit: dishSplit,
     logMe: logMe, logChild: logChild, updateLogNutri: updateLogNutri, removeLog: removeLog, dayLogs: dayLogs, childSummary: childSummary,
     addCustomFood: addCustomFood, removeCustomFood: removeCustomFood, setTargets: setTargets, resetTargets: resetTargets,
     dailyNutrition: dailyNutrition, nutri: CN, slotFood: slotFood, slotLogged: slotLogged,

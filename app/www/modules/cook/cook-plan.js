@@ -158,6 +158,7 @@
         var sa = cleanEst(x.snack.adult), sc = cleanEst(x.snack.child);
         if (sa) sn.adult = sa;
         if (sc) sn.child = sc;
+        var si = cleanSnackIngs(x.snack.ingredients); if (si.length) sn.ingredients = si;
         if (sn.title) o.snack = sn;
       }
       if (Object.keys(o).length) d.days[day] = o;
@@ -397,6 +398,17 @@
     };
   }
 
+  // 647: what the day's snacks need to buy (Claude's `snack.ingredients`), so they never end up in a meal's recipe
+  function cleanSnackIngs(list) {
+    var CATS = (K() && K().CATS) || ['produce', 'dairy', 'meat', 'pantry', 'frozen'];
+    return (Array.isArray(list) ? list : []).slice(0, 10).map(function (x) {
+      if (typeof x === 'string') x = { name: x };
+      if (!x || typeof x !== 'object') return null;
+      var name = cleanText(x.name, 60); if (!name) return null;
+      var q = +x.qty;
+      return { name: name, qty: isFinite(q) && q > 0 && q < 10000 ? Math.round(q * 1000) / 1000 : 0, unit: cleanText(x.unit, 20), cat: CATS.indexOf(x.cat) >= 0 ? x.cat : 'produce' };
+    }).filter(Boolean);
+  }
   function cleanMeal(m) {
     if (!m || typeof m !== 'object' || typeof m.title !== 'string' || !m.title.trim()) return null;
     var out = {}; Object.keys(m).forEach(function (k) { out[k] = m[k]; });
@@ -476,6 +488,7 @@
           var sn = { title: cleanText(d.snack.title, 160) };
           if (d.snack._adult) sn.adult = d.snack._adult;
           if (d.snack._child) sn.child = d.snack._child;
+          var sni = cleanSnackIngs(d.snack.ingredients); if (sni.length) sn.ingredients = sni;
           day.snack = sn;
           if (!res.planned) res.planned = 1;
         }

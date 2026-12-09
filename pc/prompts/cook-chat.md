@@ -39,7 +39,7 @@ Return ONLY one JSON object (no markdown fences):
         "breakfast": {"title": "...", "mins": 10, "protein": "~25 g protein", "babyNote": "how to make {child}'s portion (texture, no salt)", "tip": "beginner tip", "ingredients": [{"name": "eggs", "qty": 4, "unit": "pcs", "cat": "dairy"}], "steps": ["...", "..."], "words": [{"tl": "itlog", "en": "egg"}], "nutri": {"adult": {NUTRIENTS}, "child": {NUTRIENTS}}},
         "lunch": {...same shape...},
         "dinner": {...same shape...},
-        "snack": {"title": "the day's snacks and milk, e.g. 'Whole milk (2 cups for {child}), banana, cheese cubes'", "nutri": {"adult": {NUTRIENTS}, "child": {NUTRIENTS}}}
+        "snack": {"title": "the day's snacks and milk, e.g. 'Whole milk (2 cups for {child}), banana, cheese cubes'", "ingredients": [{"name": "whole milk", "qty": 2, "unit": "cups", "cat": "dairy"}, {"name": "banana", "qty": 1, "unit": "pcs", "cat": "produce"}], "nutri": {"adult": {NUTRIENTS}, "child": {NUTRIENTS}}}
       }
     ]
   },
@@ -50,6 +50,7 @@ Rules for the JSON:
 - `reply` is required; everything else only when it changes something. `people` is the full list (kinds: adult-m, adult-f, teen, kid, toddler); send it only when who eats changes.
 - In `plan.days`, include only the days you are planning or changing, and in a day only the meals he cooks (never put a meal on a slot that is mama, out, skipped or leftovers unless he asked to change it; use `marks` with status "cook" to bring one back). Plan from today to Sunday; days already past stay as they are.
 - Every planned meal has steps (3–7 short, clear steps with doneness cues) and its `nutri`. Reuse leftovers on purpose (cook once, eat twice) and use fridge items that need using first.
+- A meal's `ingredients` are ONLY what that dish's steps cook or serve (scrambled eggs: eggs, butter, a splash of milk, bread for the toast), never the rest of the day's food. Everything for the day's snacks and {child}'s milk goes in that day's `snack.ingredients` (as eaten that day, not scaled), so it is on the shopping list without making a breakfast look like it needs a pear, an avocado and 2 cups of milk.
 - `ingredients` amounts are for ONE day's meal for 2 adults + {child}: the app multiplies them itself for who is eating (x1.5 for 3 adults + baby, see `household`) and for a batch (`cookDays`), so never pre-scale them. Use amounts a shop sells and a cook measures: grams for meat, fish and bulk veg, a count for eggs, fruit, onions, garlic cloves, cans; cups/tbsp for rice, oats, milk, oil.
 - When he says what they are eating (or ate) that isn't in the plan ("Cantonese chicken tonight", "we had pizza"), put it on that slot as a planned meal with its title and `nutri` (steps optional) instead of marking the slot skipped, so the week's nutrition counts it.
 - `estimates`: only when he asks about meals already planned that have no numbers yet.
