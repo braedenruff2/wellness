@@ -605,7 +605,7 @@ st, o, _ = req("POST", "/v1/activity", {"events": [
 check("autopilot notes and cook events accepted", st == 200 and o.get("saved") == 5, (st, o))
 _sm2 = W.summarize(7)
 check("summary includes cook counts and autopilot notes section",
-      "his meals: Baked salmon" in _sm2 and "little one: Soft egg" in _sm2 and "Notes he left for the autopilot" in _sm2 and "Add exact timer to Calm" in _sm2, _sm2)
+      "his meals: 1 logged on 1 day(s), newest: Baked salmon" in _sm2 and "little one: 1 logged on 1 day(s), newest: Soft egg" in _sm2 and "Notes he left for the autopilot" in _sm2 and "Add exact timer to Calm" in _sm2, _sm2)
 check("summary: one line per note, read ones marked, new ones NEW",
       _sm2.count("Add exact timer to Calm") == 1 and "[read] Add exact timer to Calm" in _sm2 and "[NEW] More Filipino recipes" in _sm2, _sm2)
 
