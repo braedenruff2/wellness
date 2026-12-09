@@ -1215,6 +1215,23 @@
     });
   }
 
+  // 640: plain-text shopping list grouped by aisle/category (unbought items only) for pasting anywhere
+  function shoppingListText(list) {
+    var todo = (Array.isArray(list) ? list : []).filter(function (x) { return x && !x.bought; });
+    if (!todo.length) return '';
+    var groups = {}, order = [];
+    CATS.forEach(function (c) { groups[c] = []; });
+    todo.forEach(function (x) {
+      var c = x.cat && Object.prototype.hasOwnProperty.call(groups, x.cat) ? x.cat : (x.cat || 'pantry');
+      if (!groups[c]) { groups[c] = []; order.push(c); }
+      var qtyTxt = x.qty > 0 ? fmtQty(x.qty, x.unit, x.name).text : x.name;
+      groups[c].push('- ' + qtyTxt + (x.haveStatus === 'low' ? ' (running low)' : ''));
+    });
+    return CATS.concat(order).filter(function (c) { return groups[c] && groups[c].length; }).map(function (c) {
+      return (CAT_LABEL[c] || c) + '\n' + groups[c].join('\n');
+    }).join('\n\n');
+  }
+
   function toggleBought(state, item, now) {
     now = now || new Date();
     var wk = weekDays(now)[0];
@@ -1681,7 +1698,7 @@
     removePantryItem: removePantryItem, expiringSoon: expiringSoon, sortedPantry: sortedPantry,
     matchExpiring: matchExpiring, deductRecipe: deductRecipe, applyPhotoScan: applyPhotoScan,
     ensureWeekPlan: ensureWeekPlan, markSlot: markSlot, SLOT_STATUS: SLOT_STATUS, leftoversFrom: leftoversFrom, swapSlot: swapSlot, restoreSlot: restoreSlot, sickSoupOffer: sickSoupOffer, SOUP_IDS: SOUP_IDS, applyAiPlan: applyAiPlan,
-    shoppingList: shoppingList, toggleBought: toggleBought, guestsFor: guestsFor, GUEST_SHARE: GUEST_SHARE,
+    shoppingList: shoppingList, shoppingListText: shoppingListText, toggleBought: toggleBought, guestsFor: guestsFor, GUEST_SHARE: GUEST_SHARE,
     logMe: logMe, logChild: logChild, updateLogNutri: updateLogNutri, removeLog: removeLog, dayLogs: dayLogs, childSummary: childSummary,
     addCustomFood: addCustomFood, removeCustomFood: removeCustomFood, setTargets: setTargets, resetTargets: resetTargets,
     dailyNutrition: dailyNutrition, nutri: CN, slotFood: slotFood, slotLogged: slotLogged,

@@ -315,8 +315,10 @@
     var h = subnav('pantry') + '<h1>Fridge &amp; shopping list</h1>';
 
     // Shopping list card
+    var unbought = list.some(function (x) { return !x.bought; });
     h += '<div class="card ui" id="ck-shop"><h3>Needed for this week’s plan</h3>' +
-      '<p class="meta">Auto-calculated from remaining planned meals minus what’s plenty in your fridge. Tapping “Bought” adds it straight to your fridge with a default shelf life.</p>';
+      '<p class="meta">Auto-calculated from remaining planned meals minus what’s plenty in your fridge. Tapping “Bought” adds it straight to your fridge with a default shelf life.</p>' +
+      (unbought ? '<div class="row" style="margin:6px 0"><button type="button" id="ck-shop-copy">Copy list</button></div>' : '');
     if (list.length) {
       h += '<ul class="list">' + list.map(function (x, i) {
         var qtyTxt = x.qty > 0 ? K.fmtQty(x.qty, x.unit, x.name).text : x.name;
