@@ -447,5 +447,29 @@ const FAKE = `
     assert.deepStrictEqual(t.errors, []);
   });
 
+  await t.step('647: a breakfast Claude gave the day\'s snack food shows only its own ingredients; the rest is on a "for the day" line and the list says snacks', async () => {
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      const now = new Date(), day = CookCore.iso(now);
+      CookPlan.applyChat(s, { reply: 'ok', marks: [{ date: day, meal: 'breakfast', status: 'cook' }], plan: { days: [{ date: day, breakfast: { title: 'Scrambled eggs, toast & mandarins', babyNote: 'Mandarin segments cut in half.',
+        steps: ['Whisk the eggs with a splash of milk.', 'Melt the butter.', 'Toast the bread.'],
+        ingredients: [{ name: 'eggs', qty: 4, unit: 'pcs', cat: 'dairy' }, { name: 'whole-grain bread', qty: 4, unit: 'slices', cat: 'pantry' }, { name: 'butter', qty: 1, unit: 'tbsp', cat: 'dairy' },
+          { name: 'mandarins', qty: 2, unit: 'pcs', cat: 'produce' }, { name: 'whole milk', qty: 0.25, unit: 'cups', cat: 'dairy' }, { name: 'cheddar', qty: 30, unit: 'g', cat: 'dairy' }, { name: 'avocados', qty: 1, unit: 'pcs', cat: 'produce' }] } }] } }, now);
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      WL.modules.cook.reload();
+    });
+    await page.goto(base + '#home'); await page.goto(base + '#cook');
+    await page.waitForSelector('[data-ck-meal="breakfast"]');
+    await page.waitForSelector('[data-ck-meal="breakfast"] .ck-day-extra', { state: 'attached' });
+    const card = await page.textContent('[data-ck-meal="breakfast"]');
+    const ingLine = card.split('Ingredients:')[1].split('Also on the shopping list')[0];
+    assert.ok(/eggs/.test(ingLine) && /mandarins/.test(ingLine) && !/cheddar|avocado/.test(ingLine), ingLine);
+    assert.ok(/Also on the shopping list for the day \(snacks, not this dish\):[^.]*cheddar[^.]*avocado/.test(card), card);
+    await page.goto(base + '#cook/pantry'); await page.waitForSelector('#ck-shop');
+    const shop = await page.textContent('#ck-shop');
+    assert.ok(/cheddar[^·]*·[^·]*·\s*for snacks \w{3}/.test(shop) || /cheddar.{0,80}for snacks/.test(shop), shop.slice(0, 800));
+    assert.deepStrictEqual(t.errors, []);
+  });
+
   await t.close('cooking planner');
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -217,6 +217,44 @@ test('635: a guest for one meal adds half a recipe to the shopping list (once, e
   assert.strictEqual(K.guestsFor({}, DAYS[3], 'dinner'), 0);
 });
 
+test('647: snack food Claude put under a breakfast is kept apart (still bought, labelled snacks); snack.ingredients go on the list', () => {
+  const s = fresh();
+  const wed = DAYS[2];
+  const r = P.applyChat(s, {
+    reply: 'Planned.',
+    plan: { days: [
+      { date: wed,
+        breakfast: { title: 'Scrambled eggs, toast & mandarins', babyNote: 'Eggs fully set, toast fingers, mandarin segments cut in half.',
+          steps: ['Crack the eggs into a bowl, add a splash of milk and whisk.', 'Melt a small knob of butter in a pan.', 'Pour in the eggs and stir.', 'Toast the bread.'],
+          ingredients: [{ name: 'eggs', qty: 4.6667, unit: 'pcs', cat: 'dairy' }, { name: 'whole-grain bread', qty: 4.6667, unit: 'slices', cat: 'pantry' }, { name: 'butter', qty: 0.6667, unit: 'tbsp', cat: 'dairy' },
+            { name: 'mandarins', qty: 2.6667, unit: 'pcs', cat: 'produce' }, { name: 'whole milk', qty: 1.3333, unit: 'cups', cat: 'dairy' }, { name: 'cheddar', qty: 33.3333, unit: 'g', cat: 'dairy' },
+            { name: 'pears', qty: 0.6667, unit: 'pcs', cat: 'produce' }, { name: 'avocados', qty: 0.6667, unit: 'pcs', cat: 'produce' }, { name: 'plain whole-milk yogurt', qty: 66.6667, unit: 'g', cat: 'dairy' }] },
+        snack: { title: '{child}: cheese cubes, pear; banana', ingredients: [{ name: 'banana', qty: 1, unit: 'pcs', cat: 'produce' }, 'rice cakes', { name: '', qty: 2 }] } }
+    ] }
+  }, NOW);
+  assert.ok(r.ok);
+  const rec = K.recipeById(s, s.plan.days[wed].breakfast.recipeId);
+  const sp = K.dishSplit(rec);
+  assert.deepStrictEqual(sp.dish.map((x) => x.name), ['eggs', 'whole-grain bread', 'butter', 'mandarins', 'whole milk']);
+  assert.deepStrictEqual(sp.extra.map((x) => x.name), ['cheddar', 'pears', 'avocados', 'plain whole-milk yogurt']);
+  assert.deepStrictEqual(P.get(s).days[wed].snack.ingredients.map((x) => [x.name, x.qty]), [['banana', 1], ['rice cakes', 0]]);
+  for (const d of DAYS) for (const m of K.MEALS) if (!(m === 'breakfast' && d === wed)) K.markSlot(s, d, m, 'skipped', '', NOW);
+  const list = K.shoppingList(s, NOW), line = (n) => list.filter((x) => x.name === n)[0];
+  assert.deepStrictEqual(line('cheddar').meals, ['snacks Wed'], 'kept on the list, for the snacks');
+  assert.deepStrictEqual(line('eggs').meals, ['Scrambled eggs, toast & mandarins']);
+  assert.deepStrictEqual(line('banana').meals, ['snacks Wed']);
+  assert.strictEqual(line('banana').qty, 1, 'snack amounts as given (not scaled for the adults)');
+  assert.ok(line('rice cakes'), 'a snack food without an amount is listed by name');
+  // a built-in recipe is left as written; a Claude recipe naming every ingredient has nothing apart
+  assert.strictEqual(K.dishSplit(K.RECIPES[0]).extra.length, 0);
+  assert.strictEqual(K.dishSplit({ id: 'ai-x', title: 'Rice', steps: ['Cook the rice'], ingredients: [{ name: 'jasmine rice', qty: 1 }] }).extra.length, 0);
+  // never empties a dish (a recipe whose steps name nothing keeps its list)
+  assert.strictEqual(K.dishSplit({ id: 'ai-y', title: 'Mystery', steps: ['Cook.'], ingredients: [{ name: 'tofu', qty: 1 }] }).dish.length, 1);
+  // kept after a load
+  const v = K.validate(JSON.parse(JSON.stringify(s)));
+  assert.strictEqual(P.get(v).days[wed].snack.ingredients.length, 2);
+});
+
 test('560: Halifax DST spring-forward (8 Mar 2026) and Monday 00:01 week rollover', () => {
   const dstSun = new Date(2026, 2, 8, 23, 30); // Sunday 8 Mar 2026 (23-hour spring-forward day in Halifax/NY)
   const dstDays = K.weekDays(dstSun);
