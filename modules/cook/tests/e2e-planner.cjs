@@ -427,5 +427,25 @@ const FAKE = `
     assert.deepStrictEqual(t.errors, []);
   });
 
+  await t.step('639: older shortened chat messages show (shortened) while the newest 30 stay whole', async () => {
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      s.planner.chat = [];
+      const now = new Date('2026-12-09T18:00:00');
+      const longTxt = 'plan '.repeat(300).trim();
+      for (let i = 0; i < 32; i++) CookPlan.addMessage(s, i % 2 ? 'claude' : 'me', 'm' + i + ' ' + longTxt, new Date(now.getTime() + i * 6e4));
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      WL.modules.cook.reload();
+    });
+    await page.goto(base + '#cook/chat');
+    await page.waitForSelector('#ck-chat .ck-cut');
+    const cuts = await page.$$eval('#ck-chat .ck-cut', (els) => els.map((e) => e.textContent.trim()));
+    assert.deepStrictEqual(cuts, ['(shortened)', '(shortened)']);
+    const first = await page.textContent('#ck-chat li:first-child');
+    const last = await page.textContent('#ck-chat li:last-child');
+    assert.ok(first.includes('(shortened)') && !last.includes('(shortened)'), 'only older messages show (shortened)');
+    assert.deepStrictEqual(t.errors, []);
+  });
+
   await t.close('cooking planner');
 })().catch((e) => { console.error(e); process.exit(1); });

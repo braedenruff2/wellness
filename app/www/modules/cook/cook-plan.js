@@ -106,20 +106,36 @@
     return out;
   }
 
+  var CHAT_MAX = 80, CHAT_FULL = 30, CHAT_SHORT = 600;
+  // 639: keep the newest 30 chat messages whole; older ones trim to 600 chars so 80 long messages never crowd WebView storage
+  function trimChat(chat) {
+    if (chat.length > CHAT_MAX) chat.splice(0, chat.length - CHAT_MAX);
+    var cutBefore = chat.length - CHAT_FULL;
+    for (var i = 0; i < cutBefore; i++) {
+      var m = chat[i];
+      if (m && typeof m.text === 'string' && m.text.length > CHAT_SHORT) {
+        m.text = m.text.slice(0, CHAT_SHORT).replace(/\s+$/, '');
+        m.cut = true;
+      }
+    }
+  }
+
   function validate(s) {
     if (!s || typeof s !== 'object') return null;
     var d = defaults();
     var ppl = cleanPeople(s.people); if (ppl.length) d.people = ppl;
     d.household = cleanText(s.household, 400);
-    (Array.isArray(s.chat) ? s.chat : []).slice(-80).forEach(function (m) {
+    (Array.isArray(s.chat) ? s.chat : []).slice(-CHAT_MAX).forEach(function (m) {
       if (!m || (m.who !== 'me' && m.who !== 'claude') || isNaN(Date.parse(m.at))) return;
       var text = cleanMultiline(m.text, 3000); if (!text) return;
       var x = { id: cleanText(m.id, 40) || ('m' + Date.parse(m.at).toString(36)), who: m.who, text: text, at: new Date(m.at).toISOString() };
       var ch = (Array.isArray(m.chips) ? m.chips : []).map(function (c) { return cleanText(c, 80); }).filter(Boolean).slice(0, 4);
       if (ch.length) x.chips = ch;
       if (m.err) x.err = true;
+      if (m.cut) x.cut = true;
       d.chat.push(x);
     });
+    trimChat(d.chat);
     if (s.waiting && typeof s.waiting === 'object' && !isNaN(Date.parse(s.waiting.at))) {
       d.waiting = { id: cleanText(s.waiting.id, 60), at: new Date(s.waiting.at).toISOString(), text: cleanText(s.waiting.text, 300) };
     }
@@ -341,7 +357,7 @@
     if (extra && Array.isArray(extra.chips)) { var ch = extra.chips.map(function (c) { return cleanText(c, 80); }).filter(Boolean).slice(0, 4); if (ch.length) m.chips = ch; }
     if (extra && extra.err) m.err = true;
     p.chat.push(m);
-    if (p.chat.length > 80) p.chat.splice(0, p.chat.length - 80);
+    trimChat(p.chat);
     return m;
   }
 

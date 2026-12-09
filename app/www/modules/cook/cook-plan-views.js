@@ -169,8 +169,9 @@
   var STARTERS = ['Plan this week for us', 'Mama cooks some nights', 'We have a party this weekend', 'What should {child} eat more of?'];
   function bubble(m, ctx) {
     var mine = m.who === 'me';
+    var cutHtml = m.cut ? (/\u2026$/.test(m.text) ? ' ' : '… ') + '<span class="ck-cut">(shortened)</span>' : '';
     return '<li class="ck-msg ' + (mine ? 'ck-me' : 'ck-claude') + (m.err ? ' ck-err' : '') + '" data-msg="' + esc(m.id) + '">' +
-      '<span class="sr">' + (mine ? 'You' : 'Claude') + ': </span>' + esc(ctx.pers(m.text)).replace(/\n/g, '<br>') + '</li>';
+      '<span class="sr">' + (mine ? 'You' : 'Claude') + ': </span>' + esc(ctx.pers(m.text)).replace(/\n/g, '<br>') + cutHtml + '</li>';
   }
   function chatHtml(S, ctx) {
     var P = root.CookPlan, WL = root.WL, p = P.get(S), msgs = p.chat;
@@ -181,7 +182,7 @@
     // is still the last word gets "Ask again" (the chat is sent again, errors left out)
     var lastGood = -1; msgs.forEach(function (m, i) { if (m.who === 'claude' && !m.err) lastGood = i; });
     h += '<ul class="ck-chat" id="ck-chat" aria-live="polite">' + msgs.map(function (m, i) {
-      if (m.err && i < lastGood) return '<li class="ck-msg ck-claude ck-err-old" data-msg="' + esc(m.id) + '"><details><summary class="meta">An earlier try didn’t go through</summary>' + esc(ctx.pers(m.text)) + '</details></li>';
+      if (m.err && i < lastGood) return '<li class="ck-msg ck-claude ck-err-old" data-msg="' + esc(m.id) + '"><details><summary class="meta">An earlier try didn’t go through</summary>' + esc(ctx.pers(m.text)) + (m.cut ? '… <span class="ck-cut">(shortened)</span>' : '') + '</details></li>';
       return bubble(m, ctx);
     }).join('') + '</ul>';
     var last = msgs[msgs.length - 1];
