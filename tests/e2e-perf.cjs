@@ -209,6 +209,47 @@ const { simulate } = require('./lib/year.cjs');
     assert.ok(res.pantryMs < 300, '#cook/pantry took ' + res.pantryMs.toFixed(0) + ' ms');
     assert.ok(res.chatMs < 300, '#cook/chat took ' + res.chatMs.toFixed(0) + ' ms');
   });
+  await t.step('590: Tagalog review with 1500 cards and 600 reviews at CPU 4x: #tagalog/review, Home and a round\'s end ("Another 20") each under 300 ms', async () => {
+    const res = await page.evaluate(() => {
+      const keep = localStorage.getItem('wl.tagalog.v1');
+      const cards = {}, reviews = [], now = new Date();
+      for (let n = 0; n < 1500; n++) cards['salita ' + n] = { en: 'word ' + n, box: n % 7, due: n < 400 ? '2026-01-01' : '2099-01-01', seen: 5, right: 4, wrong: n % 3, from: '2026-11-18/1', last: '2026-11-20' };
+      for (let n = 0; n < 600; n++) reviews.push({ at: new Date(now.getTime() - n * 6e5).toISOString(), tl: 'salita ' + n, right: n % 4 !== 0, dir: 'meaning' });
+      const st = JSON.parse(keep || 'null') || { packs: {}, done: {}, answers: [] };
+      st.cards = cards; st.reviews = reviews;
+      localStorage.setItem('wl.tagalog.v1', JSON.stringify(st));
+      localStorage.setItem('wl.tagalog.sitting', JSON.stringify({ at: Date.now(), k: Object.fromEntries(Array.from({ length: 300 }, (_, i) => ['salita ' + (1000 + i), ['2099-01-01', '2026-11-20']])) }));
+      WL.modules.tagalog.reload();
+      const measure = (hash) => {
+        const one = () => {
+          history.replaceState(null, '', '#settings'); window.dispatchEvent(new HashChangeEvent('hashchange'));
+          history.replaceState(null, '', hash);
+          const t0 = performance.now(); window.dispatchEvent(new HashChangeEvent('hashchange'));
+          return performance.now() - t0;
+        };
+        one();
+        const xs = [one(), one(), one()].sort((a, b) => a - b);
+        return xs[1];
+      };
+      const reviewMs = measure('#tagalog/review');
+      const line = (document.getElementById('tl-due-line') || {}).textContent || '';
+      const homeMs = measure('#home');
+      // a round's end: what "Another 20" works out (what's due, minus this sitting and this round)
+      const t0 = performance.now();
+      for (let i = 0; i < 3; i++) TagalogReview.dueCount(JSON.parse(localStorage.getItem('wl.tagalog.v1')));
+      const roundMs = (performance.now() - t0) / 3;
+      if (keep) localStorage.setItem('wl.tagalog.v1', keep); else localStorage.removeItem('wl.tagalog.v1');
+      localStorage.removeItem('wl.tagalog.sitting');
+      WL.modules.tagalog.reload();
+      return { reviewMs, homeMs, roundMs, line };
+    });
+    console.log('   590 Tagalog review, 1500 cards (CPU 4x): #tagalog/review ' + res.reviewMs.toFixed(0) + ' ms, Home ' + res.homeMs.toFixed(0) + ' ms, due count ' + res.roundMs.toFixed(0) + ' ms');
+    assert.ok(/^400 due, in rounds of 20/.test(res.line), res.line);
+    assert.ok(res.reviewMs < 300, '#tagalog/review took ' + res.reviewMs.toFixed(0) + ' ms');
+    assert.ok(res.homeMs < 300, 'Home took ' + res.homeMs.toFixed(0) + ' ms');
+    assert.ok(res.roundMs < 100, 'due count took ' + res.roundMs.toFixed(0) + ' ms');
+  });
+
   await t.step('Drive sync of a heavy year: Home first draw stays under 200 ms at CPU 4x and 30-min throttle skips repeats', async () => {
     const p2 = await page.context().newPage();
     const cdp2 = await p2.context().newCDPSession(p2);
