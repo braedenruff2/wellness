@@ -360,5 +360,70 @@ const FAKE = `
     assert.deepStrictEqual(t.errors, []);
   });
 
+  await t.step('605: Claude week with "x2" / bracketed / slash names: How to make it (fmtQty) and shopping list agree (one line per food, right amount)', async () => {
+    await page.clock.setFixedTime(new Date(2026, 11, 9, 10, 0)); // Wed 9 Dec 2026
+    await page.evaluate(() => {
+      const now = new Date(2026, 11, 9, 10, 0);
+      const s = CookCore.defaults();
+      CookCore.ensureWeekPlan(s, now);
+      CookPlan.applyChat(s, {
+        reply: 'Two easy dinners with salmon, onions, and sitaw.',
+        plan: {
+          days: [
+            {
+              date: '2026-12-09',
+              dinner: {
+                title: 'Garlic salmon & sitaw', mins: 20, steps: ['Cook salmon and beans'],
+                ingredients: [
+                  { name: 'salmon fillets x2', qty: 2, unit: 'pcs', cat: 'meat' },
+                  { name: 'onions (medium)', qty: 1, unit: 'pcs', cat: 'produce' },
+                  { name: 'sitaw / long beans', qty: 200, unit: 'g', cat: 'produce' }
+                ]
+              }
+            },
+            {
+              date: '2026-12-10',
+              dinner: {
+                title: 'Ginger salmon stir-fry', mins: 20, steps: ['Stir-fry salmon, onion, and long beans'],
+                ingredients: [
+                  { name: 'salmon fillets', qty: 2, unit: '', cat: 'meat' },
+                  { name: 'onion', qty: 2, unit: 'pcs', cat: 'produce' },
+                  { name: 'long beans', qty: 150, unit: 'g', cat: 'produce' }
+                ]
+              }
+            }
+          ]
+        }
+      }, now, now.toISOString());
+      CookCore.weekDays(now).forEach((d) => {
+        if (d < '2026-12-09') return;
+        CookCore.MEALS.forEach((m) => {
+          if (m === 'dinner' && (d === '2026-12-09' || d === '2026-12-10')) return;
+          CookCore.markSlot(s, d, m, 'skipped', '', now);
+        });
+      });
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      WL.modules.cook.reload();
+    });
+    await page.goto(base + '#cook'); await page.goto(base + '#cook/week');
+    await page.waitForSelector('[data-wk-slot="2026-12-09|dinner"] summary');
+    await page.click('[data-wk-slot="2026-12-09|dinner"] summary');
+    const wedTxt = await page.textContent('[data-wk-slot="2026-12-09|dinner"]');
+    assert.ok(wedTxt.includes('2 salmon fillets') && !wedTxt.includes('x2'), 'How to make it cleans x2: ' + wedTxt);
+    assert.ok(wedTxt.includes('1 onion (medium)') && wedTxt.includes('200 g sitaw / long beans'), wedTxt);
+    await page.click('[data-wk-slot="2026-12-10|dinner"] summary');
+    const thuTxt = await page.textContent('[data-wk-slot="2026-12-10|dinner"]');
+    assert.ok(thuTxt.includes('2 salmon fillets') && thuTxt.includes('2 onion') && thuTxt.includes('150 g long beans'), thuTxt);
+    await page.goto(base + '#cook/pantry');
+    await page.waitForSelector('#ck-shop li');
+    const shopRows = await page.$$eval('#ck-shop li', (els) => els.map((e) => e.textContent.trim()));
+    assert.strictEqual(shopRows.length, 3, 'exactly 3 merged shopping lines: ' + JSON.stringify(shopRows));
+    const allShop = shopRows.join(' | ');
+    assert.ok(allShop.includes('4 salmon fillets') && !allShop.includes('x2'), 'merged salmon without x2: ' + allShop);
+    assert.ok(allShop.includes('3 onions (medium)'), 'merged onions: ' + allShop);
+    assert.ok(allShop.includes('350 g sitaw / long beans'), 'merged sitaw / long beans: ' + allShop);
+    assert.deepStrictEqual(t.errors, []);
+  });
+
   await t.close('cooking planner');
 })().catch((e) => { console.error(e); process.exit(1); });
