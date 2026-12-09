@@ -43,9 +43,10 @@
     // 635: guests for this meal cook a bit more (once, not every batch day)
     var kp = typeof key === 'string' ? key.split('|') : [], guests = kp.length === 2 && ctx.state && K.guestsFor ? K.guestsFor(ctx.state, kp[0], kp[1]) : 0;
     var mult = baseScale * cookDays + (guests ? K.GUEST_SHARE * guests : 0);
-    var ing = (r.ingredients || []).map(function (x) {
-      return K.fmtQty(x.qty ? x.qty * mult : 0, x.unit, x.name).text;
-    });
+    // 647: food Claude listed for the day's snacks isn't part of the dish: shown on its own line
+    var split = K.dishSplit ? K.dishSplit(r) : { dish: r.ingredients || [], extra: [] };
+    var fmt = function (x) { return K.fmtQty(x.qty ? x.qty * mult : 0, x.unit, x.name).text; };
+    var ing = split.dish.map(fmt), extraIng = split.extra.map(fmt);
     var scaleNote = [];
     if (servMode === '3+baby') scaleNote.push('3 adults + baby');
     if (cookDays > 1) scaleNote.push('batch for ' + cookDays + ' days');
@@ -53,6 +54,7 @@
     return '<details class="ui" style="margin-top:6px"><summary class="meta">How to make it (' + r.mins + ' min' + (r.protein ? ' · ' + esc(r.protein) : '') + ')</summary>' +
       (scaleNote.length ? '<p class="meta" style="margin:.2em 0"><b>Scaled for:</b> ' + esc(scaleNote.join(' · ')) + ' (×' + esc(Math.round(mult * 100) / 100) + ')</p>' : '') +
       (ing.length ? '<p class="meta" style="margin:.2em 0 .5em"><b>Ingredients:</b> ' + esc(ing.join(', ')) + '.</p>' : '') +
+      (extraIng.length ? '<p class="meta ck-day-extra" style="margin:-.2em 0 .5em"><b>Also on the shopping list for the day (snacks, not this dish):</b> ' + esc(extraIng.join(', ')) + '.</p>' : '') +
       '<ol style="margin:0 0 .6em;padding-left:1.3em">' + (r.steps || []).map(function (s) { return '<li style="margin:.3em 0">' + esc(ctx.pers(s)) + '</li>'; }).join('') + '</ol>' +
       (r.babyNote ? '<p class="gentle" style="margin:.4em 0"><b>For ' + esc(ctx.childLabel()) + ':</b> ' + esc(ctx.pers(r.babyNote)) + '</p>' : '') +
       (r.tip ? '<p class="meta" style="margin:.3em 0 0"><b>Beginner tip:</b> ' + esc(ctx.pers(r.tip)) + '</p>' : '') +
@@ -321,7 +323,7 @@
       (unbought ? '<div class="row" style="margin:6px 0"><button type="button" id="ck-shop-copy">Copy list</button></div>' : '');
     if (list.length) {
       h += '<ul class="list">' + list.map(function (x, i) {
-        var qtyTxt = x.qty > 0 ? K.fmtQty(x.qty, x.unit, x.name).text : x.name;
+        var qtyTxt = K.shopText(x); // 641: a spoonful of salt is just "salt" on the list
         return '<li class="row' + (x.bought ? ' is-done' : '') + '">' +
           '<button class="tick-box" type="button" data-buy="' + i + '" aria-label="' + esc((x.bought ? 'Unmark ' : 'Mark bought: ') + x.name) + '">' + (x.bought ? '✓' : '') + '</button>' +
           '<div class="grow"><span class="task-text"><b>' + esc(qtyTxt) + '</b></span>' +

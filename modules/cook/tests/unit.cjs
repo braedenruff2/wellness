@@ -1140,6 +1140,15 @@ t('637: ticks belong to their week: a Sunday tick does not mark the Monday list;
   assert.strictEqual(after[0].status, 'low', "untick puts back Monday's state, not last week's");
   assert.ok(Object.keys(s.bought).every((wk) => wk <= K.weekDays(mon)[0]));
 });
+t('641: shopping list lines: under 1 tbsp of something is just its name; bigger amounts keep them', () => {
+  assert.strictEqual(K.shopText({ name: 'salt', qty: 0.5, unit: 'tsp' }), 'salt');
+  assert.strictEqual(K.shopText({ name: 'cumin', qty: 2, unit: 'tsp' }), 'cumin');
+  assert.strictEqual(K.shopText({ name: 'soy sauce', qty: 6, unit: 'tsp' }), '2 tbsp soy sauce');
+  assert.strictEqual(K.shopText({ name: 'oil', qty: 0.5, unit: 'tbsp' }), 'oil');
+  assert.strictEqual(K.shopText({ name: 'rice', qty: 2, unit: 'cups' }), '2 cups rice');
+  assert.strictEqual(K.shopText({ name: 'eggs', qty: 4.5, unit: 'pcs' }), '5 eggs');
+  assert.strictEqual(K.shopText({ name: 'salt & pepper', qty: 0, unit: '' }), 'salt & pepper');
+});
 t('627: toggleBought replenishes existing sameFood fridge item (no duplicate / stale low) and unticks cleanly after recipe spelling swap while respecting fridge rename', () => {
   const s = K.defaults();
   K.ensureWeekPlan(s, now);
