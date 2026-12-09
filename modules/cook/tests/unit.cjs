@@ -1183,4 +1183,15 @@ t('627: toggleBought replenishes existing sameFood fridge item (no duplicate / s
   K.toggleBought(s2, K.shoppingList(s2, now)[0], now);
   assert.strictEqual(s2.pantry[0].status, 'plenty', 'renamed fridge item is not reverted on untick');
 });
+t('640: shoppingListText groups unbought items by aisle/category and leaves bought items out', () => {
+  const txt = K.shoppingListText([
+    { name: 'eggs', qty: 6, unit: 'pcs', cat: 'dairy', bought: false, haveStatus: 'none' },
+    { name: 'spinach', qty: 200, unit: 'g', cat: 'produce', bought: false, haveStatus: 'low' },
+    { name: 'chicken thighs', qty: 1, unit: 'lb', cat: 'meat', bought: true, haveStatus: 'plenty' },
+    { name: 'carrots', qty: 2, unit: 'pcs', cat: 'produce', bought: false, haveStatus: 'none' }
+  ]);
+  assert.strictEqual(txt, 'Produce\n- 200 g spinach (running low)\n- 2 carrots\n\nDairy & eggs\n- 6 eggs');
+  assert.strictEqual(K.shoppingListText([{ name: 'eggs', qty: 6, unit: 'pcs', cat: 'dairy', bought: true }]), '', 'all bought -> empty string');
+  assert.strictEqual(K.shoppingListText([]), '', 'empty list -> empty string');
+});
 console.log(n + ' cook unit tests passed');

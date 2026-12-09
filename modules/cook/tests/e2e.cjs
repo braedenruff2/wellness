@@ -857,6 +857,47 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.deepStrictEqual(pantry, [['Onion', 'low']]);
   });
 
+  await t.step('640: Copy list copies unbought items grouped by aisle and hides when all bought', async () => {
+    await page.evaluate(() => {
+      const s = CookCore.defaults();
+      const d = new Date(2026, 10, 26, 17, 0);
+      CookCore.ensureWeekPlan(s, d);
+      const days = CookCore.weekDays(d).filter((x) => x >= CookCore.iso(d));
+      CookCore.applyAiPlan(s, { days: [{ date: days[0], dinner: { title: 'Weeknight bake', steps: ['Cook'], ingredients: [
+        { name: 'spinach', qty: 200, unit: 'g', cat: 'produce' },
+        { name: 'salmon fillets', qty: 2, unit: 'pcs', cat: 'meat' },
+        { name: 'milk', qty: 2, unit: 'cups', cat: 'dairy' }
+      ] } }] }, d);
+      for (const day of days) for (const m of CookCore.MEALS) if (!(day === days[0] && m === 'dinner')) CookCore.markSlot(s, day, m, 'skipped', '', d);
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      WL.modules.cook.reload();
+      window.__copied = null;
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: (txt) => { window.__copied = txt; return Promise.resolve(); } }
+      });
+    });
+    await page.goto(base + '#cook'); await page.goto(base + '#cook/pantry');
+    await page.waitForSelector('#ck-shop-copy');
+    const copyH = await page.$eval('#ck-shop-copy', (e) => Math.round(e.getBoundingClientRect().height));
+    assert.ok(copyH >= 44, 'Copy list button >= 44 px: ' + copyH);
+    // Tick salmon bought so it is left out of the copied list
+    const salmonIdx = await page.$$eval('#ck-shop li', (ls) => ls.findIndex((l) => /salmon/i.test(l.querySelector('.task-text').textContent)));
+    await page.click('#ck-shop li:nth-child(' + (salmonIdx + 1) + ') [data-buy]');
+    await page.waitForFunction(() => [...document.querySelectorAll('#ck-shop li')].some((l) => /salmon/i.test(l.querySelector('.task-text').textContent) && l.classList.contains('is-done')));
+    await page.click('#ck-shop-copy');
+    await page.waitForFunction(() => typeof window.__copied === 'string' && window.__copied.length > 0);
+    const copied = await page.evaluate(() => window.__copied);
+    assert.strictEqual(copied, 'Produce\n- 200 g spinach\n\nDairy & eggs\n- 2 cups milk', 'grouped by aisle, bought salmon excluded: ' + JSON.stringify(copied));
+    assert.ok((await page.textContent('#toast')).includes('Copied shopping list'));
+    // Mark remaining 2 items bought -> Copy list hides
+    for (let k = 0; k < 2; k++) {
+      await page.click('#ck-shop li:not(.is-done) [data-buy]');
+      await page.waitForTimeout(60);
+    }
+    assert.strictEqual(await page.$('#ck-shop-copy'), null, 'Copy list hidden when all items are bought');
+  });
+
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('cook e2e');
 })().catch((e) => { console.error(String(e && e.stack || e).slice(0, 3000)); process.exit(1); });
