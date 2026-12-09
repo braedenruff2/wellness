@@ -127,5 +127,8 @@
     show();
   }
 
-  root.TagalogReview = { html: html, run: run, clearKey: clearKey };
+  // 592: what's due as the review screen counts it (without the cards held back after a restart), for Home and the card
+  function dueCount(S) { return dueNow(root.TagalogCore, S).length; }
+
+  root.TagalogReview = { html: html, run: run, clearKey: clearKey, dueCount: dueCount };
 })(typeof window !== 'undefined' ? window : this);

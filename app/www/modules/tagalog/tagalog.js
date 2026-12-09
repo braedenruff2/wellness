@@ -3,6 +3,8 @@
   'use strict';
   var T = window.TagalogCore, esc = WL.esc, $ = WL.$, $$ = WL.$$;
   function logNow() { return WL.logNow ? WL.logNow() : new Date(); }
+  // 592: the due count as the review screen has it (cards reviewed just before a restart stay out for a while)
+  function statsNow() { var st = T.stats(S); if (window.TagalogReview && TagalogReview.dueCount) st.due = TagalogReview.dueCount(S); return st; }
   var store = WL.store('wl.tagalog.v1', T.defaults);
   var S = store.load(), view = null, playTok = 0, playTimer = null;
   function save() { store.save(S); }
@@ -90,7 +92,7 @@
   }
 
   function home() {
-    var all = packs(), nx = T.nextLesson(S, all), st = T.stats(S);
+    var all = packs(), nx = T.nextLesson(S, all), st = statsNow();
     var todayIso = T.iso(new Date()), doneToday = Object.keys(S.done).some(function (k) { return T.iso(new Date(S.done[k])) === todayIso; });
     var h = subnav('') + '<h1>Tagalog</h1><p class="meta ui">' + esc(T.advice(S, all)) + '</p>' + voiceNudgeHtml();
     h += checksHtml();
@@ -446,7 +448,7 @@
   }
 
   function card() {
-    var all = packs(), nx = T.nextLesson(S, all), st = T.stats(S);
+    var all = packs(), nx = T.nextLesson(S, all), st = statsNow();
     var todayIso = T.iso(new Date()), doneToday = Object.keys(S.done).some(function (k) { return T.iso(new Date(S.done[k])) === todayIso; });
     if (doneToday) {
       return '<div class="meta ui">Tagalog</div><h3>\u2713 Lesson done today</h3>' +
@@ -470,10 +472,10 @@
   WL.register({
     id: 'tagalog', title: 'Tagalog', short: 'Tagalog', icon: '💬', nav: true, storageKeys: [store.key], settingsLink: '#tagalog/settings',
     route: route, leave: stopAudio, card: card,
-    week: function () { var st = T.stats(S); return st.weekLessons ? st.weekLessons + ' Tagalog lesson' + (st.weekLessons === 1 ? '' : 's') : ''; },
+    week: function () { var st = statsNow(); return st.weekLessons ? st.weekLessons + ' Tagalog lesson' + (st.weekLessons === 1 ? '' : 's') : ''; },
     today: function () {
       var d = T.iso(new Date()), lessonToday = Object.keys(S.done).some(function (k) { return T.iso(new Date(S.done[k])) === d; });
-      var st = T.stats(S), nx = T.nextLesson(S, packs());
+      var st = statsNow(), nx = T.nextLesson(S, packs());
       if (lessonToday) return { label: 'Tagalog: lesson done' + (st.due ? ' (' + st.due + ' to review, optional)' : ''), done: true, href: '#tagalog' };
       // a sick day is a rest day here too: nothing left undone on Home (listening stays one tap away), even when all lessons are done
       if ((nx || st.due) && sick() && T.listenedOn(S, d)) return { label: 'Tagalog: listened while resting', done: true, href: '#tagalog' };
