@@ -1063,4 +1063,47 @@ t('605: fmtQty and applyAiPlan clean trailing x2/(x2) so recipes and shopping li
   const r = K.recipeById(s, s.plan.days[days[0]].dinner.recipeId);
   assert.deepStrictEqual(r.ingredients.map((x) => [x.name, x.qty]), [['salmon fillets', 2], ['eggs', 3], ['cod fillets', 4]]);
 });
+t('627: toggleBought replenishes existing sameFood fridge item (no duplicate / stale low) and unticks cleanly after recipe spelling swap while respecting fridge rename', () => {
+  const s = K.defaults();
+  K.ensureWeekPlan(s, now);
+  const days = K.weekDays(now).filter((d) => d >= K.iso(now));
+  const meal = (title, ingredients) => ({ title, steps: ['Cook'], ingredients });
+  K.applyAiPlan(s, { days: [
+    { date: days[0], dinner: meal('First', [{ name: 'onions (medium)', qty: 2, unit: 'pcs', cat: 'produce' }]) },
+    { date: days[1], dinner: meal('Second', [{ name: 'onion', qty: 1, unit: 'pcs', cat: 'produce' }]) }
+  ] }, now);
+  for (const d of days) for (const m of K.MEALS) if (!(m === 'dinner' && days.indexOf(d) < 2)) K.markSlot(s, d, m, 'skipped', '', now);
+  // (a) Fridge already has "Onion" as low: ticking "onions (medium)" replenishes "Onion" in place (no duplicate, no stale low)
+  K.addPantryItem(s, { name: 'Onion', status: 'low', cat: 'produce' }, new Date(2026, 10, 24, 12, 0));
+  const beforeTick = K.shoppingList(s, now);
+  assert.strictEqual(beforeTick.length, 1);
+  assert.strictEqual(beforeTick[0].haveStatus, 'low');
+  K.toggleBought(s, beforeTick[0], now);
+  assert.strictEqual(s.pantry.length, 1, 'no duplicate pantry item created: ' + JSON.stringify(s.pantry));
+  assert.strictEqual(s.pantry[0].name, 'Onion');
+  assert.strictEqual(s.pantry[0].status, 'plenty');
+  const afterTick = K.shoppingList(s, now);
+  assert.strictEqual(afterTick.length, 1);
+  assert.strictEqual(afterTick[0].bought, true);
+  assert.strictEqual(afterTick[0].haveStatus, 'plenty', 'replenished item is no longer low');
+  // Survives validate round-trip, then plan changes so "onion" comes first (607): unticking still restores "Onion" to low
+  const s2 = K.validate(JSON.parse(JSON.stringify(s)));
+  K.markSlot(s2, days[0], 'dinner', 'skipped', '', now);
+  const afterSwap = K.shoppingList(s2, now);
+  assert.strictEqual(afterSwap.length, 1);
+  assert.strictEqual(afterSwap[0].name, 'onion');
+  assert.strictEqual(afterSwap[0].bought, true);
+  K.toggleBought(s2, afterSwap[0], now);
+  assert.strictEqual(s2.pantry.length, 1);
+  assert.strictEqual(s2.pantry[0].status, 'low', 'unticking after spelling swap restored Onion to low');
+  const afterUntick = K.shoppingList(s2, now);
+  assert.strictEqual(afterUntick.length, 1);
+  assert.strictEqual(afterUntick[0].bought, false);
+  assert.strictEqual(afterUntick[0].haveStatus, 'low');
+  // (b) If he renamed the fridge item himself ("Onion" -> "Red onion") between tick and untick, untick leaves it alone
+  K.toggleBought(s2, afterUntick[0], now);
+  s2.pantry[0].name = 'Red onion';
+  K.toggleBought(s2, K.shoppingList(s2, now)[0], now);
+  assert.strictEqual(s2.pantry[0].status, 'plenty', 'renamed fridge item is not reverted on untick');
+});
 console.log(n + ' cook unit tests passed');
