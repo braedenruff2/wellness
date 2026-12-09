@@ -240,6 +240,14 @@ t('583: shopping list vs the fridge with names Claude writes: green onions still
   assert.strictEqual((list.find((x) => /garlic/.test(x.name)) || {}).haveStatus, 'low', 'garlic running low: ' + names);
 });
 
+t('597: a count or size in a photo item\'s name moves out of it; grades and odd names stay', () => {
+  const r = K.cleanPhotoItems([{ name: 'eggs (x12)' }, { name: '12 eggs' }, { name: 'milk 2L' }, { name: 'chicken 1.5 kg' }, { name: '2% milk' }, { name: '5-spice powder' },
+    { name: 'pechay / bok choy' }, { name: 'eggs x 6', qty: 10 }, { name: '7 Up' }, { name: '500 g ground pork' }, { name: 'Greek yogurt 750g', amount: '1 tub' }, { name: 'x2' }]);
+  assert.deepStrictEqual(r.map((x) => [x.name, x.qty, x.amount]), [['eggs', 12, undefined], ['eggs', 12, undefined], ['milk', undefined, '2L'], ['chicken', undefined, '1.5 kg'],
+    ['2% milk', undefined, undefined], ['5-spice powder', undefined, undefined], ['pechay / bok choy', undefined, undefined], ['eggs', 10, undefined], ['7 Up', undefined, undefined],
+    ['500 g ground pork', undefined, undefined], ['Greek yogurt', undefined, '1 tub'], ['x2', undefined, undefined]]);
+});
+
 t('AI plan: a null or odd ingredient is skipped, not a crash', () => {
   const s = K.defaults();
   const ok = K.applyAiPlan(s, { days: [{ dinner: { title: 'Rice bowl', steps: ['Cook rice'], ingredients: [null, 7, 'rice', { name: 'eggs', qty: 2 }] } }] }, now);

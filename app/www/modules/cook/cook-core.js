@@ -1566,6 +1566,14 @@
       if (x.qty != null && x.qty !== '' && isFinite(+x.qty) && +x.qty > 0) o.qty = Math.round(+x.qty * 100) / 100;
       if (typeof x.unit === 'string' && x.unit.trim()) o.unit = x.unit.trim().slice(0, 20);
       if (typeof x.amount === 'string' && x.amount.trim()) o.amount = x.amount.trim().slice(0, 80);
+      // 597: a count or size Claude put in the name ("eggs (x12)", "12 eggs", "milk 2L", "chicken 1.5 kg") moves out of it
+      // (kept as the amount when none was given), so the fridge row reads "eggs" and matches the shopping list;
+      // "2% milk" and "5-spice powder" stay as they are
+      var nm = o.name, m;
+      if ((m = nm.match(/^(.*?\S)\s*\(?\s*[x×]\s*(\d{1,3})\s*\)?$/i))) { nm = m[1]; if (o.qty == null) o.qty = +m[2]; }
+      else if ((m = nm.match(/^(\d{1,3})\s+(?![\d%])(.*\S)$/)) && m[2].length >= 3 && !/^(g|kg|ml|l|lb|lbs|oz|cups?|tbsp|tsp)\b/i.test(m[2])) { nm = m[2]; if (o.qty == null) o.qty = +m[1]; }
+      if ((m = nm.match(/^(.*?\S)\s+(\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l|lb|lbs|oz))$/i))) { nm = m[1]; if (!o.amount && o.qty == null) o.amount = m[2]; }
+      if (nm.trim()) o.name = nm.trim();
       if (STATUS.indexOf(x.status) >= 0) o.status = x.status;
       if (CATS.indexOf(x.cat) >= 0) o.cat = x.cat;
       if (x.expiresInDays != null && x.expiresInDays !== '' && isFinite(+x.expiresInDays) && +x.expiresInDays >= 0) o.expiresInDays = Math.min(365, Math.round(+x.expiresInDays));
