@@ -195,6 +195,10 @@ t('sameFood: whole words; a describing word before or a cut after still matches,
   yes.push(['chicken thighs (bone-in)', 'Chicken thigh'], ['onions (medium)', 'onion'], ['bone-in chicken thighs', 'chicken thigh'], ['large eggs', 'egg'],
     ['tomatoes - diced', 'tomato'], ['salmon fillets x2', 'salmon'], ['salmon fillets x 2', 'salmon fillet'], ['eggs (large)', 'eggs'], ['ground pork (lean)', 'pork'], ['2% milk', 'milk']);
   no.push(['green onions', 'onion'], ['spring onions', 'onions'], ['green onions (scallions)', 'onion'], ['coconut water', 'water'], ['garlic powder', 'garlic'], ['onion powder', 'onion']);
+  // 585: Filipino names with the English in brackets or after a slash; brackets never match brackets
+  yes.push(['kangkong (water spinach)', 'kangkong'], ['kangkong (water spinach)', 'water spinach'], ['sitaw / long beans', 'sitaw'], ['sitaw / long beans', 'long beans'],
+    ['patis (fish sauce)', 'fish sauce'], ['pechay / bok choy', 'bok choy'], ['shrimp paste (bagoong)', 'bagoong'], ['malunggay leaves', 'malunggay']);
+  no.push(['calamansi', 'lime'], ['bagoong', 'shrimp'], ['salt (optional)', 'pepper (optional)'], ['eggs (large)', 'potatoes (large)'], ['patis (fish sauce)', 'fish']);
   for (const [a, b] of yes) { assert.strictEqual(K.sameFood(a, b), true, a + ' ~ ' + b); assert.strictEqual(K.sameFood(b, a), true, b + ' ~ ' + a); }
   for (const [a, b] of no) { assert.strictEqual(K.sameFood(a, b), false, a + ' !~ ' + b); assert.strictEqual(K.sameFood(b, a), false, b + ' !~ ' + a); }
 });
