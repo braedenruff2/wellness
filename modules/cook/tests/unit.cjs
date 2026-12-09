@@ -222,6 +222,24 @@ t('Made it on a recipe with peanut butter leaves the butter alone; peanut butter
   assert.ok(!names.includes('butter') && !names.includes('tomato'));
 });
 
+t('583: shopping list vs the fridge with names Claude writes: green onions still to buy with onions plenty; bone-in thighs, patis covered', () => {
+  const s = K.defaults();
+  K.addPantryItem(s, { name: 'Onion', qty: 5, unit: 'pcs', cat: 'produce', status: 'plenty' }, now);
+  K.addPantryItem(s, { name: 'Chicken thigh', qty: 8, unit: 'pcs', cat: 'meat', status: 'plenty' }, now);
+  K.addPantryItem(s, { name: 'fish sauce', qty: 1, unit: 'bottle', cat: 'pantry', status: 'plenty' }, now);
+  K.addPantryItem(s, { name: 'Garlic', qty: 1, unit: 'head', cat: 'produce', status: 'low' }, now);
+  K.ensureWeekPlan(s, now);
+  Object.values(s.plan.days).forEach((day) => Object.keys(day).forEach((m) => { day[m].status = 'made'; }));
+  s.aiRecipes['ai-2026-11-27-dinner'] = { id: 'ai-2026-11-27-dinner', title: 'Chicken tinola', meal: 'dinner', mins: 40, protein: '', babyNote: '', tip: '', steps: ['a'],
+    ingredients: [{ name: 'chicken thighs (bone-in)', qty: 1, unit: 'kg', cat: 'meat' }, { name: 'green onions', qty: 2, unit: 'pcs', cat: 'produce' },
+      { name: 'onions (medium)', qty: 1, unit: 'pcs', cat: 'produce' }, { name: 'patis (fish sauce)', qty: 2, unit: 'tbsp', cat: 'pantry' }, { name: 'garlic cloves', qty: 4, unit: 'pcs', cat: 'produce' }] };
+  s.plan.days['2026-11-27'].dinner = { recipeId: 'ai-2026-11-27-dinner', title: 'Chicken tinola', status: 'planned', note: '' };
+  const list = K.shoppingList(s, now), names = list.map((x) => x.name);
+  assert.ok(names.includes('green onions'), 'green onions to buy: ' + names);
+  assert.ok(!names.some((n) => /^onions|chicken|patis/.test(n)), 'onions, thighs and patis are plenty: ' + names);
+  assert.strictEqual((list.find((x) => /garlic/.test(x.name)) || {}).haveStatus, 'low', 'garlic running low: ' + names);
+});
+
 t('AI plan: a null or odd ingredient is skipped, not a crash', () => {
   const s = K.defaults();
   const ok = K.applyAiPlan(s, { days: [{ dinner: { title: 'Rice bowl', steps: ['Cook rice'], ingredients: [null, 7, 'rice', { name: 'eggs', qty: 2 }] } }] }, now);
