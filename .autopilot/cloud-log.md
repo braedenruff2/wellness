@@ -1,9 +1,11 @@
 # Cloud log
 
-## 2026-12-08 22:40-23:10 AST (same run)
+## 2026-12-08 22:40-23:10 AST (same run; APK 0.1.20261209.0128, real key, cert 6795e499...)
 - Done 607 (shopping list ticks keyed by the food's names, so a tick stays when the other recipe's spelling comes first), 608 (checked fine); 598, 609, 611, 612 checked by reading (noted in the plan).
 - Done 613 (unticking a bought item puts the fridge back as it was, so the line comes back).
 - Plan 613-618 added.
+- Tested: full suite 143/143 (0 skipped) after the rebase; APK verified (apksigner, 16 KB aligned).
+- Check on the phone: Cooking > Fridge > shopping list: tick an item, untick it: it stays on the list.
 
 ## 2026-12-08 21:50-22:40 AST (same run; APK 0.1.20261209.0115, real key, cert 6795e499...)
 - Done 591 (the review's sitting stays out of backups; storage breakdown files wl.<part>.* under the part), 594 (round result announced, focus on Another N / Back), 596 (pc summarize: how many meals he and {child} logged, on how many days), 597 (fridge photo names "eggs (x12)", "milk 2L" cleaned), 590 (perf: fine), 588 / 589 / 595 (checked fine).
