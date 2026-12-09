@@ -2,6 +2,7 @@
 
 ## 2026-12-08 22:40-23:10 AST (same run)
 - Done 607 (shopping list ticks keyed by the food's names, so a tick stays when the other recipe's spelling comes first), 608 (checked fine); 598, 609, 611, 612 checked by reading (noted in the plan).
+- Done 613 (unticking a bought item puts the fridge back as it was, so the line comes back).
 - Plan 613-618 added.
 
 ## 2026-12-08 21:50-22:40 AST (same run; APK 0.1.20261209.0115, real key, cert 6795e499...)
