@@ -548,11 +548,15 @@ def summarize(days=7, today=None):
             done = [e.get("text", "") for e in es if e["kind"] == "done"]
             if done: extra = "; done: " + ", ".join(t for t in done[-8:] if t)
         elif part == "cook":
-            me_m = [e.get("text", "") for e in es if e["kind"] == "me-meal"]
-            ch_m = [e.get("text", "") for e in es if e["kind"] == "child-meal"]
+            me_e = [e for e in es if e["kind"] == "me-meal"]
+            ch_e = [e for e in es if e["kind"] == "child-meal"]
+            # 596: how much he logs (so the plan can tell a quiet week from one he didn't log), then the newest meals
+            def logged(lst, who):
+                n_days = len({local_day(e["at"]) for e in lst})
+                return f"{who}: {len(lst)} logged on {n_days} day(s), newest: " + ", ".join(e.get("text", "") for e in lst[-5:])
             bits = []
-            if me_m: bits.append("his meals: " + ", ".join(me_m[-5:]))
-            if ch_m: bits.append("little one: " + ", ".join(ch_m[-5:]))
+            if me_e: bits.append(logged(me_e, "his meals"))
+            if ch_e: bits.append(logged(ch_e, "little one"))
             if bits: extra = "; " + "; ".join(bits)
         lines.append(f"- {part}: {kinds(es)} on {d} day(s){extra}")
     notes = [e for e in ev if e["part"] == "app" and e["kind"] == "autopilot-note" and e.get("text")]
