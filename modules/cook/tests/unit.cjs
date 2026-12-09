@@ -264,9 +264,27 @@ t('599: one food written differently by two recipes is one shopping line (onions
   const by = (re) => list.filter((x) => re.test(x.name));
   assert.strictEqual(by(/^onions? ?(\(|$)/).length, 1, JSON.stringify(list.map((x) => x.name)));
   assert.strictEqual(by(/^onions? ?(\(|$)/)[0].qty, 3);
+  assert.deepStrictEqual(by(/^onions? ?(\(|$)/)[0].meals, ['ai-2026-11-27-dinner', 'ai-2026-11-28-dinner'], '608: each meal named once');
   assert.strictEqual(by(/^eggs?$/).length, 1); assert.strictEqual(by(/^eggs?$/)[0].qty, 3);
   assert.strictEqual(by(/long beans/).length, 1); assert.strictEqual(by(/long beans/)[0].qty, 500);
   assert.strictEqual(by(/green onions/).length, 1, 'green onions are their own line');
+  // 607: ticked bought, the tick stays when the other recipe's spelling comes first; unticking clears it (and an old-style tick)
+  const onion = by(/^onions? ?(\(|$)/)[0];
+  assert.strictEqual(K.toggleBought(s, onion, now), true);
+  const wk = Object.keys(s.bought)[0];
+  s.bought[wk]['eggs'] = true; // a tick from before 607, by the exact name
+  s.plan.days['2026-11-27'].dinner = { recipeId: 'ai-2026-11-28-dinner', title: 'B', status: 'planned', note: '' };
+  s.plan.days['2026-11-28'].dinner = { recipeId: 'ai-2026-11-27-dinner', title: 'A', status: 'planned', note: '' };
+  const l2 = K.shoppingList(s, now), on2 = l2.find((x) => /^onions? ?(\(|$)/.test(x.name));
+  assert.ok(on2.bought, 'still ticked: ' + on2.name);
+  assert.strictEqual(K.toggleBought(s, on2, now), false);
+  assert.ok(!Object.keys(s.bought[wk]).some((k) => /onion/.test(k)), 'unticked: ' + JSON.stringify(s.bought[wk]));
+  delete s.bought[wk].eggs;
+  s.bought[wk].egg = true; // an old-style tick under the first recipe's exact name still reads
+  assert.ok(K.shoppingList(s, now).find((x) => /^eggs?$/.test(x.name)).bought);
+  const lb = l2.find((x) => /long beans/.test(x.name));
+  K.toggleBought(s, lb, now);
+  assert.ok(Object.keys(s.bought[wk]).includes('=sitaw') && Object.keys(s.bought[wk]).includes('=long bean'), JSON.stringify(s.bought[wk]));
 });
 
 t('AI plan: a null or odd ingredient is skipped, not a crash', () => {
@@ -787,7 +805,7 @@ t('492: weekDays, shoppingList/toggleBought, pantry expiry, and 7-day nutrition 
     const spin = list.find((x) => x.name === 'spinach');
     assert.ok(spin, 'Sunday late evening still includes Sunday breakfast on shopping list: ' + sunIso);
     assert.strictEqual(K.toggleBought(s, spin, dt), true);
-    assert.strictEqual(s.bought[monIso] && s.bought[monIso].spinach, true, 'bought keyed to local week Monday ' + monIso);
+    assert.strictEqual(s.bought[monIso] && s.bought[monIso]['=spinach'], true, 'bought keyed to local week Monday ' + monIso);
     const pSpin = s.pantry.find((x) => x.name === 'spinach');
     assert.strictEqual(pSpin.expires, exp4, '4-day expiry counts whole calendar days across DST');
     assert.strictEqual(K.daysUntilExpiry(pSpin, dt), 4);
