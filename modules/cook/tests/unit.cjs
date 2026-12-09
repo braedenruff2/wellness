@@ -246,6 +246,9 @@ t('597: a count or size in a photo item\'s name moves out of it; grades and odd 
   assert.deepStrictEqual(r.map((x) => [x.name, x.qty, x.amount]), [['eggs', 12, undefined], ['eggs', 12, undefined], ['milk', undefined, '2L'], ['chicken', undefined, '1.5 kg'],
     ['2% milk', undefined, undefined], ['5-spice powder', undefined, undefined], ['pechay / bok choy', undefined, undefined], ['eggs', 10, undefined], ['7 Up', undefined, undefined],
     ['500 g ground pork', undefined, undefined], ['Greek yogurt', undefined, '1 tub'], ['x2', undefined, undefined]]);
+  // 602: half a cabbage
+  const h = K.cleanPhotoItems([{ name: '1/2 cabbage' }, { name: '½ cabbage' }, { name: '¼ watermelon', qty: 1 }, { name: '1/2 cup rice' }]);
+  assert.deepStrictEqual(h.map((x) => [x.name, x.qty]), [['cabbage', 0.5], ['cabbage', 0.5], ['watermelon', 1], ['1/2 cup rice', undefined]]);
 });
 
 t('AI plan: a null or odd ingredient is skipped, not a crash', () => {
