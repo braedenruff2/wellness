@@ -1316,6 +1316,31 @@ const W = require('./lib/web.cjs');
       assert.ok((await ov()) <= 2, theme + ' #tagalog/review round-end overflow ' + (await ov()));
     });
   }
+  // Task 618: Settings storage breakdown (#wl-space-parts): wl.notes.draft goes under "App", wl.tagalog.sitting under "Tagalog"
+  await t.step('618 Settings #wl-space-parts files wl.notes.draft under App and wl.tagalog.sitting under Tagalog (320px / 1.3x / night)', async () => {
+    await page.setViewportSize({ width: 320, height: 760 });
+    await look(1.3, 'night');
+    const bad = async (sel) => (await contrast(sel)).filter((x) => x.r < 3);
+    const ov = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    await page.evaluate(() => {
+      Object.keys(localStorage).forEach((k) => { if (/^(wl|fc)\./.test(k) && k !== 'wl.shell.v1') localStorage.removeItem(k); });
+      localStorage.setItem('wl.tagalog.sitting', JSON.stringify({ at: Date.now(), k: { pad: 't'.repeat(60000) } }));
+      localStorage.setItem('wl.notes.draft', JSON.stringify({ text: 'd'.repeat(40000) }));
+    });
+    await page.goto(base + '#settings'); await page.reload();
+    await page.waitForSelector('#wl-space-parts summary');
+    await page.click('#wl-space-parts summary');
+    const rows = await page.$$eval('#wl-space-parts li', (els) => els.map((e) => e.textContent.trim()));
+    const tlRow = rows.find((r) => /^Tagalog: (\d+)%$/.test(r));
+    const appRow = rows.find((r) => /^App: (\d+)%$/.test(r));
+    assert.ok(tlRow && parseInt(tlRow.match(/(\d+)/)[1], 10) >= 50, 'wl.tagalog.sitting filed under Tagalog: ' + JSON.stringify(rows));
+    assert.ok(appRow && parseInt(appRow.match(/(\d+)/)[1], 10) >= 30, 'wl.notes.draft filed under App: ' + JSON.stringify(rows));
+    assert.ok(!rows.some((r) => /Notes/i.test(r)), 'no stray Notes bucket: ' + JSON.stringify(rows));
+    assert.deepStrictEqual(await small('#wl-space-parts summary'), [], '#wl-space-parts summary target');
+    assert.deepStrictEqual(await bad('#wl-space-parts'), [], 'night #wl-space-parts contrast');
+    assert.ok((await ov()) <= 2, '#settings #wl-space-parts overflow ' + (await ov()));
+    await page.evaluate(() => { localStorage.removeItem('wl.tagalog.sitting'); localStorage.removeItem('wl.notes.draft'); });
+  });
   await page.setViewportSize({ width: 360, height: 760 });
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('a11y of new UI');
