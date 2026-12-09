@@ -335,6 +335,7 @@
     h += '</div>';
 
     // Photo pantry check card (PC link or cloud queue)
+    if (root.CookShop && ctx.shop) h += root.CookShop.html(S, ctx.shop); // prices at his stores
     h += '<div class="card ui" id="ck-photo-card"><h3>Check what’s left with a photo</h3>' +
       '<p class="meta">Snap a photo of your fridge shelf or an ingredient and let Claude / Gemini estimate what’s there and how much is left.</p>' +
       '<label class="sr" for="ck-photo-note">Photo note (optional)</label>' +

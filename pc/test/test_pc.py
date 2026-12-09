@@ -601,6 +601,16 @@ check("cook-photo writes temp image for Read tool and returns items",
 args = json.load(open(FAKE + ".args"))
 check("cook-photo allows Read tool only", args[args.index("--tools") + 1] == "Read" and args[args.index("--allowedTools") + 1] == "Read", args)
 check("cook-photo cleans up temp image files after job", not any(f.startswith("cook-photo-") for f in os.listdir(W.STATE)))
+check("cook-photo keeps the usual 12 turns", args[args.index("--max-turns") + 1] == "12", args)
+# cook-shop: his stores' prices for what's left to buy: web tools, more turns and time (LIMITS), stores and list in the prompt
+st, r = ask("cook-shop", {"today": "2026-12-14", "stores": [{"name": "Store A", "worth": 0}, {"name": "Store B", "worth": 25}],
+                          "items": [{"item": "chicken thighs", "amount": "2 kg chicken thighs", "cat": "meat"}]})
+args = json.load(open(FAKE + ".args"))
+check("cook-shop may search and fetch pages, with 40 turns",
+      st == 200 and args[args.index("--tools") + 1] == "WebSearch,WebFetch" and args[args.index("--max-turns") + 1] == "40", (st, r, args))
+_shop_prompt, _shop_tools = W.prompt_for("cook-shop", {"today": "2026-12-14", "stores": [{"name": "Store B", "worth": 25}], "items": [{"item": "eggs", "amount": "22 eggs"}]})
+check("cook-shop prompt carries his stores, what an extra stop must save, and the list; no leftover placeholders",
+      '"Store B"' in _shop_prompt and '"worth": 25' in _shop_prompt and '"22 eggs"' in _shop_prompt and "{{" not in _shop_prompt and W.LIMITS["cook-shop"]["timeout"] <= 540, _shop_prompt[-400:])
 st, o, _ = req("POST", "/v1/activity", {"events": [
     {"id": "note/n1", "at": today + "T15:00:00-04:00", "part": "app", "kind": "autopilot-note", "text": "Add exact timer to Calm", "data": {"where": "#calm", "tag": "Feature", "nid": "n1"}},
     {"id": "note/n1/r", "at": today + "T15:00:00-04:00", "part": "app", "kind": "autopilot-note", "text": "Add exact timer to Calm", "data": {"where": "#calm", "tag": "Feature", "nid": "n1", "read": today + "T20:00:00-04:00"}},

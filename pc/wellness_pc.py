@@ -968,7 +968,9 @@ def tip_notes(inp):
 
 PROMPTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "prompts")
 # the tools each task may use (the rest get none); cloud runs answering queued requests use the same prompts
-TOOLS = {"coach-grade": "WebSearch,WebFetch", "coach-advice": "WebSearch,WebFetch", "cook-photo": "Read"}
+TOOLS = {"coach-grade": "WebSearch,WebFetch", "coach-advice": "WebSearch,WebFetch", "cook-photo": "Read", "cook-shop": "WebSearch,WebFetch"}
+# tasks that look many things up get more turns and time (the phone waits up to 9 minutes)
+LIMITS = {"cook-shop": {"turns": 40, "timeout": 480}}
 # what a prompt says when the phone sent nothing for a field
 DEFAULTS = {"coach-scenario": {"child": "his baby", "age": "about one year old",
                                "skill": "pick the one he needs most from his recent scores"},
@@ -994,6 +996,9 @@ def prompt_values(task, inp):
     pd = {k: inp.get(k) for k in ("today", "weekStart", "people", "household", "childAge", "week", "nutrition", "pantry", "workout", "recentMeals", "messages") if k in inp}
     while len(j(pd)) > 30000 and isinstance(pd.get("messages"), list) and len(pd["messages"]) > 2: pd["messages"] = pd["messages"][1:]
     v["plandata"] = fit_json(pd, 30000, ("recentMeals", "pantry", "workout", "nutrition"))
+    # cook-shop: his stores (with what an extra stop must save) and what's left to buy
+    sd = {k: inp.get(k) for k in ("today", "stores", "items") if k in inp}
+    v["shopdata"] = fit_json(sd, 20000, ("items",))
     v["photopath"] = str(inp.get("photopath") or "(photo attached in request)")
     v["can"] = can_do(inp); v["tips"] = tip_notes(inp); v["skills"] = j(SKILLS); v["rules"] = read_prompt("rules")
     v["practising"] = practising(inp)
@@ -1030,20 +1035,20 @@ def prompt_for(task, inp):
     return fill(read_prompt(task), prompt_values(task, inp)), TOOLS.get(task, "")
 
 
-def run_claude(prompt, tools):
+def run_claude(prompt, tools, turns=12, timeout=None):
     exe = find_claude()
     if not exe: raise RuntimeError("Claude Code isn't on this PC (or not on PATH). Install it and sign in once, then try again.")
     work = progress("claude-work", "README.txt")
     if not os.path.exists(work):
         with open(work, "w", encoding="utf-8") as f:
             f.write("Working folder for the Wellness app's Claude requests (claude -p). Safe to empty.\n")
-    args = [exe, "-p", "--output-format", "json", "--max-turns", "12"]
+    args = [exe, "-p", "--output-format", "json", "--max-turns", str(int(turns))]
     # only the tools a task needs (checked with Claude Code 2.1: --tools "" = none; listed ones are also pre-approved,
     # since nobody is there to approve them)
     args += ["--tools", tools, "--allowedTools", tools] if tools else ["--tools", ""]
     t0 = time.time()
     r = subprocess.run(args, input=prompt, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                       cwd=os.path.dirname(work), timeout=CLAUDE_TIMEOUT,
+                       cwd=os.path.dirname(work), timeout=timeout or CLAUDE_TIMEOUT,
                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     secs = round(time.time() - t0, 1)
     out = (r.stdout or "").strip()
@@ -1174,7 +1179,7 @@ def run_gemini(prompt, tools):
     raise RuntimeError("Gemini didn't answer" + (": " + said if said else f" (exit {r.returncode})"))
 
 
-def run_ai(prompt, tools, now=None):
+def run_ai(prompt, tools, now=None, turns=12, timeout=None):
     """Run Claude first; if Claude's usage is used up, switch to Gemini and keep using Gemini until Claude resets
     on Wednesday (noon local time). If Gemini's usage is also used up, remember it until Gemini resets on Monday."""
     st = read_ai_state()
@@ -1212,7 +1217,7 @@ def run_ai(prompt, tools, now=None):
             return try_gemini(claude_limited=False)
         raise RuntimeError("Claude Code isn't on this PC (or not on PATH). Install it and sign in once, then try again.")
     try:
-        ans, secs = run_claude(prompt, tools)
+        ans, secs = run_claude(prompt, tools, turns, timeout)
         return ans, secs, "claude"
     except UsageLimitError as ce:
         mark_exhausted("claude", now, getattr(ce, "raw", str(ce)))
@@ -1247,7 +1252,7 @@ def parse_answer(text):
     return {"text": text.strip()[:MAX_TEXT]}
 
 
-TASKS = ("coach-scenario", "coach-grade", "coach-advice", "tagalog-check", "advice", "weekly-plan", "cook-plan", "cook-photo", "cook-nutri", "cook-chat", "wisdom-check")
+TASKS = ("coach-scenario", "coach-grade", "coach-advice", "tagalog-check", "advice", "weekly-plan", "cook-plan", "cook-photo", "cook-nutri", "cook-chat", "cook-shop", "wisdom-check")
 MAX_PHOTO_B64 = 750_000
 
 
@@ -1292,7 +1297,7 @@ class Jobs:
         try:
             with cls.run_lock:
                 try:
-                    ans, secs, provider = run_ai(prompt, tools)
+                    ans, secs, provider = run_ai(prompt, tools, **LIMITS.get(task, {}))
                     res = {"state": "done", "answer": ans, "secs": secs, "provider": provider}
                     cls.remember(task, inp, ans, provider)
                 except subprocess.TimeoutExpired:

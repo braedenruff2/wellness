@@ -1692,6 +1692,9 @@
     }
     var CP = root.CookPlan || (typeof require === 'function' ? (function () { try { return require('./cook-plan.js'); } catch (e) { return null; } })() : null);
     if (CP && s.planner && typeof s.planner === 'object') { var pl = CP.validate(s.planner); if (pl) d.planner = pl; }
+    // the stores he prices the list at and the last answer (cook-shop)
+    var CSh = root.CookShop || (typeof require === 'function' ? (function () { try { return require('./cook-shop.js'); } catch (e) { return null; } })() : null);
+    if (CSh && s.shop && typeof s.shop === 'object') { var shp = CSh.validate(s.shop); if (shp) d.shop = shp; }
     if (CN && s.targets && typeof s.targets === 'object') {
       var tg = {};
       ['me', 'child'].forEach(function (w) {

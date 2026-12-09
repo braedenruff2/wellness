@@ -10,6 +10,7 @@
   var targetWho = 'me', targetRange = 'day', foodKeyFn = null, foodTrigger = null;
   var chatBusy = false, chatWait = 0, chatDraft = '', chatResult = '', peopleOpen = false;
   var planBusy = false, photoBusy = false, photoErr = '', planErr = '', nutriBusyId = '', nutriErr = '', pendingNutriId = '';
+  var shopBusy = false, shopErr = '', shopEditing = false; // cook-shop: prices at his stores
 
   function save() { store.save(S); }
   // the food log records on the day picked in "Log for an earlier day" (or picked from Week's "Log what we ate");
@@ -195,6 +196,32 @@
     });
   }
 
+  // cook-shop: Claude looks up his stores' prices for what's still to buy and says what to get where
+  function askPrices() {
+    var CS = window.CookShop; if (!CS || shopBusy) return;
+    if (!askable()) { shopErr = 'Pair the PC link (Settings › PC link) or turn on Drive sync so Claude can check prices.'; render(); return; }
+    var inp = CS.input(S, realNow());
+    if (!inp.items.length) { shopErr = 'Nothing left to buy on this week’s list.'; render(); return; }
+    shopBusy = true; shopErr = ''; render();
+    var key = inp.listKey; delete inp.listKey;
+    WL.pc.ask('cook-shop', inp, null, { listKey: key }).then(function (ans) {
+      shopBusy = false;
+      if (CS.applyAnswer(S, ans, realNow(), key)) { save(); WL.toast('Prices are in'); }
+      else shopErr = 'Claude’s answer had no prices in it. Try again later.';
+      render();
+    }, function (e) {
+      shopBusy = false;
+      if (!e.queued) shopErr = (e && e.message) || 'Checking prices failed.';
+      render();
+    });
+  }
+  function copyToClipboard(txt, okMsg, badMsg) {
+    var p = navigator.clipboard && typeof navigator.clipboard.writeText === 'function'
+      ? Promise.resolve().then(function () { return navigator.clipboard.writeText(txt); })
+      : Promise.reject(new Error('no clipboard'));
+    p.then(function () { WL.toast(okMsg); }, function () { WL.toast(badMsg); });
+  }
+
   function askNutriEstimate(log) {
     if (!log || nutriBusyId || !WL.pc) return;
     nutriBusyId = log.id; pendingNutriId = log.id; nutriErr = '';
@@ -285,6 +312,14 @@
       else planErr = 'That cloud meal plan was for another week or incomplete. Ask again for this week’s plan.';
       if (view && /^#cook/.test(location.hash)) render();
     });
+    WL.pc.onCloudAnswer('cook-shop', function (e, ans, meta, info) {
+      var CS = window.CookShop; if (!CS) return;
+      var key = meta && typeof meta.listKey === 'string' ? meta.listKey : undefined;
+      if (e) shopErr = e;
+      else if (CS.applyAnswer(S, ans, realNow(), key)) { shopErr = ''; save(); WL.toast('Store prices arrived (Cooking › Fridge)'); }
+      else shopErr = 'The cloud answer had no prices in it.';
+      if (view && /^#cook/.test(location.hash)) render();
+    });
     WL.pc.onCloudAnswer('cook-photo', function (e, ans) {
       var found = !e && ans && K.cleanPhotoItems(ans.items);
       if (found && found.length) {
@@ -345,7 +380,9 @@
       planBusy: planBusy, planErr: planErr, photoBusy: photoBusy, photoErr: photoErr,
       nutriBusyId: nutriBusyId, nutriErr: nutriErr,
       peopleOpen: peopleOpen, chatBusy: chatBusy, chatWait: chatWait, chatDraft: chatDraft, chatResult: chatResult,
-      queuedChatText: queuedChatText()
+      queuedChatText: queuedChatText(),
+      shop: { busy: shopBusy, err: shopErr, editing: shopEditing, now: rn, queued: queuedFor('cook-shop'),
+        queuedText: WL.pc && WL.pc.queuedText ? WL.pc.queuedText() : '', cancelHtml: WL.pc && WL.pc.cancelHtml }
     };
   }
 
@@ -942,6 +979,18 @@
             });
         p.then(function () { WL.toast('Copied shopping list'); }, function () { WL.toast('Could not copy shopping list'); });
       };
+      var CSh = window.CookShop;
+      var stf = $('#ck-stores-form', view);
+      if (stf && CSh) stf.onsubmit = function (ev) {
+        ev.preventDefault();
+        var rows = $$('.ck-store-row', view).map(function (r, i) { return { name: $('#ck-store-' + i, view).value, worth: $('#ck-worth-' + i, view).value }; });
+        if (!CSh.setStores(S, rows)) { WL.toast('Type at least one store'); return; }
+        shopEditing = false; save(); render(); WL.toast('Stores saved');
+      };
+      var stc = $('#ck-stores-cancel', view); if (stc) stc.onclick = function () { shopEditing = false; render(); };
+      var ste = $('#ck-stores-edit', view); if (ste) ste.onclick = function () { shopEditing = true; render(); };
+      var prb = $('#ck-price', view); if (prb) prb.onclick = askPrices;
+      var pcp = $('#ck-price-copy', view); if (pcp && CSh) pcp.onclick = function () { copyToClipboard(CSh.copyText(S), 'Copied the list by store', 'Could not copy'); };
       $$('[data-buy]', view).forEach(function (b) {
         b.onclick = function () {
           var item = list[+b.dataset.buy]; if (!item) return;
