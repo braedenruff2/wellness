@@ -478,7 +478,7 @@
       var st = statsNow(), nx = T.nextLesson(S, packs());
       if (lessonToday) return { label: 'Tagalog: lesson done' + (st.due ? ' (' + st.due + ' to review, optional)' : ''), done: true, href: '#tagalog' };
       // a sick day is a rest day here too: nothing left undone on Home (listening stays one tap away), even when all lessons are done
-      if ((nx || st.due) && sick() && T.listenedOn(S, d)) return { label: 'Tagalog: listened while resting', done: true, href: '#tagalog' };
+      if (sick() && T.listenedOn(S, d)) return { label: 'Tagalog: listened while resting', done: true, href: '#tagalog' };
       if ((nx || st.due) && sick()) return { label: 'Tagalog: rest today (listening is optional)', done: true, href: '#tagalog' }; // the page offers the listening; a ticked item never starts audio by itself
       // 568: a big backlog after days away reads as one short round, not a chore (review comes in rounds of 20)
       var rv = st.due > 20 ? 'a short review (' + st.due + ' due)' : st.due + ' to review';

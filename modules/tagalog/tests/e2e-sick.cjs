@@ -113,5 +113,66 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual(await page.locator('#tl-sick a.link').count(), 0, 'no "Lesson N anyway" link when all lessons are done');
     assert.deepStrictEqual(t.errors, []);
   });
+
+  await t.step('604: sick day after a midnight restart (584): Home line, Tagalog due count, and Listen while resting stay consistent with held-back cards', async () => {
+    await page.clock.setSystemTime(new Date(2026, 10, 28, 23, 55));
+    await page.evaluate(() => {
+      localStorage.removeItem('wl.tagalog.sitting');
+      const tl = JSON.parse(localStorage.getItem('wl.tagalog.v1'));
+      tl.done = {};
+      (window.TL_PACKS || []).forEach((p, pi) => {
+        p.lessons.forEach((l, li) => {
+          tl.done[p.id + '/' + l.day] = new Date(2026, 10, 1 + pi * 7 + li, 10, 0).toISOString();
+        });
+      });
+      tl.cards = {
+        salamat: { en: 'thank you', box: 1, due: '2026-11-20', seen: 2, right: 1, wrong: 1, from: '2026-11-18/1' },
+        tubig: { en: 'water', box: 2, due: '2026-11-20', seen: 2, right: 2, wrong: 0, from: '2026-11-18/1' }
+      };
+      delete tl.listened;
+      localStorage.setItem('wl.tagalog.v1', JSON.stringify(tl));
+    });
+    // Miss one card at 23:55 so it becomes due "tomorrow" (2026-11-29) and is held back in wl.tagalog.sitting
+    await page.goto(base + '#tagalog/review'); await page.reload(); await page.waitForSelector('#tl-show');
+    await page.click('#tl-show'); await page.clock.runFor(450); await page.click('#tl-no');
+    // Restart after midnight on a sick day (2026-11-29 00:10): 1 card held back, 1 still due
+    await page.clock.setSystemTime(new Date(2026, 10, 29, 0, 10));
+    await page.evaluate(() => {
+      const me = JSON.parse(localStorage.getItem('wl.me.v1') || '{"checkins":{},"feedback":[]}');
+      me.checkins['2026-11-29'] = { note: 'fever and sore throat', at: '2026-11-29T04:05:00.000Z' };
+      localStorage.setItem('wl.me.v1', JSON.stringify(me));
+    });
+    await page.goto(base + '#home'); await page.reload();
+    await page.waitForSelector('#tl-card-listen');
+    const td1 = await page.evaluate(() => WL.modules.tagalog.today());
+    assert.ok(td1 && td1.done === true && /rest today/.test(td1.label), '1 remaining due card on sick day: ' + JSON.stringify(td1));
+    await page.goto(base + '#tagalog'); await page.waitForSelector('#tl-sick');
+    const tlTxt1 = await page.textContent('#view');
+    assert.ok(/\b1\b\s*word to review/.test(tlTxt1) && !/\b2\b\s*words? to review/.test(tlTxt1), 'held-back card not counted on #tagalog: ' + tlTxt1.slice(0, 400));
+    assert.ok(await page.$('#tl-sick-listen'), '#tl-sick-listen offered alongside the 1 remaining due card');
+
+    // Review the remaining card (also missed -> held back); reload again: 0 due now
+    await page.goto(base + '#tagalog/review'); await page.waitForSelector('#tl-show');
+    assert.ok(/^1 due/.test(await page.textContent('#tl-due-line')), await page.textContent('#tl-due-line'));
+    await page.click('#tl-show'); await page.clock.runFor(450); await page.click('#tl-no');
+    await page.goto(base + '#home'); await page.reload();
+    await page.waitForSelector('#tl-card-listen');
+    assert.strictEqual(await page.evaluate(() => WL.modules.tagalog.today()), null, 'all lessons done & 0 due (held back): nothing left in Home today list');
+    await page.goto(base + '#tagalog'); await page.waitForSelector('#tl-sick');
+    const tlTxt0 = await page.textContent('#view');
+    assert.ok(!/word[s]? to review/.test(tlTxt0), 'no due review card when all cards are held back: ' + tlTxt0.slice(0, 400));
+    assert.ok(await page.$('#tl-sick-listen'), 'Listen while resting still available on #tagalog');
+    // If he still chooses to listen while resting, Home today() credits it
+    await page.evaluate(() => {
+      const tl = JSON.parse(localStorage.getItem('wl.tagalog.v1'));
+      tl.listened = { '2026-11-29': 1 };
+      localStorage.setItem('wl.tagalog.v1', JSON.stringify(tl));
+      WL.modules.tagalog.reload();
+    });
+    const tdListened = await page.evaluate(() => WL.modules.tagalog.today());
+    assert.ok(tdListened && tdListened.done === true && /listened while resting/.test(tdListened.label), JSON.stringify(tdListened));
+    await page.evaluate(() => localStorage.removeItem('wl.tagalog.sitting'));
+    assert.deepStrictEqual(t.errors, []);
+  });
   await t.close('tagalog sick day');
 })().catch((e) => { console.error(String(e && e.stack || e).slice(0, 3000)); process.exit(1); });
