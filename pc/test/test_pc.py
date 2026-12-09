@@ -414,6 +414,12 @@ check("summary: nothing for a part with no events", "- coach: nothing" in summ, 
 req("POST", "/v1/activity", {"events": [{"id": "tl/3", "at": today + "T07:00:00-04:00", "part": "tagalog", "kind": "review", "data": {"tl": "opo", "right": True, "dir": "say"}}]}, token=token)
 summ = W.summarize(7)
 check("summary: Tagalog said (English first) counted apart", "2/3 right" in summ and "said in Tagalog 1/1" in summ, summ)
+# 601: missed words: the most-missed first (with a count), then the newest; at most 12
+_ev601 = [{"id": f"tl/m{i}", "at": today + f"T06:{i:02d}:00-04:00", "part": "tagalog", "kind": "review", "data": {"tl": w, "right": False}}
+          for i, w in enumerate(["aso", "bata", "zebra", "zebra", "zebra", "pusa", "bata"] + [f"w{j:02d}" for j in range(12)])]
+req("POST", "/v1/activity", {"events": _ev601}, token=token)
+_m601 = [l for l in W.summarize(7).splitlines() if l.startswith("- tagalog:")][0].split("missed: ")[1]
+check("601: most-missed first, newest next, 12 at most", _m601.startswith("zebra (3x), bata (2x), w11, w10") and _m601.count(",") == 11 and "aso" not in _m601, _m601)
 check("575: no Easy line when nothing was marked Easy", "marked Easy" not in summ, summ)
 req("POST", "/v1/activity", {"events": [{"id": f"tl/e{i}", "at": today + f"T07:1{i}:00-04:00", "part": "tagalog", "kind": "review", "data": {"tl": f"w{i}", "right": True, "easy": True}} for i in range(3)]}, token=token)
 summ = W.summarize(7)

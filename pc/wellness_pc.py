@@ -537,10 +537,15 @@ def summarize(days=7, today=None):
             rv_ok = [x for x in rv if x.get("right")]
             ez = sum(1 for x in rv_ok if x.get("easy"))
             if ez: extra += f"; reviews marked Easy (known cold): {ez} of {len(rv_ok)} right" + (" (most: make new lessons harder)" if ez * 2 > len(rv_ok) else "")
-            wrong = [(e.get("data") or {}).get("tl") or (e.get("data") or {}).get("prompt") for e in ans
+            wrong = [(e.get("data") or {}).get("tl") or (e.get("data") or {}).get("prompt") for e in sorted(ans, key=lambda e: e["at"])
                      if not ((e.get("data") or {}).get("ok") or (e.get("data") or {}).get("right"))]
             wrong = [w for w in wrong if w]
-            if wrong: extra += "; missed: " + ", ".join(sorted(set(wrong))[:12])
+            # 601: the most-missed first (with a count), then the newest: the 12 that matter, not the first 12 A-Z
+            if wrong:
+                cnt, last = {}, {}
+                for i, w in enumerate(wrong): cnt[w] = cnt.get(w, 0) + 1; last[w] = i
+                top = sorted(cnt, key=lambda w: (-cnt[w], -last[w]))[:12]
+                extra += "; missed: " + ", ".join(w + (f" ({cnt[w]}x)" if cnt[w] > 1 else "") for w in top)
         elif part == "coach":
             sc = [(e.get("data") or {}) for e in es if e["kind"] == "graded"]
             if sc: extra = "; scores " + ", ".join(f"{x.get('skill', '?')} {x.get('score')}" for x in sc[-8:])
