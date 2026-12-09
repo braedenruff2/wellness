@@ -1063,6 +1063,19 @@ t('605: fmtQty and applyAiPlan clean trailing x2/(x2) so recipes and shopping li
   const r = K.recipeById(s, s.plan.days[days[0]].dinner.recipeId);
   assert.deepStrictEqual(r.ingredients.map((x) => [x.name, x.qty]), [['salmon fillets', 2], ['eggs', 3], ['cod fillets', 4]]);
 });
+t('629: trailing x-counts need a space or bracket before the x; a bare qty 1 takes the x count', () => {
+  assert.strictEqual(K.fmtQty(2, 'pcs', 'Weetabix 2').text.indexOf('Weetabi '), -1);
+  assert.ok(/Weetabix 2/.test(K.fmtQty(1, '', 'Weetabix 2').text));
+  assert.strictEqual(K.fmtQty(4, '', 'eggs(x4)').text, '4 eggs');
+  const s = K.defaults();
+  const days = K.weekDays(now).filter((d) => d >= K.iso(now));
+  K.applyAiPlan(s, { days: [{
+    date: days[0],
+    dinner: { title: 'Fish night', steps: ['Sear'], ingredients: [{ name: 'salmon fillets x2', qty: 1, cat: 'meat' }, { name: 'Weetabix 2', qty: 1, cat: 'pantry' }, { name: 'tilapia x 3', qty: 2, cat: 'meat' }, { name: 'cod x0', cat: 'meat' }] }
+  }] }, now);
+  const r = K.recipeById(s, s.plan.days[days[0]].dinner.recipeId);
+  assert.deepStrictEqual(r.ingredients.map((x) => [x.name, x.qty]), [['salmon fillets', 2], ['Weetabix 2', 1], ['tilapia', 2], ['cod', 1]]);
+});
 t('627: toggleBought replenishes existing sameFood fridge item (no duplicate / stale low) and unticks cleanly after recipe spelling swap while respecting fridge rename', () => {
   const s = K.defaults();
   K.ensureWeekPlan(s, now);
