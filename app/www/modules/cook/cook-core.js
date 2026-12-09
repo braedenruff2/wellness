@@ -1183,7 +1183,21 @@
     // older ticks (by the exact name) still count and are cleared with it
     var names = Array.isArray(item.names) && item.names.length ? item.names : [foodNames(item.name).main[0]].map(function (n) { return nameWords(n).w.join(' '); }).filter(Boolean);
     var on = !!m[key] || names.some(function (n) { return !!m['=' + n]; });
-    if (on) { delete m[key]; names.forEach(function (n) { delete m['=' + n]; }); return false; }
+    if (on) {
+      delete m[key]; names.forEach(function (n) { delete m['=' + n]; });
+      // 613: unticking also undoes what the tick put in the fridge (or the line would never come back: "plenty")
+      var p = (state.pantry || []).filter(function (x) { return x && x.boughtFor && x.boughtFor.wk === wk && norm(x.name) === key; })[0];
+      // ...unless he changed that fridge item since (then it's his)
+      if (p && p.boughtFor.at && p.updated !== p.boughtFor.at) { delete p.boughtFor; p = null; }
+      if (p) {
+        var b = p.boughtFor.before;
+        if (!b) state.pantry.splice(state.pantry.indexOf(p), 1);
+        else { p.status = b.status; p.qty = b.qty; p.unit = b.unit; p.expires = b.expires; delete p.boughtFor; }
+      }
+      return false;
+    }
+    var was = (state.pantry || []).filter(function (x) { return x && norm(x.name) === key; })[0];
+    var before = was ? { status: was.status, qty: was.qty, unit: was.unit, expires: was.expires } : null;
     if (names.length) names.forEach(function (n) { m['=' + n] = true; }); else m[key] = true;
     var wks = Object.keys(state.bought).sort();
     while (wks.length > 4) delete state.bought[wks.shift()];
@@ -1196,6 +1210,8 @@
       cat: item.cat || 'produce',
       expiresInDays: item.shelfDays <= 30 ? item.shelfDays : undefined
     }, now);
+    var added = (state.pantry || []).filter(function (x) { return x && norm(x.name) === key; })[0];
+    if (added) added.boughtFor = { wk: wk, at: added.updated, before: before };
     return true;
   }
 
@@ -1442,6 +1458,14 @@
         added: typeof x.added === 'string' && !isNaN(Date.parse(x.added)) ? x.added : new Date().toISOString(),
         updated: typeof x.updated === 'string' && !isNaN(Date.parse(x.updated)) ? x.updated : new Date().toISOString()
       });
+      // 613: what a shopping-list tick changed, so unticking can put it back
+      var bf = x.boughtFor;
+      if (bf && typeof bf === 'object' && isDate(bf.wk)) {
+        var bb = bf.before && typeof bf.before === 'object' ? bf.before : null;
+        d.pantry[d.pantry.length - 1].boughtFor = { wk: bf.wk, at: typeof bf.at === 'string' ? bf.at.slice(0, 30) : null, before: bb ? { status: STATUS.indexOf(bb.status) >= 0 ? bb.status : 'plenty',
+          qty: typeof bb.qty === 'number' && isFinite(bb.qty) && bb.qty >= 0 ? bb.qty : null, unit: typeof bb.unit === 'string' ? bb.unit.slice(0, 20) : '',
+          expires: isDate(bb.expires) ? bb.expires : null } : null };
+      }
     });
     if (s.plan && typeof s.plan === 'object' && isDate(s.plan.week)) {
       d.plan.week = s.plan.week;

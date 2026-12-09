@@ -287,6 +287,34 @@ t('599: one food written differently by two recipes is one shopping line (onions
   assert.ok(Object.keys(s.bought[wk]).includes('=sitaw') && Object.keys(s.bought[wk]).includes('=long bean'), JSON.stringify(s.bought[wk]));
 });
 
+t('613: unticking a shopping-list item undoes what the tick put in the fridge (new item removed, an existing one restored), unless he changed it since', () => {
+  const s = K.defaults();
+  K.addPantryItem(s, { name: 'garlic', qty: 1, unit: 'head', cat: 'produce', status: 'low' }, now);
+  K.ensureWeekPlan(s, now);
+  Object.values(s.plan.days).forEach((day) => Object.keys(day).forEach((m) => { day[m].status = 'made'; }));
+  s.aiRecipes['ai-x'] = { id: 'ai-x', title: 'X', meal: 'dinner', mins: 30, protein: '', babyNote: '', tip: '', steps: ['a'], ingredients: [{ name: 'carrots', qty: 3, unit: 'pcs', cat: 'produce' }, { name: 'garlic', qty: 4, unit: 'cloves', cat: 'produce' }, { name: 'celery', qty: 2, unit: 'pcs', cat: 'produce' }] };
+  s.plan.days['2026-11-27'].dinner = { recipeId: 'ai-x', title: 'X', status: 'planned', note: '' };
+  const find = (re) => K.shoppingList(s, now).find((x) => re.test(x.name));
+  const later = new Date(now.getTime() + 60000);
+  assert.strictEqual(K.toggleBought(s, find(/carrot/), now), true);
+  assert.strictEqual(K.toggleBought(s, find(/garlic/), now), true);
+  assert.strictEqual(s.pantry.find((p) => p.name === 'garlic').status, 'plenty');
+  // a reload in between (validate) keeps what to undo
+  const v = K.validate(JSON.parse(JSON.stringify(s)));
+  assert.strictEqual(K.toggleBought(v, K.shoppingList(v, later).find((x) => /carrot/.test(x.name)), later), false);
+  assert.ok(!v.pantry.some((p) => /carrot/.test(p.name)), 'the carrots the tick added are gone');
+  assert.ok(K.shoppingList(v, later).find((x) => /carrot/.test(x.name)), 'carrots back on the list');
+  K.toggleBought(v, K.shoppingList(v, later).find((x) => /garlic/.test(x.name)), later);
+  const g = v.pantry.find((p) => p.name === 'garlic');
+  assert.deepStrictEqual([g.status, g.qty, g.unit], ['low', 1, 'head'], 'garlic as it was');
+  // changed in the fridge after the tick: unticking leaves it
+  assert.strictEqual(K.toggleBought(v, find.call(null, /celery/) && K.shoppingList(v, later).find((x) => /celery/.test(x.name)), later), true);
+  const c = v.pantry.find((p) => /celery/.test(p.name));
+  K.updatePantryStatus(v, c.id, 'low', new Date(later.getTime() + 60000));
+  K.toggleBought(v, K.shoppingList(v, later).find((x) => /celery/.test(x.name)), later);
+  assert.ok(v.pantry.find((p) => /celery/.test(p.name)), 'his fridge change stays');
+});
+
 t('AI plan: a null or odd ingredient is skipped, not a crash', () => {
   const s = K.defaults();
   const ok = K.applyAiPlan(s, { days: [{ dinner: { title: 'Rice bowl', steps: ['Cook rice'], ingredients: [null, 7, 'rice', { name: 'eggs', qty: 2 }] } }] }, now);
