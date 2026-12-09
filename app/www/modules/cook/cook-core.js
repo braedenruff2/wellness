@@ -555,6 +555,13 @@
     carton: 'carton', cartons: 'carton', loaf: 'loaf', loaves: 'loaf', stalk: 'stalk', stalks: 'stalk', sprig: 'sprig', sprigs: 'sprig', thumb: 'thumb', thumbs: 'thumb' };
   var SPOON_UNITS = { cup: 'cup', cups: 'cup', c: 'cup', tbsp: 'tbsp', tablespoon: 'tbsp', tablespoons: 'tbsp', tsp: 'tsp', teaspoon: 'tsp', teaspoons: 'tsp' };
   var FRAC = [[0, ''], [0.25, '¼'], [1 / 3, '⅓'], [0.5, '½'], [2 / 3, '⅔'], [0.75, '¾'], [1, '']];
+  var SPOON_TSP = { cup: 48, tbsp: 3, tsp: 1 };
+  var LB_UNITS = { lb: 1, lbs: 1, pound: 1, pounds: 1 }, OZ_UNITS = { oz: 1, ounce: 1, ounces: 1 };
+  // q rounded to the nearest 1/steps (4: quarters, 2: halves) as "1½"; never 0
+  function quarterText(q, steps) {
+    var r = Math.max(1 / steps, Math.round(q * steps) / steps), whole = Math.floor(r + 1e-9), part = Math.round((r - whole) * 4);
+    return (whole ? String(whole) : '') + ['', '¼', '½', '¾'][part];
+  }
   function plural(u) { return /(ch|sh|x|s)$/.test(u) ? u + 'es' : u.replace(/f$/, 've') + 's'; }
   function singular(name) {
     // the food word before a comma or bracket: "onions (medium)" -> "onion (medium)", "sweet potatoes" -> "sweet potato"
@@ -599,8 +606,20 @@
       var small = q < 20 ? Math.max(1, Math.round(q)) : q < 100 ? Math.round(q / 5) * 5 : Math.round(q / 10) * 10;
       if (q >= 1000 || small >= 1000) amount = trimNum(q / 1000, q >= 10000 ? 0 : (Math.round(q / 10) % 10 ? 2 : 1)) + ' ' + big;
       else amount = small + ' ' + lu;
+    } else if (LB_UNITS[lu] || OZ_UNITS[lu]) {
+      // 630: pounds and ounces as a shop list says them: 16 oz -> 1 lb, 0.5 lb -> ½ lb, 2 lbs -> 2 lb
+      var oz = LB_UNITS[lu] ? q * 16 : q;
+      if (opts && opts.exact) amount = trimNum(q, 2) + ' ' + (LB_UNITS[lu] ? 'lb' : 'oz');
+      else if (oz >= 16 - 1e-9 || (LB_UNITS[lu] && oz >= 4)) amount = quarterText(oz / 16, 4) + ' lb';
+      else amount = Math.max(1, Math.round(oz)) + ' oz';
     } else if (lu === 'kg' || lu === 'l') {
       amount = trimNum(q, 2) + ' ' + u;
+    } else if (SPOON_UNITS[lu] && !(opts && opts.exact) && (SPOON_UNITS[lu] !== 'cup' || q < 0.25)) {
+      // 634: small spoon amounts in the spoon you'd use: ⅓ tbsp -> 1 tsp, 3 tsp -> 1 tbsp, a scaled 0.1 tsp -> a pinch
+      var tsp = q * SPOON_TSP[SPOON_UNITS[lu]];
+      if (tsp < 0.2) { amount = 'a pinch'; return { amount: amount, name: nm, text: 'a pinch of ' + nm }; }
+      if (tsp < 3 - 1e-9) amount = quarterText(tsp, 4) + ' tsp';
+      else amount = quarterText(tsp / 3, 2) + ' tbsp';
     } else if (SPOON_UNITS[lu]) {
       var su = SPOON_UNITS[lu], ft = fracText(q), many = ft.value > 1 && su === 'cup';
       amount = ft.text + ' ' + (many ? 'cups' : su);
@@ -1128,10 +1147,14 @@
   function unitClass(unit) {
     var lu = String(unit || '').trim().toLowerCase();
     if (Object.prototype.hasOwnProperty.call(COUNT_UNITS, lu)) return { cls: 'n:' + COUNT_UNITS[lu], unit: COUNT_UNITS[lu] ? plural(COUNT_UNITS[lu]) : '', factor: 1 };
-    if (SPOON_UNITS[lu]) return { cls: 's:' + SPOON_UNITS[lu], unit: SPOON_UNITS[lu] === 'cup' ? 'cups' : SPOON_UNITS[lu], factor: 1 };
+    if (SPOON_UNITS[lu] && SPOON_UNITS[lu] !== 'cup') return { cls: 's:tsp', unit: 'tsp', factor: SPOON_TSP[SPOON_UNITS[lu]] };
+    if (SPOON_UNITS[lu]) return { cls: 's:cup', unit: 'cups', factor: 1 };
     if (lu === 'g' || lu === 'gram' || lu === 'grams') return { cls: 'g', unit: 'g', factor: 1 };
     if (lu === 'kg') return { cls: 'g', unit: 'g', factor: 1000 };
     if (lu === 'ml') return { cls: 'ml', unit: 'ml', factor: 1 };
+    // 630/634: lb and oz add up as ounces; tbsp and tsp as teaspoons (fmtQty shows them as lb / tbsp again)
+    if (LB_UNITS[lu]) return { cls: 'oz', unit: 'oz', factor: 16 };
+    if (OZ_UNITS[lu]) return { cls: 'oz', unit: 'oz', factor: 1 };
     if (lu === 'l' || lu === 'litre' || lu === 'liter' || lu === 'litres' || lu === 'liters') return { cls: 'ml', unit: 'ml', factor: 1000 };
     return { cls: 'x:' + stem(lu), unit: String(unit || '').trim(), factor: 1 };
   }
