@@ -151,6 +151,31 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.clock.setSystemTime(new Date(2026, 10, 18, 10, 0));
   });
 
+  await t.step('626: logging for yesterday, then the app restarted: the card missed (due today) stays out of the restarted review', async () => {
+    await page.clock.setSystemTime(new Date(2026, 10, 18, 10, 0));
+    await page.evaluate(() => {
+      localStorage.removeItem('wl.tagalog.sitting');
+      const cards = {}; for (let n = 0; n < 3; n++) cards['kahapon ' + n] = { en: 'yesterday ' + n, box: 2, due: '2026-11-10', seen: 2, right: 2, wrong: 0, from: 'x' };
+      localStorage.setItem('wl.tagalog.v1', JSON.stringify({ packs: {}, done: {}, cards, answers: [], reviews: [] }));
+    });
+    await page.goto(base + '#home'); await page.goto(base + '#tagalog/review'); await page.reload();
+    await page.evaluate(() => WL.setLogDay('2026-11-17'));
+    await page.waitForSelector('#tl-show');
+    const first = await answer([false, true]);
+    const missed = Object.entries((await store()).cards).filter(([, c]) => c.box === 1);
+    assert.ok(missed.length === 1 && missed[0][1].due === '2026-11-18', 'missed on the log day, due today: ' + JSON.stringify(missed));
+    // Android closes the app; the log day (kept in memory only) is gone after the restart
+    await page.clock.runFor(60e3);
+    await page.reload(); await page.waitForSelector('#tl-show');
+    assert.ok(await page.evaluate(() => !WL.logDay()), 'restart logs for today again');
+    assert.ok(/^1 due/.test(await page.textContent('#tl-due-line')), await page.textContent('#tl-due-line'));
+    const next = await answer([true]);
+    assert.ok(!first.includes(next[0]), 'the one not reached yet: ' + next + ' after ' + first);
+    assert.ok(/All done/.test(await page.textContent('#tl-card')));
+    assert.strictEqual((await store()).reviews.length, 3, 'each card once');
+    await page.evaluate(() => localStorage.removeItem('wl.tagalog.sitting'));
+  });
+
   await t.step('568: Home says "a short review (45 due)" for a big backlog; the Tagalog card says 20 at a time', async () => {
     await seed();
     await page.goto(base + '#home'); await page.reload(); await page.waitForTimeout(100);
