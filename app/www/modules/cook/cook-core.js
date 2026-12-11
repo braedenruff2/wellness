@@ -968,20 +968,31 @@
     delete pick.sure;
     return pick;
   }
+  function planMod() {
+    return root.CookPlan || (typeof require === 'function' ? (function () { try { return require('./cook-plan.js'); } catch (e) { return null; } })() : null);
+  }
   function markSlot(state, date, meal, status, note, now) {
     if (!isDate(date) || MEALS.indexOf(meal) < 0) return null;
     if (SLOT_STATUS.indexOf(status) < 0) return null;
     ensureWeekPlan(state, now);
     var day = state.plan.days[date] = state.plan.days[date] || {};
     var cur = day[meal] || { recipeId: null, title: '', status: 'planned', note: '' };
-    // leaving leftovers goes back to what was planned before it
-    if (cur.status === 'leftovers' && status !== 'leftovers' && cur.was) { cur.recipeId = cur.was.recipeId; cur.title = cur.was.title; }
-    if (status !== 'leftovers') { delete cur.was; delete cur.from; }
+    // leaving leftovers restores any fridge serving it took and goes back to what was planned before it
+    if (cur.status === 'leftovers' && status !== 'leftovers') {
+      if (cur.cookedTaken) {
+        var CPr = planMod(); if (CPr && CPr.releaseCookedForSlot) CPr.releaseCookedForSlot(state, cur);
+      }
+      if (cur.was) { cur.recipeId = cur.was.recipeId; cur.title = cur.was.title; }
+    }
+    if (status !== 'leftovers') { delete cur.was; delete cur.from; delete cur.cookedTaken; }
     if (status === 'leftovers' && cur.status !== 'leftovers') {
       var src = leftoversFrom(state, date, meal);
       if (!src) return null;
       cur.was = { recipeId: cur.recipeId || null, title: cur.title || '' };
       cur.recipeId = src.recipeId; cur.title = src.title; cur.from = src.date + '|' + src.meal;
+      if (cur.from && state.planner && Array.isArray(state.planner.cooked) && state.planner.cooked.length) {
+        var CPt = planMod(); if (CPt && CPt.takeCookedForSlot) CPt.takeCookedForSlot(state, cur);
+      }
     }
     cur.status = status;
     cur.marked = true;
@@ -1001,6 +1012,9 @@
     if (!pick) {
       var idx = cur && cur.recipeId ? pool.findIndex(function (r) { return r.id === cur.recipeId; }) : -1;
       pick = pool[(idx + 1) % pool.length];
+    }
+    if (cur && cur.status === 'leftovers' && cur.cookedTaken) {
+      var CPs = planMod(); if (CPs && CPs.releaseCookedForSlot) CPs.releaseCookedForSlot(state, cur);
     }
     day[meal] = { recipeId: pick.id, title: pick.title, status: 'planned', note: '', marked: true };
     return day[meal];
@@ -1691,6 +1705,7 @@
             else if (typeof m.cookDays === 'number' && isFinite(m.cookDays) && Math.round(m.cookDays) >= 2 && Math.round(m.cookDays) <= 4) rec.cookDays = Math.round(m.cookDays);
             if (rec.status === 'leftovers') {
               if (typeof m.from === 'string' && /^\d{4}-\d\d-\d\d\|(breakfast|lunch|dinner)$/.test(m.from)) rec.from = m.from;
+              if (m.cookedTaken === true) rec.cookedTaken = true;
               if (m.was && typeof m.was === 'object') rec.was = { recipeId: typeof m.was.recipeId === 'string' ? m.was.recipeId.slice(0, 60) : null, title: typeof m.was.title === 'string' ? m.was.title.slice(0, 120) : '' };
             }
             d.plan.days[day][meal] = rec;
