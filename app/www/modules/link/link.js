@@ -168,8 +168,14 @@
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-pc-forget]'), function (b) {
       b.onclick = function () {
-        if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to remove'; return; }
-        pc.request('forget', b.dataset.pcForget).then(function () { if (!pc.ready()) pc.reset(); if (here()) render(); }, function (e) { if (here()) msg(e.message, 'no'); });
+        if (b.dataset.sure) {
+          clearTimeout(b._t);
+          pc.request('forget', b.dataset.pcForget).then(function () { if (!pc.ready()) pc.reset(); if (here()) render(); }, function (e) { if (here()) msg(e.message, 'no'); });
+          return;
+        }
+        b.dataset.sure = '1'; b.textContent = 'Tap again to remove';
+        clearTimeout(b._t);
+        b._t = setTimeout(function () { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Remove'; } }, 4000);
       };
     });
     var fo = $('#lk-forget');
