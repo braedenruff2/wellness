@@ -696,5 +696,90 @@ const FAKE = `
     assert.deepStrictEqual(t.errors, []);
   });
 
+  await t.step('668: in-flight askAiPlan, askPhotoCheck, and #ck-chat-check settling after leaving #cook never overwrite #home', async () => {
+    const png1x1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64');
+    await page.evaluate(() => {
+      window.__origAsk668 = WL.pc.ask;
+      window.__held668 = [];
+      WL.pc.ask = function (task, inp) {
+        if (task === 'cook-plan' || task === 'cook-photo') {
+          return new Promise((resolve, reject) => { window.__held668.push({ task, resolve, reject }); });
+        }
+        return window.__origAsk668.apply(this, arguments);
+      };
+    });
+
+    // 1. In-flight cook-plan settles (resolve + reject) after navigating away to #home
+    await page.goto(base + '#cook/week');
+    await page.waitForSelector('#ck-ai-plan');
+    await page.click('#ck-ai-plan');
+    await page.waitForFunction(() => window.__held668.some((x) => x.task === 'cook-plan'));
+    await page.goto(base + '#home');
+    await page.waitForSelector('.home-card');
+    await page.evaluate(() => { window.__held668.shift().resolve({ bad: true }); });
+    await page.waitForTimeout(40);
+    assert.strictEqual(await page.evaluate(() => location.hash), '#home');
+    assert.ok(await page.$('.home-card'), '#home stays rendered after cook-plan resolve');
+    assert.strictEqual(await page.$('#ck-regen'), null, '#cook/week did not overwrite #home on resolve');
+
+    await page.goto(base + '#cook/week');
+    await page.waitForSelector('#ck-ai-plan');
+    await page.click('#ck-ai-plan');
+    await page.waitForFunction(() => window.__held668.some((x) => x.task === 'cook-plan'));
+    await page.goto(base + '#home');
+    await page.waitForSelector('.home-card');
+    await page.evaluate(() => { window.__held668.shift().reject({ message: 'offline error' }); });
+    await page.waitForTimeout(40);
+    assert.ok(await page.$('.home-card'), '#home stays rendered after cook-plan reject');
+    assert.strictEqual(await page.$('#ck-regen'), null, '#cook/week did not overwrite #home on reject');
+
+    // 2. In-flight cook-photo settles (resolve + reject) after navigating away to #home
+    await page.goto(base + '#cook/pantry');
+    await page.waitForSelector('#ck-photo-in');
+    await page.setInputFiles('#ck-photo-in', { name: 'fridge.png', mimeType: 'image/png', buffer: png1x1 });
+    await page.waitForFunction(() => window.__held668.some((x) => x.task === 'cook-photo'));
+    await page.goto(base + '#home');
+    await page.waitForSelector('.home-card');
+    await page.evaluate(() => { window.__held668.shift().resolve({ summary: 'Milk', items: [{ name: 'milk', status: 'low' }] }); });
+    await page.waitForFunction(() => /Found 1 item/.test((document.getElementById('toast') || {}).textContent || ''));
+    assert.ok(await page.$('.home-card'), '#home stays rendered after cook-photo resolve');
+    assert.strictEqual(await page.$('#ck-photo-res'), null, '#cook/pantry did not overwrite #home on resolve');
+
+    await page.goto(base + '#cook/pantry');
+    await page.waitForSelector('#ck-photo-in');
+    await page.setInputFiles('#ck-photo-in', { name: 'fridge2.png', mimeType: 'image/png', buffer: png1x1 });
+    await page.waitForFunction(() => window.__held668.some((x) => x.task === 'cook-photo'));
+    await page.goto(base + '#home');
+    await page.waitForSelector('.home-card');
+    await page.evaluate(() => { window.__held668.shift().reject({ message: 'photo failed' }); });
+    await page.waitForTimeout(40);
+    assert.ok(await page.$('.home-card'), '#home stays rendered after cook-photo reject');
+    assert.strictEqual(await page.$('#ck-photo-in'), null, '#cook/pantry did not overwrite #home on reject');
+
+    // 3. In-flight #ck-chat-check settling after navigating away to #home
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      s.planner = Object.assign({ chat: [], waiting: null }, s.planner || {});
+      s.planner.waiting = { id: 'q-check-668', at: new Date().toISOString(), text: 'Still checking.' };
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      WL.modules.cook.reload();
+      window.__origSync668 = WL.driveSync.sync;
+      WL.driveSync.sync = () => new Promise((r) => { window.__resolveSync668 = r; });
+    });
+    await page.goto(base + '#cook/chat');
+    await page.waitForSelector('#ck-chat-check');
+    await page.click('#ck-chat-check');
+    await page.waitForFunction(() => typeof window.__resolveSync668 === 'function');
+    await page.goto(base + '#home');
+    await page.waitForSelector('.home-card');
+    await page.evaluate(() => { window.__resolveSync668(); });
+    await page.waitForTimeout(40);
+    assert.ok(await page.$('.home-card'), '#home stays rendered after #ck-chat-check settles');
+    assert.strictEqual(await page.$('#ck-chat-check'), null, '#cook/chat did not overwrite #home');
+    assert.ok(!/No reply yet/.test((await page.textContent('#toast')) || ''), 'no stale toast on #home');
+    await page.evaluate(() => { WL.driveSync.sync = window.__origSync668; WL.pc.ask = window.__origAsk668; });
+    assert.deepStrictEqual(t.errors, []);
+  });
+
   await t.close('cooking planner');
 })().catch((e) => { console.error(e); process.exit(1); });
