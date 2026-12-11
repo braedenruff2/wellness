@@ -246,4 +246,24 @@ test('553: pc-file: this run\'s answers plus the PC file\'s unacked ones under 8
   const st = {}; const m = C.mergeRemote(st, JSON.stringify({ answers: out }));
   assert.deepStrictEqual(m.fresh.sort(), ['r-chat', 'r-wait']);
 });
+test('663: cook-chat cloud prompt preserves cooked fridge leftovers', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cooked-')), sf = path.join(dir, 'sync.json');
+  fs.writeFileSync(sf, JSON.stringify({
+    app: 'wellness', stores: {}, acked: [],
+    requests: [{
+      id: 'r-cooked', task: 'cook-chat', at: '2026-12-09T10:00:00Z',
+      input: {
+        today: '2026-12-09',
+        cooked: ['Chicken adobo: 2 servings, made 2026-12-08, eat by 2026-12-11'],
+        messages: [{ who: 'him', text: 'Plan the rest of the week' }],
+        week: []
+      }
+    }]
+  }));
+  const l = T.prepare(sf, dir, null, new Date('2026-12-09T11:00:00Z'));
+  assert.strictEqual(l.length, 1);
+  assert.ok(!l[0].error, l[0].error);
+  const prompt = fs.readFileSync(path.join(dir, l[0].prompt), 'utf8');
+  assert.ok(prompt.includes('Chicken adobo: 2 servings, made 2026-12-08, eat by 2026-12-11'), 'cooked field reached filled prompt');
+});
 console.log(n + ' cloud-answer tests passed');
