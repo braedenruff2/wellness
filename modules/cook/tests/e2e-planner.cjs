@@ -452,6 +452,22 @@ const FAKE = `
     const first = await page.textContent('#ck-chat li:first-child');
     const last = await page.textContent('#ck-chat li:last-child');
     assert.ok(first.includes('(shortened)') && !last.includes('(shortened)'), 'only older messages show (shortened)');
+    const cutColors = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--soft)';
+      document.body.appendChild(probe);
+      const soft = getComputedStyle(probe).color;
+      probe.remove();
+      const claudeMsg = document.querySelector('#ck-chat .ck-claude');
+      const claudeCut = document.querySelector('#ck-chat .ck-claude .ck-cut');
+      return {
+        soft: soft,
+        msgInk: getComputedStyle(claudeMsg).color,
+        cutInk: getComputedStyle(claudeCut).color
+      };
+    });
+    assert.strictEqual(cutColors.cutInk, cutColors.soft, 'ck-cut resolves to --soft: ' + JSON.stringify(cutColors));
+    assert.notStrictEqual(cutColors.cutInk, cutColors.msgInk, 'ck-cut does not fall back to message ink: ' + JSON.stringify(cutColors));
     assert.deepStrictEqual(t.errors, []);
   });
 

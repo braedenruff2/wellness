@@ -251,6 +251,7 @@ const W = require('../../../tests/lib/web.cjs');
     // Review the remaining due decision with lesson promoted to Personal Principles
     const remId = await page.getAttribute('#w-d-due [data-due-id]', 'data-due-id');
     await page.click('[data-dout="' + remId + '|Better than expected"]');
+    assert.ok(await page.evaluate((id) => document.getElementById('w-rev-prom-' + id).closest('label').getBoundingClientRect().height >= 44, remId), 'promote checkbox label >= 44 px');
     await page.fill('#w-rev-act-' + remId, 'Used it every afternoon');
     await page.fill('#w-rev-les-' + remId, 'Remove friction from daily movement');
     await page.click('[data-d-save-rev="' + remId + '"]');
