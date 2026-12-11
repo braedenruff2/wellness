@@ -1,5 +1,14 @@
 # Cloud log
 
+## 2026-12-11 12:55-13:40 AST (run after the usage reset; APK 0.1.20261211.1737, real key, cert 6795e499...)
+- Merged branch claude-work (his request): workout "start easy, two sets" after 7+ days away, and MULTI-PC (several paired PCs, main first then backups). Fixed a gap the branch's browser suites would have caught: pcAnswers used the new native op getAll only, so an app whose native side doesn't know it got no answers from the PC; it now falls back to one PC's get (e2e-planner's fake answers getAll from a backup PC).
+- Done 654: a Claude "Leftovers: <dish>" meal links to the same dish cooked at most 3 days before: leftover slot (nothing on the shopping list), the dish gets cookDays = 1 + its leftovers meals (max 4); fridge-food leftovers add nothing; "Leftover chicken fried rice" (no colon) stays a new dish. cook-chat / cook-plan prompts: a dish's amounts are for one meal, leftovers have no ingredients.
+- Done 655: cooked food in the fridge: "Any left over?" after Made it on a lunch/dinner, Today's "In the fridge, cooked" card (eat by 3 days, Had some, Gone, past 3 days "best thrown out"), Week Leftovers takes a serving, Back to plan clears it, sent to cook-chat as `cooked`.
+- Done 651: cook-shop answers: a store named a little differently counts as his (shown under his name, merged); items at a store that isn't his go under "Other" with "listed at <store>"; nothing dropped past the 4th store.
+- Cross-review of Gemini 642-648, 653: fine (642's daily target replace could keep an older target if an older one syncs late: minor, not changed).
+- Tested: full suite 150/150, 0 skipped (on the branch before the last rebase); after rebasing onto Gemini's 648: all cook suites, link, storage-size, privacy, validate-fuzz, test_pc pass. APK verified (apksigner, 16 KB aligned).
+- Check on the phone: Cooking > Today: Made it on dinner -> "Any left over?" -> the "In the fridge, cooked" card; Settings > PC link lists the PC (Make main / Add a backup PC).
+
 ## 2026-12-09 08:15-09:25 AST (live session with the owner; APK 0.1.20261209.1321, real key, cert 6795e499...)
 - Done 649 (his request): Cooking > Fridge & shopping list > "Price this list at my stores": stores he types once (and what an extra stop must save), task cook-shop (PC link with WebSearch/WebFetch, 40 turns, 8 min; or the cloud queue), the answer by store with prices, options compared, sale / estimate marks, stale when the list changes, Copy by store. Added 650-652 (652: pickup cart in his own browser, stopping before checkout).
 - Tested: full suite 149/149 (0 skipped); APK verified.
