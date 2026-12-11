@@ -347,6 +347,15 @@ t('early days back: after the first 1-2 workouts in 4 weeks, leave reps in reser
   // a long gap still says "start easy" first
   assert.ok(/It’s been/.test(W.coach(s, new Date(2026, 11, 10, 9))));
 });
+t('a week or more since the last workout: start easy with two sets (7 days yes, 6 days no)', () => {
+  const s = W.defaults();
+  W.logSet(s, 'A', 0, 17, 10, at(2, 9)); W.endSession(s, at(2, 10));
+  W.logSet(s, 'B', 0, 17, 10, at(4, 9)); W.endSession(s, at(4, 10));
+  W.logSet(s, 'C', 0, 17, 10, at(6, 9)); W.endSession(s, at(6, 10));
+  assert.ok(!/It’s been/.test(W.coach(s, at(12, 9))), '6 days: ' + W.coach(s, at(12, 9)));
+  assert.ok(/It’s been 7 days\. Start easy today: do two sets/.test(W.coach(s, at(13, 9))), W.coach(s, at(13, 9)));
+  assert.ok(/It’s been 9 days/.test(W.coach(s, at(15, 9))));
+});
 t('a rest day logged, then a workout the same day: the rest day is cleared (and marked removed for the PC)', () => {
   const s = W.defaults();
   W.logRest(s, '2026-11-24', 'Tired', at(24, 9));
