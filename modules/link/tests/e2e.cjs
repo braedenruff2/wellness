@@ -6,7 +6,8 @@ const W = require('../../../tests/lib/web.cjs');
 const FAKE_PC = `
   (function () {
     var load = function () { try { return JSON.parse(localStorage.getItem('__pc')) || null; } catch (e) { return null; } };
-    var pc = load() || { paired: false, posts: [], asks: [] };
+    var pc = load() || { paired: false, pcs: [], posts: [], asks: [] };
+    if (!Array.isArray(pc.pcs)) pc.pcs = pc.paired ? [{ host: '192.168.1.20', name: 'BRAEDEN-PC' }] : [];
     var save = function () { localStorage.setItem('__pc', JSON.stringify(pc)); };
     var ANSWERS = {
       'coach-scenario': { title: 'Teething at 3am', skill: 'Crying and comfort', scenario: 'It is 3am and Kid wakes up screaming, chewing her fist.', question: 'What do you do and say?' },
@@ -16,12 +17,29 @@ const FAKE_PC = `
       'advice': { headline: 'A steady week.', points: ['Keep the morning prayer', 'One more calm session'], next: 'Stroller walk after lunch.' }
     };
     window.FCAndroid = {
-      pcStatus: function () { return JSON.stringify(pc.paired ? { paired: true, host: '192.168.1.20', name: 'BRAEDEN-PC' } : { paired: false }); },
+      pcStatus: function () { return JSON.stringify(pc.pcs.length ? { paired: true, host: pc.pcs[0].host, name: pc.pcs[0].name, pcs: pc.pcs } : { paired: false }); },
       pcRequest: function (id, op, a, b) {
         var ok = true, out = '';
         if (op === 'find') out = JSON.stringify([{ host: '192.168.1.20', port: 8780, name: 'BRAEDEN-PC' }]);
-        else if (op === 'pair') { if (b.replace(/[^A-Za-z0-9]/g, '').toUpperCase() !== 'ABCDEFGHJKMN') { ok = false; out = "wrong code (or that's not your PC)"; } else { pc.paired = true; out = '{"paired":true}'; } }
-        else if (op === 'forget') { pc.paired = false; out = '{}'; }
+        else if (op === 'pair') {
+          if (b.replace(/[^A-Za-z0-9]/g, '').toUpperCase() !== 'ABCDEFGHJKMN') { ok = false; out = "wrong code (or that's not your PC)"; }
+          else {
+            var host = a || '192.168.1.20', name = host === '192.168.1.50' ? 'Home Lab' : 'BRAEDEN-PC';
+            pc.pcs = pc.pcs.filter(function (p) { return p.host !== host; });
+            pc.pcs.push({ host: host, name: name });
+            pc.paired = true; out = '{"paired":true}';
+          }
+        }
+        else if (op === 'first') {
+          var idx = +a;
+          if (idx > 0 && idx < pc.pcs.length) pc.pcs.unshift(pc.pcs.splice(idx, 1)[0]);
+          out = '{}';
+        }
+        else if (op === 'forget') {
+          if (a === '' || a == null) pc.pcs = [];
+          else { var fi = +a; if (fi >= 0 && fi < pc.pcs.length) pc.pcs.splice(fi, 1); }
+          pc.paired = pc.pcs.length > 0; out = '{}';
+        }
         else if (op === 'post' && a === '/v1/activity') { var o = JSON.parse(b); pc.posts.push(o); out = JSON.stringify({ saved: o.events.length, got: o.events.length }); }
         else if (op === 'post' && a === '/v1/ask' && window.__failAsk) { ok = false; out = 'could not reach the PC'; }
         else if (op === 'post' && a === '/v1/ask') { pc.asks.push(JSON.parse(b)); out = JSON.stringify({ job: 'j' + pc.asks.length }); }
@@ -305,6 +323,31 @@ const FAKE_PC = `
     await page.clock.runFor(600);
     assert.strictEqual(await page.textContent('h1'), 'Today', 'Send now completion did not overwrite #home');
     await page.evaluate(() => { window.__delayPc = false; });
+  });
+  await t.step('multi-PC: add backup PC, Make main, and Remove disarms after 4 seconds (659)', async () => {
+    await page.goto(base + '#link');
+    await page.click('#lk-add');
+    await page.waitForSelector('#lk-pair-card');
+    await page.fill('#lk-host', '192.168.1.50');
+    await page.fill('#lk-code', 'abcd-efgh-jkmn');
+    await page.click('#lk-pair');
+    await page.waitForSelector('#lk-pcs');
+    assert.ok((await page.textContent('main')).includes('Paired with 2 PCs'));
+    assert.ok((await page.textContent('#lk-pcs')).includes('BRAEDEN-PC (192.168.1.20) · main'));
+    assert.ok((await page.textContent('#lk-pcs')).includes('Home Lab (192.168.1.50) · backup'));
+    await page.click('[data-pc-first="1"]');
+    await page.waitForFunction(() => document.querySelector('#lk-pcs li').textContent.includes('Home Lab'));
+    assert.ok((await page.textContent('#lk-pcs')).includes('Home Lab (192.168.1.50) · main'));
+    const rem = page.locator('[data-pc-forget="1"]');
+    await rem.click();
+    assert.strictEqual(await rem.textContent(), 'Tap again to remove');
+    await page.clock.runFor(4100);
+    assert.strictEqual(await rem.textContent(), 'Remove', '[data-pc-forget] disarms after 4 seconds');
+    await rem.click();
+    assert.strictEqual(await rem.textContent(), 'Tap again to remove', 're-arms instead of removing immediately');
+    await rem.click();
+    await page.waitForSelector('text=Paired with Home Lab');
+    assert.strictEqual(await page.locator('#lk-pcs').count(), 0, 'back to single paired PC');
   });
   await t.step('unpair needs two taps and disarms after 4 seconds', async () => {
     await page.goto(base + '#link');
