@@ -99,6 +99,8 @@ test('card: setup form first; then stores, the button, the plan by store with pr
   assert.ok(/id="ck-price" disabled/.test(h) && /Checking prices/.test(h));
   h = C.html(s, { now: NOW, queued: [{ id: 'q1' }], queuedText: 'Waiting for the cloud', cancelHtml: (id) => '<button data-cancel="' + id + '">Cancel</button>' });
   assert.ok(/disabled/.test(h) && /Waiting for the cloud/.test(h) && /data-cancel="q1"/.test(h));
+  const hMulti = C.html(s, { now: NOW, queued: [{ id: 'q1' }, { id: 'q2' }], queuedText: 'Waiting for the cloud', cancelHtml: (ids, what) => '<button data-cancel="' + [].concat(ids).join(' ') + '" data-what="' + what + '">Cancel</button>' });
+  assert.ok(/data-cancel="q1 q2"/.test(hMulti) && /data-what="this price check"/.test(hMulti), hMulti);
   C.applyAnswer(s, ANSWER, NOW, C.input(s, NOW).listKey);
   h = C.html(s, { now: NOW });
   // 651: a store Claude names his way is shown under his own name ("Store B" -> "Store <B>")

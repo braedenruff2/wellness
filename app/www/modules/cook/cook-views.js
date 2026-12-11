@@ -303,7 +303,7 @@
     var WL = root.WL;
     h += '<div class="card ui" id="ck-log-list"><h3>Recent meals</h3>' +
       (ctx.nutriErr ? '<p class="no" id="ck-nutri-err" style="margin:0 0 6px">' + esc(ctx.nutriErr) + '</p>' : '') +
-      (nq.length && WL.pc && WL.pc.queuedText ? '<div class="meta" id="ck-nutri-queued" style="margin:0 0 6px">' + esc(WL.pc.queuedText()) + ' ' + (WL.pc.cancelHtml ? WL.pc.cancelHtml(nq[0].id) : '') + '</div>' : '') +
+      (nq.length && WL.pc && WL.pc.queuedText ? '<div class="meta" id="ck-nutri-queued" style="margin:0 0 6px">' + esc(WL.pc.queuedText()) + ' ' + (WL.pc.cancelHtml ? WL.pc.cancelHtml(nq.map(function (x) { return x.id; }), nq.length === 1 ? 'this nutrition estimate' : 'these nutrition estimates') : '') + '</div>' : '') +
       (recent.length ? '<ul class="list">' + recent.map(function (x) {
       var who = x.who === 'child' ? cName : 'Me';
       var est = K.nutri ? K.nutri.estimateEntry(x, S.customFoods, K.RECIPES) : null;
@@ -366,7 +366,7 @@
       '<div class="row" style="margin-top:8px"><label class="btn primary" for="ck-photo-in" id="ck-photo-lbl">' + (ctx.photoBusy ? 'Checking photo…' : '📷 Take or pick a photo') + '</label>' +
       '<input type="file" id="ck-photo-in" accept="image/*" capture="environment" class="sr"></div>' +
       (ctx.photoErr ? '<p class="no" style="margin-top:6px">' + esc(ctx.photoErr) + '</p>' : '') +
-      (pq.length && WL.pc && WL.pc.queuedText ? '<div class="meta" id="ck-photo-queued" style="margin-top:6px">' + esc(WL.pc.queuedText()) + ' ' + (WL.pc.cancelHtml ? WL.pc.cancelHtml(pq[0].id) : '') + '</div>' : '');
+      (pq.length && WL.pc && WL.pc.queuedText ? '<div class="meta" id="ck-photo-queued" style="margin-top:6px">' + esc(WL.pc.queuedText()) + ' ' + (WL.pc.cancelHtml ? WL.pc.cancelHtml(pq.map(function (x) { return x.id; }), 'this fridge photo check') : '') + '</div>' : '');
     if (S.lastPhoto && Array.isArray(S.lastPhoto.items) && S.lastPhoto.items.length) {
       h += '<div id="ck-photo-res" style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px">' +
         '<p style="margin-bottom:4px"><b>Detected from photo:</b> ' + esc(S.lastPhoto.summary || '') + '</p><ul class="me-g">' +

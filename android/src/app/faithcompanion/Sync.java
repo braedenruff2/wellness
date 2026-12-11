@@ -660,16 +660,28 @@ final class Sync {
         } catch (Exception e) {
             if (last == null) last = e;
         }
-        throw new IOException(exportError(offered, last), last);
+        boolean pdfReadable = false;
+        if (last instanceof SecurityException && isPdfOnly(offered)) {
+            try (AssetFileDescriptor afd = cr.openTypedAssetFileDescriptor(u, "application/pdf", null)) {
+                pdfReadable = afd != null;
+            } catch (Exception ignored) { }
+        }
+        throw new IOException(exportError(offered, last, pdfReadable), last);
     }
 
     /** The message when no export of the answers sheet could be read: plain, with what Drive offered (to fix it). */
     static String exportError(String[] offered, Throwable last) {
+        return exportError(offered, last, false);
+    }
+
+    static String exportError(String[] offered, Throwable last, boolean pdfReadable) {
         StringBuilder types = new StringBuilder();
         if (offered != null) for (String t : offered) if (t != null && types.length() < 200) types.append(types.length() > 0 ? ", " : "").append(t.trim());
-        String why = last instanceof SecurityException ? "Google Drive refused permission to read the answers sheet."
+        boolean pdfOnly = isPdfOnly(offered) && (!(last instanceof SecurityException) || pdfReadable);
+        String why = (last instanceof SecurityException && !pdfReadable)
+            ? "Google Drive refused permission to read the answers sheet."
             : "Google Drive wouldn't give the answers sheet in a form the app can read.";
-        if (!(last instanceof SecurityException) && isPdfOnly(offered)) {
+        if (pdfOnly) {
             return why + " Drive offered: " + types + ". Drive on this phone only exports that Google Sheet as PDF (not spreadsheet data). Use the PC link at home, or tap Remove sheet (or Change answers sheet to try another file).";
         }
         return why + " Drive offered: " + (types.length() > 0 ? types : "nothing") + ". Tap Change answers sheet to pick it again.";
