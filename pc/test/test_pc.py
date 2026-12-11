@@ -650,6 +650,19 @@ check("642: resending the current target saves 0", W.save_events([
 check("642: toggling back to an earlier target replaces in place", W.save_events([
     {"id": "cook/week/b", "at": today + "T12:00:00-04:00", "part": "cook", "kind": "target", "data": {"week": today, "adults": 3, "little": 1, "mama": 2, "out": 1, "skipped": 3, "made": 4, "leftovers": 0, "outDays": 1}}
 ]) == 1 and [e["id"] for e in W.read_day(today) if e.get("part") == "cook" and e.get("kind") == "target"] == ["cook/week/b"])
+# 657: outDays > 0 with no meal marks formats cleanly (no leading comma) and keeps the "planned, not missed" note
+_d_657a = datetime.date(2026, 10, 10)
+_d_657b = datetime.date(2026, 10, 12)
+W.save_events([
+    {"id": "cook/week/657a", "at": _d_657a.isoformat() + "T12:00:00-04:00", "part": "cook", "kind": "target", "data": {"week": _d_657a.isoformat(), "adults": 2, "little": 1, "mama": 0, "out": 0, "skipped": 0, "made": 0, "leftovers": 0, "outDays": 2}},
+    {"id": "cook/week/657b", "at": _d_657b.isoformat() + "T12:00:00-04:00", "part": "cook", "kind": "target", "data": {"week": _d_657b.isoformat(), "adults": 0, "little": 0, "mama": 0, "out": 0, "skipped": 0, "made": 0, "leftovers": 0, "outDays": 1}},
+])
+_sm657a = W.summarize(1, _d_657a)
+_sm657b = W.summarize(1, _d_657b)
+check("657: outDays with who and no meal marks has clean semicolon and planned-not-missed note",
+      "- cook: nothing logged; cooking for 2 adults + 1 little one; this week: 2 day(s) out all day (Mama cooking, meals out and not making are planned, not missed)" in _sm657a, _sm657a)
+check("657: outDays with no who and no meal marks has no leading comma and keeps planned-not-missed note",
+      "- cook: nothing logged; this week: 1 day(s) out all day (Mama cooking, meals out and not making are planned, not missed)" in _sm657b and "; , 1 day(s)" not in _sm657b, _sm657b)
 check("summary: one line per note, read ones marked, new ones NEW",
       _sm2.count("Add exact timer to Calm") == 1 and "[read] Add exact timer to Calm" in _sm2 and "[NEW] More Filipino recipes" in _sm2, _sm2)
 
