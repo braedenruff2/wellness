@@ -567,7 +567,8 @@
         if (validSickRest || unwellCheckin) return 'First workout after being sick: go lighter today (two sets of each, same weights) and stop if it feels wrong. Rest another day if you’re not really better.';
       }
     }
-    if (gap != null && gap > 10) return 'It’s been ' + gap + ' days. Start easy today: do two sets of each, not three.';
+    // a week or more away (7+ days): start with two sets, not three (it used to wait for 11+ days)
+    if (gap != null && gap >= 7) return 'It’s been ' + gap + ' days. Start easy today: do two sets of each, not three.';
     // the first workouts back (1-2 in the last 4 weeks): soreness is normal and drops after a couple of weeks; leave reps in reserve
     var from28 = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 28)), recent = {};
     done.forEach(function (x) { if (x.date >= from28) recent[x.date] = 1; }); hist.forEach(function (x) { if (x.date >= from28) recent[x.date] = 1; });
