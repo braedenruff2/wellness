@@ -1060,6 +1060,18 @@ try:
 finally:
     W.PROGRESS = _p644_old
 
+# 663: cook-chat keeps cooked fridge leftovers in plandata (and ahead of large arrays if trimmed)
+_ck663 = ["Tinolang manok: 3 servings, made 2026-12-08, eat by 2026-12-11"]
+_pv663 = W.prompt_values("cook-chat", {"today": "2026-12-09", "week": big_week, "cooked": _ck663,
+                                      "pantry": [{"name": "p" * 500}] * 40,
+                                      "messages": [{"who": "him", "text": "What should we eat tonight?"}]})
+_pd663 = json.loads(_pv663["plandata"])
+check("663: cook-chat plandata preserves cooked ahead of pantry when fitted",
+      _pd663.get("cooked") == _ck663 and "pantry" not in _pd663, _pd663.get("cooked"))
+_pr663 = W.prompt_for("cook-chat", {"today": "2026-12-09", "cooked": _ck663, "messages": [{"who": "him", "text": "hi"}]})
+check("663: cook-chat filled prompt includes cooked fridge leftovers",
+      _ck663[0] in _pr663[0], _pr663[0])
+
 # forget
 W.main(["x", "forget"])
 st, o, _ = req("GET", "/v1/health", token=token)
