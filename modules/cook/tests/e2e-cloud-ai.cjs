@@ -116,6 +116,27 @@ const FAKE = `
     assert.strictEqual(await page.evaluate(() => WL.pc.queued('cook-nutri').length), 0, 'all queued cook-nutri cancelled');
   });
 
+  await t.step('667: Cancel on multiple queued wisdom-check requests drops all of them', async () => {
+    await page.goto(base + '#journal/wisdom/zoom');
+    await page.waitForSelector('#w-z-ai:not([disabled])');
+    await page.fill('#w-z-sit', 'First zoom situation to cancel together.');
+    await page.click('#w-z-ai');
+    await page.waitForFunction(() => WL.pc.queued('wisdom-check').length === 1);
+    await page.waitForSelector('#w-z-ai:not([disabled])');
+    await page.fill('#w-z-sit', 'Second zoom situation to cancel together.');
+    await page.click('#w-z-ai');
+    await page.waitForFunction(() => WL.pc.queued('wisdom-check').length === 2);
+    const ids = await page.evaluate(() => WL.pc.queued('wisdom-check').map((x) => x.id));
+    await page.waitForSelector('#w-z-queued [data-cloud-cancel]');
+    const attr = await page.getAttribute('#w-z-queued [data-cloud-cancel]', 'data-cloud-cancel');
+    assert.deepStrictEqual(attr.split(' ').sort(), ids.slice().sort(), 'cancel carries all queued ids: ' + attr);
+    const label = await page.getAttribute('#w-z-queued [data-cloud-cancel]', 'aria-label');
+    assert.ok(label && label.includes('these blind-spot checks'), 'plural cancel aria-label: ' + label);
+    await page.click('#w-z-queued [data-cloud-cancel]');
+    await page.waitForFunction(() => !document.getElementById('w-z-queued'));
+    assert.strictEqual(await page.evaluate(() => WL.pc.queued('wisdom-check').length), 0, 'all queued wisdom-check cancelled');
+  });
+
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('cloud AI answers find their entry');
 })().catch((e) => { console.error(String(e && e.stack || e).slice(0, 3000)); process.exit(1); });

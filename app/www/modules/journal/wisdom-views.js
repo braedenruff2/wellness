@@ -45,7 +45,7 @@
       (ask ? '<button type="button" id="w-z-ai"' + (ctx.aiBusy ? ' disabled' : '') + '>' + (ctx.aiBusy ? 'Checking…' : 'Save &amp; check blind spots') + '</button>' : '') +
       '</div>' +
       (ctx.aiErr ? '<p class="no" id="w-z-err" style="margin-top:6px">' + esc(ctx.aiErr) + '</p>' : '') +
-      (q.length && root.WL.pc && root.WL.pc.queuedText ? '<div class="meta" id="w-z-queued" style="margin-top:6px">' + esc(root.WL.pc.queuedText()) + ' ' + (root.WL.pc.cancelHtml ? root.WL.pc.cancelHtml(q[0].id) : '') + '</div>' : '') +
+      (q.length && root.WL.pc && root.WL.pc.queuedText ? '<div class="meta" id="w-z-queued" style="margin-top:6px">' + esc(root.WL.pc.queuedText()) + ' ' + (root.WL.pc.cancelHtml ? root.WL.pc.cancelHtml(q.map(function (x) { return x.id; }), q.length === 1 ? 'this blind-spot check' : 'these blind-spot checks') : '') + '</div>' : '') +
       '<div id="w-z-gentle"></div></div>';
 
     var list = W.zoomouts || [];
