@@ -541,3 +541,13 @@
 - **Planned**: added `[any]` tasks 658 (done), 659 (done), and 660 (restore `planner.cooked` serving when untoggling a `Leftovers` slot) to `.autopilot/cloud-plan.md`.
 - **Tested**: full `node tests/run-all.cjs` after every shipped task (all 150 suites passed, 0 skipped, including Playwright e2e, Java, Python `test_pc.py`, `storage-size`, `validate-fuzz`, and `privacy`). No `dist/` touched.
 - **Next**: open `[any]` task 660. Note: `app/www/` (`modules/cook/cook-core.js`, `cook-plan.js`, `cook-plan-views.js`, `cook-views.js`, `cook.js`, `modules/link/link.js`) changed since APK `0.1.20261211.1737`, so the next Drive-enabled run should build a fresh signed APK.
+
+## 2026-12-11 14:38 AST (Drive queue + Cross-review fixes, pushed to gemini-work)
+- **Drive queue**: answered 1 queued `cook-chat` request and acknowledged 1 unread autopilot note via `/tmp/wellness-private`, updated `wellness-answers` Sheet (`Sheet1!A1:D4`), merged answers in place into `wellness-sync.json`, and deleted `/tmp/wellness-private`.
+- **Cross-review & timezone fixes**:
+  - `modules/tagalog/tests/e2e-rounds.cjs`: replaced hardcoded `'2026-11-19T04:00:00.000Z'` midnight split check with `new Date(2026, 10, 19, 0, 0).toISOString()` so it passes outside Halifax time (verified in `America/Los_Angeles`, `America/Halifax`, and `Asia/Manila`).
+  - `app/www/lib/pc.js`: made `pcAnswers()` fall back to `GET /v1/answers` when pre-`getAll` APKs reject with `'unknown request'` (while still skipping redundant fallback on reachability/offline errors); verified in `modules/cook/tests/e2e-planner.cjs`.
+  - `app/www/modules/cook/cook.js`, `app/www/style.css`: cleared stale `planner.cooked` entries when a `'made'` slot changes status via `#cook/week` (`[data-wk-*]`) or Today skip (`[data-ck-skip]`), styled `.meta.ck-soon` with `--warn`, and set `.ck-left-ask button` `min-width: 44px; min-height: 44px` (fixing 43x44 px width at 320 px / 1.3x); tested in `modules/cook/tests/e2e-cooked-a11y.cjs` + `e2e-cooked.cjs`.
+- **Planned**: added `[any]` task `661` (substitute `{child}` in `notes.js` `n.reply` and `cook-views.js` `#ck-cooked` dish titles) to `.autopilot/cloud-plan.md`.
+- **Tested**: `tests/run-all.cjs` ran cleanly on all 146 preceding suites (0 failed, 0 skipped) up to the 600s container timeout at `storage-size`, then `tests/storage-size.cjs`, `tests/sync.cjs` (13 passed), and `tests/validate-fuzz.cjs` (4481 states) all passed immediately after. Claims empty; no `dist/` touched.
+- **Next**: merge `gemini-work` into `main` after running full `tests/run-all.cjs` end-to-end; open `[any]` tasks `660` and `661`; rebuild signed APK (`app/www/` changed since `0.1.20261211.1737`).
