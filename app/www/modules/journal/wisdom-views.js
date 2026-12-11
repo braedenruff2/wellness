@@ -98,7 +98,7 @@
           '<textarea id="w-rev-act-' + esc(d.id) + '" placeholder="What matched your expectation, and what surprised you?"></textarea>' +
           '<label for="w-rev-les-' + esc(d.id) + '" style="display:block;margin-top:8px">Lesson / principle to keep (optional)</label>' +
           '<input type="text" id="w-rev-les-' + esc(d.id) + '" placeholder="e.g. Check energy before saying yes to evening plans">' +
-          '<label class="row" style="flex-wrap:nowrap;align-items:center;margin-top:8px">' +
+          '<label class="row" style="flex-wrap:nowrap;align-items:center;min-height:44px;margin-top:8px">' +
           '<input type="checkbox" id="w-rev-prom-' + esc(d.id) + '" checked style="min-width:20px;min-height:20px">' +
           '<span class="meta">Also add this lesson to Personal Principles</span></label>' +
           '<div class="row" style="margin-top:8px">' +
