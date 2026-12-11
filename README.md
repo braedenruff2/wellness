@@ -28,19 +28,22 @@ from `main` (app from `dist/`, lessons from `modules/tagalog/packs/`), so your P
 Double-click **Turn on lesson updates.bat** once. It makes a public GitHub repo `wellness` and pushes this folder every
 15 minutes. Every Wednesday at noon (when your Claude usage resets) a scheduled Claude run writes next week's 7 lessons
 into `modules\tagalog\packs\`; the app downloads them when you open Tagalog. To tailor them, save Tagalog > Lessons &
-sharing > "Send my week" on the phone and put the file in `Desktop\wellness-progress\` before Wednesday noon.
+sharing > "Send my week" on the phone and put the file in the PC link's progress folder (Google Drive "Wellness (private)/wellness-progress") before Wednesday noon.
 The summary (also sent by the PC link) has `feel`: his "That was: too easy / about right / too hard" answers after
 lessons, review and practice, and "Not for me?" on lessons/tips. The weekly run steps up (longer sentences, more
 speaking) on "Too easy", slows down and recycles words on "Too hard", and avoids what he marked not for him.
 A week already sent can be corrected in place (same file name; run build-packs): index.json carries a hash per week,
 and phones that downloaded the old one fetch it again (lesson progress is kept; it's keyed by week + lesson number).
-Nothing personal goes to GitHub: journal, workouts, to-dos and progress stay on the phone (and, with the PC link, in Desktop\wellness-progress).
+Nothing personal goes to GitHub: journal, workouts, to-dos and progress stay on the phone (and, with the PC link, in its progress folder: Google Drive "Wellness (private)/wellness-progress", private).
 
 ## PC link (activity log + Claude on your PC)
+Where its files go (11 Dec 2026): the folder named by the Windows user setting `WELLNESS_PROGRESS`; on the main PC that is
+`G:\My Drive\Wellness (private)\wellness-progress` (Google Drive for desktop), the ONLY copy, so cloud runs read it in
+Drive. Without the setting it is `Desktop\wellness-progress`.
 Double-click **Set up PC link.bat** once (it shows a code; later, to pair again, **Pair a phone.bat**). On the phone:
 Settings > PC link > Find my PC, type the code, Pair. Same home Wi-Fi only.
 - The phone then sends what you do in every part (faith days, guided prayers, calm sessions with stress ratings, every
-  workout set, Tagalog lessons/answers/reviews, to-dos, parenting practice) to `Desktop\wellness-progress\activity\<date>.jsonl`.
+  workout set, Tagalog lessons/answers/reviews, to-dos, parenting practice) to `activity\<date>.jsonl` in the progress folder (`WELLNESS_PROGRESS`; on the main PC Google Drive `My Drive\Wellness (private)\wellness-progress`).
   Journal and prayer text only if you switch that on. The PC link screen lists exactly what is logged.
 - **Parenting practice** (the 🧸 tab), **advice** (Home) and **Ask Claude about my answer** (Tagalog) run through
   Claude Code on the PC (`claude -p`, signed in as you, your own plan). If Claude's usage is used up, the PC link
@@ -124,6 +127,6 @@ reads anything they can't (before the downloads, or if something fails).
 - Personal words: this folder is a public repo. Content never names his daughter or gives her birthday: write `{child}`
   (faith prayers: `{child|my daughter}`); `lib/personal.js` fills in the name he typed in Parenting setup on the phone,
   or "your daughter" / "Baby" (Tagalog). Applies to new Tagalog packs too. `tests/privacy.cjs` checks the folder against
-  `Desktop\wellness-progress\private-words.txt` (outside the repo; one word per line) when that file exists.
+  `private-words.txt` in the progress folder (`WELLNESS_PROGRESS`, else `..\wellness-progress`; outside the repo; one word per line) when that file exists.
 - Tests: `node tests/run-all.cjs` runs every module's tests (unit in three time zones, browser tests with Playwright)
   plus the shell's. Browser tests never touch the internet.

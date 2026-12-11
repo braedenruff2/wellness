@@ -10,7 +10,8 @@
       Writes <work>/rows.json: the full wellness-answers sheet (header, rows still unacked, new answers, then blank
       rows over any old ones), ready for Sheets update_values on Sheet1!A1:D<rows.length>.
    4. node tools/cloud-answer.cjs pc-file <wellness-sync.json> <work> [<the PC's current cloud-answers.json>]
-      Writes <work>/cloud-answers.json for Desktop\wellness-progress on the PC (the phone takes it through the PC link).
+      Writes <work>/cloud-answers.json for the PC link's progress folder (WELLNESS_PROGRESS; main PC: Google Drive
+      "Wellness (private)/wellness-progress"); the phone takes it through the PC link.
    5. node tools/cloud-answer.cjs cook-weekly <wellness-sync.json> <work>: the Cooking planner's Monday message
       (<work>/cc-<monday>.prompt.md); answer it into <work>/answers/cc-<monday>.json before step 3/4.
    Notes he left for the autopilot (wl.notes.v1): after reading them,
@@ -158,7 +159,7 @@ function cookWeekly(syncFile, work, now) {
   return id;
 }
 
-/* 553: the same answers for the PC (Desktop\wellness-progress\cloud-answers.json, served at /v1/answers), so the
+/* 553: the same answers for the PC (<progress folder>\cloud-answers.json, served at /v1/answers), so the
    phone gets them through the PC link even when it can't read the Drive answers sheet. Keeps the old file's
    entries the phone hasn't acked (and under 8 days old), adds this run's. Writes <work>/cloud-answers.json. */
 function pcFile(syncFile, work, oldFile, now) {
@@ -237,7 +238,7 @@ if (require.main === module) {
   } else if (cmd === 'pc-file' && syncFile && work) {
     // csv here: the PC's current cloud-answers.json (staged), if any
     const r = pcFile(syncFile, work, csv);
-    console.log(r.file + ': ' + r.count + ' answer(s) for the PC (Desktop\\wellness-progress\\cloud-answers.json)');
+    console.log(r.file + ': ' + r.count + ' answer(s) for the PC (cloud-answers.json in the PC link\'s progress folder)');
     for (const p of r.problems) console.log('PROBLEM ' + p);
     if (r.problems.length) process.exitCode = 1;
   } else {
