@@ -659,4 +659,79 @@ test('655: cooked food in the fridge: servings, eat by (3 days), had some / gone
   P.prune(s, new Date(2026, 11, 17, 9, 0));
   assert.deepStrictEqual(P.get(s).cooked, []);
 });
+
+test('660: Leftovers slot takes 1 cooked serving once and restores it on untoggle, status change, markDayOut, swapSlot, and across validate()', () => {
+  const Kc = require('../../../app/www/modules/cook/cook-core.js');
+  const now = new Date(2026, 11, 9, 18, 0);
+  const s = Kc.defaults();
+  Kc.ensureWeekPlan(s, now);
+  Kc.markSlot(s, '2026-12-09', 'dinner', 'made', '', now);
+  P.setCooked(s, '2026-12-09', 'dinner', 'Chicken adobo', 2, now);
+  const servings = () => P.get(s).cooked.find((c) => c.key === '2026-12-09|dinner').servings;
+
+  // 1. Toggle on takes 1 (2 -> 1); re-marking leftovers does not double-take; untoggle to planned restores (1 -> 2)
+  const sl = Kc.markSlot(s, '2026-12-10', 'lunch', 'leftovers', undefined, now);
+  assert.strictEqual(sl.from, '2026-12-09|dinner');
+  assert.strictEqual(sl.cookedTaken, true);
+  assert.strictEqual(servings(), 1);
+  Kc.markSlot(s, '2026-12-10', 'lunch', 'leftovers', undefined, now);
+  assert.strictEqual(servings(), 1, 'already leftovers does not take a second serving');
+  Kc.markSlot(s, '2026-12-10', 'lunch', 'planned', '', now);
+  assert.strictEqual(servings(), 2, 'untoggling restores serving');
+  assert.strictEqual(sl.cookedTaken, undefined);
+
+  // 2. Changing leftovers -> mama / out / skipped / markDayOut / swapSlot each restore the serving cleanly
+  for (const st of ['mama', 'out', 'skipped']) {
+    Kc.markSlot(s, '2026-12-10', 'lunch', 'leftovers', undefined, now);
+    assert.strictEqual(servings(), 1);
+    Kc.markSlot(s, '2026-12-10', 'lunch', st, '', now);
+    assert.strictEqual(servings(), 2, 'changing to ' + st + ' restores serving');
+    Kc.markSlot(s, '2026-12-10', 'lunch', 'planned', '', now);
+  }
+  Kc.markSlot(s, '2026-12-10', 'lunch', 'leftovers', undefined, now);
+  assert.strictEqual(servings(), 1);
+  P.markDayOut(s, '2026-12-10', 'trip', now);
+  assert.strictEqual(servings(), 2, 'markDayOut restores taken serving');
+  P.markDayOut(s, '2026-12-10', '', now); // clear day out
+  Kc.markSlot(s, '2026-12-10', 'lunch', 'leftovers', undefined, now);
+  assert.strictEqual(servings(), 1);
+  Kc.swapSlot(s, '2026-12-10', 'lunch', Kc.RECIPES[0].id, now);
+  assert.strictEqual(servings(), 2, 'swapSlot restores taken serving');
+
+  // 3. Repeated leftovers -> validate() keeps cookedTaken only while leftovers, and restores after reload
+  Kc.markSlot(s, '2026-12-10', 'lunch', 'leftovers', undefined, now);
+  assert.strictEqual(servings(), 1);
+  const reloaded = Kc.validate(JSON.parse(JSON.stringify(s)));
+  assert.strictEqual(reloaded.plan.days['2026-12-10'].lunch.cookedTaken, true, 'validate preserves cookedTaken on leftovers');
+  Kc.markSlot(reloaded, '2026-12-10', 'lunch', 'planned', '', now);
+  assert.strictEqual(P.cookedList(reloaded, now)[0].servings, 2, 'restores after validate round-trip');
+  const dirty = JSON.parse(JSON.stringify(s));
+  dirty.plan.days['2026-12-10'].lunch.status = 'planned';
+  assert.strictEqual(Kc.validate(dirty).plan.days['2026-12-10'].lunch.cookedTaken, undefined, 'validate strips stale cookedTaken when not leftovers');
+
+  // 4. Zero servings in fridge -> never takes or sets cookedTaken -> untoggling stays 0
+  P.setCooked(s, '2026-12-09', 'dinner', 'Chicken adobo', 0, now);
+  const z = Kc.markSlot(s, '2026-12-10', 'lunch', 'leftovers', undefined, now);
+  assert.strictEqual(z.cookedTaken, undefined);
+  assert.strictEqual(servings(), 0);
+  Kc.markSlot(s, '2026-12-10', 'lunch', 'planned', '', now);
+  assert.strictEqual(servings(), 0, 'does not invent a serving when none was taken');
+
+  // 5. "Had some" stays consistent when last serving went to slot, whereas "Gone" ('all') and setCooked clear cookedTaken
+  P.setCooked(s, '2026-12-09', 'dinner', 'Chicken adobo', 1, now);
+  Kc.markSlot(s, '2026-12-10', 'lunch', 'leftovers', undefined, now);
+  assert.strictEqual(servings(), 0);
+  P.eatCooked(s, '2026-12-09|dinner', 'all');
+  Kc.markSlot(s, '2026-12-10', 'lunch', 'planned', '', now);
+  assert.strictEqual(servings(), 0, 'Gone clears cookedTaken so untoggling does not resurrect it');
+
+  // 6. Leftovers marked before fridge entry existed -> setCooked -> untoggling does not inflate count
+  Kc.markSlot(s, '2026-12-10', 'lunch', 'planned', '', now);
+  s.planner.cooked = [];
+  Kc.markSlot(s, '2026-12-10', 'lunch', 'leftovers', undefined, now);
+  assert.strictEqual(s.plan.days['2026-12-10'].lunch.cookedTaken, undefined);
+  P.setCooked(s, '2026-12-09', 'dinner', 'Chicken adobo', 1, now);
+  Kc.markSlot(s, '2026-12-10', 'lunch', 'planned', '', now);
+  assert.strictEqual(servings(), 1, 'slot that never took a serving does not inflate newly added cooked count');
+});
 console.log(n + ' planner unit tests passed');

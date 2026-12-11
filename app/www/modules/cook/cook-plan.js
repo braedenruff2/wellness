@@ -202,9 +202,18 @@
     });
     return out;
   }
+  function clearTakenFrom(state, key) {
+    var days = state && state.plan && state.plan.days;
+    if (!days || !key) return;
+    Object.keys(days).forEach(function (d) {
+      var day = days[d]; if (!day || typeof day !== 'object') return;
+      MEALS.forEach(function (m) { var s = day[m]; if (s && s.cookedTaken && s.from === key) delete s.cookedTaken; });
+    });
+  }
   function setCooked(state, date, meal, title, servings, now) {
     if (!isDate(date) || MEALS.indexOf(meal) < 0) return null;
     var p = get(state), key = date + '|' + meal, n = Math.max(0, Math.min(20, Math.round(+servings) || 0));
+    clearTakenFrom(state, key);
     p.cooked = p.cooked.filter(function (c) { return c.key !== key; });
     var rec = { key: key, title: cleanText(title, 120) || 'Cooked food', servings: n, made: date };
     p.cooked.unshift(rec);
@@ -217,7 +226,26 @@
     var c = get(state).cooked.filter(function (x) { return x.key === key; })[0];
     if (!c) return null;
     c.servings = n === 'all' ? 0 : Math.max(0, c.servings - (Math.round(+n) || 1));
+    if (n === 'all') clearTakenFrom(state, key);
     return c.servings;
+  }
+  // 660: Leftovers slot takes 1 serving from planner.cooked only if servings > 0 (marking cookedTaken), and restores 1 if untoggled/changed
+  function takeCookedForSlot(state, slot) {
+    if (!slot || !slot.from) return 0;
+    var c = get(state).cooked.filter(function (x) { return x.key === slot.from; })[0];
+    if (!c || !(c.servings > 0)) { delete slot.cookedTaken; return 0; }
+    c.servings = c.servings - 1;
+    slot.cookedTaken = true;
+    return 1;
+  }
+  function releaseCookedForSlot(state, slot) {
+    if (!slot || !slot.cookedTaken || !slot.from) { if (slot) delete slot.cookedTaken; return false; }
+    var key = slot.from;
+    delete slot.cookedTaken;
+    var c = get(state).cooked.filter(function (x) { return x.key === key; })[0];
+    if (!c) return false;
+    c.servings = Math.min(20, (Math.round(+c.servings) || 0) + 1);
+    return true;
   }
   // what's in the fridge now, oldest first: {key, title, servings, made, eatBy, daysLeft, old}
   function cookedList(state, now) {
@@ -576,7 +604,8 @@
     setPerson: setPerson, removePerson: removePerson, setGuests: setGuests, eaters: eaters, markDayOut: markDayOut,
     slotEstimate: slotEstimate, targetsFor: targetsFor, pastSlotConfirmed: pastSlotConfirmed, weekNutrition: weekNutrition, gaps: gaps,
     addMessage: addMessage, chatInput: chatInput, applyChat: applyChat, prune: prune,
-    COOKED_DAYS: COOKED_DAYS, setCooked: setCooked, cookedAsked: cookedAsked, eatCooked: eatCooked, cookedList: cookedList
+    COOKED_DAYS: COOKED_DAYS, setCooked: setCooked, cookedAsked: cookedAsked, eatCooked: eatCooked, cookedList: cookedList,
+    clearTakenFrom: clearTakenFrom, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot
   };
   root.CookPlan = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

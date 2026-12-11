@@ -733,8 +733,6 @@
               if (st === 'leftovers') WL.toast('No lunch or dinner before this one to have leftovers from');
               return;
             }
-            // 655: Leftovers of a dish he said is in the fridge takes one serving of it
-            if (st === 'leftovers') { var ls = S.plan.days[p[0]][p[1]]; if (ls && ls.from && P.eatCooked) P.eatCooked(S, ls.from, 1); }
             // a day marked out all day isn't any more once a meal is back
             var pd = P.get(S).days[p[0]]; if (pd && pd.out && st !== 'out') { delete pd.out; delete pd.note; }
             save();

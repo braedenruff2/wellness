@@ -71,6 +71,54 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.ok(over <= 0, 'no sideways scroll: ' + over);
   });
 
+  await t.step('660: Leftovers toggle, status change, and Today Back to plan restore taken fridge serving', async () => {
+    const { tomorrow } = await page.evaluate(() => {
+      const d = new Date(), wk = CookCore.weekDays(d), idx = wk.indexOf(CookCore.iso(d));
+      const td = idx >= 0 && idx < 6 ? wk[idx] : wk[0], tm = idx >= 0 && idx < 6 ? wk[idx + 1] : wk[1];
+      const s = CookCore.defaults();
+      CookCore.ensureWeekPlan(s, d);
+      s.plan.days[td].dinner.status = 'made';
+      CookPlan.setCooked(s, td, 'dinner', 'Chicken adobo', 2, d);
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      WL.modules.cook.reload();
+      return { tomorrow: tm };
+    });
+    const servings = () => page.evaluate(() => JSON.parse(localStorage.getItem('wl.cook.v1')).planner.cooked[0].servings);
+
+    await page.goto(base + '#cook/week');
+    await page.waitForSelector(`[data-wk-left="${tomorrow}|lunch"]`);
+
+    // Repeated toggle on/off does not drain servings
+    for (let i = 0; i < 2; i++) {
+      await page.click(`[data-wk-left="${tomorrow}|lunch"]`);
+      await page.waitForSelector(`[data-wk-left="${tomorrow}|lunch"][aria-pressed="true"]`);
+      assert.strictEqual(await servings(), 1, 'took 1 serving on round ' + i);
+      await page.click(`[data-wk-left="${tomorrow}|lunch"]`);
+      await page.waitForSelector(`[data-wk-left="${tomorrow}|lunch"][aria-pressed="false"]`);
+      assert.strictEqual(await servings(), 2, 'restored serving on untoggle round ' + i);
+    }
+
+    // Toggle Leftovers on -> change to Out -> serving restored
+    await page.click(`[data-wk-left="${tomorrow}|lunch"]`);
+    await page.waitForSelector(`[data-wk-left="${tomorrow}|lunch"][aria-pressed="true"]`);
+    assert.strictEqual(await servings(), 1);
+    await page.click(`[data-wk-out="${tomorrow}|lunch"]`);
+    await page.waitForSelector(`[data-wk-out="${tomorrow}|lunch"][aria-pressed="true"]`);
+    assert.strictEqual(await servings(), 2);
+
+    // Toggle Leftovers on -> advance clock to tomorrow -> Today "Back to plan" [data-ck-reset] restores serving
+    await page.click(`[data-wk-left="${tomorrow}|lunch"]`);
+    await page.waitForSelector(`[data-wk-left="${tomorrow}|lunch"][aria-pressed="true"]`);
+    assert.strictEqual(await servings(), 1);
+    const p = tomorrow.split('-').map(Number);
+    await page.clock.setFixedTime(new Date(p[0], p[1] - 1, p[2], 12, 0).getTime());
+    await page.goto(base + '#cook');
+    await page.waitForSelector('[data-ck-meal="lunch"] [data-ck-reset="lunch"]');
+    await page.click('[data-ck-meal="lunch"] [data-ck-reset="lunch"]');
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('wl.cook.v1')).planner.cooked[0].servings === 2);
+    assert.ok((await page.textContent('#ck-cooked')).includes('2 servings'), await page.textContent('#ck-cooked'));
+  });
+
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('cook e2e-cooked');
 })().catch((e) => { console.error(String(e && e.stack || e).slice(0, 3000)); process.exit(1); });
