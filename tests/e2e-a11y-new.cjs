@@ -1467,6 +1467,60 @@ const W = require('./lib/web.cjs');
       assert.ok((await ov()) <= 2, theme + ' #home overflow ' + (await ov()));
     });
   }
+  // Task 656: Cooking "Price this list at my stores" (#ck-stores setup form, priced store results incl. Other,
+  // #ck-price-stale, #ck-price-copy) and Copy list (#ck-shop-copy) at 320 px / 1.3x in light/dark/night
+  for (const theme of ['light', 'dark', 'night']) {
+    const min = theme === 'night' ? 3 : 4.5;
+    await t.step('656 Cooking store prices & Copy list at 1.3x ' + theme + ' (320px): targets, overflow, contrast', async () => {
+      await page.setViewportSize({ width: 320, height: 760 });
+      await look(1.3, theme);
+      const ov = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      const bad = async (sel) => (await contrast(sel)).filter((x) => x.r < min);
+      // (a) Unconfigured #ck-stores setup form + #ck-shop-copy
+      await page.evaluate(() => {
+        const s = CookCore.defaults(), d = new Date(Date.now());
+        CookCore.ensureWeekPlan(s, d);
+        CookCore.applyAiPlan(s, { days: [{ date: CookCore.iso(d), dinner: { title: 'Garlic salmon', steps: ['Cook'], ingredients: [
+          { name: 'salmon fillets', qty: 2, unit: 'pcs', cat: 'meat' }, { name: 'spinach', qty: 200, unit: 'g', cat: 'produce' }
+        ] } }] }, d);
+        localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+        if (window.WL && WL.modules.cook) WL.modules.cook.reload();
+      });
+      await page.goto(base + '#home'); await page.goto(base + '#cook/pantry'); await page.reload();
+      await page.waitForSelector('#ck-shop-copy');
+      await page.waitForSelector('#ck-stores-form');
+      assert.deepStrictEqual(await small('#ck-shop-copy, #ck-stores-form button, #ck-stores-form input'), [], theme + ' #ck-shop-copy & #ck-stores-form targets');
+      assert.deepStrictEqual(await bad('#ck-shop'), [], theme + ' #ck-shop contrast');
+      assert.deepStrictEqual(await bad('#ck-stores'), [], theme + ' #ck-stores form contrast');
+      assert.ok((await ov()) <= 2, theme + ' #cook/pantry setup form overflow ' + (await ov()));
+      // (b) Configured #ck-stores with priced results (incl. Other store, sale/est, #ck-price-stale, #ck-price-copy)
+      await page.evaluate(() => {
+        const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+        const d = new Date(Date.now());
+        CookShop.setStores(s, [{ name: 'Store A', worth: 0 }, { name: 'Store B', worth: 20 }]);
+        CookShop.applyAnswer(s, {
+          checked: CookCore.iso(d),
+          stores: [
+            { name: 'Store A', subtotal: 12.5, items: [{ item: 'salmon fillets', buy: 'Fresh Atlantic 450 g', price: 12.5, unitPrice: '$27.78/kg', sale: true }] },
+            { name: 'Store X', items: [{ item: 'spinach', buy: 'Baby spinach 227 g', price: 3.49, estimate: true }] }
+          ],
+          total: 15.99,
+          options: [{ label: 'all at Store A', total: 15.99 }, { label: 'all at Store B', total: 18.2 }],
+          why: 'Store A is cheaper overall.',
+          missing: ['sinigang mix']
+        }, d, 'stale-key-forces-stale-banner');
+        localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+        if (window.WL && WL.modules.cook) WL.modules.cook.reload();
+      });
+      await page.reload();
+      await page.waitForSelector('#ck-price-res');
+      await page.waitForSelector('#ck-price-stale');
+      await page.waitForSelector('#ck-price-copy');
+      assert.deepStrictEqual(await small('#ck-stores button'), [], theme + ' #ck-stores result targets');
+      assert.deepStrictEqual(await bad('#ck-stores'), [], theme + ' #ck-stores result contrast');
+      assert.ok((await ov()) <= 2, theme + ' #cook/pantry priced results overflow ' + (await ov()));
+    });
+  }
   await page.setViewportSize({ width: 360, height: 760 });
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('a11y of new UI');
