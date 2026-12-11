@@ -342,8 +342,19 @@ def append_lines(path, recs):
         for r in recs: f.write((json.dumps(r, ensure_ascii=False) + "\n").encode("utf-8"))
 
 
+def write_lines(path, recs):
+    """Atomically replaces a day's JSONL file (used when a daily target setting supersedes an older one)."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "wb") as f:
+        for r in recs: f.write((json.dumps(r, ensure_ascii=False) + "\n").encode("utf-8"))
+    os.replace(tmp, path)
+
+
 def save_events(events):
-    """Appends the events not already in their day's file. Returns how many were new."""
+    """Appends the events not already in their day's file. Returns how many were new.
+    642: daily 'target' settings (cook / workout / calm / ...) keep only the newest per part per day so the day's
+    file doesn't grow with every tap."""
     by_day = {}
     for e in events:
         c = clean_event(e)
@@ -355,13 +366,24 @@ def save_events(events):
             # before east of it) is not saved again
             d0 = datetime.date.fromisoformat(day)
             nxt, prv = (d0 + datetime.timedelta(days=1)).isoformat(), (d0 - datetime.timedelta(days=1)).isoformat()
-            seen = {x.get("id") for x in read_day(day) + read_day(nxt) + read_day(prv)}
+            cur = read_day(day)
+            seen = {x.get("id") for x in cur + read_day(nxt) + read_day(prv)}
+            ordered = sorted(evs, key=lambda x: x["at"])
+            last_tg = {}
+            for i, e in enumerate(ordered):
+                if e["kind"] == "target": last_tg[e["part"]] = i
             fresh = []
-            for e in sorted(evs, key=lambda x: x["at"]):
+            for i, e in enumerate(ordered):
+                if e["kind"] == "target" and last_tg.get(e["part"]) != i: continue
                 if e["id"] in seen: continue
                 seen.add(e["id"]); fresh.append(e)
             if not fresh: continue
-            append_lines(day_file(day), fresh)
+            tg_parts = {e["part"] for e in fresh if e["kind"] == "target"}
+            if tg_parts and any(x.get("kind") == "target" and x.get("part") in tg_parts for x in cur):
+                kept = [x for x in cur if not (x.get("kind") == "target" and x.get("part") in tg_parts)]
+                write_lines(day_file(day), kept + fresh)
+            else:
+                append_lines(day_file(day), fresh)
             new += len(fresh)
     return new
 
