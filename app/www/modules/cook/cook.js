@@ -143,11 +143,11 @@
       planBusy = false;
       if (K.applyAiPlan(S, ans, realNow())) { save(); WL.toast('Updated this week’s meal plan'); }
       else planErr = 'Claude’s reply didn’t include meals for this week. Try again.';
-      render();
+      if (onCook()) render();
     }, function (e) {
       planBusy = false;
       if (!e.queued) planErr = (e && e.message) || 'Could not reach Claude.';
-      render();
+      if (onCook()) render();
     });
   }
 
@@ -187,11 +187,11 @@
       } else {
         photoErr = noFoodMessage(ans);
       }
-      render();
+      if (onCook()) render();
     }, function (e) {
       photoBusy = false;
       if (!e.queued) photoErr = (e && e.message) || 'Photo check failed.';
-      render();
+      if (onCook()) render();
     });
   }
 
@@ -832,7 +832,7 @@
         ck.disabled = true;
         var jobs = [WL.pc && WL.pc.pcAnswers ? WL.pc.pcAnswers(true) : Promise.resolve(0)];
         if (WL.driveSync && WL.driveSync.status().configured) jobs.push(WL.driveSync.sync().catch(function () {}));
-        Promise.all(jobs).then(function () { if (WL.pc && WL.pc.deliver) WL.pc.deliver(); if (P.get(S).waiting && curTab === 'chat') { render(); WL.toast('No reply yet'); } });
+        Promise.all(jobs).then(function () { if (WL.pc && WL.pc.deliver) WL.pc.deliver(); if (P.get(S).waiting && onCook() && curTab === 'chat') { render(); WL.toast('No reply yet'); } });
       };
       var cl = $('#ck-chat-clear', view);
       if (cl) cl.onclick = function () {
