@@ -134,6 +134,7 @@
       if (ch.length) x.chips = ch;
       if (m.err) x.err = true;
       if (m.cut) x.cut = true;
+      if (m.planned) x.planned = true;
       d.chat.push(x);
     });
     trimChat(d.chat);
@@ -402,6 +403,7 @@
     var m = { id: msgId(now || new Date()), who: who, text: t, at: (now || new Date()).toISOString() };
     if (extra && Array.isArray(extra.chips)) { var ch = extra.chips.map(function (c) { return cleanText(c, 80); }).filter(Boolean).slice(0, 4); if (ch.length) m.chips = ch; }
     if (extra && extra.err) m.err = true;
+    if (extra && extra.planned) m.planned = true;
     p.chat.push(m);
     trimChat(p.chat);
     return m;
@@ -553,7 +555,7 @@
       p.meals[e.date + '|' + e.meal] = x;
     });
     prune(state, now);
-    addMessage(state, 'claude', reply, now, { chips: ans.chips });
+    addMessage(state, 'claude', reply, now, { chips: ans.chips, planned: res.planned > 0 });
     p.updated = now.toISOString();
     return res;
   }
