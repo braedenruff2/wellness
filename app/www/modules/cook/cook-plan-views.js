@@ -124,7 +124,7 @@
       '<div class="row" style="margin-top:8px;flex-wrap:wrap"><a class="btn primary" href="#cook/chat">Plan with Claude</a><button id="ck-regen" type="button">Refresh offline plan</button>' +
       (ctx.askable() ? '<button id="ck-ai-plan" type="button"' + (ctx.planBusy ? ' disabled' : '') + '>' + (ctx.planBusy ? 'Asking Claude…' : 'Quick plan from Claude') + '</button>' : '') + '</div>' +
       (ctx.planErr ? '<p class="no" style="margin-top:6px">' + esc(ctx.planErr) + '</p>' : '') +
-      (q.length && WL.pc && WL.pc.queuedText ? '<div class="meta" id="ck-plan-queued" style="margin-top:6px">' + esc(WL.pc.queuedText()) + ' ' + (WL.pc.cancelHtml ? WL.pc.cancelHtml(q[0].id) : '') + '</div>' : '') +
+      (q.length && WL.pc && WL.pc.queuedText ? '<div class="meta" id="ck-plan-queued" style="margin-top:6px">' + esc(WL.pc.queuedText()) + ' ' + (WL.pc.cancelHtml ? WL.pc.cancelHtml(q.map(function (x) { return x.id; }), 'this meal plan') : '') + '</div>' : '') +
       (S.plan && S.plan.note && S.plan.source === 'ai' ? '<p class="gentle" style="margin-top:8px">' + esc(ctx.pers(S.plan.note)) + '</p>' : '') +
       '</div>';
     // cooking rhythm: every day, or a batch every 2-3 days with leftovers (scales recipes and the shopping list)

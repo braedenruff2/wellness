@@ -98,6 +98,24 @@ const FAKE = `
     assert.ok(newer && !JSON.stringify(newer).includes('Only one way to see it'), 'newest Zoom Out untouched');
   });
 
+  await t.step('666: Cancel on multiple queued cook-nutri requests drops all of them', async () => {
+    await page.goto(base + '#cook/log');
+    await page.waitForSelector('#ck-m-text');
+    const idA = await logMeal('queued soup a');
+    const idB = await logMeal('queued soup b');
+    await page.click('[data-log-ai="' + idA + '"]');
+    await page.waitForFunction(() => WL.pc.queued('cook-nutri').length === 1);
+    await page.click('[data-log-ai="' + idB + '"]');
+    await page.waitForFunction(() => WL.pc.queued('cook-nutri').length === 2);
+    const ids = await page.evaluate(() => WL.pc.queued('cook-nutri').map((x) => x.id));
+    await page.waitForSelector('#ck-nutri-queued [data-cloud-cancel]');
+    const attr = await page.getAttribute('#ck-nutri-queued [data-cloud-cancel]', 'data-cloud-cancel');
+    assert.deepStrictEqual(attr.split(' ').sort(), ids.slice().sort(), 'cancel carries all queued ids: ' + attr);
+    await page.click('#ck-nutri-queued [data-cloud-cancel]');
+    await page.waitForFunction(() => !document.getElementById('ck-nutri-queued'));
+    assert.strictEqual(await page.evaluate(() => WL.pc.queued('cook-nutri').length), 0, 'all queued cook-nutri cancelled');
+  });
+
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('cloud AI answers find their entry');
 })().catch((e) => { console.error(String(e && e.stack || e).slice(0, 3000)); process.exit(1); });

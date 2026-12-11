@@ -149,7 +149,7 @@
     var q = ctx.queued || [];
     h += '<div class="row"><button class="primary" type="button" id="ck-price"' + (ctx.busy || q.length ? ' disabled' : '') + '>' +
       (ctx.busy ? 'Checking prices… (a few minutes)' : sh.last ? 'Check prices again' : 'Check prices at my stores') + '</button></div>';
-    if (q.length && ctx.queuedText) h += '<p class="meta" id="ck-price-queued">' + esc(ctx.queuedText) + (ctx.cancelHtml ? ' ' + ctx.cancelHtml(q[0].id) : '') + '</p>';
+    if (q.length && ctx.queuedText) h += '<p class="meta" id="ck-price-queued">' + esc(ctx.queuedText) + (ctx.cancelHtml ? ' ' + ctx.cancelHtml(q.map(function (x) { return x.id; }), 'this price check') : '') + '</p>';
     if (ctx.err) h += '<p class="meta" role="alert" id="ck-price-err">' + esc(ctx.err) + '</p>';
     var a = sh.last;
     if (a) {

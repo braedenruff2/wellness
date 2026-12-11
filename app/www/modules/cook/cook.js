@@ -7,7 +7,6 @@
   var store = WL.store('wl.cook.v1', K.defaults);
   var S = store.load(), view = null, curTab = '', pantryCat = 'all';
   var targetWho = 'me', targetRange = 'day', logDateOverride = null, foodKeyFn = null, foodTrigger = null;
-  var targetWho = 'me', targetRange = 'day', foodKeyFn = null, foodTrigger = null;
   var chatBusy = false, chatWait = 0, chatDraft = '', chatResult = '', peopleOpen = false;
   var planBusy = false, photoBusy = false, photoErr = '', planErr = '', nutriBusyId = '', nutriErr = '', pendingNutriId = '';
   var shopBusy = false, shopErr = '', shopEditing = false; // cook-shop: prices at his stores

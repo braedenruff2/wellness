@@ -156,6 +156,10 @@ public class SyncTest {
         String ee = Sync.exportError(new String[]{ "application/pdf" }, new java.io.FileNotFoundException("x"));
         ok(ee.contains("Drive offered: application/pdf") && ee.contains("Change answers sheet") && ee.contains("Remove sheet") && ee.contains("PC link"), "export error names offered types and gives actionable pdf-only guidance: " + ee);
         ok(Sync.friendlyAnswersError(new IOException(ee)).equals(ee), "that message is shown as it is");
+        String eeSecPdf = Sync.exportError(new String[]{ "application/pdf" }, new SecurityException("only pdf"), true);
+        ok(!eeSecPdf.contains("refused permission") && eeSecPdf.contains("Remove sheet") && eeSecPdf.contains("PC link"), "SecurityException on unoffered CSV/XLSX when PDF is readable gives pdf-only guidance: " + eeSecPdf);
+        String eeSecDenied = Sync.exportError(new String[]{ "application/pdf" }, new SecurityException("revoked"), false);
+        ok(eeSecDenied.contains("refused permission") && !eeSecDenied.contains("PC link"), "true permission refusal keeps permission message: " + eeSecDenied);
 
         String stAns = Sync.statusJson(true, "wellness-sync.json", 10L, "", false, true, "wellness-answers", "Drive refused");
         ok(stAns.contains("\"answersConfigured\":true") && stAns.contains("\"answersName\":\"wellness-answers\"")
