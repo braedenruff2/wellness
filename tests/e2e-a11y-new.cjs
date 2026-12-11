@@ -1406,6 +1406,67 @@ const W = require('./lib/web.cjs');
       assert.ok((await ov()) <= 2, theme + ' #tagalog/review overflow ' + (await ov()));
     });
   }
+  // Task 643: Home's longer Tagalog line ("lesson 7 of week N + a short review (114 due) (week M is ready)") and
+  // #tl-card-weeks at 320 px / 1.3x: wraps cleanly, no overflow, the link stays one >= 44 px target, contrast passes
+  for (const theme of ['light', 'dark', 'night']) {
+    const min = theme === 'night' ? 3 : 4.5;
+    await t.step('643 Home longer Tagalog line and #tl-card-weeks at 1.3x ' + theme + ' (320px)', async () => {
+      await page.setViewportSize({ width: 320, height: 760 });
+      await look(1.3, theme);
+      const ov = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      const bad = async (sel) => (await contrast(sel)).filter((x) => x.r < min);
+      const info = await page.evaluate(() => {
+        const packs = (window.TL_PACKS || []).slice().sort((a, b) => (a.id < b.id ? -1 : 1));
+        const prev = packs[packs.length - 2], latest = packs[packs.length - 1];
+        const p = latest.id.slice(0, 10).split('-').map(Number);
+        return { prevId: prev.id, prevWeek: prev.week, latestId: latest.id, latestWeek: latest.week, y: p[0], m: p[1], d: p[2] };
+      });
+      await page.clock.setSystemTime(new Date(info.y, info.m - 1, info.d + 2, 18, 0));
+      await page.evaluate(({ prevId, latestId }) => {
+        localStorage.removeItem('wl.tagalog.sitting');
+        const done = {};
+        (window.TL_PACKS || []).forEach((p) => p.lessons.forEach((l) => {
+          if (p.id === latestId) return;
+          if (p.id === prevId && l.day >= 7) return;
+          done[p.id + '/' + l.day] = '2026-11-20T18:00:00.000Z';
+        }));
+        const cards = {};
+        for (let n = 0; n < 114; n++) cards['salita ' + n] = { en: 'word ' + n, box: 1, due: '2026-11-10', seen: 1, right: 1, wrong: 0, from: 'x' };
+        localStorage.setItem('wl.tagalog.v1', JSON.stringify({ packs: {}, done, cards, answers: [], reviews: [] }));
+        if (window.WL && WL.modules.tagalog) WL.modules.tagalog.reload();
+      }, info);
+      await page.goto(base + '#home'); await page.reload();
+      await page.waitForSelector('#wl-today a');
+      await page.waitForSelector('#tl-card-weeks');
+      const res = await page.evaluate(() => {
+        const card = document.querySelector('#wl-today');
+        const links = [...card.querySelectorAll('a')].filter((a) => /Tagalog:/i.test(a.textContent));
+        const a = links[0];
+        const r = a ? a.getBoundingClientRect() : null, cr = card.getBoundingClientRect();
+        const tk = a ? a.querySelector('.tk').getBoundingClientRect() : null;
+        const wk = document.querySelector('#tl-card-weeks'), wr = wk.getBoundingClientRect(), wcr = wk.closest('.card').getBoundingClientRect();
+        return {
+          linkCount: links.length,
+          text: a ? a.textContent.trim() : '',
+          h: r ? Math.round(r.height) : 0,
+          rightOk: r ? r.right <= cr.right + 1 : false,
+          tkW: tk ? Math.round(tk.width) : 0,
+          wkText: wk.textContent.trim(),
+          wkRightOk: wr.right <= wcr.right + 1
+        };
+      });
+      assert.strictEqual(res.linkCount, 1, 'Tagalog line is a single link: ' + JSON.stringify(res));
+      assert.ok(res.text.includes('lesson 7 of week ' + info.prevWeek) && res.text.includes('a short review (114 due)') && res.text.includes('(week ' + info.latestWeek + ' is ready)'), res.text);
+      assert.ok(res.h >= 44, theme + ' Tagalog today link >= 44 px: ' + res.h);
+      assert.strictEqual(res.rightOk, true, theme + ' Tagalog today link stays inside #wl-today: ' + JSON.stringify(res));
+      assert.ok(res.tkW >= 14, theme + ' .tk checkbox mark does not collapse: ' + JSON.stringify(res));
+      assert.ok(res.wkText.includes('Lesson 7 of week ' + info.prevWeek) && res.wkText.includes('week ' + info.latestWeek), res.wkText);
+      assert.strictEqual(res.wkRightOk, true, theme + ' #tl-card-weeks stays inside card: ' + JSON.stringify(res));
+      assert.deepStrictEqual(await bad('#wl-today'), [], theme + ' #wl-today contrast');
+      assert.deepStrictEqual(await bad('#tl-card-weeks'), [], theme + ' #tl-card-weeks contrast');
+      assert.ok((await ov()) <= 2, theme + ' #home overflow ' + (await ov()));
+    });
+  }
   await page.setViewportSize({ width: 360, height: 760 });
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('a11y of new UI');
