@@ -1203,4 +1203,23 @@ t('640: shoppingListText groups unbought items by aisle/category and leaves boug
   assert.strictEqual(K.shoppingListText([{ name: 'eggs', qty: 6, unit: 'pcs', cat: 'dairy', bought: true }]), '', 'all bought -> empty string');
   assert.strictEqual(K.shoppingListText([]), '', 'empty list -> empty string');
 });
+t('646: 0.1 tsp scaled x1.5 stays "a pinch of" and fmtQty never shows "0 tsp"/"0 tbsp"/"0 cup" across 0.01..50', () => {
+  // Recipe with 0.1 tsp salt scaled x1.5 (e.g. 3+baby) still reads "a pinch of salt"
+  assert.strictEqual(K.fmtQty(0.1 * 1.5, 'tsp', 'salt').text, 'a pinch of salt');
+  assert.strictEqual(K.fmtQty(0.1, 'tsp', 'black pepper').text, 'a pinch of black pepper');
+  // Fuzz 0.01..50 across cup, tbsp, tsp (dense below 5, plus every 0.05 up to 50)
+  const qtys = [];
+  for (let i = 1; i <= 500; i++) qtys.push(Math.round(i) / 100); // 0.01..5.00 step 0.01
+  for (let i = 101; i <= 1000; i++) qtys.push(Math.round(i * 5) / 100); // 5.05..50.00 step 0.05
+  for (const unit of ['cup', 'cups', 'tbsp', 'tablespoons', 'tsp', 'teaspoons']) {
+    for (const q of qtys) {
+      for (const opts of [undefined, { exact: true }]) {
+        const res = K.fmtQty(q, unit, 'cumin', opts);
+        assert.ok(res.amount && res.text, `empty result for ${q} ${unit}`);
+        assert.ok(!/^0(\s|$)/.test(res.amount) && !/\b0\s*(tsp|tbsp|cup|cups)\b/i.test(res.text), `zero amount for ${q} ${unit}: ${res.text}`);
+        assert.ok(!/undefined|NaN/i.test(res.text), `bad token for ${q} ${unit}: ${res.text}`);
+      }
+    }
+  }
+});
 console.log(n + ' cook unit tests passed');
