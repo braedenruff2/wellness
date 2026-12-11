@@ -532,4 +532,56 @@ test('639: chat keeps newest 30 whole and shortens older long messages to 600 ch
   assert.ok(loaded.planner.chat[4].cut === true, 'validate preserves cut flag');
   assert.ok(loaded.planner.chat[5].text.length > 2000 && !loaded.planner.chat[5].cut, 'validate keeps newest 30 whole');
 });
+test('648: dishSplit marks splash/a little/drizzle snack foods as splash in dish and puts full amount in extra/snacks', () => {
+  const s = fresh();
+  const wed = DAYS[2];
+  P.applyChat(s, {
+    reply: 'Planned.',
+    plan: { days: [{
+      date: wed,
+      breakfast: {
+        title: 'Scrambled eggs & toast',
+        steps: [
+          'Crack eggs into a bowl, add a splash of milk and whisk.',
+          'Toast the bread; finish with a drizzle of olive oil and a little honey.'
+        ],
+        ingredients: [
+          { name: 'eggs', qty: 4, unit: 'pcs', cat: 'dairy' },
+          { name: 'bread', qty: 4, unit: 'slices', cat: 'pantry' },
+          { name: 'whole milk', qty: 2, unit: 'cups', cat: 'dairy' },
+          { name: 'olive oil', qty: 2, unit: 'tbsp', cat: 'pantry' },
+          { name: 'honey', qty: 3, unit: 'tbsp', cat: 'pantry' }
+        ]
+      },
+      snack: { title: '{child}: cheese cubes, pear, whole milk & honey' }
+    }] }
+  }, NOW);
+  const rec = K.recipeById(s, s.plan.days[wed].breakfast.recipeId);
+  const snTitle = P.get(s).days[wed].snack.title;
+  const sp = K.dishSplit(rec, snTitle);
+  const dMilk = sp.dish.find((x) => x.name === 'whole milk');
+  const dHoney = sp.dish.find((x) => x.name === 'honey');
+  const dOil = sp.dish.find((x) => x.name === 'olive oil');
+  assert.strictEqual(dMilk && dMilk.splash, true, 'splash of milk + milk in snack -> splash in dish');
+  assert.strictEqual(dHoney && dHoney.splash, true, 'a little honey + honey in snack -> splash in dish');
+  assert.ok(dOil && !dOil.splash, 'olive oil not in snack title stays normal in dish');
+  assert.deepStrictEqual(sp.extra.map((x) => x.name), ['whole milk', 'honey'], 'full amounts move to extra');
+  // Shopping list counts whole milk ONCE (no double count) and labels it snacks Wed
+  for (const d of DAYS) for (const m of K.MEALS) if (!(m === 'breakfast' && d === wed)) K.markSlot(s, d, m, 'skipped', '', NOW);
+  const list = K.shoppingList(s, NOW);
+  const milkLine = list.find((x) => x.name === 'whole milk');
+  assert.ok(milkLine && milkLine.qty === 2, 'whole milk counted once at 2 cups: ' + JSON.stringify(milkLine));
+  assert.deepStrictEqual(milkLine.meals, ['snacks Wed']);
+  // Negative cases:
+  // (1) Snack mentions "whole-milk yogurt", NOT milk -> whole milk is NOT split
+  const spYog = K.dishSplit(rec, '{child}: whole-milk yogurt and pear');
+  assert.ok(!spYog.dish.find((x) => x.name === 'whole milk').splash, 'whole-milk yogurt does not false-match whole milk');
+  assert.strictEqual(spYog.extra.length, 0);
+  // (2) Dish uses milk substantively ("Simmer oats in milk") as well as a splash -> NOT split
+  const oats = { id: 'ai-oats', title: 'Oatmeal', steps: ['Simmer oats in milk.', 'Top with a splash of milk.'],
+    ingredients: [{ name: 'oats', qty: 1, unit: 'cup' }, { name: 'whole milk', qty: 2, unit: 'cups' }] };
+  const spOats = K.dishSplit(oats, '{child}: banana, whole milk');
+  assert.ok(!spOats.dish.find((x) => x.name === 'whole milk').splash, 'substantive milk use is not treated as splash-only');
+  assert.strictEqual(spOats.extra.length, 0);
+});
 console.log(n + ' planner unit tests passed');

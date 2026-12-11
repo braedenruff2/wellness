@@ -1163,14 +1163,49 @@
   // day's snacks": still bought, but not shown as part of the dish. Built-in recipes are left as written.
   var DESCRIBE = { plain: 1, whole: 1, fresh: 1, frozen: 1, large: 1, medium: 1, small: 1, ripe: 1, smooth: 1, quick: 1, green: 1,
     red: 1, yellow: 1, lean: 1, boneless: 1, skinless: 1, low: 1, light: 1, dark: 1, extra: 1, virgin: 1, ground: 1, unsalted: 1, salted: 1, grain: 1, soft: 1, hard: 1, firm: 1 };
+  // 648: check if a day's snack title names the same food as an ingredient (ignoring leading amounts/labels)
+  function snackNamesFood(snackTitle, ingName) {
+    if (!snackTitle || typeof snackTitle !== 'string') return false;
+    var cleaned = snackTitle.replace(/^[^:]{1,24}:\s*/, '');
+    return cleaned.split(/[,;+•·()&]|\band\b|\bwith\b/i).some(function (part) {
+      var p = part.trim().replace(/^\d+(?:[.,\/]\d+)?\s*(?:cups?|tbsp|tsp|oz|lbs?|g|kg|ml|l|pcs?|pieces?|slices?)?\s+/i, '').trim();
+      return p ? sameFood(p, ingName) : false;
+    });
+  }
+  // 648: true when every mention of the food in dish text is preceded by "splash of" / "a little" / "drizzle of"
+  var SPLASH_PHRASE = /(?:^|\s)(?:(?:a\s+)?(?:(?:small|tiny|light|quick)\s+)?(?:splash|drizzle|dash|touch|pinch)\s+of|a\s+little(?:\s+bit)?(?:\s+of)?|little\s+bit\s+of)\s*$/;
+  function onlySplashMention(normText, ingName) {
+    var fn = foodNames(ingName), names = fn.main.concat(fn.other);
+    var headSet = {}, ingWords = {};
+    names.forEach(function (n) {
+      var ws = norm(n).split(' ').filter(Boolean); if (!ws.length) return;
+      ws.forEach(function (w) { ingWords[w] = 1; ingWords[stem(w)] = 1; });
+      var h = ws[ws.length - 1];
+      headSet[h] = 1; headSet[stem(h)] = 1;
+    });
+    var tokens = normText ? normText.split(' ') : [], hits = 0;
+    for (var i = 0; i < tokens.length; i++) {
+      var tok = tokens[i];
+      if (!headSet[tok] && !headSet[stem(tok)]) continue;
+      hits++;
+      // allow up to 2 describing/ingredient words between the splash phrase and the food noun (e.g. "a splash of whole milk")
+      var k = i - 1, skipped = 0;
+      while (k >= 0 && skipped < 2 && (DESCRIBE[tokens[k]] || ingWords[tokens[k]] || ingWords[stem(tokens[k])])) { k--; skipped++; }
+      var before = tokens.slice(Math.max(0, k - 5), k + 1).join(' ');
+      if (!SPLASH_PHRASE.test(before)) return false;
+    }
+    return hits > 0;
+  }
   var splitCache = {};
-  function dishSplit(r) {
+  function dishSplit(r, snackTitle) {
     var all = (r && r.ingredients) || [];
     if (!r || !/^ai-/.test(String(r.id || '')) || !Array.isArray(r.steps) || !r.steps.length || !all.length) return { dish: all, extra: [] };
+    var snTxt = typeof snackTitle === 'string' ? snackTitle.trim() : '';
     var text = [r.title, r.note, r.babyNote, r.tip].concat(r.steps).filter(function (x) { return typeof x === 'string'; }).join(' ');
-    var ck = text + '\u0001' + all.map(function (x) { return x.name; }).join('|');
+    var ck = text + '\u0001' + snTxt + '\u0001' + all.map(function (x) { return x.name; }).join('|');
     if (splitCache[r.id] && splitCache[r.id].k === ck) return splitCache[r.id].v;
-    var seen = {}; norm(text).split(' ').forEach(function (w) { if (w) { seen[w] = 1; seen[stem(w)] = 1; } });
+    var normText = norm(text);
+    var seen = {}; normText.split(' ').forEach(function (w) { if (w) { seen[w] = 1; seen[stem(w)] = 1; } });
     var dish = [], extra = [];
     all.forEach(function (ing) {
       var fn = foodNames(ing.name), names = fn.main.concat(fn.other);
@@ -1179,7 +1214,12 @@
         var cand = [ws[ws.length - 1]]; if (!DESCRIBE[ws[0]]) cand.push(ws[0]);
         return cand.some(function (w) { return seen[w] || seen[stem(w)]; });
       });
-      (named ? dish : extra).push(ing);
+      if (named && snTxt && snackNamesFood(snTxt, ing.name) && onlySplashMention(normText, ing.name)) {
+        dish.push(Object.assign({}, ing, { splash: true }));
+        extra.push(ing);
+      } else {
+        (named ? dish : extra).push(ing);
+      }
     });
     var v = dish.length ? { dish: dish, extra: extra } : { dish: all, extra: [] };
     splitCache[r.id] = { k: ck, v: v };
@@ -1213,18 +1253,19 @@
     days.forEach(function (d) {
       if (d < todayIso) return;
       var slot = state.plan.days[d]; if (!slot) return;
+      var pd = state.planner && state.planner.days && state.planner.days[d], sn = pd && pd.snack;
+      var snTitle = sn && sn.title || '';
       MEALS.forEach(function (meal) {
         var m = slot[meal];
         if (!m || m.status !== 'planned' || m.leftover || !m.recipeId) return;
         var r = recipeById(state, m.recipeId); if (!r) return;
         var mult = scale * (m.cookDays > 1 ? m.cookDays : 1) + GUEST_SHARE * guestsFor(state, d, meal);
-        var extraOf = dishSplit(r).extra;
+        var extraOf = dishSplit(r, snTitle).extra;
         (r.ingredients || []).forEach(function (ing) {
-          add(ing, mult, extraOf.indexOf(ing) >= 0 ? snackLabel(d) : r.title); // 647: the day's snack food Claude put under a meal
+          add(ing, mult, extraOf.indexOf(ing) >= 0 ? snackLabel(d) : r.title); // 647/648: the day's snack food Claude put under a meal
         });
       });
       // 647: the day's snacks Claude planned with their own shopping (for {child}: as given, not scaled for the adults)
-      var pd = state.planner && state.planner.days && state.planner.days[d], sn = pd && pd.snack;
       if (sn && Array.isArray(sn.ingredients)) sn.ingredients.forEach(function (ing) { add(ing, 1, snackLabel(d)); });
     });
     function snackLabel(d) { return 'snacks ' + DAY_SHORT[new Date(d + 'T12:00:00').getDay()]; }

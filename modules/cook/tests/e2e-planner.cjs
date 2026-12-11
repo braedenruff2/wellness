@@ -526,5 +526,37 @@ const FAKE = `
     assert.deepStrictEqual(t.errors, []);
   });
 
+  await t.step('648: breakfast with "a splash of milk" when snack names milk shows "a splash of whole milk" in dish and 2 cups in the day line', async () => {
+    await page.evaluate(() => {
+      const s = CookCore.defaults();
+      const now = new Date('2026-12-09T18:00:00'), day = CookCore.iso(now);
+      CookPlan.applyChat(s, {
+        reply: 'ok',
+        plan: { days: [{
+          date: day,
+          breakfast: {
+            title: 'Scrambled eggs & toast',
+            steps: ['Whisk the eggs with a splash of milk.', 'Toast the bread.'],
+            ingredients: [
+              { name: 'eggs', qty: 4, unit: 'pcs', cat: 'dairy' },
+              { name: 'bread', qty: 4, unit: 'slices', cat: 'pantry' },
+              { name: 'whole milk', qty: 2, unit: 'cups', cat: 'dairy' }
+            ]
+          },
+          snack: { title: '{child}: pear slices, whole milk' }
+        }] }
+      }, now);
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      WL.modules.cook.reload();
+    });
+    await page.goto(base + '#home'); await page.goto(base + '#cook');
+    await page.waitForSelector('[data-ck-meal="breakfast"] .ck-day-extra', { state: 'attached' });
+    const card = await page.textContent('[data-ck-meal="breakfast"]');
+    const ingLine = card.split('Ingredients:')[1].split('Also on the shopping list')[0];
+    assert.ok(/a splash of whole milk/.test(ingLine) && !/2 cups whole milk/.test(ingLine), ingLine);
+    assert.ok(/Also on the shopping list for the day \(snacks, not this dish\):[^.]*2 cups whole milk/.test(card), card);
+    assert.deepStrictEqual(t.errors, []);
+  });
+
   await t.close('cooking planner');
 })().catch((e) => { console.error(e); process.exit(1); });
