@@ -2,7 +2,8 @@
 /* Runs every test suite. In the cloud: NODE_PATH=$(npm root -g) node tests/run-all.cjs
    On a PC without Playwright the browser suite is skipped (says so). */
 'use strict';
-const { spawnSync } = require('child_process');
+const { spawn } = require('child_process');
+const os = require('os');
 const path = require('path');
 const fs = require('fs');
 const ROOT = path.join(__dirname, '..');
@@ -34,16 +35,72 @@ for (const f of fs.readdirSync(__dirname).filter((f) => f.endsWith('.cjs') && f 
     suites.push(['shell ' + f.replace('.cjs', '') + ' (Manila time)', path.join('tests', f), null, { TZ: 'Asia/Manila' }]);
   }
 }
-let failed = 0, ran = 0;
-for (const [name, file, needs, env] of suites) {
-  if (needs) { try { require.resolve(needs); } catch (e) { console.log('-- ' + name + ': skipped (' + needs + ' not installed)'); continue; } }
-  const t0 = Date.now();
-  const r = spawnSync(process.execPath, [path.join(__dirname, '..', file)], { encoding: 'utf8', timeout: 300000, env: Object.assign({}, process.env, env || {}) });
-  ran++;
-  const ok = r.status === 0;
-  if (!ok) failed++;
-  console.log((ok ? 'PASS ' : 'FAIL ') + name + ' (' + ((Date.now() - t0) / 1000).toFixed(1) + ' s)');
-  if (!ok) console.log((r.stdout || '').slice(-3000) + (r.stderr || '').slice(-3000));
+
+function runSuite([name, file, , env]) {
+  return new Promise((resolve) => {
+    const t0 = Date.now();
+    let out = '', err = '', timedOut = false, settled = false;
+    const finish = (code) => {
+      if (settled) return; settled = true;
+      clearTimeout(timer);
+      const ok = !timedOut && code === 0;
+      const ms = ((Date.now() - t0) / 1000).toFixed(1);
+      console.log((ok ? 'PASS ' : 'FAIL ') + name + ' (' + ms + ' s)');
+      if (!ok) {
+        if (timedOut) err += '\n[timed out after 300s]';
+        console.log(out.slice(-3000) + err.slice(-3000));
+      }
+      resolve(ok);
+    };
+    const child = spawn(process.execPath, [path.join(ROOT, file)], {
+      cwd: ROOT,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: Object.assign({}, process.env, env || {})
+    });
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', (d) => { out += d; });
+    child.stderr.on('data', (d) => { err += d; });
+    child.on('error', (e) => { err += '\n' + (e && e.message || e); finish(1); });
+    child.on('close', (code) => finish(code));
+    const timer = setTimeout(() => { timedOut = true; child.kill(); }, 300000);
+  });
 }
-console.log(failed ? failed + ' of ' + ran + ' suites failed' : 'all ' + ran + ' suites passed');
-process.exit(failed ? 1 : 0);
+
+(async () => {
+  const ready = [], solo = [];
+  for (const s of suites) {
+    const [name, file, needs] = s;
+    if (needs) { try { require.resolve(needs); } catch (e) { console.log('-- ' + name + ': skipped (' + needs + ' not installed)'); continue; } }
+    const base = path.basename(file);
+    if (base === 'perf.cjs' || base === 'e2e-perf.cjs') solo.push(s);
+    else ready.push(s);
+  }
+  const weight = ([, file]) => {
+    const b = path.basename(file);
+    if (b === 'e2e-a11y-new.cjs' || b === 'validate-fuzz.cjs' || b === 'storage-size.cjs' || b === 'e2e-short.cjs') return 0;
+    if (b.startsWith('e2e') || b === 'pc.cjs' || b === 'java.cjs' || b === 'cloud-answer.cjs') return 1;
+    return 2;
+  };
+  ready.sort((a, b) => weight(a) - weight(b));
+  const seq = process.argv.includes('--seq');
+  const workers = seq ? 1 : Math.min(2, Math.max(1, os.cpus().length));
+  let idx = 0, failed = 0, ran = 0;
+  async function worker() {
+    while (idx < ready.length) {
+      const s = ready[idx++];
+      const ok = await runSuite(s);
+      ran++;
+      if (!ok) failed++;
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(workers, Math.max(1, ready.length)) }, worker));
+  // Run latency/perf suites strictly solo after workers drain so CPU load never skews timing
+  for (const s of solo) {
+    const ok = await runSuite(s);
+    ran++;
+    if (!ok) failed++;
+  }
+  console.log(failed ? failed + ' of ' + ran + ' suites failed' : 'all ' + ran + ' suites passed');
+  process.exit(failed ? 1 : 0);
+})();
