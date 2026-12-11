@@ -650,5 +650,51 @@ const FAKE = `
     assert.strictEqual(out.getsAfter, out.getsMid, 'real error skips fallback GET: ' + JSON.stringify(out));
   });
 
+  await t.step('664: batch leftover nutrition counts in week chart and marking Mama updates source Cook for N days + shopping list', async () => {
+    await page.evaluate(() => {
+      const s = CookCore.defaults(), now = new Date('2026-12-09T10:00:00');
+      const days = CookCore.weekDays(now);
+      CookPlan.applyChat(s, {
+        reply: 'Monggo dinner + next-day leftover lunch.',
+        plan: { days: [
+          {
+            date: '2026-12-09',
+            dinner: {
+              title: 'Ginisang monggo test',
+              steps: ['Simmer'],
+              ingredients: [{ name: 'mung beans', qty: 200, unit: 'g', cat: 'pantry' }],
+              nutri: { adult: { kcal: 500, pro: 30, carb: 60, fat: 14, fib: 10, iron: 4, ca: 100, vitc: 20, k: 700 } }
+            }
+          },
+          { date: '2026-12-10', lunch: { title: 'Leftovers: Ginisang monggo test', leftover: true, steps: ['Reheat'] } }
+        ] }
+      }, now);
+      const keep = ['2026-12-09|dinner', '2026-12-10|lunch'];
+      for (const d of days) for (const m of CookCore.MEALS) if (keep.indexOf(d + '|' + m) < 0) CookCore.markSlot(s, d, m, 'skipped', '', now);
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      WL.modules.cook.reload();
+    });
+    await page.goto(base + '#cook/week');
+    await page.waitForSelector('[data-wk-slot="2026-12-09|dinner"]');
+    assert.ok(/Cook for 2 days/.test(await page.textContent('[data-wk-slot="2026-12-09|dinner"]')));
+    const thuKcal = await page.evaluate(() => CookPlan.slotEstimate(JSON.parse(localStorage.getItem('wl.cook.v1')), '2026-12-10', 'lunch', 'adult-m'));
+    assert.ok(thuKcal && thuKcal.est.kcal === 500, JSON.stringify(thuKcal));
+    const wn = await page.evaluate(() => CookPlan.weekNutrition(JSON.parse(localStorage.getItem('wl.cook.v1')), 'me', new Date('2026-12-07T10:00:00')));
+    assert.strictEqual(wn.counted, 2, 'both source and leftover count in week nutrition');
+    assert.strictEqual(wn.bars.find((b) => b.key === 'kcal').val, 1000, 'leftover contributes 500 kcal on top of source 500 kcal');
+    const qBefore = await page.evaluate(() => CookCore.shoppingList(JSON.parse(localStorage.getItem('wl.cook.v1')), new Date('2026-12-09T10:00:00')).find((x) => x.name === 'mung beans').qty);
+
+    // Tapping Mama on Thursday leftover lunch clears "Cook for 2 days" on Wednesday dinner and halves shopping quantity
+    await page.click('[data-wk-mama="2026-12-10|lunch"]');
+    await page.waitForFunction(() => !/Cook for 2 days/.test(document.querySelector('[data-wk-slot="2026-12-09|dinner"]').textContent));
+    const qAfter = await page.evaluate(() => CookCore.shoppingList(JSON.parse(localStorage.getItem('wl.cook.v1')), new Date('2026-12-09T10:00:00')).find((x) => x.name === 'mung beans').qty);
+    assert.strictEqual(qBefore, qAfter * 2, 'shopping quantity halved: ' + qBefore + ' -> ' + qAfter);
+
+    // Tapping Cook back restores "Cook for 2 days"
+    await page.click('[data-wk-cook="2026-12-10|lunch"]');
+    await page.waitForFunction(() => /Cook for 2 days/.test(document.querySelector('[data-wk-slot="2026-12-09|dinner"]').textContent));
+    assert.deepStrictEqual(t.errors, []);
+  });
+
   await t.close('cooking planner');
 })().catch((e) => { console.error(e); process.exit(1); });

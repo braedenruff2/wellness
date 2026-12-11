@@ -971,12 +971,32 @@
   function planMod() {
     return root.CookPlan || (typeof require === 'function' ? (function () { try { return require('./cook-plan.js'); } catch (e) { return null; } })() : null);
   }
+  function isBatchActive(slot) {
+    return !!(slot && slot.leftover && slot.recipeId && (slot.status === 'planned' || slot.status === 'made'));
+  }
+  function adjustSourceCookDays(state, date, meal, recipeId, delta) {
+    if (!delta || !recipeId || (meal !== 'lunch' && meal !== 'dinner')) return;
+    var days = weekDays(new Date(date + 'T12:00:00')), order = [];
+    days.forEach(function (d) { ['lunch', 'dinner'].forEach(function (m) { order.push(d + '|' + m); }); });
+    var at = order.indexOf(date + '|' + meal);
+    if (at <= 0) return;
+    for (var i = at - 1; i >= 0 && i >= at - 6; i--) {
+      var k = order[i].split('|'), day = state.plan.days[k[0]], src = day && day[k[1]];
+      if (!src || src.leftover || src.recipeId !== recipeId) continue;
+      var cur = src.cookDays > 1 ? src.cookDays : 1;
+      var next = Math.min(4, Math.max(1, cur + delta));
+      if (next > 1) src.cookDays = next;
+      else delete src.cookDays;
+      break;
+    }
+  }
   function markSlot(state, date, meal, status, note, now) {
     if (!isDate(date) || MEALS.indexOf(meal) < 0) return null;
     if (SLOT_STATUS.indexOf(status) < 0) return null;
     ensureWeekPlan(state, now);
     var day = state.plan.days[date] = state.plan.days[date] || {};
     var cur = day[meal] || { recipeId: null, title: '', status: 'planned', note: '' };
+    var wasBatch = isBatchActive(cur), prevId = cur.recipeId;
     // leaving leftovers restores any fridge serving it took and goes back to what was planned before it
     if (cur.status === 'leftovers' && status !== 'leftovers') {
       if (cur.cookedTaken) {
@@ -999,6 +1019,9 @@
     if (note !== undefined) cur.note = String(note || '').trim().slice(0, 200);
     if (status === 'custom' && cur.note) { cur.title = cur.note; cur.recipeId = null; }
     day[meal] = cur;
+    var nowBatch = isBatchActive(cur);
+    if (wasBatch && !nowBatch) adjustSourceCookDays(state, date, meal, prevId, -1);
+    else if (!wasBatch && nowBatch) adjustSourceCookDays(state, date, meal, cur.recipeId, 1);
     return cur;
   }
 
@@ -1007,6 +1030,7 @@
     ensureWeekPlan(state, now);
     var day = state.plan.days[date] = state.plan.days[date] || {};
     var cur = day[meal];
+    var wasBatch = isBatchActive(cur), prevId = cur && cur.recipeId;
     var pool = RECIPES.filter(function (r) { return r.meal === meal; });
     var pick = recipeId ? recipeById(state, recipeId) : null;
     if (!pick) {
@@ -1017,6 +1041,7 @@
       var CPs = planMod(); if (CPs && CPs.releaseCookedForSlot) CPs.releaseCookedForSlot(state, cur);
     }
     day[meal] = { recipeId: pick.id, title: pick.title, status: 'planned', note: '', marked: true };
+    if (wasBatch) adjustSourceCookDays(state, date, meal, prevId, -1);
     return day[meal];
   }
 

@@ -734,4 +734,61 @@ test('660: Leftovers slot takes 1 cooked serving once and restores it on untoggl
   Kc.markSlot(s, '2026-12-10', 'lunch', 'planned', '', now);
   assert.strictEqual(servings(), 1, 'slot that never took a serving does not inflate newly added cooked count');
 });
+
+test('664: batch leftover status/swap/day-out updates source cookDays and slotEstimate inherits source nutrition', () => {
+  const s = fresh();
+  P.applyChat(s, {
+    reply: 'Tinola for Thursday dinner plus Friday & Saturday leftovers.',
+    plan: { days: [
+      {
+        date: DAYS[3],
+        dinner: {
+          title: 'Chicken tinola',
+          steps: ['Simmer chicken with ginger and papaya.'],
+          ingredients: [{ name: 'chicken thighs', qty: 300, unit: 'g', cat: 'meat' }],
+          nutri: { adult: { kcal: 540, pro: 38, carb: 42, fat: 22, fib: 4, iron: 2.5, ca: 80, vitc: 18, k: 620 }, child: { kcal: 190, pro: 13, carb: 15, fat: 8, fib: 1.5, iron: 1.2, ca: 35, vitc: 7, k: 220 } }
+        }
+      },
+      { date: DAYS[4], lunch: { title: 'Leftovers: Chicken tinola', leftover: true, steps: ['Reheat'] } },
+      { date: DAYS[5], lunch: { title: 'Leftovers: Chicken tinola', leftover: true, steps: ['Reheat'] } }
+    ] }
+  }, NOW);
+  const keep = [DAYS[3] + '|dinner', DAYS[4] + '|lunch', DAYS[5] + '|lunch'];
+  for (const d of DAYS) for (const m of K.MEALS) if (keep.indexOf(d + '|' + m) < 0) K.markSlot(s, d, m, 'skipped', '', NOW);
+
+  const scale = K.servingScale(s);
+  const chickenQty = () => K.shoppingList(s, NOW).filter((x) => x.name === 'chicken thighs').reduce((a, x) => a + x.qty, 0);
+  const thuDinner = () => s.plan.days[DAYS[3]].dinner;
+
+  assert.strictEqual(thuDinner().cookDays, 3);
+  assert.strictEqual(chickenQty(), 900 * scale);
+  // 664b: leftover slot with no own nutri estimate inherits Claude's source dish estimate
+  const est = P.slotEstimate(s, DAYS[4], 'lunch', 'adult-m');
+  assert.ok(est && est.source === 'claude' && est.est.kcal === 540 && est.est.pro === 38, JSON.stringify(est));
+  const estChild = P.slotEstimate(s, DAYS[4], 'lunch', 'toddler');
+  assert.ok(estChild && estChild.source === 'claude' && estChild.est.kcal === 190, JSON.stringify(estChild));
+
+  // 664a: marking a batch leftover Mama -> Out lowers cookDays once (3 -> 2), then Skip lowers (2 -> 1)
+  K.markSlot(s, DAYS[4], 'lunch', 'mama', '', NOW);
+  assert.strictEqual(thuDinner().cookDays, 2);
+  assert.strictEqual(chickenQty(), 600 * scale);
+  K.markSlot(s, DAYS[4], 'lunch', 'out', '', NOW);
+  assert.strictEqual(thuDinner().cookDays, 2, 'changing mama -> out does not decrement twice');
+  K.markSlot(s, DAYS[5], 'lunch', 'skipped', '', NOW);
+  assert.strictEqual(thuDinner().cookDays, undefined, 'back down to 1 meal');
+  assert.strictEqual(chickenQty(), 300 * scale);
+
+  // Marking back to planned restores cookDays; marking made preserves it; markDayOut toggles cleanly; swapSlot decrements
+  K.markSlot(s, DAYS[4], 'lunch', 'planned', '', NOW);
+  assert.strictEqual(thuDinner().cookDays, 2);
+  K.markSlot(s, DAYS[4], 'lunch', 'made', '', NOW);
+  assert.strictEqual(thuDinner().cookDays, 2, 'made leftover still eaten from batch');
+  K.markSlot(s, DAYS[4], 'lunch', 'planned', '', NOW);
+  P.markDayOut(s, DAYS[4], true, 'outing', NOW);
+  assert.strictEqual(thuDinner().cookDays, undefined, 'markDayOut drops leftover from batch');
+  P.markDayOut(s, DAYS[4], false, '', NOW);
+  assert.strictEqual(thuDinner().cookDays, 2, 'clearing day out restores batch cookDays');
+  K.swapSlot(s, DAYS[4], 'lunch', K.RECIPES[0].id, NOW);
+  assert.strictEqual(thuDinner().cookDays, undefined, 'swapSlot drops unbatching leftover from cookDays');
+});
 console.log(n + ' planner unit tests passed');
