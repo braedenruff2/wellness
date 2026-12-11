@@ -668,8 +668,12 @@ def summarize(days=7, today=None):
                 marks = [f"{num(k)} {lab}" for k, lab in (("made", "cooked"), ("mama", "Mama cooks"), ("out", "eating out"),
                          ("skipped", "not making"), ("leftovers", "leftovers")) if num(k)]
                 od = num("outDays")
-                wk_txt = ("cooking for " + who if who else "") + (("; " if who else "") + "this week's meals marked: " + ", ".join(marks) if marks else "") \
-                    + (f", {od} day(s) out all day" if od else "") + (" (Mama cooking, meals out and not making are planned, not missed)" if marks else "")
+                wk_bits = []
+                if who: wk_bits.append("cooking for " + who)
+                if marks or od:
+                    m_txt = ("this week's meals marked: " + ", ".join(marks) + (f", {od} day(s) out all day" if od else "")) if marks else f"this week: {od} day(s) out all day"
+                    wk_bits.append(m_txt + " (Mama cooking, meals out and not making are planned, not missed)")
+                wk_txt = "; ".join(wk_bits)
             if not es:
                 lines.append("- cook: nothing logged" + (f"; {wk_txt}" if wk_txt else "")); continue
             d = len({local_day(e["at"]) for e in es})
