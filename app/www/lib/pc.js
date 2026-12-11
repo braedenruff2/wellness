@@ -255,6 +255,10 @@
     lastAnsCheck = Date.now();
     // from every paired PC that answers: a cloud run leaves them on the main PC, or the backup when the main one was off
     return request('getAll', '/v1/answers').then(json).then(function (list) {
+      // an app from before getAll answers it with something else (or nothing): ask the one PC the old way
+      if (!Array.isArray(list) && !(list && list.answers)) return get('/v1/answers').then(function (r) { return [r]; });
+      return list;
+    }).then(function (list) {
       var n = 0;
       (Array.isArray(list) ? list : [list]).forEach(function (r) {
         if (r && r.answers && typeof r.answers === 'object') n += WL.driveSync.takeRemote(JSON.stringify({ answers: r.answers })) || 0;

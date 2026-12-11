@@ -46,6 +46,8 @@ const FAKE = `
           }
           if (op === 'post' && a === '/v1/activity') return window.FCPcDone(id, true, '{"ok":true}');
           if (op === 'get' && a === '/v1/answers') { pc.answerGets = (pc.answerGets || 0) + 1; return window.FCPcDone(id, true, JSON.stringify({ answers: window.__pcAnswers || {} })); }
+          // several paired PCs (getAll): the main one has nothing, the backup has the answers
+          if (op === 'getAll' && a === '/v1/answers' && ls('test.pc.multi') === '1') { pc.answerGets = (pc.answerGets || 0) + 1; return window.FCPcDone(id, true, JSON.stringify([{ answers: {} }, { answers: window.__pcAnswers || {} }])); }
           window.FCPcDone(id, true, '{}');
         });
       },
@@ -276,6 +278,7 @@ const FAKE = `
   });
 
   await t.step('A message the scheduled run sends on its own (left on the PC) reaches the chat; Home says so', async () => {
+    await page.evaluate(() => localStorage.setItem('test.pc.multi', '1')); // from here: two PCs, the answer on the backup
     await page.goto(base + '#home');
     await page.evaluate(() => { window.__pcAnswers = { 'cc-2026-12-07': { task: 'cook-chat', at: new Date().toISOString(), answer: { reply: 'Good morning! Who is eating this week?', chips: ['Same as last week'] } } }; });
     await page.evaluate(() => WL.pc.pcAnswers(true));
