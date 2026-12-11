@@ -654,6 +654,8 @@
       $$('[data-ck-skip]', view).forEach(function (b) {
         b.onclick = function () {
           K.markSlot(S, tIso, b.dataset.ckSkip, 'skipped', '', d);
+          var key = tIso + '|' + b.dataset.ckSkip, pl = P.get(S);
+          if (pl.cooked) pl.cooked = pl.cooked.filter(function (c) { return c.key !== key; });
           save(); render(); WL.toast('Skipped — shopping list updated');
         };
       });
@@ -726,12 +728,17 @@
           b.onclick = function () {
             var key = b.getAttribute('data-' + pair[0]), p = key.split('|');
             var cur = S.plan && S.plan.days && S.plan.days[p[0]] && S.plan.days[p[0]][p[1]];
+            var wasMade = cur && cur.status === 'made';
             var st = pair[1];
             if (cur && cur.status === st && st !== 'planned') st = 'planned';
             if (st === 'planned' && cur && (cur.status === 'made' || cur.status === 'custom')) return;
             if (!K.markSlot(S, p[0], p[1], st, st === 'mama' || st === 'out' ? '' : undefined, d)) {
               if (st === 'leftovers') WL.toast('No lunch or dinner before this one to have leftovers from');
               return;
+            }
+            if (wasMade && st !== 'made') {
+              var ck = P.get(S).cooked;
+              if (ck) P.get(S).cooked = ck.filter(function (c) { return c.key !== key; });
             }
             // 655: Leftovers of a dish he said is in the fridge takes one serving of it
             if (st === 'leftovers') { var ls = S.plan.days[p[0]][p[1]]; if (ls && ls.from && P.eatCooked) P.eatCooked(S, ls.from, 1); }

@@ -1,0 +1,154 @@
+/* Accessibility + state cleanup tests for 655 (In the fridge #ck-cooked, .ck-left-ask, .meta.ck-soon, and #cook/week status transitions). */
+'use strict';
+const assert = require('assert');
+const W = require('../../../tests/lib/web.cjs');
+
+async function auditContainers(page, theme, ts, selectors) {
+  await page.evaluate(([th, size]) => {
+    localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: th, textSize: size, since: '2026-10-01T12:00:00.000Z' }));
+  }, [theme, ts]);
+  await page.reload();
+  await page.waitForSelector(selectors[0]);
+  const res = await page.evaluate((sels) => {
+    function parse(c) {
+      const m = c && c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+      if (!m) return null;
+      return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]];
+    }
+    function blend(fg, bg) {
+      const a = fg[3];
+      return [fg[0] * a + bg[0] * (1 - a), fg[1] * a + bg[1] * (1 - a), fg[2] * a + bg[2] * (1 - a)];
+    }
+    function lum(rgb) {
+      return [0, 1, 2].map((i) => {
+        const v = rgb[i] / 255;
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+      }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+    }
+    function ratio(a, b) { const la = lum(a), lb = lum(b); return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05); }
+    function bgOf(el) {
+      let c = parse(getComputedStyle(el).backgroundColor);
+      if (c && c[3] >= 0.99) return c;
+      let cur = el.parentElement;
+      const layers = c && c[3] > 0 ? [c] : [];
+      while (cur) {
+        const pc = parse(getComputedStyle(cur).backgroundColor);
+        if (pc && pc[3] > 0) {
+          layers.push(pc);
+          if (pc[3] >= 0.99) break;
+        }
+        cur = cur.parentElement;
+      }
+      let out = [255, 255, 255];
+      for (let i = layers.length - 1; i >= 0; i--) out = blend(layers[i], out);
+      return out;
+    }
+    const minRatio = document.documentElement.dataset.theme === 'night' ? 3 : 4.5;
+    const small = [];
+    const badContrast = [];
+    const missing = [];
+    sels.forEach((s) => {
+      const root = document.querySelector(s);
+      if (!root) { missing.push(s); return; }
+      root.querySelectorAll('button, a, input').forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) return;
+        if (r.height < 43.5 || r.width < 43.5) small.push(s + ' ' + el.textContent.trim() + '=' + Math.round(r.width) + 'x' + Math.round(r.height));
+      });
+      root.querySelectorAll('*').forEach((el) => {
+        const hasDirectText = Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim());
+        if (!hasDirectText) return;
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) return;
+        const fg = parse(getComputedStyle(el).color);
+        const bg = bgOf(el);
+        const cr = fg ? ratio(blend(fg, bg), bg) : 21;
+        if (cr < minRatio) badContrast.push(s + ' "' + el.textContent.trim().slice(0, 30) + '":' + cr.toFixed(2));
+      });
+    });
+    const ov = document.documentElement.scrollWidth - window.innerWidth;
+    const soonColors = Array.from(document.querySelectorAll('#ck-cooked .meta.ck-soon')).map((e) => getComputedStyle(e).color);
+    const metaEl = document.querySelector('#ck-cooked .meta:not(.ck-soon)');
+    const metaColor = metaEl ? getComputedStyle(metaEl).color : '';
+    return { missing, small, badContrast, ov, soonColors, metaColor };
+  }, selectors);
+  assert.deepStrictEqual(res.missing, [], theme + ' missing selectors');
+  assert.strictEqual(res.ov, 0, theme + ' overflow: ' + res.ov);
+  assert.deepStrictEqual(res.small, [], theme + ' small targets');
+  assert.deepStrictEqual(res.badContrast, [], theme + ' bad contrast');
+  assert.ok(res.soonColors.length === 2, theme + ' two .meta.ck-soon entries');
+  if (res.metaColor) assert.notStrictEqual(res.soonColors[0], res.metaColor, theme + ' .meta.ck-soon has distinct warning color');
+}
+
+(async () => {
+  // Friday Dec 11, 2026 12:00
+  const t = await W.open({ viewport: { width: 320, height: 640 }, time: new Date(2026, 11, 11, 12, 0) });
+  const { page, base } = t;
+  await page.goto(base + '#home');
+
+  await t.step('#ck-cooked and .ck-left-ask pass 320px/1.3x a11y (light, dark, night) and .meta.ck-soon shows warning color', async () => {
+    await page.evaluate(() => {
+      const s = CookCore.defaults();
+      const now = new Date('2026-12-11T12:00:00');
+      CookCore.ensureWeekPlan(s, now);
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      WL.modules.cook.reload();
+    });
+    await page.goto(base + '#cook');
+    await page.waitForSelector('[data-ck-meal="lunch"] [data-ck-made]', { timeout: 3000 });
+    await page.click('[data-ck-meal="lunch"] [data-ck-made]');
+    await page.waitForSelector('.ck-left-ask button', { timeout: 3000 });
+    await page.click('.ck-left-ask button:has-text("2")');
+    const seeded = await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      const baseItem = s.planner.cooked[0];
+      const makeOld = (key, title, iso) => {
+        const c = Object.assign({}, baseItem, { key, title });
+        Object.keys(c).forEach((k) => { if (c[k] === '2026-12-11') c[k] = iso; });
+        return c;
+      };
+      s.planner.cooked.push(
+        makeOld('2026-12-08|dinner', 'Baked salmon', '2026-12-08'),
+        makeOld('2026-12-07|dinner', 'Beef nilaga', '2026-12-07')
+      );
+      const v = CookCore.validate(s);
+      CookCore.markSlot(v, '2026-12-11', 'dinner', 'made', undefined, new Date('2026-12-11T12:00:00'));
+      localStorage.setItem('wl.cook.v1', JSON.stringify(v));
+      WL.modules.cook.reload();
+      return v.planner.cooked;
+    });
+    assert.strictEqual(seeded.length, 3, 'seeded 3 cooked items: ' + JSON.stringify(seeded));
+    await page.reload();
+    await page.waitForSelector('#ck-cooked', { timeout: 3000 });
+    await page.waitForSelector('.ck-left-ask', { timeout: 3000 });
+    for (const [theme, ts] of [['light', 1], ['light', 1.3], ['dark', 1.3], ['night', 1.3]]) {
+      await auditContainers(page, theme, ts, ['#ck-cooked', '.ck-left-ask']);
+    }
+    assert.deepStrictEqual(t.errors, []);
+  });
+
+  await t.step('Changing a made meal status on #cook/week clears its stale planner.cooked entry', async () => {
+    // Save 2 leftovers of today's dinner via the real UI bar (.ck-left-ask), then change dinner to Mama on #cook/week
+    await page.goto(base + '#cook');
+    await page.waitForSelector('.ck-left-ask button:has-text("2")', { timeout: 3000 });
+    await page.click('.ck-left-ask button:has-text("2")');
+    const beforeMama = await page.evaluate(() => (JSON.parse(localStorage.getItem('wl.cook.v1')).planner.cooked || []).map((c) => c.key));
+    assert.ok(beforeMama.includes('2026-12-11|dinner'), 'leftovers saved from UI: ' + JSON.stringify(beforeMama));
+    assert.ok(beforeMama.includes('2026-12-11|lunch'), 'lunch leftovers present before Skip: ' + JSON.stringify(beforeMama));
+
+    await page.goto(base + '#cook/week');
+    await page.waitForSelector('[data-wk-mama="2026-12-11|dinner"]', { timeout: 3000 });
+    await page.click('[data-wk-mama="2026-12-11|dinner"]');
+    const afterMama = await page.evaluate(() => (JSON.parse(localStorage.getItem('wl.cook.v1')).planner.cooked || []).map((c) => c.key));
+    assert.ok(!afterMama.includes('2026-12-11|dinner'), '2026-12-11|dinner removed from planner.cooked: ' + JSON.stringify(afterMama));
+
+    // Also test Skip on #cook/week when lunch is already made with leftovers
+    await page.waitForSelector('[data-wk-skip="2026-12-11|lunch"]', { timeout: 3000 });
+    await page.click('[data-wk-skip="2026-12-11|lunch"]');
+    const afterSkip = await page.evaluate(() => (JSON.parse(localStorage.getItem('wl.cook.v1')).planner.cooked || []).map((c) => c.key));
+    assert.ok(!afterSkip.includes('2026-12-11|lunch'), '2026-12-11|lunch removed from planner.cooked: ' + JSON.stringify(afterSkip));
+    assert.deepStrictEqual(t.errors, []);
+  });
+
+  await t.close('cook cooked a11y + cleanup');
+})().catch((e) => { console.error(e); process.exit(1); });
