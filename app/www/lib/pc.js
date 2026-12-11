@@ -254,8 +254,11 @@
     if (!force && Date.now() - lastAnsCheck < 60000) return Promise.resolve(0);
     lastAnsCheck = Date.now();
     // from every paired PC that answers: a cloud run leaves them on the main PC, or the backup when the main one was off
-    return request('getAll', '/v1/answers').then(json).then(function (list) {
-      // an app from before getAll answers it with something else (or nothing): ask the one PC the old way
+    return request('getAll', '/v1/answers').then(json).then(null, function (e) {
+      if (!e || !/reach|timed? ?out|offline|unpair/i.test(e.message || '')) return null;
+      throw e;
+    }).then(function (list) {
+      // an app from before getAll rejects unknown requests or answers with {}: ask the one PC the old way
       if (!Array.isArray(list) && !(list && list.answers)) return get('/v1/answers').then(function (r) { return [r]; });
       return list;
     }).then(function (list) {
