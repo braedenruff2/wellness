@@ -604,7 +604,7 @@
           var meal = b.dataset.ckMade;
           var slot = S.plan && S.plan.days && S.plan.days[tIso] && S.plan.days[tIso][meal];
           K.markSlot(S, tIso, meal, 'made', undefined, d);
-          var ded = slot && slot.recipeId ? K.deductRecipe(S, slot.recipeId, d) : { updated: [] };
+          var ded = slot && slot.recipeId && !slot.leftover ? K.deductRecipe(S, slot.recipeId, d) : { updated: [] };
           save(); render();
           WL.toast(ded.updated.length
             ? 'Made it ✓ Updated fridge: ' + ded.updated.slice(0, 3).map(function (u) { return u.name + ' → ' + u.after; }).join(', ')

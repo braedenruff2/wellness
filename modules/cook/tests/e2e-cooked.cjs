@@ -119,6 +119,30 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.ok((await page.textContent('#ck-cooked')).includes('2 servings'), await page.textContent('#ck-cooked'));
   });
 
+  await t.step('669: Made it on a batch leftover slot does not deduct raw pantry ingredients', async () => {
+    await page.evaluate(() => {
+      const now = new Date();
+      const s = CookCore.defaults();
+      CookCore.ensureWeekPlan(s, now);
+      const td = CookCore.iso(now);
+      s.pantry = [];
+      CookCore.addPantryItem(s, { name: 'salmon', qty: 400, unit: 'g', cat: 'meat', status: 'plenty' }, now);
+      s.plan.days[td].lunch = { recipeId: 'salmon-tray', title: 'Leftovers: tray-baked salmon', status: 'planned', note: '', leftover: true };
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      WL.modules.cook.reload();
+    });
+    await page.goto(base + '#cook/week'); await page.goto(base + '#cook');
+    await page.waitForSelector('[data-ck-made="lunch"]');
+    assert.ok((await page.textContent('[data-ck-meal="lunch"]')).includes('Leftovers'));
+    await page.click('[data-ck-made="lunch"]');
+    await page.waitForFunction(() => document.querySelector('[data-ck-meal="lunch"]').textContent.includes('Made'));
+    const salmon = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.cook.v1')).pantry.find((x) => x.name === 'salmon'));
+    assert.strictEqual(salmon.qty, 400, 'leftover slot did not deduct raw salmon');
+    assert.strictEqual(salmon.status, 'plenty', 'salmon stays plenty');
+    const toast = await page.textContent('#toast');
+    assert.ok(toast.includes('Marked made') && !toast.includes('Updated fridge'), toast);
+  });
+
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('cook e2e-cooked');
 })().catch((e) => { console.error(String(e && e.stack || e).slice(0, 3000)); process.exit(1); });
