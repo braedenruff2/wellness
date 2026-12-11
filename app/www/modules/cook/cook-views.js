@@ -43,10 +43,13 @@
     // 635: guests for this meal cook a bit more (once, not every batch day)
     var kp = typeof key === 'string' ? key.split('|') : [], guests = kp.length === 2 && ctx.state && K.guestsFor ? K.guestsFor(ctx.state, kp[0], kp[1]) : 0;
     var mult = baseScale * cookDays + (guests ? K.GUEST_SHARE * guests : 0);
-    // 647: food Claude listed for the day's snacks isn't part of the dish: shown on its own line
-    var split = K.dishSplit ? K.dishSplit(r) : { dish: r.ingredients || [], extra: [] };
+    // 647/648: food Claude listed for the day's snacks isn't part of the dish (or only a splash is): shown on its own line
+    var pd = kp.length === 2 && ctx.state && ctx.state.planner && ctx.state.planner.days && ctx.state.planner.days[kp[0]];
+    var snTitle = pd && pd.snack && pd.snack.title || '';
+    var split = K.dishSplit ? K.dishSplit(r, snTitle) : { dish: r.ingredients || [], extra: [] };
     var fmt = function (x) { return K.fmtQty(x.qty ? x.qty * mult : 0, x.unit, x.name).text; };
-    var ing = split.dish.map(fmt), extraIng = split.extra.map(fmt);
+    var fmtDish = function (x) { return x.splash ? 'a splash of ' + x.name : fmt(x); };
+    var ing = split.dish.map(fmtDish), extraIng = split.extra.map(fmt);
     var scaleNote = [];
     if (servMode === '3+baby') scaleNote.push('3 adults + baby');
     if (cookDays > 1) scaleNote.push('batch for ' + cookDays + ' days');
