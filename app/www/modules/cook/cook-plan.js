@@ -321,6 +321,21 @@
       if (child && mine.child) return { est: mine.child, source: 'claude' };
       if (mine.adult) return { est: scaled(mine.adult, child ? 0.35 : portionOf(kind)), source: 'claude' };
     }
+    if (slot.leftover && slot.recipeId && state.plan && state.plan.days && (meal === 'lunch' || meal === 'dinner')) {
+      var days = Kc.weekDays(new Date(date + 'T12:00:00')), order = [];
+      days.forEach(function (d) { ['lunch', 'dinner'].forEach(function (m) { order.push(d + '|' + m); }); });
+      var at = order.indexOf(date + '|' + meal);
+      for (var i = at - 1; i >= 0 && i >= at - 6; i--) {
+        var sk = order[i], sp = sk.split('|'), sd = state.plan.days[sp[0]], ss = sd && sd[sp[1]];
+        if (!ss || ss.leftover || ss.recipeId !== slot.recipeId) continue;
+        var se = p.meals[sk];
+        if (se && se.title === ss.title) {
+          if (child && se.child) return { est: se.child, source: 'claude' };
+          if (se.adult) return { est: scaled(se.adult, child ? 0.35 : portionOf(kind)), source: 'claude' };
+        }
+        break;
+      }
+    }
     var base = slot.recipeId && CN && CN.RECIPE_NUTRI && CN.RECIPE_NUTRI[slot.recipeId];
     if (base) return { est: scaled(base, child ? (CN.CHILD_PORTION_BASE || 0.35) : portionOf(kind)), source: 'recipe' };
     return null;
