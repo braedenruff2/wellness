@@ -298,7 +298,7 @@
       '<label for="tl-src">Lessons address</label><input type="text" id="tl-src" value="' + esc(S.source) + '" placeholder="https://raw.githubusercontent.com/you/repo/main/modules/tagalog/packs/">' +
       '<div class="row" style="margin-top:8px"><button id="tl-save-src">Save</button><button class="primary" id="tl-fetch"' + (S.source ? '' : ' disabled') + '>Check for new lessons</button></div>' +
       (S.lastCheck ? '<p class="meta">Last checked ' + esc(new Date(S.lastCheck).toLocaleString()) + '</p>' : '') + '</div>';
-    h += '<div class="card ui"><h3>Send my week</h3><p class="meta">So next week’s lessons fit you: save this small file (lessons done, words you missed) and put it in the <b>wellness-progress</b> folder on your PC’s Desktop before Wednesday noon. Nothing else is shared.</p><button id="tl-send">Save my week’s summary</button></div>';
+    h += '<div class="card ui"><h3>Send my week</h3><p class="meta">So next week’s lessons fit you: save this small file (lessons done, words you missed) and put it in the <b>wellness-progress</b> folder in Google Drive “Wellness (private)” before Wednesday noon. Nothing else is shared.</p><button id="tl-send">Save my week’s summary</button></div>';
     h += '<div class="card ui"><h3>Voice</h3><div class="chips"><button class="chip" id="tl-slow" aria-pressed="' + !!(S.settings && S.settings.slow) + '">Slower Tagalog voice</button>' +
       '<button class="chip" id="tl-walkdark" aria-pressed="' + !(S.settings && S.settings.walkDark === false) + '">Dark screen while listening</button></div>' +
       '<p class="meta">Uses your phone’s Filipino voice. If you hear English pronunciation, install it: Android Settings › Languages › Text-to-speech › Google › Install voice data › Filipino.</p></div>';

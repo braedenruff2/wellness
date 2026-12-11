@@ -336,6 +336,9 @@ const RAW = 'https://raw.githubusercontent.com/test/wellness/main/modules/tagalo
     await page.goto(base + '#tagalog');
     assert.ok((await page.textContent('main')).includes('Week two test'));
     await page.goto(base + '#tagalog/settings');
+    const sendTxt = await page.textContent('main');
+    assert.ok(sendTxt.includes('wellness-progress') && sendTxt.includes('Wellness (private)'), sendTxt);
+    assert.ok(!/Desktop/i.test(sendTxt), sendTxt);
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#tl-send')]);
     const f = await dl.path(); const sum = JSON.parse(fs.readFileSync(f, 'utf8'));
     assert.strictEqual(sum.app, 'wellness-tagalog-summary'); assert.ok(sum.missed.length >= 1);
