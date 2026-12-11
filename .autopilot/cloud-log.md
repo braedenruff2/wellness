@@ -544,3 +544,5 @@
 - Done: code health: app/www/lib/dates.js (iso, addDays) replaces seven copies; index.html loads it first; tests/dates.cjs.
 - Tested: full `node tests/run-all.cjs` (all suites pass, incl. browser suites), plus each touched unit suite in New York and Manila time.
 - Next PC run must verify: APK build (new file app/www/lib/dates.js is copied with app/www); hear the Calm tick on the phone (volume is soft, 0.06 gain) and that the faith practice variants read well aloud.
+
+2026-12-11 (claude-work): several paired PCs, main first then backups (PcLink chain/each/getAll, NoRetry, job stickiness; MainActivity prefs "backups"; pc.js pcs()/getAll answers; link.js list, Make main, Remove, Add a backup PC). PcListTest (new, in java.cjs) passes against the real PC server; all non-browser suites pass. Not run here: java.cjs compile of MainActivity (no android.jar) and browser suites (no Chromium): see cloud-plan task MULTI-PC.

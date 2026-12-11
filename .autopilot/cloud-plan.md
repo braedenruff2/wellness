@@ -32,8 +32,9 @@ To answer a note, pass a replies file: `ack-notes <sync.json> <work> <replies.js
 
 PC drop (553, from 6 Dec: the phone reports Drive refuses to export the Sheet, "Drive offered: application/pdf"): after
 answering, also run `node tools/cloud-answer.cjs pc-file <sync.json> <work> [<the PC's current cloud-answers.json, staged>]`
-and, when the PC is reachable, write <work>/cloud-answers.json to C:\Users\homelab\Desktop\wellness-progress\cloud-answers.json
-(device_commit_files). The PC link serves it at /v1/answers and the phone takes it whenever it reaches the PC.
+and, when a PC is reachable, write <work>/cloud-answers.json to C:\Users\<user>\Desktop\wellness-progress\cloud-answers.json
+(device_commit_files) on his main PC (Windows user braed) first, else the home lab (user homelab): the run's own PC.
+The PC link serves it at /v1/answers and the phone takes it from every paired PC that answers (lib/pc.js pcAnswers, getAll).
 
 ## Cooking chat (553): a separate scheduled task, "Wellness cooking chat"
 Hourly 8:00-22:00 America/Halifax, on the PC. It answers queued requests (cook-chat first) with the steps above and
@@ -56,6 +57,13 @@ directly (claude -p) and the reply comes in about a minute; the scheduled task o
 - No paid services, API keys, accounts or required network for core use.
 
 ## Tasks (cloud-first move, 21 Nov; do these first, in order)
+[claude] MULTI-PC (11 Dec, branch claude-work): the phone can pair several PCs in order (main PC first, home lab as a
+   backup): PcLink.next chain + each()/getAll(), skip a PC that can't be reached for 2 min, NoRetry for the PC's own
+   errors, Claude jobs checked on the PC that started them; MainActivity keeps the main PC in the old prefs keys and the
+   backups in "backups"; ops forget(index)/first(index)/getAll; Settings > PC link lists the PCs (Make main, Remove,
+   Add a backup PC). The branch was pushed from a container without android.jar or Chromium, so MainActivity.java and
+   the browser suites were NOT run: merge claude-work into main, run the FULL suite (fix anything, keep it in lane),
+   push, build the APK. Tested there: PcListTest against the real PC server, all non-browser suites.
 NOTE 26 Nov 18:50 UTC: two Claude runs active again: the run that started 16:37 UTC goes top-down; run2 takes open tasks from the BOTTOM and marks claims `| run2`.
 NOTE 25 Nov 18:55 UTC: two Claude runs are active again. The run that pushed APK 0.1.20261125.1850 takes open tasks from the BOTTOM and marks claims `| run2`; the other goes top-down.
 NOTE 23 Nov 18:55 UTC: two Claude runs are active at once (an earlier one still going + a new one). The second run takes tasks from the BOTTOM of the open list and marks its claims `| run2`; the first keeps going top-down. A `run2` claim is the other run's: leave it.
