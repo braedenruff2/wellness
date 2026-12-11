@@ -108,6 +108,11 @@ test('card: setup form first; then stores, the button, the plan by store with pr
   assert.ok(!/ck-price-stale/.test(h));
   assert.ok(/id="ck-stores-form"/.test(C.html(s, { editing: true })), 'Change shows the form with his stores');
   assert.ok(/value="Store &lt;B&gt;"/.test(C.html(s, { editing: true })));
+  // 653: with 3 stores saved, Change shows a 4th blank row so up to MAX_STORES (4) can be added
+  C.setStores(s, [{ name: 'Store A', worth: 0 }, { name: 'Store B', worth: 0 }, { name: 'Store C', worth: 25 }]);
+  const h4 = C.html(s, { editing: true });
+  assert.strictEqual((h4.match(/class="row ck-store-row"/g) || []).length, 4, '3 saved stores show a 4th blank input');
+  assert.ok(/id="ck-store-3"/.test(h4));
 });
 
 test('copy by store: plain text per store with what to pick up and the price', () => {

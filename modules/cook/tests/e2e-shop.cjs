@@ -109,9 +109,24 @@ const FAKE = `
     const ov2 = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(ov2 <= 2, 'form overflow ' + ov2);
     assert.strictEqual(await page.inputValue('#ck-store-2'), 'Store C');
-    await page.click('#ck-stores-cancel');
+    // 653: 3 saved stores show a 4th blank input so a 4th store can be added
+    assert.ok(await page.$('#ck-store-3'), '4th store input available when 3 are saved');
+    await page.fill('#ck-store-3', 'Store D'); await page.fill('#ck-worth-3', '15');
+    await page.click('#ck-stores-form button[type="submit"]');
     await page.waitForSelector('#ck-price');
+    assert.ok(/Store D \(worth a stop from \$15\)/.test(await page.textContent('#ck-stores-list')));
     await page.setViewportSize({ width: 360, height: 760 });
+  });
+
+  await t.step('653: navigating away to #home while Check prices runs never overwrites #home', async () => {
+    await page.click('#ck-price');
+    // Immediately navigate to #home before the 30 ms fake PC answer lands
+    await page.goto(base + '#home');
+    await page.waitForSelector('#wl-today');
+    await page.waitForTimeout(120);
+    assert.strictEqual(await page.evaluate(() => location.hash), '#home');
+    assert.ok(await page.$('#wl-today'), '#home stays rendered when cook-shop finishes in background');
+    assert.strictEqual(await page.$('#ck-stores'), null, '#cook/pantry did not overwrite #home');
   });
 
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });

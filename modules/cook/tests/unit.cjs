@@ -1202,6 +1202,13 @@ t('640: shoppingListText groups unbought items by aisle/category and leaves boug
   assert.strictEqual(txt, 'Produce\n- 200 g spinach (running low)\n- 2 carrots\n\nDairy & eggs\n- 6 eggs');
   assert.strictEqual(K.shoppingListText([{ name: 'eggs', qty: 6, unit: 'pcs', cat: 'dairy', bought: true }]), '', 'all bought -> empty string');
   assert.strictEqual(K.shoppingListText([]), '', 'empty list -> empty string');
+  // 653: Copy list uses shopText so tiny spoon amounts (< 1 tbsp) copy as just the name
+  const spices = K.shoppingListText([
+    { name: 'salt', qty: 0.1, unit: 'tsp', cat: 'pantry', bought: false },
+    { name: 'cumin', qty: 1, unit: 'tsp', cat: 'pantry', bought: false },
+    { name: 'soy sauce', qty: 2, unit: 'tbsp', cat: 'pantry', bought: false }
+  ]);
+  assert.strictEqual(spices, 'Pantry & grains\n- salt\n- cumin\n- 2 tbsp soy sauce');
 });
 t('646: 0.1 tsp scaled x1.5 stays "a pinch of" and fmtQty never shows "0 tsp"/"0 tbsp"/"0 cup" across 0.01..50', () => {
   // Recipe with 0.1 tsp salt scaled x1.5 (e.g. 3+baby) still reads "a pinch of salt"

@@ -110,7 +110,8 @@
   function html(state, ctx) {
     var sh = get(state), h = '<div class="card ui" id="ck-stores"><h3>Price this list at my stores</h3>';
     if (!sh.stores.length || ctx.editing) {
-      var rows = sh.stores.slice(); while (rows.length < 3) rows.push({ name: '', worth: '' });
+      var rows = sh.stores.slice(), want = Math.min(MAX_STORES, Math.max(3, sh.stores.length + 1));
+      while (rows.length < want) rows.push({ name: '', worth: '' });
       h += '<p class="meta">Name the stores you shop at. For each, how much cheaper the list must be before an extra stop there is worth the drive (0 for the one you always go to).</p>' +
         '<form id="ck-stores-form">' + rows.map(function (s, i) {
           return '<div class="row ck-store-row" style="gap:8px;margin:6px 0">' +

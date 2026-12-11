@@ -208,17 +208,28 @@
       shopBusy = false;
       if (CS.applyAnswer(S, ans, realNow(), key)) { save(); WL.toast('Prices are in'); }
       else shopErr = 'Claude’s answer had no prices in it. Try again later.';
-      render();
+      if (onCook()) render();
     }, function (e) {
       shopBusy = false;
       if (!e.queued) shopErr = (e && e.message) || 'Checking prices failed.';
-      render();
+      if (onCook()) render();
     });
   }
   function copyToClipboard(txt, okMsg, badMsg) {
+    if (!txt) return;
     var p = navigator.clipboard && typeof navigator.clipboard.writeText === 'function'
       ? Promise.resolve().then(function () { return navigator.clipboard.writeText(txt); })
-      : Promise.reject(new Error('no clipboard'));
+      : new Promise(function (resolve, reject) {
+          try {
+            var ta = document.createElement('textarea');
+            ta.value = txt; ta.setAttribute('readonly', '');
+            ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0';
+            document.body.appendChild(ta); ta.select();
+            var ok = document.execCommand && document.execCommand('copy');
+            document.body.removeChild(ta);
+            if (ok) resolve(); else reject(new Error('copy failed'));
+          } catch (err) { reject(err); }
+        });
     p.then(function () { WL.toast(okMsg); }, function () { WL.toast(badMsg); });
   }
 
@@ -961,24 +972,7 @@
       });
       var list = K.shoppingList(S, d);
       var copyBtn = $('#ck-shop-copy', view);
-      if (copyBtn) copyBtn.onclick = function () {
-        var txt = K.shoppingListText(list);
-        if (!txt) return;
-        var p = navigator.clipboard && typeof navigator.clipboard.writeText === 'function'
-          ? Promise.resolve().then(function () { return navigator.clipboard.writeText(txt); })
-          : new Promise(function (resolve, reject) {
-              try {
-                var ta = document.createElement('textarea');
-                ta.value = txt; ta.setAttribute('readonly', '');
-                ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0';
-                document.body.appendChild(ta); ta.select();
-                var ok = document.execCommand && document.execCommand('copy');
-                document.body.removeChild(ta);
-                if (ok) resolve(); else reject(new Error('copy failed'));
-              } catch (err) { reject(err); }
-            });
-        p.then(function () { WL.toast('Copied shopping list'); }, function () { WL.toast('Could not copy shopping list'); });
-      };
+      if (copyBtn) copyBtn.onclick = function () { copyToClipboard(K.shoppingListText(list), 'Copied shopping list', 'Could not copy shopping list'); };
       var CSh = window.CookShop;
       var stf = $('#ck-stores-form', view);
       if (stf && CSh) stf.onsubmit = function (ev) {

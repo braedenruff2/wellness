@@ -1270,7 +1270,7 @@
     todo.forEach(function (x) {
       var c = x.cat && Object.prototype.hasOwnProperty.call(groups, x.cat) ? x.cat : (x.cat || 'pantry');
       if (!groups[c]) { groups[c] = []; order.push(c); }
-      var qtyTxt = x.qty > 0 ? fmtQty(x.qty, x.unit, x.name).text : x.name;
+      var qtyTxt = shopText(x);
       groups[c].push('- ' + qtyTxt + (x.haveStatus === 'low' ? ' (running low)' : ''));
     });
     return CATS.concat(order).filter(function (c) { return groups[c] && groups[c].length; }).map(function (c) {
