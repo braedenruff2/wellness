@@ -51,6 +51,8 @@ const FAKE = `
           if (op === 'get' && a === '/v1/answers') { pc.answerGets = (pc.answerGets || 0) + 1; return window.FCPcDone(id, true, JSON.stringify({ answers: window.__pcAnswers || {} })); }
           // several paired PCs (getAll): the main one has nothing, the backup has the answers
           if (op === 'getAll' && a === '/v1/answers' && ls('test.pc.multi') === '1') { pc.answerGets = (pc.answerGets || 0) + 1; return window.FCPcDone(id, true, JSON.stringify([{ answers: {} }, { answers: window.__pcAnswers || {} }])); }
+          if (op === 'getAll' && a === '/v1/answers' && ls('test.pc.oldapk') === '1') { pc.getAllFails = (pc.getAllFails || 0) + 1; return window.FCPcDone(id, false, 'unknown request'); }
+          if (op === 'getAll' && a === '/v1/answers' && ls('test.pc.netfail') === '1') { pc.getAllFails = (pc.getAllFails || 0) + 1; return window.FCPcDone(id, false, 'No PC answered'); }
           window.FCPcDone(id, true, '{}');
         });
       },
@@ -604,6 +606,32 @@ const FAKE = `
     assert.ok(/Buy it all at Store A · about \$4\.50/.test(await page.textContent('#ck-price-res')));
     assert.ok(await page.evaluate(() => window.__pc.asks.some((a) => a.task === 'cook-shop')), 'cook-shop task fired');
     assert.deepStrictEqual(t.errors, []);
+  });
+  await t.step('662: pcAnswers falls back to GET on "unknown request" from older APK and skips fallback on real errors', async () => {
+    const out = await page.evaluate(async () => {
+      localStorage.removeItem('test.pc.multi');
+      localStorage.setItem('test.pc.oldapk', '1');
+      window.__pcAnswers = { 'cc-662-old': { task: 'cook-chat', at: new Date().toISOString(), answer: { reply: 'Old APK fallback answer.' } } };
+      const getsBefore = window.__pc.answerGets || 0;
+      const failsBefore = window.__pc.getAllFails || 0;
+      const n1 = await WL.pc.pcAnswers(true);
+      const getsMid = window.__pc.answerGets || 0;
+      const failsMid = window.__pc.getAllFails || 0;
+
+      localStorage.removeItem('test.pc.oldapk');
+      localStorage.setItem('test.pc.netfail', '1');
+      const n2 = await WL.pc.pcAnswers(true);
+      const getsAfter = window.__pc.answerGets || 0;
+      const failsAfter = window.__pc.getAllFails || 0;
+      localStorage.removeItem('test.pc.netfail');
+      return { n1, n2, getsBefore, getsMid, getsAfter, failsBefore, failsMid, failsAfter };
+    });
+    assert.strictEqual(out.n1, 1, JSON.stringify(out));
+    assert.strictEqual(out.failsMid, out.failsBefore + 1, JSON.stringify(out));
+    assert.strictEqual(out.getsMid, out.getsBefore + 1, 'falls back to single GET: ' + JSON.stringify(out));
+    assert.strictEqual(out.n2, 0, 'real error resolves cleanly to 0: ' + JSON.stringify(out));
+    assert.strictEqual(out.failsAfter, out.failsMid + 1, JSON.stringify(out));
+    assert.strictEqual(out.getsAfter, out.getsMid, 'real error skips fallback GET: ' + JSON.stringify(out));
   });
 
   await t.close('cooking planner');
