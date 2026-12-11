@@ -583,5 +583,46 @@ test('648: dishSplit marks splash/a little/drizzle snack foods as splash in dish
   const spOats = K.dishSplit(oats, '{child}: banana, whole milk');
   assert.ok(!spOats.dish.find((x) => x.name === 'whole milk').splash, 'substantive milk use is not treated as splash-only');
   assert.strictEqual(spOats.extra.length, 0);
+
+test('654: a Claude "Leftovers: <dish>" meal is cooked with its dish (cookDays), never bought or cooked again', () => {
+  const s = fresh();
+  const monggo = { title: 'Ginisang monggo with pork & spinach', steps: ['Simmer the beans', 'Add pork'], ingredients: [{ name: 'ground pork', qty: 300, unit: 'g', cat: 'meat' }, { name: 'dried mung beans', qty: 1, unit: 'cups', cat: 'pantry' }] };
+  K.applyAiPlan(s, { days: [
+    { date: DAYS[3], dinner: monggo },
+    // the way Claude's chat writes it: a meal of its own, with reheat steps and the dish's food listed again
+    { date: DAYS[4], lunch: { title: 'Leftovers: Ginisang monggo with pork & spinach', steps: ['Reheat until bubbling'], ingredients: [{ name: 'ground pork', qty: 300, unit: 'g', cat: 'meat' }, { name: 'rice', qty: 1, unit: 'cups', cat: 'pantry' }] } },
+    // fridge food with no dish this week: kept as its own card, nothing to buy
+    { date: DAYS[4], dinner: { title: 'Leftovers: Cantonese chicken & salmon', steps: ['Reheat'], ingredients: [{ name: 'rice', qty: 1, unit: 'cups', cat: 'pantry' }] } },
+    // a new dish made from leftovers is a real meal
+    { date: DAYS[5], lunch: { title: 'Leftover chicken fried rice', steps: ['Fry'], ingredients: [{ name: 'eggs', qty: 3, unit: 'pcs', cat: 'dairy' }] } },
+  ] }, NOW);
+  const mine = [DAYS[3] + '|dinner', DAYS[4] + '|lunch', DAYS[4] + '|dinner', DAYS[5] + '|lunch'];
+  for (const d of DAYS) for (const m of K.MEALS) if (mine.indexOf(d + '|' + m) < 0) K.markSlot(s, d, m, 'skipped', '', NOW);
+  const thu = s.plan.days[DAYS[3]].dinner, fri = s.plan.days[DAYS[4]];
+  assert.strictEqual(thu.cookDays, 2, 'the dinner is cooked for the next day\'s lunch too');
+  assert.strictEqual(fri.lunch.leftover, true);
+  assert.strictEqual(fri.lunch.recipeId, thu.recipeId, 'the lunch shows the dinner (reheat card)');
+  assert.strictEqual(fri.dinner.leftover, true);
+  assert.ok(!s.plan.days[DAYS[5]].lunch.leftover, '"Leftover chicken fried rice" is a new dish');
+  const list = K.shoppingList(s, NOW), q = (n) => list.filter((x) => x.name === n).reduce((a, x) => a + x.qty, 0);
+  assert.strictEqual(q('ground pork'), 600 * K.servingScale(s), 'pork once, for two meals (not 3x)');
+  assert.strictEqual(q('rice'), 0, 'leftovers meals add nothing');
+  assert.strictEqual(q('eggs'), 3 * K.servingScale(s));
+  // a second leftovers meal of the same dish: cooked for 3 meals, never more than 4
+  K.markSlot(s, DAYS[5], 'dinner', 'planned', '', NOW); K.markSlot(s, DAYS[6], 'dinner', 'planned', '', NOW);
+  K.applyAiPlan(s, { days: [{ date: DAYS[5], dinner: { title: 'Leftovers: ginisang monggo with pork & spinach', steps: ['Reheat'] } }] }, NOW);
+  assert.strictEqual(s.plan.days[DAYS[3]].dinner.cookDays, 3);
+  // Sunday dinner is still within 3 days of Thursday's dinner: cooked for 4 meals, the most
+  K.applyAiPlan(s, { days: [{ date: DAYS[6], dinner: { title: 'Leftovers: Ginisang monggo with pork & spinach', steps: ['Reheat'] } }] }, NOW);
+  assert.strictEqual(s.plan.days[DAYS[3]].dinner.cookDays, 4);
+  // a dish from more than 3 days before isn't leftovers of it (Monday's dinner, Friday's lunch)
+  const o = fresh();
+  K.applyAiPlan(o, { days: [{ date: DAYS[0], dinner: monggo }, { date: DAYS[4], lunch: { title: 'Leftovers: Ginisang monggo with pork & spinach', steps: ['Reheat'] } }] }, NOW);
+  assert.ok(!(o.plan.days[DAYS[0]].dinner.cookDays > 1));
+  assert.strictEqual(o.plan.days[DAYS[4]].lunch.leftover, true);
+  // batch mode's own cookDays is kept when it's bigger
+  const b = fresh();
+  K.applyAiPlan(b, { days: [{ date: DAYS[2], dinner: Object.assign({ cookDays: 3 }, monggo) }, { date: DAYS[3], dinner: { title: 'Leftovers: Ginisang monggo with pork & spinach', leftover: true, steps: ['Reheat'] } }] }, NOW);
+  assert.strictEqual(b.plan.days[DAYS[2]].dinner.cookDays, 3);
 });
 console.log(n + ' planner unit tests passed');
