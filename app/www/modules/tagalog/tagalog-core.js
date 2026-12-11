@@ -549,6 +549,26 @@
     return out;
   }
 
+  /* 644: which week/lesson is next and how many newer weeks wait (for weeklySummary and the PC activity summary). */
+  function pace(state, packs) {
+    var all = (packs || []).filter(function (p) { return p && Array.isArray(p.lessons) && p.lessons.length; })
+      .sort(function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
+    if (!all.length) return null;
+    var done = (state && state.done) || {};
+    var nx = nextLesson({ done: done }, all);
+    if (!nx) return { allDone: true, weeks: all.length, waiting: 0, waitingWeeks: [] };
+    var idx = all.indexOf(nx.pack);
+    var later = all.slice(idx + 1).filter(function (p) { return (p.lessons || []).some(function (l) { return !done[p.id + '/' + l.day]; }); });
+    return {
+      allDone: false,
+      nextPack: nx.pack.id,
+      nextWeek: nx.pack.week || null,
+      nextLesson: nx.lesson.day,
+      waiting: later.length,
+      waitingWeeks: later.map(function (p) { return p.week || null; }).filter(Boolean)
+    };
+  }
+
   /* What the next Wednesday's run reads to tailor the next week (shared through the "Send my week" file). */
   function weeklySummary(state, packs, now) {
     var st = stats(state, now);
@@ -563,7 +583,8 @@
       slipKinds: slipKinds(state, now),
       // days in the last 7 he listened to a lesson hands-free (walking, or resting on a sick day) without typing (478)
       listenedDays: (function () { var n = now || new Date(), from = iso(new Date(n.getFullYear(), n.getMonth(), n.getDate() - 6)), to = iso(n); return Object.keys(state.listened || {}).filter(function (d) { return d >= from && d <= to; }).sort(); })(),
-      packs: packs.map(function (p) { return p.id; }) };
+      packs: packs.map(function (p) { return p.id; }),
+      pace: pace(state, packs) };
   }
 
   /* Claude's check of a typed answer, kept to the fields the app shows (text only, cut to size). */
@@ -612,7 +633,7 @@
 
   var api = { INTERVALS: INTERVALS, defaults: defaults, cleanCheck: cleanCheck, checkPack: checkPack, lintPack: lintPack, norm: norm, bubbleWord: bubbleWord, check: check, missedPo: missedPo, altOf: altOf, orderHint: orderHint, linkerHint: linkerHint, aspectHint: aspectHint, hintKind: hintKind, HINT_KINDS: HINT_KINDS, HINT_ABOUT: HINT_ABOUT, HINT_LABEL: HINT_LABEL, slips: slips, slipSet: slipSet, exampleFor: exampleFor, allPacks: allPacks, nextLesson: nextLesson, restLesson: restLesson, markListened: markListened, listenedOn: listenedOn,
     finishLesson: finishLesson, recordAnswer: recordAnswer, dueCards: dueCards, direction: direction, practiceSet: practiceSet, review: review, stats: stats, weakWords: weakWords,
-    advice: advice, againMiss: againMiss, addWords: addWords, weeklySummary: weeklySummary, validate: validate, iso: iso, addDays: addDays };
+    advice: advice, againMiss: againMiss, addWords: addWords, pace: pace, weeklySummary: weeklySummary, validate: validate, iso: iso, addDays: addDays };
   root.TagalogCore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : this);
