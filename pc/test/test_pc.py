@@ -631,6 +631,25 @@ _sm3 = W.summarize(7)
 check("638: summary says who he cooks for and the week's marks as planned, not missed",
       "cooking for 3 adults + 1 little one; this week's meals marked: 4 cooked, 2 Mama cooks, 1 eating out, 3 not making, 1 day(s) out all day (Mama cooking, meals out and not making are planned, not missed)" in _sm3
       and "cooking for 2 adults" not in _sm3 and "1 target" not in _sm3, _sm3)
+# 642: daily target settings (cook, workout, calm) keep only the newest per part per day on disk, never growing with taps
+req("POST", "/v1/activity", {"events": [
+    {"id": "cook/week/c", "at": today + "T12:00:00-04:00", "part": "cook", "kind": "target", "data": {"week": today, "adults": 3, "little": 1, "mama": 3, "out": 1, "skipped": 2, "made": 5, "leftovers": 0, "outDays": 1}},
+    {"id": "workout/target/" + today + "/3-later", "at": today + "T12:00:00-04:00", "part": "workout", "kind": "target", "data": {"perWeek": 3}},
+    {"id": "calm/aim/" + today + "/train/note", "at": today + "T12:00:00-04:00", "part": "calm", "kind": "target", "data": {"aim": "train", "stage": "note"}}
+]}, token=token)
+_day_evs = W.read_day(today)
+_tgs = {p: [e["id"] for e in _day_evs if e.get("part") == p and e.get("kind") == "target"] for p in ("cook", "workout", "calm")}
+check("642: only one target per part per day is kept in the day's events file",
+      _tgs == {"cook": ["cook/week/c"], "workout": ["workout/target/" + today + "/3-later"], "calm": ["calm/aim/" + today + "/train/note"]}, _tgs)
+check("642: non-target events in the day's file are kept intact",
+      any(e["id"] == "cook/m1" for e in _day_evs) and any(e["id"] == "note/n2" for e in _day_evs), len(_day_evs))
+# resending the same target is a no-op; toggling back to an earlier value replaces cleanly without duplicates
+check("642: resending the current target saves 0", W.save_events([
+    {"id": "cook/week/c", "at": today + "T12:00:00-04:00", "part": "cook", "kind": "target", "data": {"week": today, "adults": 3, "little": 1, "mama": 3, "out": 1, "skipped": 2, "made": 5, "leftovers": 0, "outDays": 1}}
+]) == 0)
+check("642: toggling back to an earlier target replaces in place", W.save_events([
+    {"id": "cook/week/b", "at": today + "T12:00:00-04:00", "part": "cook", "kind": "target", "data": {"week": today, "adults": 3, "little": 1, "mama": 2, "out": 1, "skipped": 3, "made": 4, "leftovers": 0, "outDays": 1}}
+]) == 1 and [e["id"] for e in W.read_day(today) if e.get("part") == "cook" and e.get("kind") == "target"] == ["cook/week/b"])
 check("summary: one line per note, read ones marked, new ones NEW",
       _sm2.count("Add exact timer to Calm") == 1 and "[read] Add exact timer to Calm" in _sm2 and "[NEW] More Filipino recipes" in _sm2, _sm2)
 
