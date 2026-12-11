@@ -17,13 +17,14 @@ $srv  = Join-Path $repo 'pc'
 $wl   = Join-Path $env:LOCALAPPDATA 'Wellness'
 $bin  = Join-Path $wl 'bin'
 New-Item -ItemType Directory -Force $bin | Out-Null
-New-Item -ItemType Directory -Force (Join-Path $env:USERPROFILE 'Desktop\wellness-progress') | Out-Null
+$prog = if ($env:WELLNESS_PROGRESS) { $env:WELLNESS_PROGRESS } else { Join-Path $env:USERPROFILE 'Desktop\wellness-progress' }
+try { New-Item -ItemType Directory -Force $prog | Out-Null } catch { }
 $env:UV_PROJECT_ENVIRONMENT = Join-Path $wl 'venv'
 function Say($t) { Write-Host "  $t" }
 Write-Host ''
 Write-Host '  Wellness PC link'
 Write-Host '  ================'
-Write-Host '  Your phone sends what you do in the app to this PC (Desktop\wellness-progress), and asks'
+Write-Host "  Your phone sends what you do in the app to this PC ($prog), and asks"
 Write-Host '  Claude Code on this PC for the parenting coach, Tagalog checks and advice.'
 Write-Host '  Only a phone you pair can use it, and only on your home network.'
 Write-Host ''

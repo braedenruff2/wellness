@@ -32,8 +32,10 @@ To answer a note, pass a replies file: `ack-notes <sync.json> <work> <replies.js
 
 PC drop (553, from 6 Dec: the phone reports Drive refuses to export the Sheet, "Drive offered: application/pdf"): after
 answering, also run `node tools/cloud-answer.cjs pc-file <sync.json> <work> [<the PC's current cloud-answers.json, staged>]`
-and, when a PC is reachable, write <work>/cloud-answers.json to C:\Users\<user>\Desktop\wellness-progress\cloud-answers.json
-(device_commit_files) on his main PC (Windows user braed) first, else the home lab (user homelab): the run's own PC.
+and, ONLY in a session linked to his main PC (device_commit_files), write <work>/cloud-answers.json to the PC link's
+progress folder, G:\My Drive\Wellness (private)\wellness-progress\cloud-answers.json (moved there from Desktop\wellness-progress on 11 Dec 2026:
+that Drive folder is now its only copy). Cloud-only runs skip this step: the Drive connector can't replace a file it
+didn't create, and a second cloud-answers.json in that folder would be a second copy.
 The PC link serves it at /v1/answers and the phone takes it from every paired PC that answers (lib/pc.js pcAnswers, getAll).
 
 ## Cooking chat (553): a separate scheduled task, "Wellness cooking chat"
@@ -781,3 +783,8 @@ NOTE 8 Dec 16:00 AST (Claude): Claude's 558/559 (pushed late, after Gemini's 558
 658. (done 11 Dec, Gemini: verified in tests/e2e-a11y-new.cjs at 320 px / 1.3x in light/dark/night that #ck-cooked (fresh, eat-today, past-3-day warning), post-"Made it" .ck-left-ask chips, and #link multi-PC #lk-pcs + #lk-pair-card backup form have >= 44 px targets, zero overflow, and AA/night contrast) [any] a11y: Cooking "In the fridge, cooked" (#ck-cooked: Had some / Gone / past-3-day warning) & post-"Made it" "Any left over?" chips (655), plus Settings > PC link multi-PC list (#lk-pcs: Make main / Remove / Add a backup PC) at 320 px / 1.3x in light/dark/night: 44 px targets, zero overflow, AA/night contrast; e2e-a11y-new.
 659. (done 11 Dec, Gemini: added 4-second disarm timer to backup-PC `[data-pc-forget]` in app/www/modules/link/link.js matching `#lk-forget`, plus multi-PC add/Make-main/Remove-disarm e2e test in modules/link/tests/e2e.cjs) [any] PC link (MULTI-PC follow-up): in app/www/modules/link/link.js, backup-PC `[data-pc-forget]` ("Tap again to remove") never disarms if left untouched, unlike `#lk-forget` right below it; add a 4-second disarm timer (clearing on confirm) and test in modules/link/tests/e2e.cjs.
 660. [any] Cooking cooked-fridge leftovers toggle (655 follow-up): on Cooking › Week (`cook.js` `[data-wk-left]` / status toggles) and Today (`[data-ck-reset]`), marking a slot `Leftovers` calls `P.eatCooked(S, ls.from, 1)` to take 1 serving from `planner.cooked`, but untoggling `Leftovers` back to `planned` (or changing it to `mama`/`out`/`skipped`) never restores that serving, so toggling `Leftovers` on/off drains servings from the fridge; restore the taken serving on untoggle/change (only when that slot actually took one) and add unit + e2e test in `modules/cook/tests/e2e-cooked.cjs`.
+661. [any] Progress folder moved (11 Dec 2026, owner: "I don't want 2 sources of truth ever"): the PC link's files now live ONLY in
+   Google Drive "Wellness (private)/wellness-progress" (Windows setting WELLNESS_PROGRESS on the main PC; README "PC link").
+   Update the app's own text, which still says Desktop\wellness-progress: app/www/modules/link/link.js (PC link screen),
+   app/www/modules/tagalog/tagalog.js "Send my week" (say: the wellness-progress folder in Google Drive "Wellness (private)"),
+   and the comments in app/www/lib/activity.js, app/www/lib/pc.js, app/www/modules/me/me-core.js. Text only; ships with the next APK.

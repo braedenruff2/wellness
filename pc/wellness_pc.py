@@ -3,7 +3,8 @@
 What it does for a paired phone (home Wi-Fi only):
   * Activity log: the phone sends what he does in every part of the app (faith days and prayers, calm sessions and
     stress ratings, workout sets, Tagalog lessons/answers/reviews, to-dos; journal text only if he turns that on).
-    It is appended to Desktop/wellness-progress/activity/<date>.jsonl, one event per line, never twice.
+    It is appended to <progress folder>/activity/<date>.jsonl, one event per line, never twice. The progress folder
+    is WELLNESS_PROGRESS (main PC: G:\\My Drive\\Wellness (private)\\wellness-progress, its only copy), else Desktop/wellness-progress.
     `python wellness_pc.py summary` prints the trends Claude's autopilot reads every run.
   * Claude: the parenting coach (scenarios and grading), Tagalog answer checks and advice run through Claude Code's
     own `claude -p` on this PC, signed in as him, using his own plan. Nothing else is installed or stored for it:
@@ -1651,7 +1652,7 @@ def discovery_loop(fp_hex):
 
 
 def cloud_answers():
-    """Answers a cloud run left on this PC (Desktop\\wellness-progress\\cloud-answers.json, {"answers": {id: {task, answer}}})
+    """Answers a cloud run left on this PC (<progress folder>\\cloud-answers.json, {"answers": {id: {task, answer}}})
     for the phone to take through the PC link: the way back when the phone can't read the Drive answers sheet. Only
     well-formed entries, at most 40, each at most 60 KB."""
     try:

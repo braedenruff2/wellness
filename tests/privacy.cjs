@@ -1,10 +1,12 @@
 /* The repo may be public: no personal words in it. Words to look for come from a file OUTSIDE the repo,
-   WELLNESS_PRIVATE_WORDS or ../wellness-progress/private-words.txt (one per line: names, birthdays...).
+   WELLNESS_PRIVATE_WORDS or <progress folder>/private-words.txt (WELLNESS_PROGRESS, else ../wellness-progress; one per line: names, birthdays...).
    Without that file (cloud) only the {child} placeholder handling is checked. node tests/privacy.cjs */
 'use strict';
 const assert = require('assert');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const vm = require('vm');
 const ROOT = path.join(__dirname, '..');
+// The PC link's progress folder (outside the repo): WELLNESS_PROGRESS (main PC: Google Drive "Wellness (private)/wellness-progress"), else ../wellness-progress.
+const PROGRESS_DIR = process.env.WELLNESS_PROGRESS || path.join(ROOT, '..', 'wellness-progress');
 const P = require('../app/www/lib/personal.js');
 let n = 0;
 function t(name, f) { f(); n++; console.log('ok', name); }
@@ -184,7 +186,7 @@ t('shipped Tagalog packs and tl-packs.js have no written-out birthdays or denied
   dateHits.push(...scanTlPacksJs(tlPacksSrc));
   assert.deepStrictEqual(dateHits, [], 'unexpected date/birthday in Tagalog packs: ' + dateHits.join(', '));
 
-  const denyFile = process.env.WELLNESS_DENY_NAMES || path.join(ROOT, '..', 'wellness-progress', 'deny-names.txt');
+  const denyFile = process.env.WELLNESS_DENY_NAMES || path.join(PROGRESS_DIR, 'deny-names.txt');
   const names = loadDenyList(denyFile);
   if (names) {
     assert.deepStrictEqual(findDenyNames(rawItems, names), [], 'denied name found in Tagalog packs');
@@ -232,14 +234,14 @@ t('pc/prompts/*.md and Cooking recipes have no child name, birthday pattern, or 
   });
   assert.deepStrictEqual(hits, [], 'unexpected child name or birthday pattern: ' + hits.join(', '));
 
-  const denyFile = process.env.WELLNESS_DENY_NAMES || path.join(ROOT, '..', 'wellness-progress', 'deny-names.txt');
+  const denyFile = process.env.WELLNESS_DENY_NAMES || path.join(PROGRESS_DIR, 'deny-names.txt');
   const names = loadDenyList(denyFile);
   if (names) {
     assert.deepStrictEqual(findDenyNames(rawItems, names), [], 'denied name found in prompts or Cooking recipes');
   }
 });
 
-const wordsFile = process.env.WELLNESS_PRIVATE_WORDS || path.join(ROOT, '..', 'wellness-progress', 'private-words.txt');
+const wordsFile = process.env.WELLNESS_PRIVATE_WORDS || path.join(PROGRESS_DIR, 'private-words.txt');
 if (fs.existsSync(wordsFile)) {
   t('no private words anywhere in the repo folder', () => {
     const words = fs.readFileSync(wordsFile, 'utf8').split(/\r?\n/).map((w) => w.trim()).filter((w) => w.length >= 3 && !w.startsWith('#'));
