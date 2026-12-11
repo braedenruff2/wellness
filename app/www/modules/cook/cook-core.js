@@ -1055,6 +1055,40 @@
   /* Apply an AI weekly meal plan (from cook-plan task), preserving already made / mama-cooked slots.
      Only accepts meals whose dates fall within the current week (weekDays(now)) so a stale cloud answer
      arriving after Monday never writes last week's dates into this week's plan or falsely reports success. */
+  /* 654: a real Claude week (11 Dec) left 8 extra servings in the fridge: its "Leftovers: Tinola" lunch was a meal of
+     its own (bought and cooked again) while the dinner it came from wasn't made bigger for it. A leftovers meal now
+     points at the same dish cooked at most 3 days before it (lunch / dinner, this week, still at home), takes its
+     recipe, and that dish is cooked for it: cookDays = 1 + its leftovers meals (at most 4). A leftovers meal with no
+     such dish (food already in the fridge) keeps its own card and adds nothing to the shopping list. */
+  var LEFTOVER_TITLE = /^\s*left[\s-]?overs?\s*[:\-–—]\s*/i; // "Leftovers: X" (not "Leftover chicken fried rice", a new dish)
+  function linkLeftovers(state, days, touched) {
+    if (!touched.length) return;
+    var order = [];
+    days.forEach(function (d) { ['lunch', 'dinner'].forEach(function (m) { order.push(d + '|' + m); }); });
+    var slotAt = function (key) { var k = key.split('|'), day = state.plan.days[k[0]]; return day && day[k[1]]; };
+    var bump = {};
+    touched.forEach(function (t) {
+      var slot = slotAt(t.date + '|' + t.meal); if (!slot || !slot.leftover) return;
+      var want = norm(slot.title.replace(LEFTOVER_TITLE, ''));
+      if (!want) return;
+      var at = order.indexOf(t.date + '|' + t.meal);
+      for (var i = at - 1; i >= 0 && i >= at - 6; i--) { // up to 3 days back
+        var src = slotAt(order[i]);
+        if (!src || src.leftover || (src.status !== 'planned' && src.status !== 'made')) continue;
+        var have = norm(src.title);
+        if (!have || (have !== want && have.indexOf(want) !== 0 && want.indexOf(have) !== 0)) continue;
+        if (src.recipeId) slot.recipeId = src.recipeId;
+        if (src.status === 'planned' && src.recipeId) bump[order[i]] = i;
+        break;
+      }
+    });
+    // the dish is cooked for itself + every leftovers meal of it in the 3 days after (this plan's and earlier ones)
+    Object.keys(bump).forEach(function (key) {
+      var src = slotAt(key), i = bump[key], meals = 1;
+      for (var j = i + 1; j < order.length && j <= i + 6; j++) { var o = slotAt(order[j]); if (o && o.leftover && o.status === 'planned' && o.recipeId === src.recipeId) meals++; }
+      src.cookDays = Math.min(4, Math.max(src.cookDays > 1 ? src.cookDays : 1, meals));
+    });
+  }
   function applyAiPlan(state, ans, now, askedAt) {
     if (!ans || typeof ans !== 'object' || !Array.isArray(ans.days)) return false;
     now = now || new Date();
@@ -1074,6 +1108,7 @@
     });
     if (!valid.length) return false;
     ensureWeekPlan(state, now);
+    var touched = []; // 654: the leftovers meals this plan set
     valid.forEach(function (entry) {
       var date = entry.date, d = entry.day;
       var curDay = state.plan.days[date] = state.plan.days[date] || {};
@@ -1113,12 +1148,14 @@
             var aw = cleanWords(m.words); if (aw.length) state.aiRecipes[rid].words = aw;
           }
           var slotObj = { recipeId: rid, title: m.title.trim().slice(0, 120), status: 'planned', note: typeof m.note === 'string' ? m.note.trim().slice(0, 200) : '' };
-          if (m.leftover === true) slotObj.leftover = true;
+          // 654: "Leftovers: <dish>" is food already cooked (linked to its dish below), never a meal to shop for again
+          if (m.leftover === true || LEFTOVER_TITLE.test(slotObj.title)) { slotObj.leftover = true; touched.push({ date: date, meal: meal }); }
           else if (isFinite(+m.cookDays) && Math.round(+m.cookDays) >= 2 && Math.round(+m.cookDays) <= 4) slotObj.cookDays = Math.round(+m.cookDays);
           curDay[meal] = slotObj;
         }
       });
     });
+    linkLeftovers(state, days, touched);
     if (typeof ans.note === 'string') state.plan.note = ans.note.trim().slice(0, 600);
     var replyTxt = typeof ans.reply === 'string' && ans.reply.trim() ? ans.reply.trim() : (Array.isArray(state.plan.chat) && state.plan.chat.length && typeof ans.note === 'string' ? ans.note.trim() : '');
     if (replyTxt) addPlanChat(state, 'ai', replyTxt, now);
