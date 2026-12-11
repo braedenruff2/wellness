@@ -25,7 +25,8 @@ const W = require('./lib/web.cjs');
       allowed: false, ready: true, readyName: '0.1.20261125.0700', busy: false, error: 'GitHub timed out earlier'
     };
     window.FCAndroid = {
-      pcStatus: () => JSON.stringify(window.__pcPaired ? { paired: true, host: '192.168.1.20', name: 'Home PC' } : { paired: false }),
+      pcStatus: () => JSON.stringify(window.__pcs ? { paired: true, host: window.__pcs[0].host, name: window.__pcs[0].name, pcs: window.__pcs }
+        : window.__pcPaired ? { paired: true, host: '192.168.1.20', name: 'Home PC' } : { paired: false }),
       pcRequest: (id) => Promise.resolve().then(() => window.FCPcDone && window.FCPcDone(id, false, 'offline')),
       voiceStatus: () => JSON.stringify(window.__voice),
       voiceSet: () => {}, voiceDownload: () => {},
@@ -1519,6 +1520,55 @@ const W = require('./lib/web.cjs');
       assert.deepStrictEqual(await small('#ck-stores button'), [], theme + ' #ck-stores result targets');
       assert.deepStrictEqual(await bad('#ck-stores'), [], theme + ' #ck-stores result contrast');
       assert.ok((await ov()) <= 2, theme + ' #cook/pantry priced results overflow ' + (await ov()));
+    });
+  }
+  // Task 658: Cooking "In the fridge, cooked" (#ck-cooked: Had some / Gone / eat-today / past-3-day warning)
+  // & post-"Made it" "Any left over?" chips (655), plus #link multi-PC list (#lk-pcs: Make main / Remove / Add a backup PC)
+  // at 320 px / 1.3x in light/dark/night
+  for (const theme of ['light', 'dark', 'night']) {
+    const min = theme === 'night' ? 3 : 4.5;
+    await t.step('658 Cooking #ck-cooked, Any left over? chips & #link #lk-pcs at 1.3x ' + theme + ' (320px)', async () => {
+      await page.setViewportSize({ width: 320, height: 760 });
+      await look(1.3, theme);
+      const ov = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      const bad = async (sel) => (await contrast(sel)).filter((x) => x.r < min);
+      await page.evaluate(() => {
+        const s = CookCore.defaults(), d = new Date(Date.now());
+        const tIso = CookCore.iso(d);
+        CookCore.ensureWeekPlan(s, d);
+        CookCore.applyAiPlan(s, { days: [{ date: tIso, lunch: { title: 'Chicken tinola', steps: ['Simmer'], ingredients: [{ name: 'chicken', qty: 400, unit: 'g', cat: 'meat' }] } }] }, d);
+        s.plan.days[tIso].lunch.status = 'made';
+        const ago = (n) => { const x = new Date(d.getTime()); x.setDate(x.getDate() - n); return CookCore.iso(x); };
+        CookPlan.setCooked(s, ago(0), 'dinner', 'Garlic salmon', 2);
+        CookPlan.setCooked(s, ago(3), 'dinner', 'Cantonese chicken', 1);
+        CookPlan.setCooked(s, ago(4), 'lunch', 'Old sinigang stew', 3);
+        localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+        if (window.WL && WL.modules.cook) WL.modules.cook.reload();
+      });
+      await page.goto(base + '#home'); await page.goto(base + '#cook'); await page.reload();
+      await page.waitForSelector('#ck-cooked');
+      await page.waitForSelector('.ck-left-ask');
+      assert.deepStrictEqual(await small('#ck-cooked button, .ck-left-ask button'), [], theme + ' #ck-cooked & .ck-left-ask targets');
+      assert.deepStrictEqual(await bad('#ck-cooked'), [], theme + ' #ck-cooked contrast');
+      assert.deepStrictEqual(await bad('.ck-left-ask'), [], theme + ' .ck-left-ask contrast');
+      assert.ok((await ov()) <= 2, theme + ' #cook cooked/left-ask overflow ' + (await ov()));
+      // Multi-PC list (#lk-pcs) + "Add a backup PC" form (#lk-pair-card)
+      await page.evaluate(() => {
+        window.__pcs = [{ host: '192.168.1.20', name: 'Home PC' }, { host: '192.168.1.50', name: 'Home Lab' }];
+      });
+      await page.goto(base + '#home'); await page.goto(base + '#link');
+      await page.waitForSelector('#lk-pcs');
+      await page.waitForSelector('#lk-add');
+      assert.deepStrictEqual(await small('#lk-pcs button, #lk-add, #lk-sync, #lk-test'), [], theme + ' #lk-pcs targets');
+      assert.deepStrictEqual(await bad('#lk-pcs'), [], theme + ' #lk-pcs contrast');
+      assert.ok((await ov()) <= 2, theme + ' #link multi-PC overflow ' + (await ov()));
+      await page.click('#lk-add');
+      await page.waitForSelector('#lk-pair-card');
+      await page.waitForSelector('#lk-add-cancel');
+      assert.deepStrictEqual(await small('#lk-pair-card button, #lk-pair-card input'), [], theme + ' #lk-pair-card backup targets');
+      assert.deepStrictEqual(await bad('#lk-pair-card'), [], theme + ' #lk-pair-card backup contrast');
+      assert.ok((await ov()) <= 2, theme + ' #link backup PC form overflow ' + (await ov()));
+      await page.evaluate(() => { window.__pcs = null; });
     });
   }
   await page.setViewportSize({ width: 360, height: 760 });
