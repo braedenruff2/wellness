@@ -66,6 +66,7 @@
       meals: {},       // 'YYYY-MM-DD|meal' -> {title, adult: {...}, child: {...}} (Claude's estimates per serving)
       days: {},        // 'YYYY-MM-DD' -> {out: bool, note, snack: {title, adult, child}}
       guests: {},      // 'YYYY-MM-DD|meal' -> extra people eating (number)
+      cooked: [],      // 655: cooked food in the fridge {key: 'YYYY-MM-DD|meal', title, servings (0 = none left), made: date}
       chartWho: 'child',
       unread: false,   // a reply arrived while he was elsewhere (Home's Cooking card says so)
       updated: null
@@ -167,6 +168,7 @@
       var p = key.split('|'), n = Math.round(+s.guests[key]);
       if (isDate(p[0]) && MEALS.indexOf(p[1]) >= 0 && n > 0 && n <= 30) d.guests[key] = n;
     });
+    d.cooked = cleanCooked(s.cooked);
     if (typeof s.chartWho === 'string') d.chartWho = cleanText(s.chartWho, 20);
     d.unread = s.unread === true;
     d.updated = typeof s.updated === 'string' && !isNaN(Date.parse(s.updated)) ? s.updated : null;
@@ -179,7 +181,50 @@
     if (!Array.isArray(p.people) || !p.people.length) p.people = defaults().people;
     ['meals', 'days', 'guests'].forEach(function (k) { if (!p[k] || typeof p[k] !== 'object') p[k] = {}; });
     if (!Array.isArray(p.chat)) p.chat = [];
+    if (!Array.isArray(p.cooked)) p.cooked = [];
     return p;
+  }
+
+  /* ---- 655: cooked food in the fridge ----
+     After "Made it" on a lunch or dinner he says how many servings are left (0 = none, so it isn't asked again).
+     Cooked food keeps about 3 days in the fridge (eat by = made + 3); past that it's shown as one to throw out. */
+  var COOKED_DAYS = 3, COOKED_MAX = 12;
+  function cleanCooked(list) {
+    var out = [];
+    (Array.isArray(list) ? list : []).forEach(function (c) {
+      if (!c || typeof c !== 'object' || out.length >= COOKED_MAX) return;
+      var key = typeof c.key === 'string' ? c.key : '', kp = key.split('|');
+      if (!isDate(kp[0]) || MEALS.indexOf(kp[1]) < 0 || !isDate(c.made)) return;
+      var n = Math.round(+c.servings); if (!(n >= 0 && n <= 20)) return;
+      if (out.some(function (o) { return o.key === key; })) return;
+      out.push({ key: key, title: cleanText(c.title, 120) || 'Cooked food', servings: n, made: c.made });
+    });
+    return out;
+  }
+  function setCooked(state, date, meal, title, servings, now) {
+    if (!isDate(date) || MEALS.indexOf(meal) < 0) return null;
+    var p = get(state), key = date + '|' + meal, n = Math.max(0, Math.min(20, Math.round(+servings) || 0));
+    p.cooked = p.cooked.filter(function (c) { return c.key !== key; });
+    var rec = { key: key, title: cleanText(title, 120) || 'Cooked food', servings: n, made: date };
+    p.cooked.unshift(rec);
+    if (p.cooked.length > COOKED_MAX) p.cooked = p.cooked.slice(0, COOKED_MAX);
+    return rec;
+  }
+  function cookedAsked(state, date, meal) { var key = date + '|' + meal; return get(state).cooked.some(function (c) { return c.key === key; }); }
+  // one serving eaten (n), or all of it gone (n = 'all'); returns the servings left, or null when there's no such food
+  function eatCooked(state, key, n) {
+    var c = get(state).cooked.filter(function (x) { return x.key === key; })[0];
+    if (!c) return null;
+    c.servings = n === 'all' ? 0 : Math.max(0, c.servings - (Math.round(+n) || 1));
+    return c.servings;
+  }
+  // what's in the fridge now, oldest first: {key, title, servings, made, eatBy, daysLeft, old}
+  function cookedList(state, now) {
+    var today = iso(now);
+    return get(state).cooked.filter(function (c) { return c.servings > 0 && c.made <= today; }).map(function (c) {
+      var eatBy = addDays(c.made, COOKED_DAYS), left = Math.round((Date.parse(eatBy) - Date.parse(today)) / 864e5);
+      return { key: c.key, title: c.title, servings: c.servings, made: c.made, eatBy: eatBy, daysLeft: left, old: left < 0 };
+    }).sort(function (a, b) { return a.made < b.made ? -1 : a.made > b.made ? 1 : 0; });
   }
 
   /* ---- who is eating ---- */
@@ -391,6 +436,10 @@
       childAge: ex.childAge || '',
       week: week,
       nutrition: nutrition,
+      // 655: cooked food in the fridge (not past its 3 days): plan these first
+      cooked: cookedList(state, now).filter(function (c) { return !c.old; }).map(function (c) {
+        return c.title + ': ' + c.servings + ' serving' + (c.servings === 1 ? '' : 's') + ', made ' + c.made + ', eat by ' + c.eatBy;
+      }),
       pantry: (state.pantry || []).filter(function (x) { return x.status !== 'out'; }).slice(0, 25).map(function (x) { var dl = Kc.daysUntilExpiry(x, now); return x.name + (dl != null && dl <= 3 ? ' (use in ' + Math.max(0, dl) + ' d)' : ''); }),
       workout: ex.workout || {},
       recentMeals: (state.logs || []).slice(0, 10).map(function (l) { return l.who === 'child' ? 'child ' + l.date + ': ' + l.offered + ' (' + l.ate + ')' : 'me ' + l.date + ': ' + l.text; }),
@@ -515,6 +564,8 @@
     Object.keys(p.meals).forEach(function (k) { if (k.slice(0, 10) < from) delete p.meals[k]; });
     Object.keys(p.days).forEach(function (k) { if (k < from) delete p.days[k]; });
     Object.keys(p.guests).forEach(function (k) { if (k.slice(0, 10) < from) delete p.guests[k]; });
+    var old = addDays(iso(now), -7);
+    p.cooked = p.cooked.filter(function (c) { return c.made >= old; });
   }
 
   var api = {
@@ -522,7 +573,8 @@
     defaults: defaults, validate: validate, get: get, cleanEst: cleanEst,
     setPerson: setPerson, removePerson: removePerson, setGuests: setGuests, eaters: eaters, markDayOut: markDayOut,
     slotEstimate: slotEstimate, targetsFor: targetsFor, pastSlotConfirmed: pastSlotConfirmed, weekNutrition: weekNutrition, gaps: gaps,
-    addMessage: addMessage, chatInput: chatInput, applyChat: applyChat, prune: prune
+    addMessage: addMessage, chatInput: chatInput, applyChat: applyChat, prune: prune,
+    COOKED_DAYS: COOKED_DAYS, setCooked: setCooked, cookedAsked: cookedAsked, eatCooked: eatCooked, cookedList: cookedList
   };
   root.CookPlan = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

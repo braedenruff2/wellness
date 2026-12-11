@@ -625,4 +625,37 @@ test('654: a Claude "Leftovers: <dish>" meal is cooked with its dish (cookDays),
   K.applyAiPlan(b, { days: [{ date: DAYS[2], dinner: Object.assign({ cookDays: 3 }, monggo) }, { date: DAYS[3], dinner: { title: 'Leftovers: Ginisang monggo with pork & spinach', leftover: true, steps: ['Reheat'] } }] }, NOW);
   assert.strictEqual(b.plan.days[DAYS[2]].dinner.cookDays, 3);
 });
+
+test('655: cooked food in the fridge: servings, eat by (3 days), had some / gone, chat input, backup, prune', () => {
+  const s = fresh();
+  assert.strictEqual(P.cookedAsked(s, DAYS[2], 'dinner'), false);
+  P.setCooked(s, DAYS[2], 'dinner', 'Tinolang manok', 4, NOW);
+  P.setCooked(s, DAYS[1], 'dinner', 'Cantonese chicken', 2, NOW);
+  P.setCooked(s, DAYS[2], 'lunch', 'Sandwiches', 0, NOW); // none left: asked, not listed
+  assert.ok(P.cookedAsked(s, DAYS[2], 'lunch'));
+  let l = P.cookedList(s, NOW);
+  assert.deepStrictEqual(l.map((c) => c.title + ' ' + c.servings + ' ' + c.eatBy + ' ' + c.daysLeft), ['Cantonese chicken 2 2026-12-11 2', 'Tinolang manok 4 2026-12-12 3'], 'oldest first');
+  assert.strictEqual(P.eatCooked(s, DAYS[2] + '|dinner', 1), 3);
+  assert.strictEqual(P.eatCooked(s, 'nope|dinner', 1), null);
+  // setting it again replaces (no duplicates)
+  P.setCooked(s, DAYS[2], 'dinner', 'Tinolang manok', 3, NOW);
+  assert.strictEqual(P.get(s).cooked.filter((c) => c.key === DAYS[2] + '|dinner').length, 1);
+  const inp = P.chatInput(s, NOW, {});
+  assert.deepStrictEqual(inp.cooked, ['Cantonese chicken: 2 servings, made 2026-12-08, eat by 2026-12-11', 'Tinolang manok: 3 servings, made 2026-12-09, eat by 2026-12-12']);
+  // Saturday: Tuesday's chicken is past 3 days: listed as old, not sent to Claude
+  const SAT = new Date(2026, 11, 12, 12, 0);
+  l = P.cookedList(s, SAT);
+  assert.ok(l[0].old && !l[1].old && l[1].daysLeft === 0);
+  assert.deepStrictEqual(P.chatInput(s, SAT, {}).cooked, ['Tinolang manok: 3 servings, made 2026-12-09, eat by 2026-12-12']);
+  assert.strictEqual(P.eatCooked(s, DAYS[1] + '|dinner', 'all'), 0);
+  assert.strictEqual(P.cookedList(s, SAT).length, 1);
+  // backup round trip; junk dropped
+  const raw = JSON.parse(JSON.stringify(P.get(s)));
+  raw.cooked.push({ key: 'bad', servings: 2, made: DAYS[0] }, { key: DAYS[0] + '|dinner', servings: 99, made: DAYS[0] }, { key: DAYS[0] + '|lunch', title: '<b>x</b>', servings: 1, made: DAYS[0] });
+  const v = P.validate(raw);
+  assert.deepStrictEqual(v.cooked.map((c) => c.key), raw.cooked.slice(0, 3).map((c) => c.key).concat([DAYS[0] + '|lunch']));
+  // a week later it's pruned
+  P.prune(s, new Date(2026, 11, 17, 9, 0));
+  assert.deepStrictEqual(P.get(s).cooked, []);
+});
 console.log(n + ' planner unit tests passed');
