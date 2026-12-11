@@ -36,6 +36,11 @@ import javax.net.ssl.X509TrustManager;
  * Security: HTTPS where the PC's certificate must match the fingerprint learned at pairing (pinning, so no other
  * machine can pose as the PC), and a per-phone secret key on every request. Pairing uses the one-time code shown on
  * the PC: the PC has to prove it knows the code before the phone answers, and the code is stretched with PBKDF2.
+ *
+ * Several PCs (11 Dec 2026): the phone can be paired with more than one PC, in order (his main PC first, the home
+ * lab as a backup). The link the app uses is the first PC with the others chained behind it (next): a request goes
+ * to the first PC that answers. A PC that can't be reached is skipped for a couple of minutes (tried last), so a
+ * PC that is off doesn't slow every request. A PC that answered with an error (NoRetry) is not retried elsewhere.
  */
 final class PcLink {
     static final int PORT = 8780;
@@ -43,18 +48,118 @@ final class PcLink {
     static final String SALT = "wellness-pair-v1";
 
     final String host; final int port; final String fp; final String token; final String name;
+    /** The next PC to try when this one can't be reached (null: none). Set by chain(). */
+    PcLink next;
 
     PcLink(String host, int port, String fp, String token, String name) { this.host = host; this.port = port; this.fp = fp; this.token = token; this.name = name; }
 
-    /** GET path (with the key). Returns the body; throws with the PC's own words on an error. */
+    /** The PC answered (with an error), or the request can't safely be repeated: don't try another PC. */
+    static final class NoRetry extends IOException { NoRetry(String m) { super(m); } }
+
+    // ---------------------------------------------------------------- several PCs, in order
+    interface Call<T> { T on(PcLink pc) throws IOException; }
+    /** How long a PC that couldn't be reached is tried last instead of first. */
+    static long skipMs = 120_000;
+    private static final java.util.Map<String, Long> DOWN = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Which PC started each Claude job (/v1/ask), so /v1/job asks that PC and no other. */
+    private static final java.util.Map<String, String> JOBS = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<String, String>() {
+        @Override protected boolean removeEldestEntry(java.util.Map.Entry<String, String> e) { return size() > 100; } });
+
+    /** Runs call on the first PC in the chain that can be reached. */
+    <T> T each(Call<T> call) throws IOException {
+        IOException first = null;
+        List<PcLink> later = new ArrayList<>();
+        for (int pass = 0; pass < 2; pass++) {
+            List<PcLink> todo = pass == 0 ? list() : later;
+            for (PcLink l : todo) {
+                Long until = DOWN.get(l.fp);
+                if (pass == 0 && until != null && until > System.currentTimeMillis()) { later.add(l); continue; }
+                try { T r = call.on(l); DOWN.remove(l.fp); return r; }
+                catch (NoRetry e) { DOWN.remove(l.fp); throw e; }
+                catch (IOException e) { if (first == null) first = e; DOWN.put(l.fp, System.currentTimeMillis() + skipMs); }
+            }
+        }
+        throw first != null ? first : new IOException("couldn't reach the PC");
+    }
+
+    /** This pairing (the PC's certificate and this phone's key). */
+    private String id() { return fp + "|" + token; }
+
+    /** This PC and the ones chained behind it, in order. */
+    List<PcLink> list() { List<PcLink> out = new ArrayList<>(); for (PcLink l = this; l != null && out.size() < 10; l = l.next) out.add(l); return out; }
+
+    /** Chains the PCs in order (first = main). null for an empty list. */
+    static PcLink chain(List<PcLink> pcs) {
+        for (int i = 0; i < pcs.size(); i++) pcs.get(i).next = i + 1 < pcs.size() ? pcs.get(i + 1) : null;
+        return pcs.isEmpty() ? null : pcs.get(0);
+    }
+
+    /** The list after pairing pc: the same PC (same certificate) paired again keeps its place, a new one goes last. */
+    static List<PcLink> withPaired(List<PcLink> pcs, PcLink pc) {
+        List<PcLink> out = new ArrayList<>(pcs); boolean put = false;
+        for (int i = 0; i < out.size(); i++) if (out.get(i).fp.equals(pc.fp)) { out.set(i, pc); put = true; }
+        if (!put) out.add(pc);
+        return out;
+    }
+
+    /** One line per PC, its fields URL-encoded and tab-separated (kept in the app's private storage). */
+    static String encode(List<PcLink> pcs) {
+        StringBuilder b = new StringBuilder();
+        for (PcLink l : pcs) {
+            if (b.length() > 0) b.append('\n');
+            b.append(enc(l.host)).append('\t').append(l.port).append('\t').append(enc(l.fp)).append('\t').append(enc(l.token)).append('\t').append(enc(l.name));
+        }
+        return b.toString();
+    }
+    static List<PcLink> decode(String s) {
+        List<PcLink> out = new ArrayList<>();
+        if (s == null) return out;
+        for (String line : s.split("\n")) {
+            String[] f = line.split("\t", -1);
+            if (f.length != 5) continue;
+            try { out.add(new PcLink(dec(f[0]), Integer.parseInt(f[1]), dec(f[2]), dec(f[3]), dec(f[4]))); } catch (RuntimeException ignored) { }
+        }
+        return out;
+    }
+    private static String enc(String s) { try { return java.net.URLEncoder.encode(s == null ? "" : s, "UTF-8"); } catch (java.io.UnsupportedEncodingException e) { throw new IllegalStateException(e); } }
+    private static String dec(String s) { try { return java.net.URLDecoder.decode(s, "UTF-8"); } catch (java.io.UnsupportedEncodingException e) { throw new IllegalStateException(e); } }
+
+    /** GET path from every PC in the chain that answers (their bodies, in order). For /v1/answers, which a cloud run may
+     *  have left on any of them. Throws only when none answered. */
+    List<String> getAll(String p, int timeoutMs) throws IOException {
+        List<String> out = new ArrayList<>(); IOException first = null;
+        for (PcLink l : list()) {
+            try { out.add(l.get1(p, timeoutMs)); DOWN.remove(l.fp); }
+            catch (IOException e) { if (first == null) first = e; if (!(e instanceof NoRetry)) DOWN.put(l.fp, System.currentTimeMillis() + skipMs); }
+        }
+        if (out.isEmpty()) throw first != null ? first : new IOException("couldn't reach the PC");
+        return out;
+    }
+
+    /** GET path (with the key), from the first PC that answers. Returns the body; throws with the PC's own words on an error.
+     *  A Claude job (/v1/job?id=...) is asked of the PC that started it. */
     String get(String p, int timeoutMs) throws IOException {
+        if (p.startsWith("/v1/job?id=")) {
+            String fp0 = JOBS.get(dec(p.substring("/v1/job?id=".length()).split("&")[0]));
+            if (fp0 != null) for (PcLink l : list()) if (l.id().equals(fp0)) return l.get1(p, timeoutMs);
+        }
+        return each(l -> l.get1(p, timeoutMs));
+    }
+    String get1(String p, int timeoutMs) throws IOException {
         HttpsURLConnection c = open(host, port, p, fp, null, timeoutMs);
         c.setRequestProperty("Authorization", "Bearer " + token);
         return readText(c);
     }
 
-    /** POST a JSON body to path (with the key). */
+    /** POST a JSON body to path (with the key), to the first PC that answers. */
     String post(String p, String json, int timeoutMs) throws IOException {
+        return each(l -> {
+            String r = l.post1(p, json, timeoutMs);
+            if (p.startsWith("/v1/ask")) { String job = str(r, "job"); if (job != null) JOBS.put(job, l.id()); }
+            return r;
+        });
+    }
+    String post1(String p, String json, int timeoutMs) throws IOException {
         HttpsURLConnection c = open(host, port, p, fp, null, timeoutMs);
         c.setRequestProperty("Authorization", "Bearer " + token);
         try { post(c, json.getBytes(StandardCharsets.UTF_8)); } catch (IOException | RuntimeException e) { c.disconnect(); throw e; }
@@ -65,13 +170,14 @@ final class PcLink {
     static final class Audio { final short[] pcm; final int rate; final float madeAt; final String engine;
         Audio(short[] p, int r, float m, String e) { pcm = p; rate = r; madeAt = m; engine = e; } }
 
-    Audio speak(String text, int sid, float speed, int timeoutMs) throws IOException {
+    Audio speak(String text, int sid, float speed, int timeoutMs) throws IOException { return each(l -> l.speak1(text, sid, speed, timeoutMs)); }
+    Audio speak1(String text, int sid, float speed, int timeoutMs) throws IOException {
         HttpsURLConnection c = open(host, port, "/v1/speak", fp, null, timeoutMs);
         c.setRequestProperty("Authorization", "Bearer " + token);
         try {
             post(c, ("{\"text\":" + quote(text) + ",\"sid\":" + sid + ",\"speed\":" + speed + "}").getBytes(StandardCharsets.UTF_8));
             int code = c.getResponseCode();
-            if (code != 200) { String e = errorText(c); throw new IOException(e.isEmpty() ? "the PC said " + code : e); }
+            if (code != 200) { String e = errorText(c); throw new NoRetry(e.isEmpty() ? "the PC said " + code : e); }
             int rate = Integer.parseInt(c.getHeaderField("X-Sample-Rate"));
             String made = c.getHeaderField("X-Made-At"), eng = c.getHeaderField("X-Engine");
             byte[] b;
@@ -80,17 +186,30 @@ final class PcLink {
             for (int i = 0; i < pcm.length; i++) pcm[i] = (short) ((b[2 * i] & 0xff) | (b[2 * i + 1] << 8));
             float m = 1f; try { m = Float.parseFloat(made); } catch (RuntimeException ignored) { }
             return new Audio(pcm, rate, m, eng == null ? "" : eng);
-        } catch (RuntimeException e) { throw new IOException("the PC's answer wasn't speech"); }
+        } catch (RuntimeException e) { throw new NoRetry("the PC's answer wasn't speech"); }
         finally { c.disconnect(); }
     }
 
-    /** Streams GET path into out (an app update from the PC). Returns the bytes copied. */
+    /** Streams GET path into out (an app update from the PC), from the first PC that answers. Returns the bytes copied.
+     *  Once some bytes were written, a failure isn't retried on another PC (out already holds them). */
     long download(String p, OutputStream out, int timeoutMs) throws IOException {
+        final long[] n = {0};
+        OutputStream counted = new OutputStream() {
+            @Override public void write(int b) throws IOException { out.write(b); n[0]++; }
+            @Override public void write(byte[] b, int off, int len) throws IOException { out.write(b, off, len); n[0] += len; }
+        };
+        return each(l -> {
+            try { return l.download1(p, counted, timeoutMs); }
+            catch (NoRetry e) { throw e; }
+            catch (IOException e) { if (n[0] > 0) throw new NoRetry(e.getMessage() == null ? e.toString() : e.getMessage()); throw e; }
+        });
+    }
+    long download1(String p, OutputStream out, int timeoutMs) throws IOException {
         HttpsURLConnection c = open(host, port, p, fp, null, timeoutMs);
         c.setRequestProperty("Authorization", "Bearer " + token);
         try {
             int code = c.getResponseCode();
-            if (code != 200) { String e = errorText(c); throw new IOException(e.isEmpty() ? "the PC said " + code : e); }
+            if (code != 200) { String e = errorText(c); throw new NoRetry(e.isEmpty() ? "the PC said " + code : e); }
             long n = 0;
             try (InputStream in = c.getInputStream()) { byte[] buf = new byte[65536]; int k; while ((k = in.read(buf)) > 0) { out.write(buf, 0, k); n += k; } }
             return n;
@@ -127,7 +246,7 @@ final class PcLink {
         if (t == null || t.isEmpty()) throw new IOException("the PC didn't send a key");
         PcLink l = new PcLink(host, port, fpHex, t, host);
         String nm = null;
-        try { nm = str(l.get("/v1/health", 5000), "name"); } catch (IOException ignored) { }
+        try { nm = str(l.get1("/v1/health", 5000), "name"); } catch (IOException ignored) { }
         return nm == null ? l : new PcLink(host, port, fpHex, t, nm);
     }
 
@@ -224,7 +343,7 @@ final class PcLink {
     private static String readText(HttpURLConnection c) throws IOException {
         try {
             int code = c.getResponseCode();
-            if (code != 200) { String e = errorText(c); throw new IOException(e.isEmpty() ? "the PC said " + code : e); }
+            if (code != 200) { String e = errorText(c); throw new NoRetry(e.isEmpty() ? "the PC said " + code : e); }
             try (InputStream in = c.getInputStream()) { return new String(readAll(in), StandardCharsets.UTF_8); }
         } finally { c.disconnect(); }
     }
