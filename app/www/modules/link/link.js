@@ -46,7 +46,7 @@
 
   function render() {
     var st = pc.status(), P = pc.settings();
-    var h = '<h1>PC link</h1><p class="ui meta">Your phone sends what you do in the app to your own PC (home Wi-Fi only), into Desktop\\wellness-progress. ' +
+    var h = '<h1>PC link</h1><p class="ui meta">Your phone sends what you do in the app to your own PC (home Wi-Fi only), into the <b>wellness-progress</b> folder in Google Drive “Wellness (private)”. ' +
       'Claude on your PC reads it to suggest next steps and to coach you, using your own Claude Code. Nothing goes anywhere else.</p>';
     if (!st.paired) {
       var canCloud = !!(pc.canAsk && pc.canAsk());

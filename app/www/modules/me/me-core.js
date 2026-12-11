@@ -6,7 +6,7 @@
    Plus the weekly plan Claude writes on his PC from all of it (plan).
    Storage 'wl.me.v1': { feedback:[{id, at, part, about, kind, a:{k: label | [labels]}, note}], checkins:{date: {at, k: label, note}},
                          plan: {at, week, headline, parts:{part: {focus, why, prefer?}}, check?} | null, skipped:{date:1} }
-   Only on the phone and (with the PC link) in Desktop\wellness-progress on his PC: never in the repo. */
+   Only on the phone and (with the PC link) in Google Drive "Wellness (private)/wellness-progress" (WELLNESS_PROGRESS): never in the repo. */
 (function (root) {
   'use strict';
   var WLD = root.WLDates || require('../../lib/dates.js');

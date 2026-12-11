@@ -1,6 +1,6 @@
 /* PC link (WL.pc): the phone app talking to his own PC (pc/wellness_pc.py) on home Wi-Fi, through the Android
    side (PcLink.java: HTTPS pinned to the PC's certificate, the per-phone key from pairing). Used for:
-   - sync(): the activity log (lib/activity.js) of every part, plus Tagalog's "my week", to Desktop\wellness-progress;
+   - sync(): the activity log (lib/activity.js) of every part, plus Tagalog's "my week", to WELLNESS_PROGRESS (Google Drive "Wellness (private)/wellness-progress");
    - ask(task, input): Claude on the PC (claude -p with his own Claude Code): the parenting coach, Tagalog checks, advice.
    In a plain browser (the PC's Chrome) there is no link: ready() is false and everything says so. */
 (function () {

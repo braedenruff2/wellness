@@ -1,7 +1,7 @@
 /* Activity log: everything he does in the app, as events {id, at, part, kind, text?, data?}, read straight from each
    part's saved data (so nothing has to remember to log, and what was done before the PC link existed counts too).
    The PC link (lib/pc.js) sends the events it hasn't sent yet to his PC, which appends them to
-   Desktop\wellness-progress\activity\<date>.jsonl. Journal and prayer text only when he turns that on (those events then get new ids,
+   <WELLNESS_PROGRESS>\activity\<date>.jsonl (Google Drive "Wellness (private)/wellness-progress"). Journal and prayer text only when he turns that on (those events then get new ids,
    so what was sent without text is sent again with it).
    Pure functions, no browser: tested in modules/link/tests/unit.cjs. */
 (function (root) {

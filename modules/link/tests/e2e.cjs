@@ -366,6 +366,13 @@ const FAKE_PC = `
     assert.strictEqual(await page.textContent('h1'), 'Today', 'Find my PC completion did not throw or overwrite #home');
     await page.evaluate(() => { window.__delayPc = false; });
   });
+  await t.step('661: PC link points to Google Drive Wellness (private)/wellness-progress, not Desktop', async () => {
+    await page.goto(base + '#link');
+    await page.waitForSelector('h1');
+    const txt = await page.textContent('main');
+    assert.ok(txt.includes('wellness-progress') && txt.includes('Wellness (private)'), txt);
+    assert.ok(!/Desktop/i.test(txt), txt);
+  });
   await t.step('no overflow, no console errors', async () => {
     await t.noOverflow(['#link', '#coach', '#home']);
     assert.deepStrictEqual(t.errors, []);
