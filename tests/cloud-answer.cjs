@@ -266,4 +266,55 @@ test('663: cook-chat cloud prompt preserves cooked fridge leftovers', () => {
   const prompt = fs.readFileSync(path.join(dir, l[0].prompt), 'utf8');
   assert.ok(prompt.includes('Chicken adobo: 2 servings, made 2026-12-08, eat by 2026-12-11'), 'cooked field reached filled prompt');
 });
+test('665: syncAnswerFile / sync-file merges unacked answers into sync JSON, keeps all other fields, prunes acked & >8d entries', () => {
+  const { execFileSync } = require('child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'syncfile-')), sf = path.join(dir, 'wellness-sync.json'), csv = path.join(dir, 'sheet.csv');
+  const now = new Date('2026-12-11T12:00:00Z');
+  fs.mkdirSync(path.join(dir, 'answers'), { recursive: true });
+  fs.writeFileSync(sf, JSON.stringify({
+    app: 'wellness',
+    exported: '2026-12-11T11:00:00.000Z',
+    stores: { 'wl.notes.v1': JSON.stringify({ notes: [{ id: 'n1', text: 'hi' }] }) },
+    requests: [{ id: 'r-new', task: 'advice', input: { question: 'test' }, at: '2026-12-11T10:00:00Z' }],
+    acked: ['r-done'],
+    device: { version: '0.1.20261211.1737', answersSheet: true },
+    answers: {
+      'r-done': { task: 'advice', answer: { headline: 'old' }, at: '2026-12-10T10:00:00Z' },
+      'r-stale': { task: 'advice', answer: { headline: 'stale' }, at: '2026-12-01T10:00:00Z' },
+      'r-keep': { task: 'advice', answer: { headline: 'still waiting' }, at: '2026-12-08T10:00:00Z' }
+    }
+  }));
+  fs.writeFileSync(csv, 'id,task,answer-json,at\r\nr-sheet,coach-grade,"{""task"":""coach-grade"",""answer"":{""ok"":true}}",2026-12-10T10:00:00Z\r\n');
+  fs.writeFileSync(path.join(dir, 'answers', 'r-new.json'), JSON.stringify({ headline: 'Fresh advice' }));
+  fs.writeFileSync(path.join(dir, 'answers', 'notes-ack-20261211120000.json'), JSON.stringify({ read: ['n1'], replies: { n1: 'Got it' } }));
+
+  const r = T.syncAnswerFile(sf, dir, csv, now);
+  assert.deepStrictEqual(r.problems, []);
+  assert.strictEqual(r.dropped, 2, 'pruned acked + >8d stale entries');
+  assert.strictEqual(r.kept, 1);
+  assert.strictEqual(r.added, 3, 'r-sheet + r-new + notes-ack');
+  const outText = fs.readFileSync(r.file, 'utf8');
+  assert.strictEqual(C.describeBackup(outText).app, 'wellness');
+  const updated = JSON.parse(outText);
+  assert.strictEqual(updated.exported, '2026-12-11T11:00:00.000Z', 'other fields preserved');
+  assert.deepStrictEqual(updated.acked, ['r-done']);
+  assert.strictEqual(updated.requests[0].id, 'r-new');
+  assert.strictEqual(updated.device.version, '0.1.20261211.1737');
+  assert.deepStrictEqual(Object.keys(updated.answers).sort(), ['notes-ack-20261211120000', 'r-keep', 'r-new', 'r-sheet']);
+  assert.strictEqual(updated.answers['r-new'].answer.headline, 'Fresh advice');
+
+  // Phone side WLSyncCore.mergeRemote consumes the written sync JSON directly
+  const phoneState = {};
+  const merged = C.mergeRemote(phoneState, outText);
+  assert.deepStrictEqual(merged.fresh.sort(), ['notes-ack-20261211120000', 'r-keep', 'r-new', 'r-sheet']);
+  assert.strictEqual(phoneState.answers['r-new'].answer.headline, 'Fresh advice');
+
+  // CLI smoke check + empty-answers cleanup when all remaining answers are acked
+  const cliOut = path.join(dir, 'cli-out.json');
+  fs.writeFileSync(sf, JSON.stringify({ app: 'wellness', stores: {}, requests: [], acked: ['r-done', 'r-keep', 'r-new', 'r-sheet', 'notes-ack-20261211120000'], answers: updated.answers }));
+  fs.rmSync(path.join(dir, 'answers'), { recursive: true, force: true });
+  const cliTxt = execFileSync(process.execPath, [path.join(__dirname, '..', 'tools', 'cloud-answer.cjs'), 'sync-file', sf, dir, csv, cliOut], { encoding: 'utf8' });
+  assert.match(cliTxt, /0 answer\(s\) merged/);
+  assert.strictEqual('answers' in JSON.parse(fs.readFileSync(cliOut, 'utf8')), false, 'empty answers key removed');
+});
 console.log(n + ' cloud-answer tests passed');

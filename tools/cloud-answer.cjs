@@ -174,6 +174,38 @@ function pcFile(syncFile, work, oldFile, now) {
   return { file, count: Object.keys(out).length, problems: r.problems };
 }
 
+/* 665: update a freshly downloaded wellness-sync.json for Drive in place (Step 3f): keeps every field of syncFile
+   untouched except `answers`, merges unacked <8-day answers from existing `sync.answers` + sheet rows + new
+   <work>/answers/*.json, and prunes acked or >8-day-old entries. Validates with WLSyncCore.describeBackup. */
+function syncAnswerFile(syncFile, work, csvFile, now, outFile) {
+  now = now || new Date();
+  const sync = readSync(syncFile), acked = new Set(Array.isArray(sync.acked) ? sync.acked : []);
+  const r = rows(syncFile, work, csvFile, now);
+  const tooOld = now.getTime() - 8 * 864e5;
+  const old = sync.answers && typeof sync.answers === 'object' && !Array.isArray(sync.answers) ? sync.answers : {};
+  const merged = {};
+  let dropped = 0, kept = 0, added = 0;
+  for (const id of Object.keys(old)) {
+    const v = old[id];
+    if (acked.has(id) || !v || typeof v !== 'object' || Array.isArray(v) || Date.parse(v.at) < tooOld) { dropped++; continue; }
+    merged[id] = v; kept++;
+  }
+  for (const row of r.rows.slice(1)) {
+    if (!row[0]) continue;
+    const cell = JSON.parse(row[2]);
+    cell.at = row[3];
+    if (!merged[row[0]]) added++;
+    merged[row[0]] = cell;
+  }
+  if (Object.keys(merged).length) sync.answers = merged;
+  else delete sync.answers;
+  const text = JSON.stringify(sync, null, 1);
+  C.describeBackup(text);
+  const file = outFile || path.join(work, 'wellness-sync.updated.json');
+  fs.writeFileSync(file, text);
+  return { file, count: Object.keys(merged).length, kept, added, dropped, problems: r.problems };
+}
+
 /* One plain line about the phone's side of the answers channel (493: sync files from newer apps carry `device`), so a
    run sees at once why answers it wrote never got acked. */
 function phoneLine(sync) {
@@ -214,10 +246,10 @@ function stuckLines(sync, csvFile, now) {
       : ': the phone reads the sheet (last ' + d.answersReadDay + ') but has not taken it'));
 }
 
-module.exports = { prepare, rows, pcFile, cookWeekly, ackNotes, pending, phoneLine, stuckLines, HEADER };
+module.exports = { prepare, rows, pcFile, syncAnswerFile, cookWeekly, ackNotes, pending, phoneLine, stuckLines, HEADER };
 
 if (require.main === module) {
-  const [cmd, syncFile, work, csv] = process.argv.slice(2); // ack-notes: the 4th is an optional replies JSON file
+  const [cmd, syncFile, work, csv, extra] = process.argv.slice(2); // ack-notes: 4th is replies JSON; sync-file: 5th is optional outFile
   if (cmd === 'prepare' && syncFile && work) {
     const l = prepare(syncFile, work, csv);
     console.log(phoneLine(readSync(syncFile)));
@@ -241,8 +273,15 @@ if (require.main === module) {
     console.log(r.file + ': ' + r.count + ' answer(s) for the PC (cloud-answers.json in the PC link\'s progress folder)');
     for (const p of r.problems) console.log('PROBLEM ' + p);
     if (r.problems.length) process.exitCode = 1;
+  } else if (cmd === 'sync-file' && syncFile && work) {
+    const r = syncAnswerFile(syncFile, work, csv, undefined, extra);
+    console.log(r.file + ': ' + r.count + ' answer(s) merged (kept ' + r.kept + ', added ' + r.added + ', dropped ' + r.dropped + ')');
+    for (const p of r.problems) console.log('PROBLEM ' + p);
+    if (r.problems.length) process.exitCode = 1;
   } else {
-    console.log('usage: node tools/cloud-answer.cjs prepare <wellness-sync.json> <work> [<sheet.csv>]\n       node tools/cloud-answer.cjs rows <wellness-sync.json> <work> [<sheet.csv>]');
+    console.log('usage: node tools/cloud-answer.cjs prepare <wellness-sync.json> <work> [<sheet.csv>]\n'
+      + '       node tools/cloud-answer.cjs rows <wellness-sync.json> <work> [<sheet.csv>]\n'
+      + '       node tools/cloud-answer.cjs sync-file <wellness-sync.json> <work> [<sheet.csv>] [<out.json>]');
     process.exitCode = 2;
   }
 }
