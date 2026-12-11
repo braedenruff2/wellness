@@ -165,6 +165,18 @@
           }).join('') + '</div></div>';
       }
     }
+    // 655: cooked food in the fridge, oldest first (eat it before cooking more)
+    var CP = root.CookPlan, cooked = CP && CP.cookedList ? CP.cookedList(S, d) : [];
+    if (cooked.length) {
+      var dayName = function (iso) { return new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)).toLocaleDateString('en-US', { weekday: 'short' }); };
+      h += '<div class="card ui" id="ck-cooked"><h3>In the fridge, cooked</h3><ul class="list">' + cooked.map(function (c) {
+        var when = c.old ? 'made ' + dayName(c.made) + ': over 3 days, best thrown out' : c.daysLeft === 0 ? 'eat today' : 'eat by ' + dayName(c.eatBy);
+        return '<li class="row" data-ck-cooked="' + esc(c.key) + '"><div class="grow"><span>' + esc(c.title) + '</span><div class="meta' + (c.old || c.daysLeft === 0 ? ' ck-soon' : '') + '">' +
+          c.servings + ' serving' + (c.servings === 1 ? '' : 's') + ' · ' + esc(when) + '</div></div>' +
+          (c.old ? '' : '<button type="button" data-ck-cooked-eat="' + esc(c.key) + '" aria-label="Had one serving of ' + esc(c.title) + '">Had some</button>') +
+          '<button class="link" type="button" data-ck-cooked-gone="' + esc(c.key) + '" aria-label="' + esc(c.title) + ' is gone">Gone</button></li>';
+      }).join('') + '</ul><p class="meta" style="margin:.3em 0 0">Cooked food keeps about 3 days in the fridge. The Cooking chat plans these first.</p></div>';
+    }
     if (soon.length) {
       h += '<div class="card ui" id="ck-soon" style="border-color:var(--warn)"><h3>Use soon</h3>' +
         '<p class="meta" style="margin-bottom:6px">' + soon.map(function (x) {
@@ -178,6 +190,14 @@
       h += '<div class="card ui" id="ck-plan-note"><div class="meta">This week’s note</div><p style="margin:.2em 0 0">' + esc(S.plan.note) + '</p></div>';
     }
 
+    // 655: after "Made it" on a lunch or dinner: how much is left (one tap; None so it isn't asked again)
+    var leftAsk = function (meal, slot) {
+      if (meal === 'breakfast' || slot.status !== 'made' || slot.leftover || !CP || !CP.setCooked || CP.cookedAsked(S, tIso, meal)) return '';
+      return '<div class="ui ck-left-ask" style="margin-top:8px"><p class="meta" id="ck-left-q-' + meal + '" style="margin:0 0 4px">Any left over? (servings in the fridge)</p>' +
+        '<div class="chips" role="group" aria-labelledby="ck-left-q-' + meal + '">' + [['0', 'None'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4+']].map(function (o) {
+          return '<button class="chip" type="button" data-ck-left="' + meal + '|' + o[0] + '">' + o[1] + '</button>';
+        }).join('') + '</div></div>';
+    };
     K.MEALS.forEach(function (meal) {
       var slot = day[meal] || { recipeId: null, title: '', status: 'planned', note: '' };
       var r = K.recipeById(S, slot.recipeId);
@@ -207,7 +227,7 @@
         (slot.status === 'planned' ? '<button class="link" type="button" data-ck-skip="' + meal + '">Not making</button><button class="link" type="button" data-ck-swap="' + meal + '">Swap</button>' : '') +
         (slot.status === 'leftovers' ? '<button class="link" type="button" data-ck-reset="' + meal + '">Back to plan</button>' : '') +
         (slot.status === 'made' || slot.status === 'mama' ? (K.slotLogged(S, tIso, meal) ? '<span class="tick" data-ck-logged="' + meal + '">✓ In your food log</span>' : '<button type="button" data-ck-logmeal="' + meal + '">Log to food log</button>') + '<button class="link" type="button" data-ck-reset="' + meal + '">Back to plan</button>' : '') +
-        '</div>' + tlOffer(r, slot) + '</div>';
+        '</div>' + leftAsk(meal, slot) + tlOffer(r, slot) + '</div>';
     });
 
     h += '<div class="row ui" style="margin-top:4px"><a class="btn primary" href="#cook/log">Log food &amp; targets</a><a class="btn" href="#cook/pantry">Fridge &amp; shopping list</a></div>';

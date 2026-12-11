@@ -612,6 +612,22 @@
             : 'Marked made ✓');
         };
       });
+      // 655: servings left after a meal he made; one serving eaten / all gone
+      $$('[data-ck-left]', view).forEach(function (b) {
+        b.onclick = function () {
+          var p = b.dataset.ckLeft.split('|'), slot = S.plan && S.plan.days && S.plan.days[tIso] && S.plan.days[tIso][p[0]];
+          P.setCooked(S, tIso, p[0], slot ? slot.title : '', +p[1], d);
+          save(); render();
+          WL.toast(+p[1] ? 'Saved: ' + p[1] + ' in the fridge (eat within 3 days)' : 'Saved');
+          var c = $('#ck-cooked', view); if (c && +p[1]) { c.setAttribute('tabindex', '-1'); c.focus(); }
+        };
+      });
+      $$('[data-ck-cooked-eat]', view).forEach(function (b) {
+        b.onclick = function () { var left = P.eatCooked(S, b.dataset.ckCookedEat, 1); save(); render(); WL.toast(left ? left + ' left' : 'All eaten'); };
+      });
+      $$('[data-ck-cooked-gone]', view).forEach(function (b) {
+        b.onclick = function () { P.eatCooked(S, b.dataset.ckCookedGone, 'all'); save(); render(); WL.toast('Taken off'); };
+      });
       $$('[data-ck-mama]', view).forEach(function (b) {
         b.onclick = function () {
           var meal = b.dataset.ckMama;
@@ -652,7 +668,12 @@
         };
       });
       $$('[data-ck-reset]', view).forEach(function (b) {
-        b.onclick = function () { K.markSlot(S, tIso, b.dataset.ckReset, 'planned', '', d); save(); render(); };
+        b.onclick = function () {
+          K.markSlot(S, tIso, b.dataset.ckReset, 'planned', '', d);
+          // 655: not made after all: what he said was left of it goes too
+          var key = tIso + '|' + b.dataset.ckReset, pl = P.get(S); pl.cooked = pl.cooked.filter(function (c) { return c.key !== key; });
+          save(); render();
+        };
       });
       $$('[data-ck-swap]', view).forEach(function (b) {
         b.onclick = function () { var s = K.swapSlot(S, tIso, b.dataset.ckSwap, null, d); save(); render(); if (s) WL.toast('Swapped to ' + s.title); };
@@ -712,6 +733,8 @@
               if (st === 'leftovers') WL.toast('No lunch or dinner before this one to have leftovers from');
               return;
             }
+            // 655: Leftovers of a dish he said is in the fridge takes one serving of it
+            if (st === 'leftovers') { var ls = S.plan.days[p[0]][p[1]]; if (ls && ls.from && P.eatCooked) P.eatCooked(S, ls.from, 1); }
             // a day marked out all day isn't any more once a meal is back
             var pd = P.get(S).days[p[0]]; if (pd && pd.out && st !== 'out') { delete pd.out; delete pd.note; }
             save();
