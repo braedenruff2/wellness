@@ -17,7 +17,7 @@ const srcs = [];
 (function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (p.endsWith('.java')) srcs.push(p); } })(path.join(ROOT, 'android', 'src'));
 srcs.push(path.join(gen, 'R.java'), path.join(ROOT, 'tests', 'java', 'app', 'faithcompanion', 'ReminderTest.java'),
   path.join(ROOT, 'tests', 'java', 'app', 'faithcompanion', 'CalmAlarmTest.java'),
-  path.join(ROOT, 'tests', 'java', 'app', 'faithcompanion', 'PcLinkTest.java'), path.join(ROOT, 'tests', 'java', 'app', 'faithcompanion', 'SpeechTest.java'),
+  path.join(ROOT, 'tests', 'java', 'app', 'faithcompanion', 'PcLinkTest.java'), path.join(ROOT, 'tests', 'java', 'app', 'faithcompanion', 'PcListTest.java'), path.join(ROOT, 'tests', 'java', 'app', 'faithcompanion', 'SpeechTest.java'),
   path.join(ROOT, 'tests', 'java', 'app', 'faithcompanion', 'TodoAlarmTest.java'), path.join(ROOT, 'tests', 'java', 'app', 'faithcompanion', 'SyncTest.java'),
   path.join(ROOT, 'tests', 'java', 'app', 'faithcompanion', 'UpdaterTest.java'), path.join(ROOT, 'tests', 'java', 'app', 'faithcompanion', 'FridgePhotoTest.java'));
 execFileSync('javac', ['-nowarn', '-encoding', 'UTF-8', '-source', '8', '-target', '8', '-Xlint:-options', '-cp', jar, '-d', path.join(out, 'c')].concat(srcs), { stdio: 'inherit' });
@@ -50,5 +50,11 @@ const t0 = Date.now();
   let code2 = 0;
   try { execFileSync('java', ['-cp', path.join(out, 'c') + path.delimiter + jar, 'app.faithcompanion.PcLinkTest', String(port), code, keyHex], { stdio: 'inherit' }); }
   catch (e) { code2 = 1; }
+  // several PCs (main first, then backups): a fresh pairing code, since a code works once
+  const codeB = 'PQRS-TUVW-XYZ2';
+  try {
+    execFileSync(py, ['-c', `import sys; sys.path.insert(0, r'${PCDIR}'); import wellness_pc as W, time; W.write_json('pairing.json', {'key': W.b64(W.pair_key('${codeB}')), 'expires': time.time() + 600, 'tries': 0})`], { env });
+    execFileSync('java', ['-cp', path.join(out, 'c') + path.delimiter + jar, 'app.faithcompanion.PcListTest', String(port), codeB], { stdio: 'inherit' });
+  } catch (e) { code2 = 1; }
   srv.kill(); process.exit(code2);
 })();

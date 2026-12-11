@@ -1,9 +1,10 @@
 /* PC link screen (#link): pair with the PC, see exactly what is logged and sent, choose whether journal text goes,
-   send now, and ask Claude (on the PC) for advice from the log. Home card: advice, once paired. */
+   send now, and ask Claude (on the PC) for advice from the log. Home card: advice, once paired.
+   Several PCs can be paired: the first is the main PC, the others backups, tried in order when it doesn't answer. */
 (function () {
   'use strict';
   var esc = WL.esc, $ = WL.$, pc = WL.pc, A = window.WLActivity;
-  var view = null, advice = null, busy = false, found = null, showAll = false;
+  var view = null, advice = null, busy = false, found = null, showAll = false, adding = false;
   function here() { return !!(view && /^#link(\/|$)/.test(location.hash)); }
 
   function ago(iso) {
@@ -15,15 +16,17 @@
     return Math.round(m / 1440) + ' days ago';
   }
 
-  function pairHtml(st) {
+  function pairHtml(st, backup) {
     if (!st.available) return '<div class="card ui"><h3>Not in this browser</h3><p>The PC link works in the Wellness app on your phone.</p></div>';
-    var h = '<div class="card ui"><h3>Pair with your PC</h3>' +
+    var h = '<div class="card ui" id="lk-pair-card"><h3>' + (backup ? 'Add a backup PC' : 'Pair with your PC') + '</h3>' +
+      (backup ? '<p class="meta">The app tries your PCs in order: when the first one doesn’t answer, it uses the next.</p>' : '') +
       '<ol class="steps"><li>On the PC, double-click <b>Set up PC link.bat</b> in the wellness folder once (later, <b>Pair a phone.bat</b>). It shows a code.</li>' +
       '<li>Keep the phone on the same Wi-Fi as the PC.</li><li>Pick your PC below (or type its address), type the code, tap Pair.</li></ol>' +
       '<div class="row"><button id="lk-find">Find my PC</button></div><div id="lk-found">' + foundHtml() + '</div>' +
       '<label for="lk-host">PC address</label><input type="text" id="lk-host" inputmode="decimal" placeholder="e.g. 192.168.1.20" autocomplete="off" value="' + esc(found && found[0] ? found[0].host : '') + '">' +
       '<label for="lk-code">Code from the PC</label><input type="text" id="lk-code" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX">' +
-      '<div class="row" style="margin-top:10px"><button class="primary" id="lk-pair">Pair</button></div><p id="lk-msg" class="meta" aria-live="polite"></p></div>';
+      '<div class="row" style="margin-top:10px"><button class="primary" id="lk-pair">Pair</button>' + (backup ? '<button id="lk-add-cancel">Cancel</button>' : '') +
+      '</div><p id="lk-msg" class="meta" aria-live="polite"></p></div>';
     return h;
   }
   function foundHtml() {
@@ -50,10 +53,14 @@
       view.innerHTML = h + (canCloud ? adviceCardHtml(false) : '') + pairHtml(st) + logHtml(P);
       wire(); return;
     }
-    h += '<div class="card ui"><h3>Paired with ' + esc(st.name || st.host) + '</h3>' +
+    var list = pc.pcs ? pc.pcs() : [{ host: st.host, name: st.name }];
+    h += '<div class="card ui"><h3>' + (list.length > 1 ? 'Paired with ' + list.length + ' PCs' : 'Paired with ' + esc(st.name || st.host)) + '</h3>' +
+      (list.length > 1 ? pcsHtml(list) : '') +
       '<p class="meta">Last sent: ' + esc(ago(P.lastSync)) + (P.lastSync ? ' (' + (P.lastSent || 0) + ' new)' : '') +
       (P.lastError ? '<br><span class="no">Last try: ' + esc(P.lastError) + ' (' + esc(ago(P.lastErrorAt)) + ')</span>' : '') + '</p>' +
-      '<div class="row"><button class="primary" id="lk-sync"' + (busy ? ' disabled' : '') + '>Send now</button><button id="lk-test">Check the PC</button></div><p id="lk-msg" class="meta" aria-live="polite"></p></div>';
+      '<div class="row"><button class="primary" id="lk-sync"' + (busy ? ' disabled' : '') + '>Send now</button><button id="lk-test">Check the PC</button>' +
+      (adding ? '' : '<button id="lk-add">Add a backup PC</button>') + '</div>' + (adding ? '' : '<p id="lk-msg" class="meta" aria-live="polite"></p>') + '</div>';
+    if (adding) h += pairHtml(st, true);
     h += adviceCardHtml(true);
     h += logHtml(P);
     h += '<p class="ui"><button class="link" id="lk-forget">Unpair this phone</button></p>';
@@ -92,6 +99,14 @@
       }).join('') + '</ul>' + (shown.length > list.length ? '<button class="link" id="lk-more">Show more</button>' : '') : '<p class="meta">Nothing yet.</p>') + '</div>';
   }
 
+  /* The paired PCs in the order they're tried, each with Make main (backups) and Remove. */
+  function pcsHtml(list) {
+    return '<ol class="steps" id="lk-pcs">' + list.map(function (p, i) {
+      return '<li><b>' + esc(p.name || p.host) + '</b> (' + esc(p.host) + ')' + (i === 0 ? ' · main' : ' · backup') +
+        '<span class="row">' + (i > 0 ? '<button class="link" data-pc-first="' + i + '">Make main</button>' : '') +
+        '<button class="link" data-pc-forget="' + i + '">Remove</button></span></li>';
+    }).join('') + '</ol>';
+  }
   function msg(t, cls) { var m = $('#lk-msg'); if (m) { m.className = cls || 'meta'; m.textContent = t; } }
 
   function wire() {
@@ -113,7 +128,8 @@
       if (code.replace(/[^0-9A-Za-z]/g, '').length < 12) return msg('The code has 12 letters and numbers.', 'no');
       pr.disabled = true; msg('Pairing… (takes a few seconds)');
       pc.request('pair', host, code).then(function () {
-        WL.toast('Paired with your PC');
+        WL.toast(adding ? 'Added as a backup PC' : 'Paired with your PC');
+        adding = false; found = null;
         if (here()) render();
         pc.sync().then(function () { if (here()) render(); }, function () {});
       }, function (e) { if (!here()) return; pr.disabled = false; msg(e.message, 'no'); });
@@ -143,6 +159,19 @@
     if (jt) jt.onchange = function () { var P = pc.settings(); P.journalText = jt.checked; pc.save(); render(); };
     var mo = $('#lk-more');
     if (mo) mo.onclick = function () { showAll = true; render(); };
+    var ad2 = $('#lk-add');
+    if (ad2) ad2.onclick = function () { adding = true; found = null; render(); var f2 = $('#lk-find'); if (f2) f2.focus(); };
+    var ac = $('#lk-add-cancel');
+    if (ac) ac.onclick = function () { adding = false; render(); };
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pc-first]'), function (b) {
+      b.onclick = function () { pc.request('first', b.dataset.pcFirst).then(function () { WL.toast('Main PC changed'); if (here()) render(); }, function (e) { if (here()) msg(e.message, 'no'); }); };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pc-forget]'), function (b) {
+      b.onclick = function () {
+        if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to remove'; return; }
+        pc.request('forget', b.dataset.pcForget).then(function () { if (!pc.ready()) pc.reset(); if (here()) render(); }, function (e) { if (here()) msg(e.message, 'no'); });
+      };
+    });
     var fo = $('#lk-forget');
     if (fo) fo.onclick = function () {
       if (fo.dataset.sure) { clearTimeout(fo._t); pc.request('forget').then(function () { pc.reset(); if (here()) render(); }); return; }

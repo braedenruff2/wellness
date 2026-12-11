@@ -15,7 +15,8 @@
     var c = cbs[id]; delete cbs[id];
     if (c) { if (ok) c[0](text); else c[1](new Error(text || 'the PC link failed')); }
   };
-  /* op: find | pair (host, code) | get (path) | post (path, json) | forget */
+  /* op: find | pair (host, code) | get (path) | post (path, json) | getAll (path) | forget (index, or every PC) | first (index).
+     Several PCs can be paired, in order: the first is the main PC, the rest backups; get and post go to the first that answers. */
   function request(op, a, b) {
     return new Promise(function (res, rej) {
       var x = nat(); if (!x) return rej(new Error('The PC link works in the phone app.'));
@@ -29,6 +30,8 @@
     try { var s = JSON.parse(x.pcStatus() || '{}'); s.available = true; return s; } catch (e) { return { available: true, paired: false }; }
   }
   function ready() { return !!status().paired; }
+  /* The paired PCs in the order they are tried: [{host, name}] (an older app shows only the one). */
+  function pcs() { var s = status(); if (!s.paired) return []; return Array.isArray(s.pcs) && s.pcs.length ? s.pcs : [{ host: s.host, name: s.name }]; }
   function get(path) { return request('get', path).then(json); }
   function post(path, body) { return request('post', path, JSON.stringify(body)).then(json); }
 
@@ -250,8 +253,12 @@
     if (!ready() || !WL.driveSync || !WL.driveSync.takeRemote) return Promise.resolve(0);
     if (!force && Date.now() - lastAnsCheck < 60000) return Promise.resolve(0);
     lastAnsCheck = Date.now();
-    return get('/v1/answers').then(function (r) {
-      var n = r && r.answers && typeof r.answers === 'object' ? WL.driveSync.takeRemote(JSON.stringify({ answers: r.answers })) : 0;
+    // from every paired PC that answers: a cloud run leaves them on the main PC, or the backup when the main one was off
+    return request('getAll', '/v1/answers').then(json).then(function (list) {
+      var n = 0;
+      (Array.isArray(list) ? list : [list]).forEach(function (r) {
+        if (r && r.answers && typeof r.answers === 'object') n += WL.driveSync.takeRemote(JSON.stringify({ answers: r.answers })) || 0;
+      });
       if (n) deliver();
       return n;
     }, function () { return 0; });
@@ -263,7 +270,7 @@
   setInterval(auto, 15 * 60000);
 
   WL.pc = {
-    status: status, ready: ready, request: request, get: get, post: post, sync: sync, ask: ask, poll: poll, events: events,
+    status: status, ready: ready, pcs: pcs, request: request, get: get, post: post, sync: sync, ask: ask, poll: poll, events: events,
     askOrQueue: askOrQueue, orQueue: orQueue, queue: queue, queued: queued, onCloudAnswer: onCloudAnswer, deliver: deliver, cloudOn: cloudOn, cancel: cancel, onCancel: onCancel, cancelHtml: cancelHtml,
     unreachable: unreachable, QUEUED: QUEUED, QUEUED_CLOUD: QUEUED_CLOUD, queuedText: queuedText, canAsk: canAsk, pcAnswers: pcAnswers,
     settings: function () { return P; }, save: function () { store.save(P); }, storeKey: store.key, reload: function () { P = store.load(); },

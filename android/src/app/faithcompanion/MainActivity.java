@@ -405,11 +405,30 @@ public class MainActivity extends Activity {
     }
 
     // ---------------------------------------------------------------- PC link (kept in private app storage)
-    private PcLink pcLink() {
+    // Several PCs, in order: the first (main) in the original keys, the backups after it in "backups" (PcLink.encode).
+    private java.util.List<PcLink> pcList() {
         android.content.SharedPreferences p = getSharedPreferences("pc", MODE_PRIVATE);
+        java.util.List<PcLink> out = new java.util.ArrayList<>();
         String h = p.getString("host", null), fp = p.getString("fp", null), t = p.getString("token", null);
-        if (h == null || fp == null || t == null) return null;
-        return new PcLink(h, p.getInt("port", PcLink.PORT), fp, t, p.getString("name", h));
+        if (h != null && fp != null && t != null) out.add(new PcLink(h, p.getInt("port", PcLink.PORT), fp, t, p.getString("name", h)));
+        out.addAll(PcLink.decode(p.getString("backups", "")));
+        return out;
+    }
+    private synchronized void savePcList(java.util.List<PcLink> pcs) {
+        android.content.SharedPreferences.Editor e = getSharedPreferences("pc", MODE_PRIVATE).edit().clear();
+        if (!pcs.isEmpty()) {
+            PcLink m = pcs.get(0);
+            e.putString("host", m.host).putInt("port", m.port).putString("fp", m.fp).putString("token", m.token).putString("name", m.name);
+            if (pcs.size() > 1) e.putString("backups", PcLink.encode(pcs.subList(1, pcs.size())));
+        }
+        e.commit();
+    }
+    /** The main PC with the backups chained behind it (requests go to the first that answers), or null. */
+    private PcLink pcLink() { return PcLink.chain(pcList()); }
+    private static int pcIndex(String a, int size) throws java.io.IOException {
+        int i; try { i = Integer.parseInt(a.trim()); } catch (RuntimeException e) { throw new java.io.IOException("which PC?"); }
+        if (i < 0 || i >= size) throw new java.io.IOException("which PC?");
+        return i;
     }
 
     String pcDo(String op, String a, String b) throws java.io.IOException {
@@ -419,16 +438,23 @@ public class MainActivity extends Activity {
             java.util.regex.Matcher m = java.util.regex.Pattern.compile("^([^:\\[\\]]+):(\\d+)$").matcher(host);
             if (m.matches()) { host = m.group(1); port = Integer.parseInt(m.group(2)); }
             PcLink l = PcLink.pair(host, port, b, Build.MODEL == null ? "phone" : Build.MODEL);
-            getSharedPreferences("pc", MODE_PRIVATE).edit().putString("host", l.host).putInt("port", l.port).putString("fp", l.fp)
-                .putString("token", l.token).putString("name", l.name).apply();
+            savePcList(PcLink.withPaired(pcList(), l)); // a new PC goes last (a backup); the same PC again keeps its place
             return "{\"paired\":true}";
         }
-        if ("forget".equals(op)) { getSharedPreferences("pc", MODE_PRIVATE).edit().clear().apply(); return "{}"; }
+        // forget: every PC (no index), or the PC at index a; first: make the PC at index a the main one (tried first)
+        if ("forget".equals(op)) {
+            if (a == null || a.trim().isEmpty()) { savePcList(new java.util.ArrayList<>()); return "{}"; }
+            java.util.List<PcLink> pcs = pcList(); pcs.remove(pcIndex(a, pcs.size())); savePcList(pcs); return "{}";
+        }
+        if ("first".equals(op)) {
+            java.util.List<PcLink> pcs = pcList(); pcs.add(0, pcs.remove(pcIndex(a, pcs.size()))); savePcList(pcs); return "{}";
+        }
         PcLink l = pcLink();
         if (l == null) throw new java.io.IOException("not paired with the PC");
         if (a == null || !a.startsWith("/v1/")) throw new java.io.IOException("bad path");
         if ("get".equals(op)) return l.get(a, 15000);
         if ("post".equals(op)) return l.post(a, b, 30000);
+        if ("getAll".equals(op)) { StringBuilder sb = new StringBuilder("["); for (String r : l.getAll(a, 15000)) { if (sb.length() > 1) sb.append(','); sb.append(r); } return sb.append(']').toString(); }
         throw new java.io.IOException("unknown request");
     }
 
@@ -629,14 +655,19 @@ public class MainActivity extends Activity {
             return nm == null || nm.areNotificationsEnabled();
         }
 
-        /** The PC link as the page sees it: {"paired":bool,"host","name"} (never the key). */
+        /** The PC link as the page sees it: {"paired":bool,"host","name" (the main PC),"pcs":[{host,name}] in order} (never the key). */
         @JavascriptInterface public String pcStatus() {
-            PcLink l = pcLink();
-            return l == null ? "{\"paired\":false}" : "{\"paired\":true,\"host\":" + PcLink.quote(l.host) + ",\"name\":" + PcLink.quote(l.name) + "}";
+            java.util.List<PcLink> pcs = pcList();
+            if (pcs.isEmpty()) return "{\"paired\":false}";
+            StringBuilder all = new StringBuilder("[");
+            for (PcLink l : pcs) { if (all.length() > 1) all.append(','); all.append("{\"host\":").append(PcLink.quote(l.host)).append(",\"name\":").append(PcLink.quote(l.name)).append('}'); }
+            PcLink m = pcs.get(0);
+            return "{\"paired\":true,\"host\":" + PcLink.quote(m.host) + ",\"name\":" + PcLink.quote(m.name) + ",\"pcs\":" + all.append(']') + "}";
         }
 
         /** PC link requests, answered later with window.FCPcDone(id, ok, text). op: find | pair (host, code) | get (path) |
-         *  post (path, json) | forget. Paths are the server's /v1/... only. */
+         *  post (path, json) | getAll (path: from every PC that answers, a JSON list) | forget (index, or every PC) | first (index).
+         *  Paths are the server's /v1/... only. */
         @JavascriptInterface public void pcRequest(String id, String op, String a, String b) {
             new Thread(() -> {
                 boolean ok = true; String out;
