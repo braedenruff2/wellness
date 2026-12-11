@@ -190,6 +190,14 @@
     if (last && last.err && !p.waiting && !ctx.chatBusy) h += '<div class="row ui" id="ck-chat-again-row" style="margin-bottom:8px"><button class="primary" type="button" id="ck-chat-again">Ask again</button></div>';
     if (ctx.chatResult) h += '<p class="meta ck-chat-did" id="ck-chat-did">' + esc(ctx.chatResult) + ' <a href="#cook/week">See the week</a></p>';
     var w = p.waiting;
+    // 650: after Claude plans a new week and stores are set, offer one-tap price checking right under the reply
+    var hasStores = !!(root.CookShop && root.CookShop.get(S).stores.length);
+    if (!w && !ctx.chatBusy && hasStores && last && last.who === 'claude' && !last.err && last.planned) {
+      var shBusy = !!(ctx.shop && (ctx.shop.busy || (ctx.shop.queued && ctx.shop.queued.length)));
+      h += '<div class="row ui" id="ck-chat-price-row" style="margin-bottom:8px"><button type="button" id="ck-chat-price"' + (shBusy ? ' disabled' : '') + '>' +
+        (ctx.shop && ctx.shop.busy ? 'Checking prices…' : ctx.shop && ctx.shop.queued && ctx.shop.queued.length ? 'Waiting for store prices…' : 'Check prices at my stores') +
+        '</button></div>';
+    }
     if (w) {
       h += '<div class="gentle ui" id="ck-chat-wait" style="margin-bottom:10px">' +
         (w.id === 'pc' ? (ctx.chatBusy ? 'Claude is thinking' + (ctx.chatWait ? ' (' + ctx.chatWait + ' s)' : '') + '… usually under a minute.'

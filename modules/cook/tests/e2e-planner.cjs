@@ -14,6 +14,7 @@ const FAKE = `
     function answer(input) {
       var last = input.messages[input.messages.length - 1].text;
       if (/garble/.test(last)) return { nope: 1 };
+      if (/just-chat/.test(last)) return { reply: 'Sounds good, no plan changes.' };
       var days = input.week.map(function (w) {
         var x = { date: w.date };
         ['breakfast', 'lunch', 'dinner'].forEach(function (m) {
@@ -37,7 +38,9 @@ const FAKE = `
           if (ls('test.pc.old') === '1' && op === 'post' && a === '/v1/ask') { pc.oldAsks = (pc.oldAsks || 0) + 1; return window.FCPcDone(id, false, 'unknown task'); }
           if (op === 'post' && a === '/v1/ask') {
             var body = JSON.parse(b), job = 'j' + pc.asks.length; pc.asks.push(body);
-            pc.jobs[job] = body.task === 'cook-chat' ? answer(body.input) : {};
+            pc.jobs[job] = body.task === 'cook-chat' ? answer(body.input)
+              : body.task === 'cook-shop' ? { checked: '2026-12-09', stores: [{ name: (body.input.stores[0] || {}).name || 'Store A', items: [{ item: 'eggs', buy: '12 pack', price: 4.5 }] }], total: 4.5, why: 'Cheapest at Store A.' }
+              : {};
             return window.FCPcDone(id, true, JSON.stringify({ job: job }));
           }
           if (op === 'get' && /^\\/v1\\/job/.test(a)) {
@@ -558,6 +561,48 @@ const FAKE = `
     const ingLine = card.split('Ingredients:')[1].split('Also on the shopping list')[0];
     assert.ok(/a splash of whole milk/.test(ingLine) && !/2 cups whole milk/.test(ingLine), ingLine);
     assert.ok(/Also on the shopping list for the day \(snacks, not this dish\):[^.]*2 cups whole milk/.test(card), card);
+    assert.deepStrictEqual(t.errors, []);
+  });
+
+  await t.step('650: after a cook-chat answer plans a week, Check prices at my stores shows once stores are set and starts cook-shop in one tap', async () => {
+    await page.evaluate(() => {
+      const s = CookCore.defaults();
+      CookCore.ensureWeekPlan(s, new Date('2026-12-09T18:00:00'));
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      WL.modules.cook.reload();
+    });
+    // Without stores set: planning via chat does NOT show #ck-chat-price
+    await page.goto(base + '#cook/chat');
+    await page.waitForSelector('#ck-chat-in');
+    await page.fill('#ck-chat-in', 'Plan this week for us');
+    await page.click('#ck-chat-send');
+    await page.waitForSelector('#ck-chat-did');
+    assert.strictEqual(await page.$('#ck-chat-price'), null, 'hidden when no stores are configured');
+    // Set stores and reload: #ck-chat-price now appears under the planned reply (survives reload)
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      CookShop.setStores(s, [{ name: 'Store A', worth: 0 }]);
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      WL.modules.cook.reload();
+    });
+    await page.reload();
+    await page.waitForSelector('#ck-chat-price');
+    const h = await page.$eval('#ck-chat-price', (e) => Math.round(e.getBoundingClientRect().height));
+    assert.ok(h >= 44, '#ck-chat-price >= 44 px: ' + h);
+    // A chat-only reply without a new plan hides #ck-chat-price
+    await page.fill('#ck-chat-in', 'just-chat question');
+    await page.click('#ck-chat-send');
+    await page.waitForFunction(() => /no plan changes/.test(document.querySelector('#ck-chat').textContent));
+    assert.strictEqual(await page.$('#ck-chat-price'), null, 'hidden when latest reply did not plan a week');
+    // A new planned reply shows #ck-chat-price again, and tapping it runs cook-shop and opens #cook/pantry with results
+    await page.fill('#ck-chat-in', 'Plan this week again');
+    await page.click('#ck-chat-send');
+    await page.waitForSelector('#ck-chat-price');
+    await page.click('#ck-chat-price');
+    await page.waitForSelector('#ck-price-res');
+    assert.strictEqual(await page.evaluate(() => location.hash), '#cook/pantry');
+    assert.ok(/Buy it all at Store A · about \$4\.50/.test(await page.textContent('#ck-price-res')));
+    assert.ok(await page.evaluate(() => window.__pc.asks.some((a) => a.task === 'cook-shop')), 'cook-shop task fired');
     assert.deepStrictEqual(t.errors, []);
   });
 

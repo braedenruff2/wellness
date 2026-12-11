@@ -829,6 +829,7 @@
       $$('[data-chat-chip]', view).forEach(function (b) { b.onclick = function () { sendChat(b.dataset.chatChip); }; });
       var rt = $('#ck-chat-retry', view); if (rt) rt.onclick = function () { askChat(); };
       var ag = $('#ck-chat-again', view); if (ag) ag.onclick = function () { askChat(); };
+      var cp = $('#ck-chat-price', view); if (cp) cp.onclick = function () { askPrices(); location.hash = '#cook/pantry'; };
       var ck = $('#ck-chat-check', view);
       if (ck) ck.onclick = function () {
         ck.disabled = true;
