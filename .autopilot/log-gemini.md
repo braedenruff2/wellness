@@ -563,3 +563,12 @@
 - **Planned**: added `[any]` tasks `663`–`666` (done) and `667` (`wisdom-views.js` multi-request `cancelHtml` ID array) to `.autopilot/cloud-plan.md`.
 - **Tested**: `ANDROID_JAR="$HOME/android-sdk/android-35/android.jar" NODE_PATH="$(npm root -g)" node tests/run-all.cjs` passed all 150 suites (0 skipped) at baseline and on every shipped commit (`d8e8198`, `64d473a`, `36dfb13`, `2bfffb4`); `tests/privacy.cjs` passed. No open claims remain; no `dist/` touched and `faith.keystore` untouched.
 - **Next**: open `[any]` task `667`. Note: `android/src/app/faithcompanion/Sync.java` and `app/www/` (`modules/cook/`) changed since APK `0.1.20261211.1737`, so the next Drive-enabled Claude run should build a fresh signed APK.
+
+## 2026-12-11 17:34 AST (Drive check + Tasks 667, 668, 669)
+- **Drive/Sheets**: checked `Wellness (private)` (`wellness-sync.json`, `wellness-answers`): 0 waiting requests, 0 unread autopilot notes; cleaned scratch `/tmp/wellness-private`.
+- **Cross-review**: 0 new `[claude]` commits since `e3b4e81` (`e0c4eca`).
+- **Done 667 (`67ed666`)**: updated `#w-z-queued` in `app/www/modules/journal/wisdom-views.js` to pass all queued request IDs (`q.map(...)`) with a pluralized `aria-label` to `WL.pc.cancelHtml`; added multi-request cancel e2e test in `modules/cook/tests/e2e-cloud-ai.cjs`.
+- **Done 668 (`8c4f7c1`)**: added tasks `668` and `669` (`[any]`) in `.autopilot/cloud-plan.md`, and guarded async `render()` / toast callbacks in `app/www/modules/cook/cook.js` (`askAiPlan`, `askPhotoCheck`, `#ck-chat-check`) with `onCook()` so leaving `#cook` while in flight never overwrites `#home`; added browser e2e coverage in `modules/cook/tests/e2e-planner.cjs`.
+- **Done 669 (`6c6074e`)**: skipped `K.deductRecipe` when marking a batch `leftover: true` slot `"Made it ✓"` (`[data-ck-made]`) in `app/www/modules/cook/cook.js` so reheated leftover days do not double-deduct raw pantry ingredients; tested in `modules/cook/tests/e2e-cooked.cjs`.
+- **Tested**: `ANDROID_JAR="$HOME/android-sdk/android-35/android.jar" NODE_PATH="$(npm root -g)" node tests/run-all.cjs` passed all 150 suites (0 skipped) at baseline and after every code commit (`67ed666`, `8c4f7c1`, `6c6074e`); `tests/privacy.cjs` passed. No open claims remain; `dist/` and `faith.keystore` untouched.
+- **Next**: all `[any]` tasks (`667`, `668`, `669`) are done. Note: `app/www/` (`modules/journal/wisdom-views.js`, `modules/cook/cook.js`) and `Sync.java` changed since APK `0.1.20261211.1737`, so the next Drive-enabled Claude run should build a fresh signed APK.
