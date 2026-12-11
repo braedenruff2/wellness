@@ -1015,6 +1015,38 @@ filled_photo = W.fill(W.read_prompt("cook-photo"), pv_big)
 check("610: filled cook-photo prompt carries trimmed pantry JSON and leaves no placeholders",
       "{{" not in filled_photo and "Long00_" in filled_photo and "Long29_" not in filled_photo, len(filled_photo))
 
+# 644: pc summarize Tagalog line names next week/lesson and waiting newer weeks (from weekSummary file and target event)
+_p644_old = W.PROGRESS
+W.PROGRESS = os.path.join(TMP, "p644")
+try:
+    os.makedirs(W.PROGRESS, exist_ok=True)
+    # (a) Fallback from tagalog-week-*.json (weeklySummary without pace field): week 2 lesson 7 next, week 3 waiting
+    _done644 = [f"2026-11-18/{i}" for i in range(1, 8)] + [f"2026-11-25/{i}" for i in range(1, 7)]
+    W.save_tagalog_week({"app": "wellness-tagalog-summary", "lessonsDone": _done644, "packs": ["2026-11-18", "2026-11-25", "2026-12-02"]})
+    W.save_events([{"id": "tl/p644-1", "at": "2026-12-08T10:00:00-04:00", "part": "tagalog", "kind": "review", "data": {"tl": "opo", "right": True}}])
+    _tline1 = [l for l in W.summarize(7, datetime.date(2026, 12, 8)).splitlines() if l.startswith("- tagalog:")][0]
+    check("644: Tagalog summary names next week/lesson and waiting week from weekSummary",
+          "next: week 2 lesson 7; week 3 waiting" in _tline1, _tline1)
+    # Even with no Tagalog activity in the window, the summary still reports pace from weekSummary
+    W.save_events([{"id": "faith/p644-1", "at": "2026-12-20T10:00:00-04:00", "part": "faith", "kind": "day-done", "text": "Day 1"}])
+    _tline_quiet = [l for l in W.summarize(7, datetime.date(2026, 12, 20)).splitlines() if l.startswith("- tagalog:")][0]
+    check("644: quiet Tagalog window still shows next week/lesson and waiting week",
+          _tline_quiet == "- tagalog: nothing; next: week 2 lesson 7; week 3 waiting", _tline_quiet)
+    # (b) Phone daily target event overrides file and updates cleanly (multiple waiting weeks, latest week, all done)
+    W.save_events([{"id": "tagalog/pace/2026-12-08/2026-11-25/7/w2.3.4", "at": "2026-12-08T12:00:00-04:00", "part": "tagalog", "kind": "target",
+                    "data": {"allDone": False, "nextPack": "2026-11-25", "nextWeek": 2, "nextLesson": 7, "waiting": 2, "waitingWeeks": [3, 4]}}])
+    _tline2 = [l for l in W.summarize(7, datetime.date(2026, 12, 8)).splitlines() if l.startswith("- tagalog:")][0]
+    check("644: multiple waiting weeks formatted cleanly and target not counted as activity kind",
+          "next: week 2 lesson 7; 2 newer weeks waiting (weeks 3, 4)" in _tline2 and "target" not in _tline2, _tline2)
+    W.save_events([{"id": "tagalog/pace/2026-12-08/done/3", "at": "2026-12-08T12:00:00-04:00", "part": "tagalog", "kind": "target",
+                    "data": {"allDone": True, "weeks": 3, "waiting": 0, "waitingWeeks": []}}])
+    _tline3 = [l for l in W.summarize(7, datetime.date(2026, 12, 8)).splitlines() if l.startswith("- tagalog:")][0]
+    check("644: all lessons done reported cleanly and replaces prior daily target",
+          "all lessons done (3 weeks)" in _tline3 and "waiting" not in _tline3
+          and len([e for e in W.read_day("2026-12-08") if e.get("part") == "tagalog" and e.get("kind") == "target"]) == 1, _tline3)
+finally:
+    W.PROGRESS = _p644_old
+
 # forget
 W.main(["x", "forget"])
 st, o, _ = req("GET", "/v1/health", token=token)

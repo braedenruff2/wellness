@@ -12,6 +12,23 @@
     if (root && root.MeCore) return root.MeCore;
     try { return typeof require === 'function' ? require('../modules/me/me-core.js') : null; } catch (e) { return null; }
   }
+  function tagalogCore() {
+    if (root && root.TagalogCore) return root.TagalogCore;
+    try { return typeof require === 'function' ? require('../modules/tagalog/tagalog-core.js') : null; } catch (e) { return null; }
+  }
+  var bundledTl = null;
+  function bundledTagalogPacks() {
+    if (root && Array.isArray(root.TL_PACKS)) return root.TL_PACKS;
+    if (bundledTl) return bundledTl;
+    try {
+      if (typeof require !== 'function') return [];
+      var fs = require('fs'), path = require('path');
+      var dir = path.join(__dirname, '..', '..', '..', 'modules', 'tagalog', 'packs');
+      var idx = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
+      bundledTl = (idx.packs || []).map(function (id) { return JSON.parse(fs.readFileSync(path.join(dir, id + '.json'), 'utf8')); });
+      return bundledTl;
+    } catch (e) { return []; }
+  }
   function cut(s, n) { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
   function okDate(at) { return typeof at === 'string' && /^\d{4}-\d\d-\d\d/.test(at) && !isNaN(new Date(at.length === 10 ? at + 'T12:00:00' : at).getTime()); }
   function localNoon(day) { var p = day.split('-'); return new Date(+p[0], +p[1] - 1, +p[2], 12).toISOString(); }
@@ -144,6 +161,19 @@
       if (r.right && r.easy) rd.easy = true; // 563/575: "Easy" (known cold): the weekly plan and new lessons step up
       out.push({ id: 'tagalog/r/' + r.at + '/' + r.tl, at: r.at, part: 'tagalog', kind: 'review', data: rd });
     });
+    // 644: which week/lesson is next and how many newer weeks wait (a daily setting like Move/Cook targets)
+    if (o.now && (Object.keys(s.done || {}).length || (s.answers || []).length || (s.reviews || []).length || Object.keys(s.cards || {}).length)) {
+      var TC = tagalogCore();
+      var all = TC && TC.allPacks ? TC.allPacks(s, Array.isArray(o.tagalogPacks) ? o.tagalogPacks : bundledTagalogPacks()) : [];
+      var pc = TC && TC.pace ? TC.pace(s, all) : null;
+      if (pc) {
+        var n3 = o.now, day3 = n3.getFullYear() + '-' + ('0' + (n3.getMonth() + 1)).slice(-2) + '-' + ('0' + n3.getDate()).slice(-2);
+        var pid = pc.allDone
+          ? 'tagalog/pace/' + day3 + '/done/' + pc.weeks
+          : 'tagalog/pace/' + day3 + '/' + (pc.nextPack || '') + '/' + pc.nextLesson + '/w' + pc.waiting + (pc.waitingWeeks.length ? '.' + pc.waitingWeeks.slice(0, 6).join('.') : '');
+        out.push({ id: pid, at: localNoon(day3), part: 'tagalog', kind: 'target', data: pc });
+      }
+    }
   };
 
   /* To do (wl.todo.v1): tasks added and done. */
@@ -300,6 +330,7 @@
       case 'tagalog/lesson': return 'Tagalog: finished lesson ' + e.text;
       case 'tagalog/answer': return 'Tagalog: ' + (d.ok ? '✓ ' : '✗ ') + cut(d.prompt, 60);
       case 'tagalog/review': return 'Tagalog review' + (d.dir === 'say' ? ' (said it)' : '') + ': ' + (d.right ? '✓ ' : '✗ ') + d.tl;
+      case 'tagalog/target': return d.allDone ? 'Tagalog: all lessons done' : 'Tagalog: next ' + (d.nextWeek ? 'week ' + d.nextWeek + ' ' : '') + 'lesson ' + d.nextLesson + (d.waiting ? ' (' + d.waiting + ' newer week' + (d.waiting === 1 ? '' : 's') + ' waiting)' : '');
       case 'todo/added': return 'To do: added “' + cut(e.text, 60) + '”';
       case 'todo/done': return 'To do: done “' + cut(e.text, 60) + '”';
       case 'coach/advice': return 'Parenting: asked about ' + cut(e.text, 60);

@@ -430,6 +430,73 @@ def first_day():
     return min(days) if days else None
 
 
+def _fmt_tagalog_pace(p):
+    """644: formats a Tagalog pace dict (next week/lesson and how many newer weeks wait) for summarize()."""
+    if not isinstance(p, dict): return ""
+    if p.get("allDone"):
+        w = p.get("weeks")
+        return f"all lessons done ({w} week{'s' if w != 1 else ''})" if isinstance(w, int) and w > 0 else "all lessons done"
+    nl = p.get("nextLesson")
+    if not isinstance(nl, int) or nl < 1: return ""
+    nw = p.get("nextWeek")
+    head = f"next: week {nw} lesson {nl}" if isinstance(nw, int) and nw > 0 else f"next: lesson {nl}"
+    wait = p.get("waiting") if isinstance(p.get("waiting"), int) and p.get("waiting") > 0 else 0
+    if not wait: return head
+    ww = [x for x in (p.get("waitingWeeks") or []) if isinstance(x, int) and x > 0]
+    if wait == 1:
+        return head + (f"; week {ww[0]} waiting" if ww else "; 1 newer week waiting")
+    return head + f"; {wait} newer weeks waiting" + (f" (weeks {', '.join(str(x) for x in ww)})" if ww else "")
+
+
+def _tagalog_pace_from_week_file():
+    """644: fallback Tagalog pace from the newest tagalog-week-*.json (weeklySummary saved on the PC)."""
+    try:
+        names = sorted(f for f in os.listdir(PROGRESS) if re.match(r"^tagalog-week-\d{4}-\d\d-\d\d\.json$", f))
+    except OSError:
+        return None
+    if not names: return None
+    try:
+        with open(os.path.join(PROGRESS, names[-1]), encoding="utf-8") as f:
+            ws = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(ws, dict): return None
+    if isinstance(ws.get("pace"), dict): return ws["pace"]
+    packs = [p for p in (ws.get("packs") or []) if isinstance(p, str) and p]
+    if not packs: return None
+    done = set(ws.get("lessonsDone") or [])
+    pdir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "modules", "tagalog", "packs")
+    meta = []
+    for idx, pid in enumerate(sorted(set(packs)), 1):
+        wk, days = idx, list(range(1, 8))
+        try:
+            with open(os.path.join(pdir, pid + ".json"), encoding="utf-8") as f:
+                pk = json.load(f)
+            if isinstance(pk.get("week"), int): wk = pk["week"]
+            ls = [l["day"] for l in (pk.get("lessons") or []) if isinstance(l, dict) and isinstance(l.get("day"), int)]
+            if ls: days = ls
+        except (OSError, ValueError):
+            pass
+        meta.append((pid, wk, days))
+    nx = None
+    for i, (pid, wk, days) in enumerate(meta):
+        for day in days:
+            if f"{pid}/{day}" not in done:
+                nx = (i, pid, wk, day); break
+        if nx: break
+    if not nx:
+        return {"allDone": True, "weeks": len(meta), "waiting": 0, "waitingWeeks": []}
+    later = [(pid, wk) for pid, wk, days in meta[nx[0] + 1:] if any(f"{pid}/{day}" not in done for day in days)]
+    return {"allDone": False, "nextPack": nx[1], "nextWeek": nx[2], "nextLesson": nx[3],
+            "waiting": len(later), "waitingWeeks": [wk for _, wk in later if isinstance(wk, int)]}
+
+
+def tagalog_pace(tg_events):
+    if tg_events:
+        return _fmt_tagalog_pace(tg_events[-1].get("data"))
+    return _fmt_tagalog_pace(_tagalog_pace_from_week_file())
+
+
 def summarize(days=7, today=None):
     """Plain-words trends for the last `days` days: what Claude reads to choose next steps."""
     today = today or datetime.date.today()
@@ -466,7 +533,13 @@ def summarize(days=7, today=None):
                 + (f" ({e['text'][:180]})" if e.get("text") else "") for e in es[-10:]))
             else: lines.append("- check-ins: none")
             continue
-        if not es: lines.append(f"- {part}: nothing"); continue
+        if not es:
+            if part == "tagalog":
+                pace = tagalog_pace([])
+                lines.append("- tagalog: nothing" + (f"; {pace}" if pace else ""))
+            else:
+                lines.append(f"- {part}: nothing")
+            continue
         d = len({local_day(e["at"]) for e in es})
         extra = ""
         if part == "calm":
@@ -549,6 +622,13 @@ def summarize(days=7, today=None):
                           + ", ".join(f"{(e.get('data') or {}).get('date') or local_day(e['at'])} {(e.get('data') or {}).get('why') or e.get('text', '')}" for e in rests[-10:]))
             if aim: extra += "; " + aim
         elif part == "tagalog":
+            # 644: which week/lesson is next and how many newer weeks wait (a setting, not an active day)
+            tg = sorted([e for e in es if e["kind"] == "target" and isinstance(e.get("data"), dict)], key=lambda e: e["at"])
+            es = [e for e in es if e["kind"] != "target"]
+            pace = tagalog_pace(tg)
+            if not es:
+                lines.append("- tagalog: nothing" + (f"; {pace}" if pace else "")); continue
+            d = len({local_day(e["at"]) for e in es})
             ans = [e for e in es if e["kind"] in ("answer", "review")]
             ok = [e for e in ans if (e.get("data") or {}).get("ok") or (e.get("data") or {}).get("right")]
             if ans: extra = f"; {len(ok)}/{len(ans)} right"
@@ -568,6 +648,7 @@ def summarize(days=7, today=None):
                 for i, w in enumerate(wrong): cnt[w] = cnt.get(w, 0) + 1; last[w] = i
                 top = sorted(cnt, key=lambda w: (-cnt[w], -last[w]))[:12]
                 extra += "; missed: " + ", ".join(w + (f" ({cnt[w]}x)" if cnt[w] > 1 else "") for w in top)
+            if pace: extra += "; " + pace
         elif part == "coach":
             sc = [(e.get("data") or {}) for e in es if e["kind"] == "graded"]
             if sc: extra = "; scores " + ", ".join(f"{x.get('skill', '?')} {x.get('score')}" for x in sc[-8:])

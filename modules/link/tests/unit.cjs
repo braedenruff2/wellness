@@ -281,4 +281,25 @@ t('a "not for me" brought back is sent as removed (fb/<id>/x) so the PC drops th
   const ev = A.collect({ 'wl.me.v1': me }, {}, now).filter((e) => /^fb\//.test(e.id));
   assert.deepStrictEqual(ev.map((e) => [e.id, e.kind, e.part]), [['fb/calm/notfit/ground/1795/x', 'not-for-me-removed', 'calm']]);
 });
+t('644: Tagalog sends next week/lesson and waiting newer weeks as a daily target event', () => {
+  const mkPack = (id, week) => ({ id, week, lessons: [1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, words: [] })) });
+  const packs = [mkPack('2026-11-18', 1), mkPack('2026-11-25', 2), mkPack('2026-12-02', 3)];
+  const g = TG.defaults();
+  for (let d = 1; d <= 7; d++) g.done['2026-11-18/' + d] = at(8, d).toISOString();
+  for (let d = 1; d <= 6; d++) g.done['2026-11-25/' + d] = at(9, d).toISOString();
+  const ev = A.collect({ 'wl.tagalog.v1': g }, { tagalogPacks: packs }, now).filter((e) => e.part === 'tagalog' && e.kind === 'target');
+  assert.strictEqual(ev.length, 1, JSON.stringify(ev));
+  assert.deepStrictEqual(ev[0].data, { allDone: false, nextPack: '2026-11-25', nextWeek: 2, nextLesson: 7, waiting: 1, waitingWeeks: [3] });
+  assert.ok(ev[0].id.length <= 120 && /^tagalog\/pace\//.test(ev[0].id), ev[0].id);
+  assert.strictEqual(A.describe(ev[0]), 'Tagalog: next week 2 lesson 7 (1 newer week waiting)');
+  // weeklySummary includes the same pace object
+  const ws = TG.weeklySummary(g, packs, now);
+  assert.deepStrictEqual(ws.pace, ev[0].data);
+  // finishing all lessons emits allDone
+  g.done['2026-11-25/7'] = at(10).toISOString();
+  for (let d = 1; d <= 7; d++) g.done['2026-12-02/' + d] = at(11, d).toISOString();
+  const ev2 = A.collect({ 'wl.tagalog.v1': g }, { tagalogPacks: packs }, now).filter((e) => e.part === 'tagalog' && e.kind === 'target');
+  assert.deepStrictEqual(ev2[0].data, { allDone: true, weeks: 3, waiting: 0, waitingWeeks: [] });
+  assert.strictEqual(A.describe(ev2[0]), 'Tagalog: all lessons done');
+});
 console.log(n + ' activity tests passed');
