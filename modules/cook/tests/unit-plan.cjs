@@ -583,6 +583,7 @@ test('648: dishSplit marks splash/a little/drizzle snack foods as splash in dish
   const spOats = K.dishSplit(oats, '{child}: banana, whole milk');
   assert.ok(!spOats.dish.find((x) => x.name === 'whole milk').splash, 'substantive milk use is not treated as splash-only');
   assert.strictEqual(spOats.extra.length, 0);
+});
 
 test('654: a Claude "Leftovers: <dish>" meal is cooked with its dish (cookDays), never bought or cooked again', () => {
   const s = fresh();
