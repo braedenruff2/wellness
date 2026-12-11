@@ -471,5 +471,60 @@ const FAKE = `
     assert.deepStrictEqual(t.errors, []);
   });
 
+  await t.step('645: + guest button is hidden and adds no extra amounts on Leftovers, batch leftover, Mama, Out, and Skip slots', async () => {
+    await page.evaluate(() => {
+      const now = new Date('2026-12-09T18:00:00');
+      const s = CookCore.defaults();
+      CookCore.ensureWeekPlan(s, now);
+      CookCore.applyAiPlan(s, {
+        days: [{
+          date: '2026-12-10',
+          dinner: { title: 'Garlic chicken', mins: 25, steps: ['Cook chicken'], ingredients: [{ name: 'chicken thighs', qty: 400, unit: 'g', cat: 'meat' }] }
+        }]
+      }, now, now.toISOString());
+      CookCore.weekDays(now).forEach((d) => {
+        if (d < '2026-12-09') return;
+        CookCore.MEALS.forEach((m) => {
+          if (d === '2026-12-10' && m === 'dinner') return;
+          CookCore.markSlot(s, d, m, 'skipped', '', now);
+        });
+      });
+      // Also make Friday lunch a batch leftover slot
+      s.plan.days['2026-12-11'].lunch = { recipeId: s.plan.days['2026-12-10'].dinner.recipeId, title: 'Garlic chicken', status: 'planned', note: '', leftover: true };
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      WL.modules.cook.reload();
+    });
+    const slot = '[data-wk-slot="2026-12-10|dinner"]';
+    const batchLeft = '[data-wk-slot="2026-12-11|lunch"]';
+    await page.goto(base + '#cook/week');
+    await page.waitForSelector(slot + ' [data-wk-guest]');
+    // Batch leftover has no + guest button
+    assert.strictEqual(await page.$(batchLeft + ' [data-wk-guest]'), null, 'batch leftover hides + guest');
+    // Add 2 guests on Thursday planned dinner -> shopping list scales up (400 g * 2 = 800 g)
+    await page.click(slot + ' [data-wk-guest]');
+    await page.click(slot + ' [data-wk-guest]');
+    await page.waitForFunction((sel) => /\+2 guests/.test(document.querySelector(sel).textContent), slot);
+    const shopQty = () => page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      const it = CookCore.shoppingList(s, new Date('2026-12-09T18:00:00')).find((x) => /chicken/i.test(x.name));
+      return it ? it.qty : 0;
+    });
+    assert.strictEqual(await shopQty(), 800, 'planned dinner with +2 guests scales to 800 g');
+    // Switch to Mama, Out, Leftovers, Skip -> + guest / - / guest badge hidden, shopping list adds 0, guestsFor === 0
+    for (const btn of ['[data-wk-mama]', '[data-wk-out]', '[data-wk-left]', '[data-wk-skip]']) {
+      await page.click(slot + ' ' + btn);
+      await page.waitForTimeout(50);
+      assert.strictEqual(await page.$(slot + ' [data-wk-guest]'), null, btn + ' hides + guest');
+      assert.strictEqual(await page.$(slot + ' [data-wk-unguest]'), null, btn + ' hides - guest');
+      assert.ok(!/\+2 guests/.test(await page.textContent(slot)), btn + ' hides guest badge');
+      assert.strictEqual(await shopQty(), 0, btn + ' adds no shopping list amounts');
+      assert.strictEqual(await page.evaluate(() => CookCore.guestsFor(JSON.parse(localStorage.getItem('wl.cook.v1')), '2026-12-10', 'dinner')), 0, btn + ' guestsFor is 0');
+    }
+    // Switching back to Cook restores + guest
+    await page.click(slot + ' [data-wk-cook]');
+    await page.waitForSelector(slot + ' [data-wk-guest]');
+    assert.deepStrictEqual(t.errors, []);
+  });
+
   await t.close('cooking planner');
 })().catch((e) => { console.error(e); process.exit(1); });

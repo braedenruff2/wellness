@@ -1198,6 +1198,8 @@
   var GUEST_SHARE = 0.5;
   var DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   function guestsFor(state, date, meal) {
+    var slot = state && state.plan && state.plan.days && state.plan.days[date] && state.plan.days[date][meal];
+    if (slot && (slot.leftover || slot.status === 'leftovers' || slot.status === 'mama' || slot.status === 'out' || slot.status === 'skipped')) return 0;
     var g = state && state.planner && state.planner.guests, n = g && typeof g === 'object' ? Math.round(+g[date + '|' + meal]) : 0;
     return n > 0 && n <= 30 ? n : 0;
   }
