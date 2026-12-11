@@ -23,13 +23,24 @@
   }
 
   /* Claude's answer, checked: {checked, stores: [{name, items: [{item, buy, price, unitPrice, sale, estimate}], subtotal}],
-     total, options: [{label, total}], why, missing: [names], note}. Null when it has nothing usable. */
-  function cleanAnswer(a) {
+     total, options: [{label, total}], why, missing: [names], note}. Null when it has nothing usable.
+     651: mine = his stores' names: a store Claude names a little differently ("Sobeys" for "Sobeys Stratford") counts
+     as his; items Claude priced at a store that isn't one of his (a typo, another store) go under "Other" with the
+     store Claude named, never dropped (nor a store past the 4th). */
+  function storeKey(x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+  function cleanAnswer(a, mine) {
     if (!a || typeof a !== 'object' || !Array.isArray(a.stores)) return null;
-    var stores = [], n = 0;
-    a.stores.slice(0, MAX_STORES + 1).forEach(function (s) {
+    var stores = [], n = 0, other = null;
+    var own = (Array.isArray(mine) ? mine : []).map(function (m) { return { name: text(m, 60), key: storeKey(m) }; }).filter(function (m) { return m.key; });
+    var ownFor = function (name) {
+      var k = storeKey(name), hit = own.filter(function (m) { return m.key === k; })[0];
+      if (!hit) hit = own.filter(function (m) { return (' ' + m.key + ' ').indexOf(' ' + k + ' ') >= 0 || (' ' + k + ' ').indexOf(' ' + m.key + ' ') >= 0; })[0];
+      return hit ? hit.name : null;
+    };
+    a.stores.slice(0, 12).forEach(function (s) {
       if (!s || typeof s !== 'object') return;
       var name = text(s.name, 60); if (!name) return;
+      var isOther = s.other === true || (own.length && !ownFor(name));
       var items = [];
       (Array.isArray(s.items) ? s.items : []).forEach(function (it) {
         if (!it || typeof it !== 'object' || n >= MAX_ITEMS) return;
@@ -38,12 +49,20 @@
         var up = text(it.unitPrice, 30); if (up) x.unitPrice = up;
         if (it.sale) x.sale = true;
         if (it.estimate) x.estimate = true;
+        var at = s.other === true ? text(it.at, 60) : isOther ? name : '';
+        if (at) x.at = at;
         items.push(x); n++;
       });
       if (!items.length) return;
-      var sub = money(s.subtotal);
-      if (sub == null) sub = Math.round(items.reduce(function (t, x) { return t + (x.price || 0); }, 0) * 100) / 100;
-      stores.push({ name: name, items: items, subtotal: sub });
+      if (isOther) { other = other || { name: 'Other', other: true, items: [] }; other.items = other.items.concat(items); return; }
+      var mineName = own.length ? ownFor(name) : name;
+      var same = stores.filter(function (o) { return storeKey(o.name) === storeKey(mineName); })[0];
+      if (same) { same.items = same.items.concat(items); same.subtotal = null; return; }
+      stores.push({ name: mineName, items: items, subtotal: money(s.subtotal) });
+    });
+    if (other) stores.push(other);
+    stores.forEach(function (st) {
+      if (st.subtotal == null || st.other) st.subtotal = Math.round(st.items.reduce(function (t, x) { return t + (x.price || 0); }, 0) * 100) / 100;
     });
     if (!stores.length) return null;
     var total = money(a.total);
@@ -93,7 +112,7 @@
     return { today: K().iso(now), stores: get(state).stores.slice(), items: items, listKey: listKey(items) };
   }
   function applyAnswer(state, ans, now, key) {
-    var c = cleanAnswer(ans); if (!c) return false;
+    var c = cleanAnswer(ans, get(state).stores.map(function (x) { return x.name; })); if (!c) return false;
     var sh = get(state); sh.last = c; sh.lastAt = (now || new Date()).toISOString();
     if (typeof key === 'string') sh.listKey = key.slice(0, 2000);
     return true;
@@ -136,12 +155,16 @@
     if (a) {
       h += '<div id="ck-price-res" style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px">';
       if (stale(state, ctx.now)) h += '<p class="gentle" id="ck-price-stale">Your list changed since these prices: check again for the new items.</p>';
-      h += '<p style="margin:.2em 0"><b>' + (a.stores.length === 1 ? 'Buy it all at ' + esc(a.stores[0].name) : 'Split it: ' + a.stores.map(function (s) { return esc(s.name); }).join(' + ')) +
+      var named = a.stores.filter(function (s) { return !s.other; });
+      h += '<p style="margin:.2em 0"><b>' + (!named.length ? 'Prices found' : named.length === 1 ? 'Buy it all at ' + esc(named[0].name) : 'Split it: ' + named.map(function (s) { return esc(s.name); }).join(' + ')) +
         ' · about ' + $f(a.total) + '</b></p>' + (a.why ? '<p class="meta" style="margin:.2em 0">' + esc(a.why) + '</p>' : '');
       a.stores.forEach(function (s, si) {
-        h += '<h4 style="margin:.8em 0 .3em">' + esc(s.name) + ' · ' + $f(s.subtotal) + '</h4><ul class="list ck-price-store" data-store="' + si + '">' +
+        h += '<h4 style="margin:.8em 0 .3em">' + esc(s.name) + ' · ' + $f(s.subtotal) + '</h4>' +
+          (s.other ? '<p class="meta ck-price-other" style="margin:0 0 .3em">Priced at a store that isn’t one of yours: buy these at whichever of your stores you’re at.</p>' : '') +
+          '<ul class="list ck-price-store" data-store="' + si + '">' +
           s.items.map(function (x) {
-            return '<li class="row"><div class="grow"><span>' + esc(x.item) + '</span>' + (x.buy ? '<div class="meta">' + esc(x.buy) + (x.unitPrice ? ' · ' + esc(x.unitPrice) : '') + '</div>' : '') + '</div>' +
+            var sub = [x.buy, x.unitPrice, x.at ? 'listed at ' + x.at : ''].filter(Boolean).map(esc).join(' · ');
+            return '<li class="row"><div class="grow"><span>' + esc(x.item) + '</span>' + (sub ? '<div class="meta">' + sub + '</div>' : '') + '</div>' +
               '<span>' + $f(x.price) + (x.sale ? ' <span class="meta">sale</span>' : '') + (x.estimate ? ' <span class="meta">est.</span>' : '') + '</span></li>';
           }).join('') + '</ul>';
       });
@@ -157,7 +180,7 @@
   function copyText(state) {
     var a = get(state).last; if (!a) return '';
     return a.stores.map(function (s) {
-      return s.name + ' (about ' + $f(s.subtotal) + ')\n' + s.items.map(function (x) { return '- ' + x.item + (x.buy ? ': ' + x.buy : '') + (x.price != null ? ' ' + $f(x.price) : ''); }).join('\n');
+      return s.name + ' (about ' + $f(s.subtotal) + ')\n' + s.items.map(function (x) { return '- ' + x.item + (x.buy ? ': ' + x.buy : '') + (x.price != null ? ' ' + $f(x.price) : '') + (x.at ? ' (listed at ' + x.at + ')' : ''); }).join('\n');
     }).join('\n\n');
   }
 

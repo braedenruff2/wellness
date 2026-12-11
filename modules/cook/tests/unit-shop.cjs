@@ -101,8 +101,9 @@ test('card: setup form first; then stores, the button, the plan by store with pr
   assert.ok(/disabled/.test(h) && /Waiting for the cloud/.test(h) && /data-cancel="q1"/.test(h));
   C.applyAnswer(s, ANSWER, NOW, C.input(s, NOW).listKey);
   h = C.html(s, { now: NOW });
-  assert.ok(/Split it: Store B \+ Store A · about \$16\.49/.test(h), h);
-  assert.ok(/Store B · \$14\.50/.test(h) && /\$11\.00 <span class="meta">sale<\/span>/.test(h) && /\$1\.99 <span class="meta">est\.<\/span>/.test(h));
+  // 651: a store Claude names his way is shown under his own name ("Store B" -> "Store <B>")
+  assert.ok(/Split it: Store &lt;B&gt; \+ Store A · about \$16\.49/.test(h), h);
+  assert.ok(/Store &lt;B&gt; · \$14\.50/.test(h) && /\$11\.00 <span class="meta">sale<\/span>/.test(h) && /\$1\.99 <span class="meta">est\.<\/span>/.test(h));
   assert.ok(/Compared: Store B \+ Store A \$16\.49 · all at Store A \$19\.20/.test(h));
   assert.ok(/Not found online.*sinigang mix/.test(h) && /on 2026-12-14/.test(h) && /Check prices again/.test(h));
   assert.ok(!/ck-price-stale/.test(h));
@@ -123,4 +124,33 @@ test('copy by store: plain text per store with what to pick up and the price', (
   assert.strictEqual(C.copyText(K.defaults()), '');
 });
 
+
+test('651: items priced at a store that isn\'t his go under "Other" (with the store named), never dropped', () => {
+  const mine = ['Walmart Charlottetown', 'Sobeys Stratford', 'No Frills Stratford'];
+  const a = C.cleanAnswer({ stores: [
+    { name: 'Sobeys', subtotal: 5, items: [{ item: 'garlic', price: 2 }, { item: 'onions', price: 3 }] },          // his, named shorter
+    { name: 'Wallmart Charlottetown', items: [{ item: 'chicken thighs', price: 11 }] },                            // a typo
+    { name: 'Costco', items: [{ item: 'rice', price: 9.5 }] },                                                    // not his
+    { name: 'sobeys stratford', items: [{ item: 'milk', price: 6 }] },                                            // his again: merged
+    { name: 'Store 5', items: [{ item: 'salt', price: 1 }] }, { name: 'Store 6', items: [{ item: 'pepper', price: 2 }] },
+  ], total: 39.5 }, mine);
+  assert.deepStrictEqual(a.stores.map((s) => s.name), ['Sobeys Stratford', 'Other'], JSON.stringify(a.stores.map((s) => s.name)));
+  assert.deepStrictEqual(a.stores[0].items.map((x) => x.item), ['garlic', 'onions', 'milk']);
+  assert.strictEqual(a.stores[0].subtotal, 11, 'merged store adds up again');
+  const o = a.stores[1];
+  assert.strictEqual(o.other, true);
+  assert.deepStrictEqual(o.items.map((x) => x.item + '@' + x.at), ['chicken thighs@Wallmart Charlottetown', 'rice@Costco', 'salt@Store 5', 'pepper@Store 6']);
+  assert.strictEqual(o.subtotal, 23.5);
+  // kept through a backup round trip (validate re-checks it without his stores)
+  const again = C.cleanAnswer(JSON.parse(JSON.stringify(a)));
+  assert.deepStrictEqual(again.stores, a.stores);
+  // the card and the copy text say where each was listed
+  const s = week(); C.setStores(s, mine.map((n) => ({ name: n })));
+  assert.ok(C.applyAnswer(s, { stores: [{ name: 'Costco', items: [{ item: 'rice', price: 9.5 }] }] }, NOW));
+  const h = C.html(s, { now: NOW, queue: [] });
+  assert.ok(/Prices found/.test(h) && /isn’t one of yours/.test(h) && /listed at Costco/.test(h), h);
+  assert.ok(/- rice.*\(listed at Costco\)/.test(C.copyText(s)), C.copyText(s));
+  // without his stores (old callers) nothing changes
+  assert.deepStrictEqual(C.cleanAnswer({ stores: [{ name: 'Costco', items: [{ item: 'rice', price: 9.5 }] }] }).stores.map((x) => x.name), ['Costco']);
+});
 console.log(n + ' store price tests passed');
