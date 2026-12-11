@@ -145,13 +145,14 @@
       K.MEALS.forEach(function (meal) {
         var m = slot[meal] || { title: '', status: 'planned', note: '' };
         var r = m.status === 'planned' || m.status === 'made' || m.status === 'leftovers' ? K.recipeById(S, m.recipeId) : null;
-        var key = iso + '|' + meal, guests = p.guests[key] || 0;
+        var key = iso + '|' + meal, canGuest = (m.status === 'planned' || m.status === 'made' || m.status === 'custom') && !m.leftover;
+        var guests = canGuest ? (p.guests[key] || 0) : 0;
         var batchLbl = m.status === 'planned' && m.cookDays > 1 ? ' · Cook for ' + m.cookDays + ' days' : m.status === 'planned' && m.leftover ? ' · Leftovers' : '';
         h += '<div class="ck-slot" data-wk-slot="' + key + '"><div class="row"><div class="grow"><span class="meta">' + esc(K.MEAL_LABEL[meal] + batchLbl) + (guests ? ' · +' + guests + ' guest' + (guests === 1 ? '' : 's') : '') + '</span><br><b>' +
           esc(ctx.pers(slotTitle(m))) + '</b>' + (m.status === 'made' ? ' <span class="tick">✓</span>' : '') + '</div>' +
           (m.status === 'planned' || m.status === 'made' || m.status === 'custom' ? '<button class="link" type="button" data-wk-swap="' + key + '">Swap</button>' : '') +
           (guests ? '<button class="link" type="button" data-wk-unguest="' + key + '" aria-label="One guest fewer for ' + esc(K.MEAL_LABEL[meal]) + '">−</button>' : '') +
-          '<button class="link" type="button" data-wk-guest="' + key + '" aria-label="Add a guest for ' + esc(K.MEAL_LABEL[meal]) + '">+ guest</button></div>' +
+          (canGuest ? '<button class="link" type="button" data-wk-guest="' + key + '" aria-label="Add a guest for ' + esc(K.MEAL_LABEL[meal]) + '">+ guest</button>' : '') + '</div>' +
           '<div class="chips ck-st" role="group" aria-label="' + esc(K.MEAL_LABEL[meal] + ', ' + V().dayHeading(iso, d)) + '">' + STATUS_CHIPS.map(function (c) {
             var on = c[0] === 'planned' ? (m.status === 'made' || m.status === 'custom' || (m.status === 'planned' && (!past || P.pastSlotConfirmed(S, iso, meal, m)))) : m.status === c[0];
             return '<button class="chip" type="button" data-' + c[2] + '="' + key + '" aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(c[3]) + '"' + (m.status === 'made' && c[0] !== 'planned' && past ? ' disabled' : '') + '>' + esc(c[1]) + '</button>';
