@@ -133,7 +133,13 @@
       '<div class="chips" role="group" aria-label="Cooking rhythm">' +
       '<button class="chip" type="button" data-ck-batch="0" aria-pressed="' + (!batch) + '">Cook daily</button>' +
       '<button class="chip" type="button" data-ck-batch="1" aria-pressed="' + batch + '">Cook every 2–3 days</button></div>' +
-      '<p class="meta" style="margin:.5em 0 0">Recipes and the shopping list are scaled for ' + esc(K.servingMode && K.servingMode(S) === '3+baby' ? '3 adults + baby' : '2 adults + baby') + ' (from who’s eating).</p></div>';
+      '<p class="meta" style="margin:.5em 0 0">Recipes and the shopping list are scaled for ' + esc(K.servingMode && K.servingMode(S) === '3+baby' ? '3 adults + baby' : '2 adults + baby') + ' (from who’s eating)' +
+        (K.cookSmaller && K.cookSmaller(S) ? ', cooked at ¾ size.</p><div class="row" style="margin-top:6px"><button type="button" data-ck-smaller="0">Back to full size</button></div>' : '.</p>') +
+      // 684: dinners keep leaving 2+ servings: offer to cook smaller (one tap, undoable; Not now hides it 14 days)
+      (P.suggestSmaller && P.suggestSmaller(S, d)
+        ? '<div id="ck-smaller-ask" style="margin-top:8px"><p class="meta ck-soon" style="margin:0 0 4px">Your dinners often leave 2 or more servings in the fridge. Cook smaller?</p>' +
+          '<div class="row" style="flex-wrap:wrap"><button type="button" data-ck-smaller="1">Cook ¾ size</button><button class="link" type="button" data-ck-smaller-hide>Not now</button></div></div>'
+        : '') + '</div>';
     h += peopleHtml(S, ctx);
     h += nutritionHtml(S, ctx);
     days.forEach(function (iso) {

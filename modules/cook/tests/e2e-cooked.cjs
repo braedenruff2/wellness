@@ -184,6 +184,37 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.ok(toast.includes('Marked made') && !toast.includes('Updated fridge'), toast);
   });
 
+  await t.step('684: Week offers "Cook ¾ size" after dinners keep leaving 2+ servings; one tap, undo, Not now', async () => {
+    await page.clock.setSystemTime(new Date(2026, 11, 12, 18, 0));
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      s.planner.cooked = [['2026-12-11', 2], ['2026-12-10', 3], ['2026-12-08', 0], ['2026-12-07', 2]].map(([d, n]) => ({ key: d + '|dinner', title: 'Dish ' + d, servings: 0, made: d, left0: n }));
+      delete s.prefs; localStorage.setItem('wl.cook.v1', JSON.stringify(s)); WL.modules.cook.reload();
+    });
+    await page.goto(base + '#home'); await page.goto(base + '#cook/week');
+    await page.waitForSelector('#ck-smaller-ask');
+    for (const sel of ['[data-ck-smaller="1"]', '[data-ck-smaller-hide]']) {
+      const h = await page.$eval(sel, (e) => Math.round(e.getBoundingClientRect().height));
+      assert.ok(h >= 44, sel + ' tap target >= 44 px: ' + h);
+    }
+    await page.click('[data-ck-smaller="1"]');
+    await page.waitForSelector('[data-ck-smaller="0"]');
+    assert.strictEqual(await page.$('#ck-smaller-ask'), null, 'asked no more');
+    assert.ok(/cooked at ¾ size/.test(await page.textContent('#ck-week-setup')));
+    assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-ck-smaller')), '0', 'focus on the undo');
+    assert.strictEqual((await cook()).prefs.smaller, true);
+    await page.goto(base + '#cook');
+    const how = await page.evaluate(() => [...document.querySelectorAll('details summary')].filter((x) => /How to make it/.test(x.textContent)).map((x) => x.parentElement.textContent).join(' '));
+    assert.ok(/Scaled for:[^)]*¾ size \(×0\.75\)/.test(how), how.slice(0, 300));
+    await page.goto(base + '#cook/week');
+    await page.click('[data-ck-smaller="0"]');
+    await page.waitForSelector('#ck-smaller-ask');
+    assert.strictEqual((await cook()).prefs, undefined, 'back to full size');
+    await page.click('[data-ck-smaller-hide]');
+    await page.waitForFunction(() => !document.getElementById('ck-smaller-ask'));
+    assert.strictEqual((await cook()).planner.smallerHide, '2026-12-26');
+  });
+
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('cook e2e-cooked');
 })().catch((e) => { console.error(String(e && e.stack || e).slice(0, 3000)); process.exit(1); });

@@ -494,8 +494,11 @@
     }
     return state && state.prefs && state.prefs.servings === '3+baby' ? '3+baby' : '2+baby';
   }
+  // 684: "cook smaller" (he chose it after dinners kept leaving 2+ servings): every planned meal at about 3/4
+  var SMALLER = 0.75;
+  function cookSmaller(state) { return !!(state && state.prefs && state.prefs.smaller === true); }
   function servingScale(state) {
-    return servingMode(state) === '3+baby' ? 1.5 : 1;
+    return (servingMode(state) === '3+baby' ? 1.5 : 1) * (cookSmaller(state) ? SMALLER : 1);
   }
   function batchMode(state) {
     return !!(state && state.prefs && state.prefs.batch);
@@ -503,9 +506,11 @@
   function setPrefs(state, patch) {
     if (!state || !patch || typeof patch !== 'object') return;
     var cur = { servings: servingMode(state), batch: batchMode(state) };
+    if (cookSmaller(state)) cur.smaller = true;
     if (SERVING_MODES.indexOf(patch.servings) >= 0) cur.servings = patch.servings;
     if (typeof patch.batch === 'boolean') cur.batch = patch.batch;
-    if (cur.servings === '2+baby' && !cur.batch) delete state.prefs;
+    if (patch.smaller === true) cur.smaller = true; else if (patch.smaller === false) delete cur.smaller;
+    if (cur.servings === '2+baby' && !cur.batch && !cur.smaller) delete state.prefs;
     else state.prefs = cur;
   }
   function addPlanChat(state, role, text, now) {
@@ -1741,7 +1746,8 @@
     if (s.prefs && typeof s.prefs === 'object') {
       var sv = SERVING_MODES.indexOf(s.prefs.servings) >= 0 ? s.prefs.servings : '2+baby';
       var bt = s.prefs.batch === true;
-      if (sv !== '2+baby' || bt) d.prefs = { servings: sv, batch: bt };
+      if (sv !== '2+baby' || bt || s.prefs.smaller === true) d.prefs = { servings: sv, batch: bt };
+      if (s.prefs.smaller === true) d.prefs.smaller = true;
     }
     if (s.bought && typeof s.bought === 'object') {
       Object.keys(s.bought).sort().slice(-4).forEach(function (wk) {
@@ -1858,7 +1864,7 @@
   var api = {
     MEALS: MEALS, ALL_MEALS: ALL_MEALS, MEAL_LABEL: MEAL_LABEL, PORTIONS: PORTIONS, ME_TAGS: ME_TAGS,
     CHILD_ATE: CHILD_ATE, CATS: CATS, CAT_LABEL: CAT_LABEL, STATUS: STATUS, RECIPES: RECIPES,
-    SERVING_MODES: SERVING_MODES, servingMode: servingMode, servingScale: servingScale, batchMode: batchMode, setPrefs: setPrefs,
+    SERVING_MODES: SERVING_MODES, servingMode: servingMode, servingScale: servingScale, cookSmaller: cookSmaller, SMALLER: SMALLER, batchMode: batchMode, setPrefs: setPrefs,
     addPlanChat: addPlanChat, clearPlanChat: clearPlanChat, weekPlanNutrition: weekPlanNutrition,
     defaults: defaults, iso: iso, weekDays: weekDays, recipeById: recipeById, guessShelfDays: guessShelfDays,
     daysUntilExpiry: daysUntilExpiry, addPantryItem: addPantryItem, updatePantryStatus: updatePantryStatus,
