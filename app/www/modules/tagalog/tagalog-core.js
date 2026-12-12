@@ -399,6 +399,23 @@
   }
   function listenedOn(state, day) { return !!(state.listened && state.listened[day]); }
 
+  /* 723: back after a break. awayDays: whole days since the last Tagalog before today (a lesson, an answer, a review,
+     listening), null when there's none yet. From 3 days away Home offers "5 minutes": QUICK review words (the ones he
+     knows least) instead of the whole pile; doing them (or all that's due) counts as today's Tagalog. */
+  var QUICK = 10, AWAY = 3;
+  function awayDays(state, now) {
+    var t = iso(now || new Date()), last = '';
+    var see = function (d) { if (d && d < t && d > last) last = d; };
+    var atDay = function (at) { var x = new Date(at); if (!isNaN(x.getTime())) see(iso(x)); };
+    Object.keys(state.done || {}).forEach(function (k) { atDay(state.done[k]); });
+    (state.answers || []).forEach(function (a) { if (a) atDay(a.at); });
+    (state.reviews || []).forEach(function (r) { if (r) atDay(r.at); });
+    Object.keys(state.listened || {}).forEach(function (k) { if (WLD.isDate(k)) see(k); });
+    return last ? Math.round((Date.parse(t) - Date.parse(last)) / 864e5) : null;
+  }
+  function reviewsOn(state, day) { return (state.reviews || []).filter(function (r) { return r && !isNaN(new Date(r.at).getTime()) && iso(new Date(r.at)) === day; }).length; }
+  function backIn(state, now, due) { var n = reviewsOn(state, iso(now || new Date())); return n >= QUICK || (n > 0 && !due); }
+
   /* Finishing a lesson puts its words into review (due tomorrow). */
   function finishLesson(state, pack, lesson, now) {
     now = now || new Date();
@@ -631,7 +648,7 @@
     return d;
   }
 
-  var api = { INTERVALS: INTERVALS, defaults: defaults, cleanCheck: cleanCheck, checkPack: checkPack, lintPack: lintPack, norm: norm, bubbleWord: bubbleWord, check: check, missedPo: missedPo, altOf: altOf, orderHint: orderHint, linkerHint: linkerHint, aspectHint: aspectHint, hintKind: hintKind, HINT_KINDS: HINT_KINDS, HINT_ABOUT: HINT_ABOUT, HINT_LABEL: HINT_LABEL, slips: slips, slipSet: slipSet, exampleFor: exampleFor, allPacks: allPacks, nextLesson: nextLesson, restLesson: restLesson, markListened: markListened, listenedOn: listenedOn,
+  var api = { INTERVALS: INTERVALS, defaults: defaults, cleanCheck: cleanCheck, checkPack: checkPack, lintPack: lintPack, norm: norm, bubbleWord: bubbleWord, check: check, missedPo: missedPo, altOf: altOf, orderHint: orderHint, linkerHint: linkerHint, aspectHint: aspectHint, hintKind: hintKind, HINT_KINDS: HINT_KINDS, HINT_ABOUT: HINT_ABOUT, HINT_LABEL: HINT_LABEL, slips: slips, slipSet: slipSet, exampleFor: exampleFor, allPacks: allPacks, nextLesson: nextLesson, restLesson: restLesson, markListened: markListened, listenedOn: listenedOn, QUICK: QUICK, AWAY: AWAY, awayDays: awayDays, reviewsOn: reviewsOn, backIn: backIn,
     finishLesson: finishLesson, recordAnswer: recordAnswer, dueCards: dueCards, direction: direction, practiceSet: practiceSet, review: review, stats: stats, weakWords: weakWords,
     advice: advice, againMiss: againMiss, addWords: addWords, pace: pace, weeklySummary: weeklySummary, validate: validate, iso: iso, addDays: addDays };
   root.TagalogCore = api;

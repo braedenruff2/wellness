@@ -33,7 +33,8 @@
     if (reviewKey) { document.removeEventListener('keydown', reviewKey); reviewKey = null; }
   }
 
-  function html(ctx, hard) {
+  // 723: quick = "5 minutes" after a break: one round of TagalogCore.QUICK, then the next lesson is offered
+  function html(ctx, hard, quick) {
     var T = root.TagalogCore, S = ctx.state();
     if (hard) {
       var hw = T.weakWords(S, 10);
@@ -42,13 +43,14 @@
     }
     var due = dueNow(T, S);
     if (!due.length) return ctx.subnav('review') + '<h1>Review</h1><p class="ui">Nothing due right now. ' + (Object.keys(S.cards).length ? 'Come back tomorrow.' : 'Finish a lesson and its words will show up here.') + '</p>';
+    if (quick) return ctx.subnav('review') + '<h1>5 minutes of Tagalog</h1><p class="meta ui" id="tl-due-line">' + Math.min(due.length, root.TagalogCore.QUICK) + ' words, the ones you know least first. Say the meaning out loud, then check.</p><div class="card flash" id="tl-card"></div>' + LIVE;
     return ctx.subnav('review') + '<h1>Review</h1><p class="meta ui" id="tl-due-line">' + due.length + ' due' + (due.length > ROUND ? ', in rounds of ' + ROUND + ' (the ones you know least first)' : '') + '. Say the meaning out loud, then check.</p><div class="card flash" id="tl-card"></div>' + LIVE;
   }
 
-  function run(ctx, hard) {
+  function run(ctx, hard, quick) {
     var T = root.TagalogCore, WL = root.WL, esc = WL.esc, $ = WL.$, S = ctx.state();
     // hard: the words he missed most (Your words > Practise these), shown like a review but not rescheduled
-    var due = hard ? T.weakWords(S, 10) : dueNow(T, S).slice(0, ROUND), i = 0, el = $('#tl-card'), missed = [], again = 0, round = 1, seen = {}; if (!el) return;
+    var due = hard ? T.weakWords(S, 10) : dueNow(T, S).slice(0, quick ? T.QUICK : ROUND), i = 0, el = $('#tl-card'), missed = [], again = 0, round = 1, seen = {}; if (!el) return;
     // a card answered this session never comes back in a later round, even if its new due day is today (log day set
     // to yesterday, or a box-0 card): rounds go through what was due, once
     var dueLeft = function () { return dueNow(T, S).filter(function (k) { return !seen[k]; }); };
@@ -84,10 +86,14 @@
         var left = hard ? 0 : dueLeft().length;
         var doneTxt = again ? '<p class="ui" id="tl-again-done"><b>Done.</b> ' + (due.length - miss.length) + ' of ' + due.length + ' this time. They come back tomorrow as planned.</p>'
           : hard ? '<p class="ui"><b>Done.</b> ' + (due.length - missed.length) + ' of ' + due.length + ' got. They come back in reviews as usual.</p>'
+          : quick && round === 1 ? '<p class="ui" id="tl-quick-done"><b>5 minutes done:</b> ' + (due.length - miss.length) + ' of ' + due.length + ' got. That’s today’s Tagalog.</p>'
           : left ? '<p class="ui" id="tl-round-done"><b>Round done:</b> ' + (due.length - miss.length) + ' of ' + due.length + ' got.</p>'
           : '<p class="ui"><b>All done.</b> See you tomorrow.</p>';
+        // 723: after the 5 minutes, the next lesson is the step offered (more review stays one tap away)
+        var nl = quick && round === 1 && !again && ctx.next ? ctx.next() : null;
         el.innerHTML = doneTxt +
-          (left ? '<p class="ui" id="tl-left">' + left + ' more due; they keep until you have time.</p><div class="row ui"><button class="primary" id="tl-next-round" type="button">Another ' + Math.min(ROUND, left) + '</button></div>' : '') +
+          (nl ? '<div class="row ui"><a class="btn primary" id="tl-quick-lesson" href="' + esc(nl.href) + '">If you have time: Lesson ' + esc(String(nl.day)) + '</a></div>' : '') +
+          (left ? '<p class="ui" id="tl-left">' + left + ' more due; they keep until you have time.</p><div class="row ui"><button' + (nl ? '' : ' class="primary"') + ' id="tl-next-round" type="button">Another ' + Math.min(ROUND, left) + '</button></div>' : '') +
           (miss.length ? '<div class="row ui"><button' + (left ? '' : ' class="primary"') + ' id="tl-repeat">Go through ' + (miss.length === 1 ? 'that one' : 'these ' + miss.length) + ' again</button></div>' : '') +
           (!hard && miss.length >= 3 ? '<p class="ui" id="tl-hard-link"><a class="link" href="#tagalog/review/hard">Practise your hard words now</a></p>' : '') + (miss.length ? '<div id="tl-missed"><p class="meta ui">' + (hard ? 'Once more before you go:' : 'Once more before you go (they’re back tomorrow):') + '</p><ul class="list">' +
           miss.map(function (k) { return '<li class="row"><span class="grow"><b lang="tl">' + esc(k) + '</b><br><span class="meta">' + esc(S.cards[k].en) + '</span></span>' + ctx.hear(k) + '</li>'; }).join('') + '</ul></div>' : '') + (root.WLMe && due.length && !hard && !again && !left ? root.WLMe.askHtml('tagalog', 'review@' + new Date().toISOString().slice(0, 16), 'Quick question (optional): it shapes next week’s lessons', true) : '') + '<a class="btn" id="tl-back" href="#tagalog">Back</a>';
@@ -95,7 +101,7 @@
         // 594: say how it went, and put the next step under the finger / keyboard
         var live = $('#tl-live'), firstP = el.querySelector('p');
         if (live) { live.textContent = ''; setTimeout(function () { if (live.isConnected) live.textContent = (firstP ? firstP.textContent : '') + (left ? ' ' + left + ' more due.' : ''); }, 50); }
-        var nxt = $('#tl-next-round', el) || $('#tl-repeat', el) || $('#tl-back', el);
+        var nxt = $('#tl-quick-lesson', el) || $('#tl-next-round', el) || $('#tl-repeat', el) || $('#tl-back', el);
         if (nxt && nxt.focus) try { nxt.focus({ preventScroll: true }); } catch (e) {}
         var nr = $('#tl-next-round', el);
         if (nr) nr.onclick = function () {
