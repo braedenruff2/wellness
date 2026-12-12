@@ -341,7 +341,9 @@
     if (Kc.cookSmaller && Kc.cookSmaller(state)) return false;
     if (isDate(p.smallerHide) && p.smallerHide > today) return false;
     var since = addDays(today, -21);
-    var last = p.cooked.filter(function (c) { return /\|dinner$/.test(c.key) && c.made >= since && c.made <= today && typeof c.left0 === 'number'; })
+    // 737: after "Not now", only dinners made since then count, so it doesn't come back on day 15 by itself
+    var hidAt = isDate(p.smallerHide) ? addDays(p.smallerHide, -14) : '';
+    var last = p.cooked.filter(function (c) { return /\|dinner$/.test(c.key) && c.made >= since && c.made <= today && (!hidAt || c.made > hidAt) && typeof c.left0 === 'number'; })
       .sort(function (a, b) { return a.made < b.made ? 1 : a.made > b.made ? -1 : 0; }).slice(0, 5);
     return last.filter(function (c) { return c.left0 >= 2; }).length >= 3;
   }
