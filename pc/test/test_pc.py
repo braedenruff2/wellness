@@ -1071,6 +1071,11 @@ check("663: cook-chat plandata preserves cooked ahead of pantry when fitted",
 _pr663 = W.prompt_for("cook-chat", {"today": "2026-12-09", "cooked": _ck663, "messages": [{"who": "him", "text": "hi"}]})
 check("663: cook-chat filled prompt includes cooked fridge leftovers",
       _ck663[0] in _pr663[0], _pr663[0])
+# 687: cooked food past its eat-by goes along as cookedOld (never to plan), and the prompt says what to do with it
+_old687 = ["Adobo: made 2026-12-04, past its eat-by 2026-12-07 (don’t plan it)"]
+_pr687 = W.prompt_for("cook-chat", {"today": "2026-12-09", "cooked": _ck663, "cookedOld": _old687, "messages": [{"who": "him", "text": "hi"}]})
+check("687: cook-chat prompt carries cookedOld and the rule for it",
+      _old687[0] in _pr687[0] and "`cookedOld`" in _pr687[0] and "never plan it" in _pr687[0], _pr687[0][-600:])
 
 # forget
 W.main(["x", "forget"])
