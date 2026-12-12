@@ -138,6 +138,14 @@
 
   /* ---- Tab 1: Today (#cook) ---- */
   var MAMA_CHIPS = ['Nilaga', 'Tinolang manok', 'Chicken adobo', 'Sinigang na baboy', 'Sopas', 'Ginisang monggo', 'Arroz caldo', 'Pancit bihon', 'Giniling'];
+  // 718: when to eat a cooked dish. From 9 pm on its last day "eat today" is mostly over: say it's best thrown out
+  // tomorrow instead. long: the Cooking page (names the day); short: Home's card.
+  function eatWhen(c, now, long) {
+    var dn = function (iso) { return new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)).toLocaleDateString('en-US', { weekday: 'short' }); };
+    if (c.old) return long ? 'made ' + dn(c.made) + ': over 3 days, best thrown out' : 'over 3 days old: best thrown out';
+    if (c.daysLeft <= 0) return now && now.getHours() >= 21 ? 'last day: best thrown out tomorrow' : 'eat today';
+    return long ? 'eat by ' + dn(c.eatBy) : c.daysLeft === 1 ? 'eat by tomorrow' : 'eat by ' + dn(c.eatBy);
+  }
   // 696: " · 1 more saved for Thu lunch" (servings a planned Leftovers meal already took)
   function savedText(c, now) {
     var sv = c && c.saved || [];
@@ -189,9 +197,8 @@
     // 655: cooked food in the fridge, oldest first (eat it before cooking more)
     var CP = root.CookPlan, cooked = CP && CP.cookedList ? CP.cookedList(S, d, { withSaved: true }) : [];
     if (cooked.length) {
-      var dayName = function (iso) { return new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)).toLocaleDateString('en-US', { weekday: 'short' }); };
       h += '<div class="card ui" id="ck-cooked"><h3>In the fridge, cooked</h3><ul class="list">' + cooked.map(function (c) {
-        var when = c.old ? 'made ' + dayName(c.made) + ': over 3 days, best thrown out' : c.daysLeft === 0 ? 'eat today' : 'eat by ' + dayName(c.eatBy);
+        var when = eatWhen(c, d, true);
         return '<li class="row" data-ck-cooked="' + esc(c.key) + '"><div class="grow"><span>' + esc(c.title) + '</span><div class="meta' + (c.old || c.daysLeft === 0 ? ' ck-soon' : '') + '">' +
           (c.servings ? c.servings + ' serving' + (c.servings === 1 ? '' : 's') + ' · ' : '') + esc(when) + esc(savedText(c, d)) + '</div></div>' +
           (c.old || !c.servings ? '' : '<button type="button" data-ck-cooked-eat="' + esc(c.key) + '" aria-label="Had one serving of ' + esc(c.title) + '">Had some</button>') +
@@ -499,6 +506,6 @@
   root.CookViews = {
     tlState: tlState, tlOffer: tlOffer,
     subnav: subnav, dayHeading: dayHeading, expiryBadge: expiryBadge, recipeDetailsHtml: recipeDetailsHtml,
-    targetsCardHtml: targetsCardHtml, todayHtml: todayHtml, logHtml: logHtml, pantryHtml: pantryHtml, cardHtml: cardHtml, savedText: savedText
+    targetsCardHtml: targetsCardHtml, todayHtml: todayHtml, logHtml: logHtml, pantryHtml: pantryHtml, cardHtml: cardHtml, savedText: savedText, eatWhen: eatWhen
   };
 })(typeof window !== 'undefined' ? window : this);
