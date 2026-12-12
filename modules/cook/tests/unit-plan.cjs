@@ -655,8 +655,11 @@ test('655: cooked food in the fridge: servings, eat by (3 days), had some / gone
   raw.cooked.push({ key: 'bad', servings: 2, made: DAYS[0] }, { key: DAYS[0] + '|dinner', servings: 99, made: DAYS[0] }, { key: DAYS[0] + '|lunch', title: '<b>x</b>', servings: 1, made: DAYS[0] });
   const v = P.validate(raw);
   assert.deepStrictEqual(v.cooked.map((c) => c.key), raw.cooked.slice(0, 3).map((c) => c.key).concat([DAYS[0] + '|lunch']));
-  // a week later it's pruned
+  // a week later nothing is left in the fridge (693: the entries stay as history), three weeks later they go
   P.prune(s, new Date(2026, 11, 17, 9, 0));
+  assert.deepStrictEqual(P.cookedList(s, new Date(2026, 11, 17, 9, 0)), []);
+  assert.ok(P.get(s).cooked.length && P.get(s).cooked.every((c) => c.servings === 0));
+  P.prune(s, new Date(2026, 11, 31, 9, 0));
   assert.deepStrictEqual(P.get(s).cooked, []);
 });
 
@@ -948,5 +951,29 @@ test('692: the chat input says cookSmaller only while ¾ size is on', () => {
   assert.strictEqual(P.chatInput(s, NOW, {}).cookSmaller, true);
   K.setPrefs(s, { smaller: false });
   assert.strictEqual('cookSmaller' in P.chatInput(s, NOW, {}), false);
+});
+test('693: eaten fridge entries stay 3 weeks for the ¾-size suggestion; the cap drops eaten ones first, never a dish still in the fridge', () => {
+  const s = fresh();
+  // three big dinners 10-12 days ago, eaten since; then a chat answer prunes: the suggestion still sees them
+  ['2026-11-28', '2026-11-29', '2026-11-30'].forEach((d) => { P.setCooked(s, d, 'dinner', 'Tinola', 3, NOW); P.eatCooked(s, d + '|dinner', 'all'); });
+  P.prune(s, NOW);
+  assert.strictEqual(P.get(s).cooked.length, 3, 'kept as history');
+  assert.strictEqual(P.suggestSmaller(s, NOW), true, '3 of the last 5 dinners left 2+, within 3 weeks');
+  // food made 8 days ago and never marked eaten is long gone: no longer in the fridge, and leftovers stop pointing at it
+  P.setCooked(s, '2026-12-01', 'lunch', 'Adobo', 2, NOW);
+  P.prune(s, NOW);
+  assert.strictEqual(P.get(s).cooked.find((c) => c.key === '2026-12-01|lunch').servings, 0);
+  assert.strictEqual(P.cookedList(s, NOW).length, 0);
+  // many eaten meals: a dish in the fridge is never pushed out by the cap
+  P.setCooked(s, '2026-12-08', 'dinner', 'Sinigang', 2, NOW);
+  for (let i = 0; i < 40; i++) { const d = K.iso(new Date(2026, 10, 20 + (i % 18))); const m = i < 18 ? 'lunch' : 'breakfast'; P.setCooked(s, d, m, 'Meal ' + i, 1, NOW); P.eatCooked(s, d + '|' + m, 'all'); }
+  const c = P.get(s).cooked;
+  assert.ok(c.length <= 30, 'capped: ' + c.length);
+  assert.ok(c.some((x) => x.key === '2026-12-08|dinner' && x.servings === 2), 'the sinigang is still in the fridge');
+  // the same in a backup restored with more entries than the cap
+  const raw = JSON.parse(JSON.stringify(P.get(s)));
+  raw.cooked = raw.cooked.concat(Array.from({ length: 20 }, (_, i) => ({ key: K.iso(new Date(2026, 10, 1 + i)) + '|lunch', title: 'Old ' + i, servings: 0, made: K.iso(new Date(2026, 10, 1 + i)) })));
+  const v = P.validate(raw);
+  assert.ok(v.cooked.length <= 30 && v.cooked.some((x) => x.key === '2026-12-08|dinner' && x.servings === 2));
 });
 console.log(n + ' planner unit tests passed');
