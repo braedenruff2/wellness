@@ -1123,6 +1123,13 @@
         if (!have || (have !== want && have.indexOf(want) !== 0 && want.indexOf(have) !== 0)) continue;
         if (src.recipeId) slot.recipeId = src.recipeId;
         if (src.status === 'planned' && src.recipeId) bump[order[i]] = i;
+        // 710: a dish already made with servings in the fridge list: this meal eats one of them (like planCookedFirst)
+        var CPl = src.status === 'made' && planMod(), ck = order[i];
+        var fr = CPl && state.planner && Array.isArray(state.planner.cooked) && state.planner.cooked.filter(function (c) { return c.key === ck && c.servings > 0; })[0];
+        if (fr) {
+          var lo = { recipeId: slot.recipeId || null, title: slot.title.replace(LEFTOVER_TITLE, '') || fr.title, status: 'leftovers', note: '', from: ck };
+          if (CPl.takeCookedForSlot(state, lo)) state.plan.days[t.date][t.meal] = lo;
+        }
         break;
       }
     });

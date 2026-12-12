@@ -1066,4 +1066,22 @@ test('706: a leftovers lunch logged from Today counts once in the week (the log 
   assert.strictEqual(after.counted, before.counted, 'same number of meals counted');
   assert.strictEqual(after.logged, before.logged + 1);
 });
+test('710: a Claude "Leftovers: <dish>" meal of a dish already made with servings in the fridge eats one of them', () => {
+  const s = fresh();
+  const wed = s.plan.days['2026-12-09'].dinner;
+  K.markSlot(s, '2026-12-09', 'dinner', 'made', undefined, NOW);
+  P.setCooked(s, '2026-12-09', 'dinner', wed.title, 3, NOW);
+  K.applyAiPlan(s, { days: [{ date: '2026-12-10', lunch: { title: 'Leftovers: ' + wed.title, steps: ['Reheat until hot'] } }] }, NOW);
+  const thu = s.plan.days['2026-12-10'].lunch;
+  assert.strictEqual(thu.status, 'leftovers'); assert.strictEqual(thu.from, '2026-12-09|dinner'); assert.strictEqual(thu.cookedTaken, true);
+  assert.strictEqual(thu.title, wed.title);
+  assert.strictEqual(P.get(s).cooked[0].servings, 2);
+  assert.strictEqual(P.fromFridge(s, thu), true);
+  assert.ok(!K.shoppingList(s, NOW).some((x) => (x.meals || []).some((m) => /Leftovers/.test(m))), 'nothing bought for it');
+  // nothing in the fridge list for it: stays a plain Claude leftovers meal (654)
+  const o = fresh();
+  K.markSlot(o, '2026-12-09', 'dinner', 'made', undefined, NOW);
+  K.applyAiPlan(o, { days: [{ date: '2026-12-10', lunch: { title: 'Leftovers: ' + o.plan.days['2026-12-09'].dinner.title, steps: ['Reheat'] } }] }, NOW);
+  assert.strictEqual(o.plan.days['2026-12-10'].lunch.status, 'planned'); assert.strictEqual(o.plan.days['2026-12-10'].lunch.leftover, true);
+});
 console.log(n + ' planner unit tests passed');
