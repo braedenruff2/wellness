@@ -153,7 +153,7 @@
         var r = m.status === 'planned' || m.status === 'made' || m.status === 'leftovers' ? K.recipeById(S, m.recipeId) : null;
         var key = iso + '|' + meal, canGuest = (m.status === 'planned' || m.status === 'made' || m.status === 'custom') && !m.leftover;
         var guests = canGuest ? (p.guests[key] || 0) : 0;
-        var batchLbl = m.status === 'planned' && m.cookDays > 1 ? ' · Cook for ' + m.cookDays + ' days' : m.status === 'planned' && m.leftover ? ' · Leftovers' : '';
+        var batchLbl = m.status === 'planned' && m.cookDays > 1 ? ' · Cook for ' + m.cookDays + ' days' : m.status === 'planned' && m.leftover ? ' · Leftovers' : P.fromFridge && P.fromFridge(S, m) ? ' · from the fridge' : '';
         h += '<div class="ck-slot" data-wk-slot="' + key + '"><div class="row"><div class="grow"><span class="meta">' + esc(K.MEAL_LABEL[meal] + batchLbl) + (guests ? ' · +' + guests + ' guest' + (guests === 1 ? '' : 's') : '') + '</span><br><b>' +
           esc(ctx.pers(slotTitle(m))) + '</b>' + (m.status === 'made' ? ' <span class="tick">✓</span>' : '') + '</div>' +
           (m.status === 'planned' || m.status === 'made' || m.status === 'custom' ? '<button class="link" type="button" data-wk-swap="' + key + '">Swap</button>' : '') +

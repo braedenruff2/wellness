@@ -249,6 +249,12 @@
     slot.cookedTaken = true;
     return 1;
   }
+  // 690: a Leftovers meal that eats cooked food from the fridge (one that took a serving, or whose dish is still listed)
+  function fromFridge(state, slot) {
+    if (!slot || slot.status !== 'leftovers' || !slot.from) return false;
+    if (slot.cookedTaken) return true;
+    return get(state).cooked.some(function (x) { return x.key === slot.from && x.servings > 0; });
+  }
   function releaseCookedForSlot(state, slot) {
     if (!slot || !slot.cookedTaken || !slot.from) { if (slot) delete slot.cookedTaken; return false; }
     var key = slot.from;
@@ -689,7 +695,7 @@
     slotEstimate: slotEstimate, targetsFor: targetsFor, pastSlotConfirmed: pastSlotConfirmed, weekNutrition: weekNutrition, gaps: gaps,
     addMessage: addMessage, chatInput: chatInput, applyChat: applyChat, prune: prune,
     COOKED_DAYS: COOKED_DAYS, setCooked: setCooked, cookedAsked: cookedAsked, eatCooked: eatCooked, cookedList: cookedList,
-    clearTakenFrom: clearTakenFrom, dropCooked: dropCooked, planCookedFirst: planCookedFirst, suggestSmaller: suggestSmaller, hideSmaller: hideSmaller, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot
+    clearTakenFrom: clearTakenFrom, dropCooked: dropCooked, planCookedFirst: planCookedFirst, suggestSmaller: suggestSmaller, hideSmaller: hideSmaller, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot, fromFridge: fromFridge
   };
   root.CookPlan = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
