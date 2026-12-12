@@ -868,6 +868,9 @@
             var pd = P.get(S).days[p[0]]; if (pd && pd.out && st !== 'out') { delete pd.out; delete pd.note; }
             save();
             rerenderWeek('[data-' + pair[0] + '="' + key + '"]');
+            // 714: leftovers of a dish whose fridge list says nothing is left: kept (he may have some), but said
+            var nl = st === 'leftovers' && S.plan.days[p[0]][p[1]], src = nl && nl.from && P.get(S).cooked.filter(function (c) { return c.key === nl.from; })[0];
+            if (src && !nl.cookedTaken) WL.toast('Nothing of ' + src.title + ' left in your fridge list');
           };
         });
       });
