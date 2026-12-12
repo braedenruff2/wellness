@@ -257,6 +257,47 @@ const { simulate } = require('./lib/year.cjs');
     assert.ok(res.roundMs < 100, 'due count took ' + res.roundMs.toFixed(0) + ' ms');
   });
 
+  await t.step('727: Home with a full fridge (30 cooked), 200 Parenting history and Tagalog back after a break (1000 answers, 600 reviews) at CPU 4x: under 300 ms', async () => {
+    const res = await page.evaluate(() => {
+      const keys = ['wl.cook.v1', 'wl.coach.v1', 'wl.tagalog.v1', 'wl.me.v1'], mods = ['cook', 'coach', 'tagalog', 'me'], keep = keys.map((k) => localStorage.getItem(k));
+      const now = new Date(), iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      // not a sick day (469 left one): the Tagalog card is the back-after-a-break one then
+      const me = JSON.parse(keep[3] || '{}'); if (me.checkins) Object.keys(me.checkins).forEach((d) => { if (d >= iso(new Date(now.getTime() - 3 * 864e5))) delete me.checkins[d]; });
+      localStorage.setItem('wl.me.v1', JSON.stringify(me));
+      const ck = JSON.parse(keep[0]);
+      ck.planner = Object.assign({}, ck.planner, { cooked: Array.from({ length: 30 }, (_, i) => { const made = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (i % 10))); return { key: made + '|' + ['breakfast', 'lunch', 'dinner'][i % 3], title: 'Dish ' + i, servings: 1 + (i % 3), made, left0: 3 }; }).filter((c, i, a) => a.findIndex((x) => x.key === c.key) === i) });
+      localStorage.setItem('wl.cook.v1', JSON.stringify(ck));
+      const co = JSON.parse(keep[1] || 'null') || { child: { name: '{child}', birth: '2025-11-24' }, history: [], current: null, pending: null, teach: {} };
+      co.history = Array.from({ length: 200 }, (_, i) => ({ id: 'p' + i, at: new Date(now.getTime() - (i + 1) * 864e5).toISOString(), title: 'Moment ' + i, skill: 'Connection', scenario: 's', question: 'q', age: '12 months', answer: 'a', result: { score: 7, verdict: 'v', good: [], improve: [], better: '', why: '', practice: 'Tip ' + i, text: '', sources: [] } }));
+      localStorage.setItem('wl.coach.v1', JSON.stringify(co));
+      const old = (n) => new Date(now.getTime() - (5 + n % 200) * 864e5).toISOString();
+      const tl = JSON.parse(keep[2] || 'null') || { packs: {}, done: {}, cards: {} };
+      tl.answers = Array.from({ length: 1000 }, (_, n) => ({ at: old(n), pack: 'x', day: 1, ok: true, prompt: 'p', type: 'mc' }));
+      tl.reviews = Array.from({ length: 600 }, (_, n) => ({ at: old(n), tl: 'salita ' + n, right: true, dir: 'meaning' }));
+      tl.done = Object.fromEntries(Object.keys(tl.done || {}).map((k) => [k, old(1)]));
+      tl.cards = Object.fromEntries(Array.from({ length: 400 }, (_, n) => ['salita ' + n, { en: 'word ' + n, box: 1 + n % 5, due: '2026-01-01', seen: 3, right: 2, wrong: 1, from: 'x' }]));
+      delete tl.listened;
+      localStorage.setItem('wl.tagalog.v1', JSON.stringify(tl));
+      mods.forEach((m) => WL.modules[m] && WL.modules[m].reload && WL.modules[m].reload());
+      const one = () => {
+        history.replaceState(null, '', '#settings'); window.dispatchEvent(new HashChangeEvent('hashchange'));
+        history.replaceState(null, '', '#home');
+        const t0 = performance.now(); window.dispatchEvent(new HashChangeEvent('hashchange'));
+        return performance.now() - t0;
+      };
+      one();
+      const ms = [one(), one(), one(), one(), one()].sort((a, b) => a - b)[2];
+      const back = !!document.getElementById('tl-card-quick'), fridge = !!document.getElementById('ck-home-cooked');
+      keys.forEach((k, i) => { if (keep[i] == null) localStorage.removeItem(k); else localStorage.setItem(k, keep[i]); });
+      mods.forEach((m) => WL.modules[m] && WL.modules[m].reload && WL.modules[m].reload());
+      return { ms, back, fridge };
+    });
+    console.log('   727 Home with fridge 30 + coach 200 + Tagalog back (CPU 4x): ' + res.ms.toFixed(0) + ' ms');
+    assert.ok(res.back, 'the Tagalog card is the back-after-a-break one');
+    assert.ok(res.fridge, 'the fridge list is on Home');
+    assert.ok(res.ms < 300, 'Home took ' + res.ms.toFixed(0) + ' ms');
+  });
+
   await t.step('Drive sync of a heavy year: Home first draw stays under 200 ms at CPU 4x and 30-min throttle skips repeats', async () => {
     const p2 = await page.context().newPage();
     const cdp2 = await p2.context().newCDPSession(p2);
