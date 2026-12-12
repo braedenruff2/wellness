@@ -150,5 +150,37 @@ async function auditContainers(page, theme, ts, selectors) {
     assert.deepStrictEqual(t.errors, []);
   });
 
+  await t.step('695: the leftovers toasts name the meals, are announced (role=status, aria-live), and focus stays put', async () => {
+    assert.deepStrictEqual(await page.$eval('#toast', (e) => [e.getAttribute('role'), e.getAttribute('aria-live')]), ['status', 'polite']);
+    // Fri 11 Dec noon: lunch (skipped in the step above) back to plan, made, 3 left
+    await page.goto(base + '#cook');
+    await page.waitForSelector('[data-ck-reset="lunch"]');
+    await page.click('[data-ck-reset="lunch"]');
+    await page.waitForSelector('[data-ck-made="lunch"]');
+    await page.click('[data-ck-made="lunch"]');
+    await page.waitForSelector('[data-ck-left="lunch|3"]');
+    await page.click('[data-ck-left="lunch|3"]');
+    await page.waitForFunction(() => /in the fridge\. .*: leftovers of it/.test(document.getElementById('toast').textContent));
+    const t1 = await page.textContent('#toast');
+    assert.ok(/(Today’s|Tomorrow’s|Sat|Sun) (lunch|dinner)/.test(t1), t1);
+    assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.id), 'ck-cooked', 'focus on the fridge card');
+    // Back to plan on that leftovers meal, then Refresh offline plan: the toast names it again, focus stays on the button
+    const st = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.cook.v1')));
+    const lk = Object.keys(st.plan.days).flatMap((d) => ['lunch', 'dinner'].filter((m) => st.plan.days[d][m] && st.plan.days[d][m].status === 'leftovers' && st.plan.days[d][m].from === '2026-12-11|lunch').map((m) => d + '|' + m))[0];
+    assert.ok(lk, 'a leftovers meal was planned');
+    await page.goto(base + '#cook/week');
+    await page.waitForSelector('[data-wk-cook="' + lk + '"]');
+    await page.click('[data-wk-cook="' + lk + '"]'); // back to cooking it: the serving goes back to the fridge
+    await page.waitForFunction((k) => { const s = JSON.parse(localStorage.getItem('wl.cook.v1')); const [d, m] = k.split('|'); return s.plan.days[d][m].status === 'planned' && s.planner.cooked.find((c) => c.key === '2026-12-11|lunch').servings === 3; }, lk);
+    await page.waitForSelector('#ck-regen');
+    await page.evaluate(() => { document.getElementById('toast').textContent = ''; });
+    await page.focus('#ck-regen');
+    await page.click('#ck-regen');
+    await page.waitForFunction(() => /^Refreshed plan: .*: leftovers from the fridge$/.test(document.getElementById('toast').textContent));
+    assert.ok(/(Today’s|Tomorrow’s|Sat|Sun) (lunch|dinner)/.test(await page.textContent('#toast')), await page.textContent('#toast'));
+    assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.id), 'ck-regen', 'focus stays on Refresh');
+    assert.deepStrictEqual(t.errors, []);
+  });
+
   await t.close('cook cooked a11y + cleanup');
 })().catch((e) => { console.error(e); process.exit(1); });

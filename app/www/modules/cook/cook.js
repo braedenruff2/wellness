@@ -829,8 +829,8 @@
       if (rg) rg.onclick = function () {
         K.ensureWeekPlan(S, d, { force: true });
         var used = P.planCookedFirst ? P.planCookedFirst(S, realNow()) : []; // 682: cooked food in the fridge first
-        save(); render();
-        WL.toast(used.length ? 'Refreshed plan: ' + used.length + ' meal' + (used.length === 1 ? '' : 's') + ' of leftovers from the fridge first' : 'Refreshed plan (using expiring foods first)');
+        save(); rerenderWeek('#ck-regen'); // 695: focus stays on the button
+        WL.toast(used.length ? 'Refreshed plan: ' + used.map(function (u) { return dayMealName(u.date, u.meal, K.iso(realNow())); }).join(' and ') + ': leftovers from the fridge' : 'Refreshed plan (using expiring foods first)');
       };
       var ap = $('#ck-ai-plan', view);
       if (ap) ap.onclick = function () { askAiPlan(''); };
