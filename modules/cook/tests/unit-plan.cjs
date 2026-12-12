@@ -1115,4 +1115,15 @@ test('709: the plan keeps one week, and the fridge list with 30 dishes and saved
   const ms = Number(process.hrtime.bigint() - t0) / 1e6 / 50;
   assert.ok(ms < 5, 'cookedList took ' + ms.toFixed(2) + ' ms');
 });
+test('708: a saved leftovers meal stops counting as saved once its time has gone, and the next day', () => {
+  const s = fresh();
+  P.setCooked(s, '2026-12-09', 'dinner', 'Tinola', 3, NOW);
+  const used = P.planCookedFirst(s, new Date(2026, 11, 9, 19, 0), { key: '2026-12-09|dinner' });
+  const u = used[0]; // tomorrow's lunch
+  const at = (h, m) => new Date(+u.date.slice(0, 4), +u.date.slice(5, 7) - 1, +u.date.slice(8, 10), h, m || 0);
+  assert.strictEqual(P.cookedList(s, at(11, 0))[0].saved.length, 1, 'before lunch');
+  assert.strictEqual(P.cookedList(s, at(14, 59))[0].saved.length, 1, 'still lunch time');
+  assert.strictEqual(P.cookedList(s, at(15, 0))[0].saved.length, 0, 'lunch is over');
+  assert.strictEqual(P.cookedList(s, new Date(at(0, 5).getTime() + 864e5))[0].saved.length, 0, 'the next day');
+});
 console.log(n + ' planner unit tests passed');
