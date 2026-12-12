@@ -1229,4 +1229,23 @@ t('646: 0.1 tsp scaled x1.5 stays "a pinch of" and fmtQty never shows "0 tsp"/"0
     }
   }
 });
+t('679: CookNutri 7-day average works without opts.addDays, child entries with missing offered do not evaluate as "undefined", and searchFoods skips corrupt customFoods', () => {
+  const CN = K.nutri;
+  const s = K.defaults();
+  K.logMe(s, { date: '2026-11-26', meal: 'lunch', text: 'rice', portion: 'Regular' }, now);
+  K.logMe(s, { date: '2026-11-21', meal: 'dinner', text: 'rice', portion: 'Regular' }, now);
+  K.logMe(s, { date: '2026-11-18', meal: 'dinner', text: 'egg', portion: 'Regular' }, now); // outside 7d window (20..26)
+  // Direct call without opts.addDays averages across 7d window (2026-11-20..26), counting 2 days (21st and 26th)
+  const res7 = CN.dailyNutrition(s, 'me', '2026-11-26', { range: '7d' });
+  assert.strictEqual(res7.days, 2);
+  assert.strictEqual(res7.entries, 2);
+  assert.strictEqual(res7.totals.kcal, CN.FOOD_BY.rice.nutri.kcal);
+  // Missing/null child offered does not produce "undefined" custom food matches
+  const badChild = CN.estimateEntry({ who: 'child' }, [{ id: 'u1', name: 'undefined', nutri: { kcal: 99 } }]);
+  assert.strictEqual(badChild.matched, false);
+  assert.strictEqual(badChild.nutri.kcal, 0);
+  // searchFoods handles null/incomplete customFoods entries cleanly
+  const found = CN.searchFoods('oatmeal', 'all', [null, {}, { name: 'Valid custom', nutri: { kcal: 50 } }]);
+  assert.ok(found.some((f) => f.id === 'oatmeal'));
+});
 console.log(n + ' cook unit tests passed');

@@ -4,6 +4,7 @@
    never medical or paediatric nutrition advice. */
 (function (root) {
   'use strict';
+  var WLD = root.WLDates || (typeof require === 'function' ? require('../../lib/dates.js') : null);
 
   var NUTRI_KEYS = ['kcal', 'pro', 'carb', 'fat', 'fib', 'iron', 'ca', 'vitc', 'k'];
   var NUTRI_META = {
@@ -427,7 +428,7 @@
       return { nutri: rn, matched: true, summary: 'Recipe estimate' + scaleSuffix(entry, scale), parts: [] };
     }
 
-    var rawText = String(entry.who === 'child' ? entry.offered : entry.text || '').toLowerCase();
+    var rawText = String((entry.who === 'child' ? entry.offered : entry.text) || '').toLowerCase();
     if (!rawText.trim()) return { nutri: zeroNutri(), matched: false, summary: '', parts: [] };
 
     var patterns = buildPatterns(customFoods);
@@ -477,7 +478,7 @@
     opts = opts || {};
     who = who === 'child' ? 'child' : 'me';
     var range = opts.range === '7d' ? '7d' : 'day';
-    var addDays = opts.addDays;
+    var addDays = opts.addDays || (WLD && WLD.addDays);
     var fromIso = range === '7d' && addDays ? addDays(dateIso, -6) : dateIso;
     var logs = (state && Array.isArray(state.logs) ? state.logs : []).filter(function (x) {
       return x && x.who === who && x.date >= fromIso && x.date <= dateIso;
@@ -514,8 +515,10 @@
 
   function searchFoods(query, cat, customFoods) {
     var q = String(query || '').trim().toLowerCase();
-    var customs = (Array.isArray(customFoods) ? customFoods : []).map(function (c) {
-      return { id: 'custom:' + c.id, name: c.name, cat: 'custom', serving: c.serving || '1 serving', nutri: c.nutri, aliases: [] };
+    var customs = (Array.isArray(customFoods) ? customFoods : []).filter(function (c) {
+      return c && c.name && c.nutri;
+    }).map(function (c) {
+      return { id: 'custom:' + (c.id != null ? c.id : c.name), name: c.name, cat: 'custom', serving: c.serving || '1 serving', nutri: c.nutri, aliases: [] };
     });
     var pool = customs.concat(FOOD_DB);
     return pool.filter(function (f) {
