@@ -259,6 +259,12 @@
 
   /* ---- Chat with Claude about the week (task cook-chat): the PC first, the cloud queue when it can't be reached ---- */
   function onCook() { return view && /^#cook/.test(location.hash); }
+  // "Tomorrow's lunch", "Fri dinner" (682 toasts)
+  function dayMealName(date, meal, todayIso) {
+    var dn = date === todayIso ? 'Today' : date === WLDates.addDays(todayIso, 1) ? 'Tomorrow' :
+      new Date(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)).toLocaleDateString('en-US', { weekday: 'short' });
+    return dn + (dn === 'Today' || dn === 'Tomorrow' ? '’s ' : ' ') + meal;
+  }
   function cookTyping() {
     if (!view) return false;
     var a = document.activeElement;
@@ -711,8 +717,12 @@
         b.onclick = function () {
           var p = b.dataset.ckLeft.split('|'), slot = S.plan && S.plan.days && S.plan.days[tIso] && S.plan.days[tIso][p[0]];
           P.setCooked(S, tIso, p[0], slot ? slot.title : '', +p[1], d);
+          // 682: the next free lunch/dinner becomes leftovers of it, so less gets cooked (and bought)
+          var used = +p[1] && P.planCookedFirst ? P.planCookedFirst(S, d, { key: tIso + '|' + p[0] }) : [];
           save(); render();
-          WL.toast(+p[1] ? 'Saved: ' + p[1] + ' in the fridge (eat within 3 days)' : 'Saved');
+          WL.toast(!+p[1] ? 'Saved' : used.length
+            ? 'Saved: ' + p[1] + ' in the fridge. ' + used.map(function (u) { return dayMealName(u.date, u.meal, tIso); }).join(' and ') + ': leftovers of it'
+            : 'Saved: ' + p[1] + ' in the fridge (eat within 3 days)');
           var c = $('#ck-cooked', view); if (c && +p[1]) { c.setAttribute('tabindex', '-1'); c.focus(); }
         };
       });
@@ -805,7 +815,12 @@
         };
       });
       var rg = $('#ck-regen', view);
-      if (rg) rg.onclick = function () { K.ensureWeekPlan(S, d, { force: true }); save(); render(); WL.toast('Refreshed plan (using expiring foods first)'); };
+      if (rg) rg.onclick = function () {
+        K.ensureWeekPlan(S, d, { force: true });
+        var used = P.planCookedFirst ? P.planCookedFirst(S, realNow()) : []; // 682: cooked food in the fridge first
+        save(); render();
+        WL.toast(used.length ? 'Refreshed plan: ' + used.length + ' meal' + (used.length === 1 ? '' : 's') + ' of leftovers from the fridge first' : 'Refreshed plan (using expiring foods first)');
+      };
       var ap = $('#ck-ai-plan', view);
       if (ap) ap.onclick = function () { askAiPlan(''); };
       $$('[data-wk-swap]', view).forEach(function (b) {

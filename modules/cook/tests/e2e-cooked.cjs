@@ -24,23 +24,28 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.waitForSelector('#ck-cooked');
     assert.strictEqual(await page.$('[data-ck-left^="dinner|"]'), null, 'asked once');
     const txt = await page.textContent('#ck-cooked');
-    assert.ok(/3 servings · eat by Sat/.test(txt), txt);
+    // 682: tomorrow's lunch becomes leftovers of it (3 servings for 2 adults: one meal), which takes a serving
+    assert.ok(/2 servings · eat by Sat/.test(txt), txt);
     const s = await cook();
-    assert.deepStrictEqual(s.planner.cooked.map((c) => c.key + ' ' + c.servings), ['2026-12-09|dinner 3']);
+    assert.deepStrictEqual(s.planner.cooked.map((c) => c.key + ' ' + c.servings), ['2026-12-09|dinner 2']);
+    const thu = s.plan.days['2026-12-10'];
+    assert.strictEqual(thu.lunch.status, 'leftovers'); assert.strictEqual(thu.lunch.from, '2026-12-09|dinner'); assert.strictEqual(thu.lunch.cookedTaken, true);
+    assert.strictEqual(thu.dinner.status, 'planned', 'one meal of leftovers only');
   });
 
   await t.step('Had some takes one; the chat input lists it; a backup round trip keeps it', async () => {
     await page.click('[data-ck-cooked-eat="2026-12-09|dinner"]');
-    await page.waitForFunction(() => /2 servings/.test(document.getElementById('ck-cooked').textContent));
+    await page.waitForFunction(() => /1 serving\b/.test(document.getElementById('ck-cooked').textContent));
     const input = await page.evaluate(() => window.CookPlan.chatInput(JSON.parse(localStorage.getItem('wl.cook.v1')), new Date(2026, 11, 9, 19, 30), {}));
     assert.strictEqual(input.cooked.length, 1);
-    assert.ok(/: 2 servings, made 2026-12-09, eat by 2026-12-12$/.test(input.cooked[0]), input.cooked[0]);
+    assert.ok(/: 1 serving, made 2026-12-09, eat by 2026-12-12$/.test(input.cooked[0]), input.cooked[0]);
     const back = await page.evaluate(() => window.CookPlan.validate(JSON.parse(JSON.stringify(JSON.parse(localStorage.getItem('wl.cook.v1')).planner))));
-    assert.deepStrictEqual(back.cooked.map((c) => c.servings), [2]);
+    assert.deepStrictEqual(back.cooked.map((c) => c.servings), [1]);
   });
 
   await t.step('683: Home shows cooked food to eat today or tomorrow, Had some / Gone work there', async () => {
     // Wed 9 Dec dinner, 2 servings: on Wed and Thu it isn't urgent; Fri (eat by Sat) it is
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('wl.cook.v1')); s.planner.cooked[0].servings = 2; localStorage.setItem('wl.cook.v1', JSON.stringify(s)); WL.modules.cook.reload(); });
     await page.goto(base + '#home');
     await page.waitForSelector('.home-card[data-module="cook"]');
     assert.strictEqual(await page.$('#ck-home-cooked'), null, 'not on Home while it keeps 3 more days');

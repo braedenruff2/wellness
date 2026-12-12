@@ -255,6 +255,48 @@
     c.servings = Math.min(20, (Math.round(+c.servings) || 0) + 1);
     return true;
   }
+  /* 682: eat what's cooked before cooking more. For each dish in the fridge (or just `opts.key`), the next lunch or
+     dinner still ahead and still only offline-planned (not one he set, Claude planned with him, or a batch meal) becomes
+     "Leftovers" of it, up to its eat-by: one meal, or two when there are servings for two meals of the adults eating.
+     Each takes a serving (takeCookedForSlot), so untoggling gives it back. Returns [{date, meal, title}]. */
+  function planCookedFirst(state, now, opts) {
+    opts = opts || {};
+    var plan = state && state.plan, out = [];
+    if (!plan || !plan.days) return out;
+    var p = get(state), today = iso(now), h = now.getHours();
+    var adults = Math.max(1, eaters(state).filter(function (q) { return q.kind !== 'toddler'; }).length);
+    var claimed = {};
+    cookedList(state, now).forEach(function (c) {
+      if (c.old || !(c.servings > 0) || (opts.key && c.key !== opts.key)) return;
+      var kp = c.key.split('|'), src = plan.days[kp[0]] && plan.days[kp[0]][kp[1]];
+      // meals already planned as leftovers of it (by him, or an earlier call) count toward it
+      var want = (c.servings >= 2 * adults ? 2 : 1) - Object.keys(plan.days).filter(function (d) {
+        return d >= today && MEALS.some(function (m) { var x = plan.days[d][m]; return x && x.status === 'leftovers' && x.from === c.key; });
+      }).reduce(function (a, d) { return a + MEALS.filter(function (m) { var x = plan.days[d][m]; return x && x.status === 'leftovers' && x.from === c.key; }).length; }, 0);
+      for (var d = today; d <= c.eatBy && want > 0; d = addDays(d, 1)) {
+        var day = plan.days[d]; if (!day) continue;
+        ['lunch', 'dinner'].forEach(function (meal) {
+          if (want <= 0) return;
+          var k = d + '|' + meal;
+          if (claimed[k]) return;
+          if (d === today && (meal === 'lunch' ? h >= 12 : h >= 17)) return; // already past (or being cooked now)
+          if (d === kp[0] && MEALS.indexOf(meal) <= MEALS.indexOf(kp[1])) return;
+          var cur = day[meal];
+          if (!cur || cur.status !== 'planned' || cur.marked || cur.leftover || cur.cookDays > 1) return;
+          if (/^ai-/.test(cur.recipeId || '') || p.meals[k] || p.days[d] && p.days[d].out) return;
+          var slot = {
+            recipeId: (src && src.recipeId) || null, title: (src && src.title || c.title).replace(/^Leftovers:\s*/i, ''),
+            status: 'leftovers', note: '', from: c.key, was: { recipeId: cur.recipeId || null, title: cur.title || '' }
+          };
+          day[meal] = slot;
+          if (!takeCookedForSlot(state, slot)) { day[meal] = cur; return; }
+          claimed[k] = true; want--;
+          out.push({ date: d, meal: meal, title: slot.title });
+        });
+      }
+    });
+    return out;
+  }
   // what's in the fridge now, oldest first: {key, title, servings, made, eatBy, daysLeft, old}
   function cookedList(state, now) {
     var today = iso(now);
@@ -628,7 +670,7 @@
     slotEstimate: slotEstimate, targetsFor: targetsFor, pastSlotConfirmed: pastSlotConfirmed, weekNutrition: weekNutrition, gaps: gaps,
     addMessage: addMessage, chatInput: chatInput, applyChat: applyChat, prune: prune,
     COOKED_DAYS: COOKED_DAYS, setCooked: setCooked, cookedAsked: cookedAsked, eatCooked: eatCooked, cookedList: cookedList,
-    clearTakenFrom: clearTakenFrom, dropCooked: dropCooked, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot
+    clearTakenFrom: clearTakenFrom, dropCooked: dropCooked, planCookedFirst: planCookedFirst, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot
   };
   root.CookPlan = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

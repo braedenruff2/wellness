@@ -829,4 +829,51 @@ test('688: portions: built-in lunches/dinners are sized for 2 adults + a toddler
   P.setPerson(s, { id: 'lola', name: 'Lola', kind: 'adult-f', eats: false });
   assert.strictEqual(K.servingScale(s), 1, 'someone not eating with them does not count');
 });
+test('682: planCookedFirst puts cooked food on the next offline-planned lunch/dinner up to its eat-by, never on his own or Claude\'s', () => {
+  const Kc = require('../../../app/www/modules/cook/cook-core.js');
+  const mk = (h) => { const now = new Date(2026, 11, 9, h, 0); const s = Kc.defaults(); Kc.ensureWeekPlan(s, now); return { s, now }; };
+  // Wed dinner made, 4 left, 2 adults eating: Thu lunch and Thu dinner
+  let { s, now } = mk(19);
+  Kc.markSlot(s, '2026-12-09', 'dinner', 'made', '', now);
+  P.setCooked(s, '2026-12-09', 'dinner', 'Tinola', 4, now);
+  let used = P.planCookedFirst(s, now, { key: '2026-12-09|dinner' });
+  assert.deepStrictEqual(used.map((u) => u.date + ' ' + u.meal), ['2026-12-10 lunch', '2026-12-10 dinner']);
+  assert.strictEqual(P.get(s).cooked[0].servings, 2, 'each leftovers meal takes a serving, as tapping Leftovers does');
+  assert.strictEqual(s.plan.days['2026-12-10'].lunch.was.recipeId !== undefined, true, 'the planned dish comes back if he changes it');
+  Kc.markSlot(s, '2026-12-10', 'lunch', 'planned', '', now);
+  assert.strictEqual(P.get(s).cooked[0].servings, 3, 'untoggling gives the serving back');
+  assert.deepStrictEqual(P.planCookedFirst(s, now, { key: '2026-12-09|dinner' }).map((u) => u.meal), [], 'Thu lunch he set himself is left alone; Thu dinner already has it; 3 servings make one meal');
+
+  // Thu lunch he marked, Thu dinner Claude planned, Fri a day out: Sat lunch (eat by Sat); nothing after the eat-by
+  ({ s, now } = mk(19));
+  Kc.markSlot(s, '2026-12-09', 'dinner', 'made', '', now);
+  P.setCooked(s, '2026-12-09', 'dinner', 'Tinola', 2, now);
+  Kc.markSlot(s, '2026-12-10', 'lunch', 'mama', '', now);
+  P.get(s).meals['2026-12-10|dinner'] = { title: 'Salmon sinigang' };
+  P.markDayOut(s, '2026-12-11', true, 'party', now);
+  used = P.planCookedFirst(s, now);
+  assert.deepStrictEqual(used.map((u) => u.date + ' ' + u.meal), ['2026-12-12 lunch']);
+  assert.strictEqual(s.plan.days['2026-12-10'].lunch.status, 'mama');
+  // two days later the same dish again: nothing more (one serving left, already planned once; past Sat nothing)
+  assert.deepStrictEqual(P.planCookedFirst(s, new Date(2026, 11, 13, 9, 0)), [], 'past its eat-by');
+
+  // a lunch made today at noon, asked at 13:00: not today's lunch, today's dinner is fine
+  ({ s, now } = mk(13));
+  Kc.markSlot(s, '2026-12-09', 'lunch', 'made', '', now);
+  P.setCooked(s, '2026-12-09', 'lunch', 'Pancit', 1, now);
+  assert.deepStrictEqual(P.planCookedFirst(s, now).map((u) => u.date + ' ' + u.meal), ['2026-12-09 dinner']);
+  // asked at 18:00 (dinner time): tomorrow's lunch instead
+  ({ s, now } = mk(18));
+  Kc.markSlot(s, '2026-12-09', 'lunch', 'made', '', now);
+  P.setCooked(s, '2026-12-09', 'lunch', 'Pancit', 1, now);
+  assert.deepStrictEqual(P.planCookedFirst(s, now).map((u) => u.date + ' ' + u.meal), ['2026-12-10 lunch']);
+  // batch meals (cooked for several days) are never replaced
+  const b = Kc.defaults(); Kc.setPrefs(b, { batch: true }); const bn = new Date(2026, 11, 9, 19, 0); Kc.ensureWeekPlan(b, bn);
+  P.setCooked(b, '2026-12-09', 'dinner', 'Adobo', 3, bn);
+  const before = JSON.parse(JSON.stringify(b.plan.days));
+  for (const u of P.planCookedFirst(b, bn)) {
+    const was = before[u.date][u.meal];
+    assert.ok(!was.leftover && !(was.cookDays > 1), 'replaced only a single-day meal: ' + u.date + ' ' + u.meal + ' ' + JSON.stringify(was));
+  }
+});
 console.log(n + ' planner unit tests passed');
