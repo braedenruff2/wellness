@@ -748,8 +748,7 @@
       $$('[data-ck-skip]', view).forEach(function (b) {
         b.onclick = function () {
           K.markSlot(S, tIso, b.dataset.ckSkip, 'skipped', '', d);
-          var key = tIso + '|' + b.dataset.ckSkip, pl = P.get(S);
-          if (pl.cooked) pl.cooked = pl.cooked.filter(function (c) { return c.key !== key; });
+          P.dropCooked(S, tIso + '|' + b.dataset.ckSkip);
           save(); render(); WL.toast('Skipped — shopping list updated');
         };
       });
@@ -767,7 +766,7 @@
         b.onclick = function () {
           K.markSlot(S, tIso, b.dataset.ckReset, 'planned', '', d);
           // 655: not made after all: what he said was left of it goes too
-          var key = tIso + '|' + b.dataset.ckReset, pl = P.get(S); pl.cooked = pl.cooked.filter(function (c) { return c.key !== key; });
+          P.dropCooked(S, tIso + '|' + b.dataset.ckReset);
           save(); render();
         };
       });
@@ -831,10 +830,7 @@
               return;
             }
             // made, then changed to something else: what he said was left of it goes too (as Not made does)
-            if (wasMade && st !== 'made') {
-              var ck = P.get(S).cooked;
-              if (ck) P.get(S).cooked = ck.filter(function (c) { return c.key !== key; });
-            }
+            if (wasMade && st !== 'made') P.dropCooked(S, key);
             // a day marked out all day isn't any more once a meal is back
             var pd = P.get(S).days[p[0]]; if (pd && pd.out && st !== 'out') { delete pd.out; delete pd.note; }
             save();

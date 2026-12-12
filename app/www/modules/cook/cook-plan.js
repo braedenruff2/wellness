@@ -220,6 +220,14 @@
     if (p.cooked.length > COOKED_MAX) p.cooked = p.cooked.slice(0, COOKED_MAX);
     return rec;
   }
+  // 685: the dish wasn't made after all (Back to plan, Skip, or a made meal changed to Mama / Out / Leftovers):
+  // its fridge entry goes, and leftovers meals that took a serving of it no longer point at it
+  function dropCooked(state, key) {
+    var p = get(state), before = p.cooked.length;
+    p.cooked = p.cooked.filter(function (c) { return c.key !== key; });
+    clearTakenFrom(state, key);
+    return p.cooked.length !== before;
+  }
   function cookedAsked(state, date, meal) { var key = date + '|' + meal; return get(state).cooked.some(function (c) { return c.key === key; }); }
   // one serving eaten (n), or all of it gone (n = 'all'); returns the servings left, or null when there's no such food
   function eatCooked(state, key, n) {
@@ -620,7 +628,7 @@
     slotEstimate: slotEstimate, targetsFor: targetsFor, pastSlotConfirmed: pastSlotConfirmed, weekNutrition: weekNutrition, gaps: gaps,
     addMessage: addMessage, chatInput: chatInput, applyChat: applyChat, prune: prune,
     COOKED_DAYS: COOKED_DAYS, setCooked: setCooked, cookedAsked: cookedAsked, eatCooked: eatCooked, cookedList: cookedList,
-    clearTakenFrom: clearTakenFrom, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot
+    clearTakenFrom: clearTakenFrom, dropCooked: dropCooked, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot
   };
   root.CookPlan = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
