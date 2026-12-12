@@ -1818,6 +1818,15 @@
     }
     var CP = root.CookPlan || (typeof require === 'function' ? (function () { try { return require('./cook-plan.js'); } catch (e) { return null; } })() : null);
     if (CP && s.planner && typeof s.planner === 'object') { var pl = CP.validate(s.planner); if (pl) d.planner = pl; }
+    // 701: a Leftovers meal marked as holding a serving of a dish the fridge list no longer has (pruned, dropped, or a
+    // backup from another day) holds nothing: clear the mark so "from the fridge" and the saved count stay true
+    if (d.plan && d.plan.days) {
+      var ckKeys = {}; ((d.planner && d.planner.cooked) || []).forEach(function (c) { ckKeys[c.key] = 1; });
+      Object.keys(d.plan.days).forEach(function (dd) {
+        var row = d.plan.days[dd]; if (!row) return;
+        MEALS.forEach(function (m) { var x = row[m]; if (x && x.cookedTaken && !ckKeys[x.from]) delete x.cookedTaken; });
+      });
+    }
     // the stores he prices the list at and the last answer (cook-shop)
     var CSh = root.CookShop || (typeof require === 'function' ? (function () { try { return require('./cook-shop.js'); } catch (e) { return null; } })() : null);
     if (CSh && s.shop && typeof s.shop === 'object') { var shp = CSh.validate(s.shop); if (shp) d.shop = shp; }
