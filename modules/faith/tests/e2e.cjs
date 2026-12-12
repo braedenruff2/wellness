@@ -335,14 +335,25 @@ async function step(name, f) { console.log('..', name); await f(); passed++; con
     await page.click('.ans-save');
     assert.ok((await page.textContent('main')).includes('She did, twice!'));
     assert.ok((await page.textContent('main')).includes('Looking back'));
+    assert.ok(await page.evaluate(() => {
+      const a = document.activeElement;
+      return !!(a && a.classList.contains('p-undo') && !a.closest('[hidden]'));
+    }), '.ans-save restores focus to moved prayer Undo button');
     page.off('dialog', onDialog);
     assert.strictEqual(dialogs, 0, 'no browser dialog');
-    // undo moves an answered prayer back to Praying for
+    // undo moves an answered prayer back to Praying for; Enter in .ans-note also saves and restores focus
     await page.click('.p-undo');
     assert.ok(!(await page.textContent('main')).includes('Looking back'), 'moved back out of Looking back');
     assert.ok((await page.textContent('main')).includes('Baby sleeping through'), 'still in Praying for');
+    await page.click('.answered');
+    await page.fill('.ans-note', 'slept 7 hours');
+    await page.press('.ans-note', 'Enter');
+    assert.ok((await page.textContent('main')).includes('slept 7 hours'), 'Enter saves answered note');
+    assert.ok(await page.evaluate(() => {
+      const a = document.activeElement;
+      return !!(a && a.classList.contains('p-undo') && !a.closest('[hidden]'));
+    }), 'Enter in .ans-note restores focus to moved prayer Undo button');
     // with 6+ prayers, search filters both open and answered prayers without matching button labels and hides empty section cards
-    await page.click('.answered'); await page.fill('.ans-note', 'slept 7 hours'); await page.click('.ans-save');
     for (const p of ['Patience at bedtime', 'My wife’s rest', 'Grandparents health', 'Work focus', 'Sunday church visit']) {
       await page.fill('#new-prayer', p); await page.press('#new-prayer', 'Enter');
     }
@@ -375,6 +386,10 @@ async function step(name, f) { console.log('..', name); await f(); passed++; con
     assert.strictEqual(await page.locator('#p-open-card').isHidden(), true, 'Praying for hides once matching prayer moved to answered');
     assert.strictEqual(await page.locator('#p-ans-card').isHidden(), false, 'Looking back shows newly answered match');
     assert.strictEqual(await page.locator('#p-ans-card .p-list > li:not([hidden])').count(), 1);
+    assert.ok(await page.evaluate(() => {
+      const a = document.activeElement;
+      return !!(a && a.classList.contains('p-undo') && !a.closest('[hidden]') && (a.closest('li').textContent || '').includes('Sunday church visit'));
+    }), '.ans-save under search restores focus to visible moved Undo button');
     assert.ok(/1 found/.test(await page.textContent('#p-found')));
     await page.locator('#p-ans-card .p-list > li:not([hidden]) .p-undo').click();
     assert.strictEqual(await page.inputValue('#p-search'), 'church', 'search preserved after undo answered');
