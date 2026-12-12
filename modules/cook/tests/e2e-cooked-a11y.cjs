@@ -55,7 +55,7 @@ async function auditContainers(page, theme, ts, selectors, opts) {
         if (r.width === 0 && r.height === 0) return;
         if (r.height < 43.5 || r.width < 43.5) small.push(s + ' ' + el.textContent.trim() + '=' + Math.round(r.width) + 'x' + Math.round(r.height));
       });
-      root.querySelectorAll('*').forEach((el) => {
+      [root].concat(Array.from(root.querySelectorAll('*'))).forEach((el) => {
         const hasDirectText = Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim());
         if (!hasDirectText) return;
         const r = el.getBoundingClientRect();
@@ -189,6 +189,30 @@ async function auditContainers(page, theme, ts, selectors, opts) {
     await page.waitForFunction(() => /^Refreshed plan: .*: leftovers from the fridge$/.test(document.getElementById('toast').textContent));
     assert.ok(/(Today’s|Tomorrow’s|Sat|Sun) (lunch|dinner)/.test(await page.textContent('#toast')), await page.textContent('#toast'));
     assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.id), 'ck-regen', 'focus stays on Refresh');
+    assert.deepStrictEqual(t.errors, []);
+  });
+
+  await t.step('702: the Week page\'s " · from the fridge" line and Home\'s "From the fridge: just reheat" pass 320px/1.3x contrast', async () => {
+    const st = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.cook.v1')));
+    const lk = Object.keys(st.plan.days).sort().flatMap((d) => ['lunch', 'dinner'].filter((m) => st.plan.days[d][m] && st.plan.days[d][m].status === 'leftovers' && st.plan.days[d][m].from === '2026-12-11|lunch').map((m) => d + '|' + m))[0];
+    assert.ok(lk, 'the refreshed plan has a leftovers meal from the fridge');
+    await page.goto(base + '#cook/week');
+    const wk = '[data-wk-slot="' + lk + '"] .row > .grow';
+    await page.waitForSelector(wk);
+    assert.ok(/· from the fridge/.test(await page.textContent(wk)), await page.textContent(wk));
+    for (const [theme, ts] of [['light', 1], ['light', 1.3], ['dark', 1.3], ['night', 1.3]]) {
+      await auditContainers(page, theme, ts, [wk], { home: true });
+    }
+    // Home at that meal's time: the card's leftovers line
+    const [d, m] = lk.split('|');
+    await page.clock.setSystemTime(new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10), m === 'lunch' ? 11 : 17, 0));
+    await page.goto(base + '#cook'); await page.goto(base + '#home');
+    await page.waitForSelector('#ck-home-left');
+    assert.ok(/From the fridge: just reheat/.test(await page.textContent('#ck-home-left')), await page.textContent('#ck-home-left'));
+    for (const [theme, ts] of [['light', 1], ['light', 1.3], ['dark', 1.3], ['night', 1.3]]) {
+      await auditContainers(page, theme, ts, ['#ck-home-left'], { home: true });
+    }
+    await page.clock.setSystemTime(new Date(2026, 11, 11, 12, 0));
     assert.deepStrictEqual(t.errors, []);
   });
 
