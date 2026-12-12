@@ -28,6 +28,15 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.ok(h >= 44, 'tap target ' + h);
   });
 
+  await t.step('729: the Tagalog page offers the same 5 minutes, with the full review one tap away', async () => {
+    await page.goto(base + '#tagalog');
+    await page.waitForSelector('#tl-back-quick');
+    assert.ok(/5 minutes to get back in10 words, the ones you know least first\. 40 due in all: they keep\./.test(await page.textContent('#tl-back')), await page.textContent('#tl-back'));
+    assert.strictEqual(await page.getAttribute('#tl-back a.link', 'href'), '#tagalog/review');
+    await page.goto(base + '#home');
+    await page.waitForSelector('#tl-card-quick');
+  });
+
   await t.step('5 minutes: one round of 10 (box 1 first), then "That\'s today\'s Tagalog" and the next lesson offered', async () => {
     await page.click('#tl-card-quick');
     await page.waitForSelector('#tl-show');
@@ -54,6 +63,10 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.waitForSelector('#tl-card-back');
     assert.ok(/✓ Back in: 5 minutes done/.test(await card()), await card());
     assert.ok(/Tagalog: back in, 5 minutes done/.test(await page.textContent('#wl-today')), await page.textContent('#wl-today'));
+    await page.goto(base + '#tagalog');
+    await page.waitForSelector('h1');
+    assert.strictEqual(await page.$('#tl-back'), null, '729: done: the usual review card on the Tagalog page');
+    await page.goto(base + '#home');
     await page.clock.setSystemTime(new Date(2026, 11, 13, 9, 0));
     await page.goto(base + '#tagalog'); await page.goto(base + '#home');
     await page.waitForSelector('.home-card[data-module="tagalog"]');
