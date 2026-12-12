@@ -141,13 +141,12 @@
     };
     WL.pc.ask('cook-plan', input).then(function (ans) {
       planBusy = false;
-      if (K.applyAiPlan(S, ans, realNow())) { save(); WL.toast('Updated this week’s meal plan'); }
-      else planErr = 'Claude’s reply didn’t include meals for this week. Try again.';
-      if (onCook()) render();
+      if (K.applyAiPlan(S, ans, realNow())) { save(); WL.toast('Updated this week’s meal plan'); redrawCookBg(['', 'week', 'pantry'], ''); }
+      else { planErr = 'Claude’s reply didn’t include meals for this week. Try again.'; redrawCookBg(['', 'week', 'pantry'], planErr); }
     }, function (e) {
       planBusy = false;
       if (!e.queued) planErr = (e && e.message) || 'Could not reach Claude.';
-      if (onCook()) render();
+      redrawCookBg(['', 'week', 'pantry'], !e.queued ? planErr : '');
     });
   }
 
@@ -184,14 +183,15 @@
         S.lastPhoto = { at: new Date().toISOString(), summary: typeof ans.summary === 'string' ? ans.summary.trim().slice(0, 300) : '', items: found };
         save();
         WL.toast('Found ' + S.lastPhoto.items.length + ' item' + (S.lastPhoto.items.length === 1 ? '' : 's'));
+        redrawCookBg('pantry', '');
       } else {
         photoErr = noFoodMessage(ans);
+        redrawCookBg('pantry', photoErr);
       }
-      if (onCook()) render();
     }, function (e) {
       photoBusy = false;
       if (!e.queued) photoErr = (e && e.message) || 'Photo check failed.';
-      if (onCook()) render();
+      redrawCookBg('pantry', !e.queued ? photoErr : '');
     });
   }
 
@@ -205,13 +205,12 @@
     var key = inp.listKey; delete inp.listKey;
     WL.pc.ask('cook-shop', inp, null, { listKey: key }).then(function (ans) {
       shopBusy = false;
-      if (CS.applyAnswer(S, ans, realNow(), key)) { save(); WL.toast('Prices are in'); }
-      else shopErr = 'Claude’s answer had no prices in it. Try again later.';
-      if (onCook()) render();
+      if (CS.applyAnswer(S, ans, realNow(), key)) { save(); WL.toast('Prices are in'); redrawCookBg('pantry', ''); }
+      else { shopErr = 'Claude’s answer had no prices in it. Try again later.'; redrawCookBg('pantry', shopErr); }
     }, function (e) {
       shopBusy = false;
       if (!e.queued) shopErr = (e && e.message) || 'Checking prices failed.';
-      if (onCook()) render();
+      redrawCookBg('pantry', !e.queued ? shopErr : '');
     });
   }
   function copyToClipboard(txt, okMsg, badMsg) {
@@ -249,18 +248,41 @@
       nutriBusyId = '';
       var note = ans && typeof ans.breakdown === 'string' ? ans.breakdown : '';
       var ok = K.updateLogNutri(S, log.id, ans, { exact: true, note: note, source: 'ai' });
-      if (ok) { targetWho = log.who === 'child' ? 'child' : 'me'; save(); WL.toast('Updated nutrition estimate'); }
-      else nutriErr = 'Could not read that nutrition estimate. Try again or edit numbers directly.';
-      if (view && /^#cook/.test(location.hash)) render();
+      if (ok) { targetWho = log.who === 'child' ? 'child' : 'me'; save(); WL.toast('Updated nutrition estimate'); redrawCookBg('log', ''); }
+      else { nutriErr = 'Could not read that nutrition estimate. Try again or edit numbers directly.'; redrawCookBg('log', nutriErr); }
     }, function (e) {
       nutriBusyId = '';
       if (!e.queued) nutriErr = (e && e.message) || 'Could not reach Claude.';
-      if (view && /^#cook/.test(location.hash)) render();
+      redrawCookBg('log', !e.queued ? nutriErr : '');
     });
   }
 
   /* ---- Chat with Claude about the week (task cook-chat): the PC first, the cloud queue when it can't be reached ---- */
   function onCook() { return view && /^#cook/.test(location.hash); }
+  function cookTyping() {
+    if (!view) return false;
+    var a = document.activeElement;
+    if (a && view.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !(a.id === 'ck-chat-in' && !a.value)) return true;
+    if (document.getElementById('ck-food-modal') || view.querySelector('.ck-log-ed:not([hidden])')) return true;
+    var els = view.querySelectorAll('input:not([type="file"]):not([type="checkbox"]):not([type="radio"]), textarea');
+    for (var i = 0; i < els.length; i++) {
+      if (els[i].value !== els[i].defaultValue) return true;
+    }
+    return false;
+  }
+  function redrawCookBg(tabs, errMsg) {
+    if (!onCook()) return;
+    var okTab = !tabs || (Array.isArray(tabs) ? tabs.indexOf(curTab) >= 0 : curTab === tabs);
+    if (!okTab || cookTyping()) {
+      var pb = document.getElementById('ck-ai-plan');
+      if (pb && !planBusy && !(WL.pc && WL.pc.queued && WL.pc.queued('cook-plan').length)) pb.disabled = false;
+      if (errMsg) WL.toast(errMsg);
+      return;
+    }
+    var wasIn = document.activeElement && document.activeElement.id === 'ck-chat-in';
+    render();
+    if (wasIn && curTab === 'chat') { var nc = document.getElementById('ck-chat-in'); if (nc && nc.focus) try { nc.focus(); } catch (e) {} }
+  }
   function chatDone(ans, askedAt) {
     var r = P.applyChat(S, ans, realNow(), askedAt);
     if (!r.ok) { P.addMessage(S, 'claude', 'Sorry, my reply came out garbled. Could you say that again?', realNow(), { err: true }); chatResult = ''; }
@@ -279,14 +301,21 @@
     WL.pc.ask('cook-chat', input, function (secs) {
       chatWait = secs; var w = $('#ck-chat-wait', view); if (w && curTab === 'chat') w.textContent = 'Claude is thinking (' + secs + ' s)… usually under a minute.';
     }, { at: at }).then(function (ans) {
-      chatBusy = false; P.get(S).waiting = null; chatDone(ans, at); save();
-      if (onCook()) { render(); if (curTab === 'chat') scrollChat(); }
-      else { P.get(S).unread = true; save(); WL.toast('Claude answered in Cooking › Chat'); }
+      chatBusy = false; P.get(S).waiting = null; chatDone(ans, at);
+      if (onCook() && curTab === 'chat' && !cookTyping()) {
+        save();
+        var wasIn = document.activeElement && document.activeElement.id === 'ck-chat-in';
+        render(); scrollChat();
+        if (wasIn) { var nc = document.getElementById('ck-chat-in'); if (nc && nc.focus) try { nc.focus(); } catch (e) {} }
+      } else {
+        P.get(S).unread = true; save(); WL.toast('Claude answered in Cooking › Chat');
+      }
     }, function (e) {
       chatBusy = false;
+      var msg = '';
       if (e && e.queued) P.get(S).waiting = { id: e.queued.id, at: at, text: e.stale || '' }; // 562: why it went to the cloud
-      else { P.get(S).waiting = null; P.addMessage(S, 'claude', (e && e.message) || 'Could not reach Claude.', realNow(), { err: true }); }
-      save(); if (onCook()) render();
+      else { msg = (e && e.message) || 'Could not reach Claude.'; P.get(S).waiting = null; P.addMessage(S, 'claude', msg, realNow(), { err: true }); if (!(onCook() && curTab === 'chat')) P.get(S).unread = true; }
+      save(); redrawCookBg('chat', msg);
     });
   }
   function sendChat(text) {
@@ -305,55 +334,64 @@
   // Handle cloud answers arriving later via Drive sync
   if (WL.pc && WL.pc.onCloudAnswer) {
     WL.pc.onCloudAnswer('cook-chat', function (e, ans, meta, info) {
-      var pl = P.get(S);
+      var pl = P.get(S), errToast = '';
       if (pl.waiting && info && pl.waiting.id === info.id) pl.waiting = null;
-      if (e) P.addMessage(S, 'claude', 'The cloud couldn’t answer: ' + e, realNow(), { err: true });
+      if (e) { errToast = 'The cloud couldn’t answer: ' + e; P.addMessage(S, 'claude', errToast, realNow(), { err: true }); }
       else { chatDone(ans, (meta && meta.at) || (info && info.at)); WL.toast('Claude answered in Cooking › Chat'); }
-      if (!(onCook() && curTab === 'chat')) pl.unread = true;
-      save(); if (onCook()) render();
+      if (!(onCook() && curTab === 'chat' && !cookTyping())) pl.unread = true;
+      save(); redrawCookBg('chat', errToast);
     });
     if (WL.pc.onCancel) WL.pc.onCancel(function (task, id) {
       var pl = P.get(S);
-      if (task === 'cook-chat' && pl.waiting && pl.waiting.id === id) { pl.waiting = null; save(); if (onCook() && curTab === 'chat') render(); }
+      if (task === 'cook-chat' && pl.waiting && pl.waiting.id === id) {
+        pl.waiting = null; save();
+        if (onCook() && curTab === 'chat') {
+          if (!cookTyping()) render();
+          else { var w = $('#ck-chat-wait', view); if (w && w.parentNode) w.parentNode.removeChild(w); }
+        }
+      }
     });
     WL.pc.onCloudAnswer('cook-plan', function (e, ans, meta, info) {
+      var errToast = '';
       if (!e && K.applyAiPlan(S, ans, realNow(), info && info.at)) { planErr = ''; save(); WL.toast('Your cloud meal plan arrived'); }
-      else if (e) planErr = e;
-      else planErr = 'That cloud meal plan was for another week or incomplete. Ask again for this week’s plan.';
-      if (view && /^#cook/.test(location.hash)) render();
+      else if (e) { planErr = e; errToast = e; }
+      else { planErr = 'That cloud meal plan was for another week or incomplete. Ask again for this week’s plan.'; errToast = planErr; }
+      redrawCookBg(['', 'week', 'pantry'], errToast);
     });
     WL.pc.onCloudAnswer('cook-shop', function (e, ans, meta, info) {
       var CS = window.CookShop; if (!CS) return;
       var key = meta && typeof meta.listKey === 'string' ? meta.listKey : undefined;
-      if (e) shopErr = e;
+      var errToast = '';
+      if (e) { shopErr = e; errToast = e; }
       else if (CS.applyAnswer(S, ans, realNow(), key)) { shopErr = ''; save(); WL.toast('Store prices arrived (Cooking › Fridge)'); }
-      else shopErr = 'The cloud answer had no prices in it.';
-      if (view && /^#cook/.test(location.hash)) render();
+      else { shopErr = 'The cloud answer had no prices in it.'; errToast = shopErr; }
+      redrawCookBg('pantry', errToast);
     });
     WL.pc.onCloudAnswer('cook-photo', function (e, ans) {
-      var found = !e && ans && K.cleanPhotoItems(ans.items);
+      var found = !e && ans && K.cleanPhotoItems(ans.items), errToast = '';
       if (found && found.length) {
         photoErr = '';
         S.lastPhoto = { at: new Date().toISOString(), summary: typeof ans.summary === 'string' ? ans.summary.trim().slice(0, 300) : '', items: found };
         save(); WL.toast('Photo inventory result arrived');
       } else if (!e) {
-        photoErr = noFoodMessage(ans);
-      } else if (e) photoErr = e;
-      if (view && /^#cook/.test(location.hash)) render();
+        photoErr = noFoodMessage(ans); errToast = photoErr;
+      } else if (e) { photoErr = e; errToast = e; }
+      redrawCookBg('pantry', errToast);
     });
     WL.pc.onCloudAnswer('cook-nutri', function (e, ans, meta) {
+      var errToast = '';
       if (!e) {
         // the meal it was asked for, never simply the newest one (requests queued before meta named it: the one
         // asked about in this session, if any)
         var tid = meta ? (meta.input && meta.input.logId) || meta.logId || '' : pendingNutriId;
         var has = tid && (S.logs || []).some(function (l) { return l && l.id === tid; });
         var note = ans && typeof ans.breakdown === 'string' ? ans.breakdown : '';
-        if (!has) nutriErr = 'A nutrition estimate arrived, but the meal it was for isn’t in your food log any more.';
+        if (!has) { nutriErr = 'A nutrition estimate arrived, but the meal it was for isn’t in your food log any more.'; errToast = nutriErr; }
         else if (K.updateLogNutri(S, tid, ans, { exact: true, note: note, source: 'ai' })) {
           nutriErr = ''; save(); WL.toast('Your AI nutrition estimate arrived');
-        } else nutriErr = 'That cloud nutrition reply was incomplete. Try again.';
-      } else nutriErr = e;
-      if (view && /^#cook/.test(location.hash)) render();
+        } else { nutriErr = 'That cloud nutrition reply was incomplete. Try again.'; errToast = nutriErr; }
+      } else { nutriErr = e; errToast = e; }
+      redrawCookBg('log', errToast);
     });
   }
 
@@ -832,7 +870,7 @@
         ck.disabled = true;
         var jobs = [WL.pc && WL.pc.pcAnswers ? WL.pc.pcAnswers(true) : Promise.resolve(0)];
         if (WL.driveSync && WL.driveSync.status().configured) jobs.push(WL.driveSync.sync().catch(function () {}));
-        Promise.all(jobs).then(function () { if (WL.pc && WL.pc.deliver) WL.pc.deliver(); if (P.get(S).waiting && onCook() && curTab === 'chat') { render(); WL.toast('No reply yet'); } });
+        Promise.all(jobs).then(function () { if (WL.pc && WL.pc.deliver) WL.pc.deliver(); if (P.get(S).waiting && onCook() && curTab === 'chat') { if (!cookTyping()) render(); else ck.disabled = false; WL.toast('No reply yet'); } });
       };
       var cl = $('#ck-chat-clear', view);
       if (cl) cl.onclick = function () {

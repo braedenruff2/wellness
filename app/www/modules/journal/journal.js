@@ -41,32 +41,53 @@
     WL.pc.ask('wisdom-check', inp, null, { input: { zoomId: z.id } }).then(function (ans) { // meta: the cloud answer finds this one
       aiBusy = false;
       var saved = WC && WC.setZoomOutFeedback(W, z.id, ans);
-      if (saved) { openZoomId = z.id; saveW(); WL.toast('Blind-spot check ready'); }
-      else aiErr = 'Could not read that reflection reply. Try again.';
-      if (view && /^#journal\/wisdom/.test(location.hash)) route(['wisdom', 'zoom']);
+      if (saved) { openZoomId = z.id; saveW(); WL.toast('Blind-spot check ready'); redrawZoom(''); }
+      else { aiErr = 'Could not read that reflection reply. Try again.'; redrawZoom(aiErr); }
     }, function (e) {
       aiBusy = false;
       if (!e.queued) aiErr = (e && e.message) || 'Could not reach Claude.';
-      if (view && /^#journal\/wisdom/.test(location.hash)) route(['wisdom', 'zoom']);
+      redrawZoom(!e.queued ? aiErr : '');
     });
+  }
+
+  function wisdomTyping() {
+    if (!view) return false;
+    var a = document.activeElement;
+    if (a && view.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return true;
+    if (view.querySelector('.wl-edit textarea, .wl-edit input')) return true;
+    var els = view.querySelectorAll('input:not([type="file"]):not([type="checkbox"]):not([type="radio"]), textarea');
+    for (var i = 0; i < els.length; i++) {
+      if (els[i].value !== els[i].defaultValue) return true;
+    }
+    return false;
+  }
+  function redrawZoom(errMsg) {
+    if (!view || !/^#journal\/wisdom/.test(location.hash)) return;
+    if ((wisdomMode || 'zoom') !== 'zoom' || wisdomTyping()) {
+      var zb = document.getElementById('w-z-ai'); if (zb) zb.disabled = false;
+      if (errMsg) WL.toast(errMsg);
+      return;
+    }
+    route(['wisdom', 'zoom']);
   }
 
   if (WL.pc && WL.pc.onCloudAnswer) {
     WL.pc.onCloudAnswer('wisdom-check', function (e, ans, meta) {
+      var errToast = '';
       if (!e && WC) {
         // the Zoom Out it was asked for, never simply the newest one
         var targetId = meta ? (meta.input && meta.input.zoomId) || meta.zoomId || '' : pendingZoomId;
         var has = targetId && (W.zoomouts || []).some(function (z) { return z && z.id === targetId; });
-        if (!has) aiErr = 'A blind-spot check arrived, but the Zoom Out it was for isn’t saved any more.';
+        if (!has) { aiErr = 'A blind-spot check arrived, but the Zoom Out it was for isn’t saved any more.'; errToast = aiErr; }
         else if (WC.setZoomOutFeedback(W, targetId, ans)) {
           aiErr = ''; openZoomId = targetId; saveW(); WL.toast('Your blind-spot check arrived');
         } else {
-          aiErr = 'That cloud reflection reply was incomplete. Try again.';
+          aiErr = 'That cloud reflection reply was incomplete. Try again.'; errToast = aiErr;
         }
       } else if (e) {
-        aiErr = e;
+        aiErr = e; errToast = e;
       }
-      if (view && /^#journal\/wisdom/.test(location.hash)) route(['wisdom', wisdomMode || 'zoom']);
+      redrawZoom(errToast);
     });
   }
 

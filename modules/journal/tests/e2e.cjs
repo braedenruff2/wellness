@@ -385,6 +385,55 @@ const W = require('../../../tests/lib/web.cjs');
     const txt = await page.textContent('#j-words-list');
     assert.ok(txt.includes('Edited own words 538') && !txt.includes('Original own words 538'), txt.slice(0, 300));
   });
+  await t.step('670: in-flight Wisdom blind-spot check settling while typing or on Decisions does not wipe draft or switch sub-tabs', async () => {
+    await page.evaluate(() => {
+      window.__origPc670 = window.WL.pc;
+      window.__heldZoom670 = [];
+      window.WL.pc = Object.assign({}, window.WL.pc || {}, {
+        canAsk: () => true,
+        ready: () => true,
+        queued: () => [],
+        ask: function (task, inp, onSec, meta) {
+          if (task === 'wisdom-check') return new Promise((resolve, reject) => window.__heldZoom670.push({ task, inp, meta, resolve, reject }));
+          return window.__origPc670 && window.__origPc670.ask ? window.__origPc670.ask.apply(this, arguments) : Promise.reject(new Error('unexpected ' + task));
+        }
+      });
+    });
+    await page.goto(base + '#journal/wisdom/zoom');
+    await page.waitForSelector('#w-z-ai');
+    // 1. Settling while user is actively typing a follow-up Zoom Out in #w-z-sit preserves value & focus and re-enables #w-z-ai
+    await page.fill('#w-z-sit', 'Busy bedtime rush.');
+    await page.click('#w-z-ai');
+    await page.waitForFunction(() => window.__heldZoom670.length === 1);
+    await page.fill('#w-z-sit', 'Draft I am still writing');
+    await page.focus('#w-z-sit');
+    await page.evaluate(() => {
+      window.__heldZoom670.shift().resolve({ blindSpots: ['Rushing tonight'], otherSide: 'Short evening', reframe: 'Small in a year', nextStep: 'Speak gently' });
+    });
+    await page.waitForFunction(() => /Blind-spot check ready/.test((document.getElementById('toast') || {}).textContent || ''));
+    assert.strictEqual(await page.inputValue('#w-z-sit'), 'Draft I am still writing', 'draft in #w-z-sit preserved');
+    assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.id), 'w-z-sit', 'focus stays in #w-z-sit');
+    assert.strictEqual(await page.isDisabled('#w-z-ai'), false, '#w-z-ai re-enabled when redraw skipped');
+    const saved1 = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.wisdom.v1')).zoomouts.some((z) => JSON.stringify(z).includes('Rushing tonight')));
+    assert.strictEqual(saved1, true, 'feedback still saved while typing');
+
+    // 2. Switching to Decisions while #w-z-ai runs preserves Decisions sub-tab and #w-d-choice draft on reject/error
+    await page.fill('#w-z-sit', 'Another evening question.');
+    await page.click('#w-z-ai');
+    await page.waitForFunction(() => window.__heldZoom670.length === 1);
+    await page.click('[data-wmode="decisions"]');
+    await page.waitForSelector('#w-d-choice');
+    await page.fill('#w-d-choice', 'Keep Friday evening offline');
+    await page.focus('#w-d-choice');
+    await page.evaluate(() => {
+      window.__heldZoom670.shift().reject({ message: 'Temporary PC timeout' });
+    });
+    await page.waitForFunction(() => /Temporary PC timeout/.test((document.getElementById('toast') || {}).textContent || ''));
+    assert.strictEqual(await page.getAttribute('[data-wmode="decisions"]', 'aria-pressed'), 'true', 'stayed on Decisions sub-tab');
+    assert.strictEqual(await page.inputValue('#w-d-choice'), 'Keep Friday evening offline', 'draft in #w-d-choice preserved');
+    assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.id), 'w-d-choice', 'focus kept in #w-d-choice');
+    await page.evaluate(() => { window.WL.pc = window.__origPc670; });
+  });
   await t.step('no overflow, no errors', async () => {
     await t.noOverflow(['#journal', '#journal/journal', '#journal/awe', '#journal/gratitude', '#journal/wisdom/zoom', '#journal/wisdom/decisions', '#journal/wisdom/principles']);
     assert.deepStrictEqual(t.errors, []);

@@ -137,6 +137,75 @@ const FAKE = `
     assert.strictEqual(await page.evaluate(() => WL.pc.queued('wisdom-check').length), 0, 'all queued wisdom-check cancelled');
   });
 
+  await t.step('670: cloud answers arriving while typing or on another sub-tab save data + toast without wiping drafts', async () => {
+    // 1. Wisdom: queue wisdom-check, switch to Decisions & type in #w-d-choice -> answer arrives cleanly without yanking or wiping
+    await page.goto(base + '#journal/wisdom/zoom');
+    await page.waitForSelector('#w-z-sit');
+    await page.fill('#w-z-sit', 'Cloud wisdom guard check.');
+    await page.click('#w-z-ai');
+    await page.waitForFunction(() => WL.pc.queued('wisdom-check').length === 1);
+    const wReq = (await reqs('wisdom-check')).slice(-1)[0];
+    await page.click('[data-wmode="decisions"]');
+    await page.waitForSelector('#w-d-choice');
+    await page.fill('#w-d-choice', 'Decision draft in progress');
+    await page.focus('#w-d-choice');
+    await cloudAnswers({ [wReq.id]: { task: 'wisdom-check', answer: { blindSpots: ['Check 670'], otherSide: 'Calm view', reframe: 'Minor', nextStep: 'Rest' } } });
+    await page.waitForFunction(() => /blind-spot check arrived/i.test((document.getElementById('toast') || {}).textContent || ''));
+    assert.strictEqual(await page.getAttribute('[data-wmode="decisions"]', 'aria-pressed'), 'true', 'stayed on Decisions');
+    assert.strictEqual(await page.inputValue('#w-d-choice'), 'Decision draft in progress', 'Decisions draft kept');
+    assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.id), 'w-d-choice', 'focus kept in #w-d-choice');
+    assert.strictEqual(await page.evaluate((id) => JSON.stringify(JSON.parse(localStorage.getItem('wl.wisdom.v1')).zoomouts.find((z) => z.id === id)).includes('Check 670'), wReq.input.zoomId), true);
+
+    // 2. Cook: queue cook-nutri, keep unfinished meal text in #ck-m-text -> cloud answer saves estimate without wiping #ck-m-text
+    await page.goto(base + '#cook/log');
+    await page.waitForSelector('#ck-m-text');
+    const lunch670 = await logMeal('670 chicken bowl');
+    await page.click('[data-log-ai="' + lunch670 + '"]');
+    await page.waitForFunction((id) => (JSON.parse(window.__drive.content || '{}').requests || []).some((r) => r.task === 'cook-nutri' && r.input.logId === id), lunch670);
+    const nReq = (await reqs('cook-nutri')).find((x) => x.input.logId === lunch670);
+    await page.fill('#ck-m-text', 'Half-typed next snack');
+    await page.focus('#ck-m-text');
+    await cloudAnswers({ [nReq.id]: { task: 'cook-nutri', answer: ANS } });
+    await page.waitForFunction((id) => { const l = JSON.parse(localStorage.getItem('wl.cook.v1')).logs.find((x) => x.id === id); return l && l.nutriSource === 'ai'; }, lunch670);
+    assert.strictEqual(await page.inputValue('#ck-m-text'), 'Half-typed next snack', '#ck-m-text draft kept');
+    assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.id), 'ck-m-text', 'focus kept in #ck-m-text');
+
+    // 3. Cook chat + cross-tab cook-shop: queue cook-shop + cook-chat, type in #ck-chat-in -> both land in storage + toast without wiping #ck-chat-in
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      CookCore.ensureWeekPlan(s, new Date());
+      const days = CookCore.weekDays(new Date());
+      CookCore.applyAiPlan(s, { days: [{ date: days[0], dinner: { title: 'Adobo', steps: ['Simmer'], ingredients: [{ name: 'chicken', qty: 500, unit: 'g', cat: 'meat' }] } }] }, new Date());
+      CookShop.setStores(s, [{ name: 'Store A', worth: 0 }]);
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      WL.modules.cook.reload();
+    });
+    await page.goto(base + '#cook/pantry');
+    await page.waitForSelector('#ck-price');
+    await page.click('#ck-price');
+    await page.waitForFunction(() => WL.pc.queued('cook-shop').length === 1);
+    const sReq = (await reqs('cook-shop')).slice(-1)[0];
+
+    await page.goto(base + '#cook/chat');
+    await page.waitForSelector('#ck-chat-in');
+    await page.fill('#ck-chat-in', 'Plan Thursday salmon');
+    await page.click('#ck-chat-send');
+    await page.waitForFunction(() => WL.pc.queued('cook-chat').length === 1);
+    const cReq = (await reqs('cook-chat')).slice(-1)[0];
+    await page.fill('#ck-chat-in', 'Follow-up draft while waiting');
+    await page.focus('#ck-chat-in');
+    await cloudAnswers({
+      [cReq.id]: { task: 'cook-chat', answer: { reply: 'Thursday salmon planned.' } },
+      [sReq.id]: { task: 'cook-shop', answer: { checked: '2026-11-26', stores: [{ name: 'Store A', items: [{ item: 'chicken', buy: '500 g', price: 7.5 }] }], total: 7.5, why: 'Close.' } }
+    });
+    await page.waitForFunction(() => {
+      const st = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      return st.planner && (st.planner.chat || []).some((m) => /Thursday salmon planned/.test(m.text)) && st.shop && st.shop.last && st.shop.last.total === 7.5;
+    });
+    assert.strictEqual(await page.inputValue('#ck-chat-in'), 'Follow-up draft while waiting', '#ck-chat-in draft kept');
+    assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.id), 'ck-chat-in', 'focus kept in #ck-chat-in');
+  });
+
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('cloud AI answers find their entry');
 })().catch((e) => { console.error(String(e && e.stack || e).slice(0, 3000)); process.exit(1); });
