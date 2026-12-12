@@ -572,7 +572,7 @@
 
   var prevBackCoach = window.FCBack;
   window.FCBack = function () {
-    if (WL.darkScreen && WL.darkScreen.lit && WL.darkScreen.lit()) return prevBackCoach ? prevBackCoach() : true;
+    if (WL.darkScreen && WL.darkScreen.isDark && WL.darkScreen.isDark()) return prevBackCoach ? prevBackCoach() : true;
     if (document.getElementById('co-teach-modal')) { closeTeachModal(); return true; }
     return prevBackCoach ? prevBackCoach() : false;
   };

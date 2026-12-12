@@ -1156,7 +1156,7 @@
 
   var prevBackCook = window.FCBack;
   window.FCBack = function () {
-    if (WL.darkScreen && WL.darkScreen.lit && WL.darkScreen.lit()) return prevBackCook ? prevBackCook() : true;
+    if (WL.darkScreen && WL.darkScreen.isDark && WL.darkScreen.isDark()) return prevBackCook ? prevBackCook() : true;
     if (document.getElementById('ck-food-modal')) { closeFoodModal(); return true; }
     return prevBackCook ? prevBackCook() : false;
   };

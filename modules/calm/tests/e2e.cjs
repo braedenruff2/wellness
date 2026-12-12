@@ -21,6 +21,13 @@ const Wb = require('../../../tests/lib/web.cjs');
     // Home "All practices" opens the window directly via #calm/all
     await page.goto(base + '#calm/all');
     await page.waitForSelector('#c-all-modal #c-all-list');
+    await page.evaluate(() => WL.darkScreen.start({ id: 'c-dark-t', after: 10 }));
+    await page.clock.runFor(50);
+    assert.strictEqual(await page.evaluate(() => WL.darkScreen.isDark()), true, 'dark cover active over modal');
+    assert.strictEqual(await page.evaluate(() => window.FCBack && window.FCBack()), true, 'FCBack lights dark cover first');
+    assert.strictEqual(await page.evaluate(() => WL.darkScreen.isDark()), false, 'dark cover lit');
+    assert.ok(await page.$('#c-all-modal'), '#c-all-modal stays open while lighting dark cover');
+    await page.evaluate(() => WL.darkScreen.stop());
     assert.strictEqual(await page.evaluate(() => window.FCBack && window.FCBack()), true, 'FCBack closes All practices modal');
     assert.strictEqual(await page.$('#c-all-modal'), null);
   });
