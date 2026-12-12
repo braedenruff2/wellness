@@ -1084,4 +1084,22 @@ test('710: a Claude "Leftovers: <dish>" meal of a dish already made with serving
   K.applyAiPlan(o, { days: [{ date: '2026-12-10', lunch: { title: 'Leftovers: ' + o.plan.days['2026-12-09'].dinner.title, steps: ['Reheat'] } }] }, NOW);
   assert.strictEqual(o.plan.days['2026-12-10'].lunch.status, 'planned'); assert.strictEqual(o.plan.days['2026-12-10'].lunch.leftover, true);
 });
+test('711: Cook on a Claude leftovers meal linked to the fridge goes back to Claude\'s leftovers meal (nothing bought), and gives the serving back', () => {
+  const s = fresh();
+  const wed = s.plan.days['2026-12-09'].dinner;
+  K.markSlot(s, '2026-12-09', 'dinner', 'made', undefined, NOW);
+  P.setCooked(s, '2026-12-09', 'dinner', wed.title, 3, NOW);
+  K.applyAiPlan(s, { days: [{ date: '2026-12-10', lunch: { title: 'Leftovers: ' + wed.title, steps: ['Reheat until hot'] } }] }, NOW);
+  const back = JSON.parse(JSON.stringify(K.validate(JSON.parse(JSON.stringify(s)))));
+  assert.strictEqual(back.plan.days['2026-12-10'].lunch.was.leftover, true, 'kept in a backup');
+  K.markSlot(s, '2026-12-10', 'lunch', 'planned', '', NOW);
+  const thu = s.plan.days['2026-12-10'].lunch;
+  assert.strictEqual(thu.status, 'planned'); assert.strictEqual(thu.leftover, true); assert.ok(/^Leftovers: /.test(thu.title), thu.title);
+  assert.strictEqual(P.get(s).cooked[0].servings, 3, 'the serving is back');
+  assert.ok(!K.shoppingList(s, NOW).some((x) => (x.meals || []).some((m) => /Leftovers/.test(m))), 'nothing bought for it');
+  // Gone on the dish leaves a linked Claude leftovers meal as it is (only its mark goes)
+  K.markSlot(s, '2026-12-10', 'lunch', 'leftovers', undefined, NOW);
+  const g = P.goneCooked(s, '2026-12-09|dinner', NOW);
+  assert.deepStrictEqual(g.back, []);
+});
 console.log(n + ' planner unit tests passed');
