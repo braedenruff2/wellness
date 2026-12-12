@@ -1433,7 +1433,9 @@ const W = require('./lib/web.cjs');
         }));
         const cards = {};
         for (let n = 0; n < 114; n++) cards['salita ' + n] = { en: 'word ' + n, box: 1, due: '2026-11-10', seen: 1, right: 1, wrong: 0, from: 'x' };
-        localStorage.setItem('wl.tagalog.v1', JSON.stringify({ packs: {}, done, cards, answers: [], reviews: [] }));
+        // a review yesterday: an ordinary day, not "back after a break" (723 shows 5 minutes instead)
+        const y = new Date(Date.now() - 864e5).toISOString();
+        localStorage.setItem('wl.tagalog.v1', JSON.stringify({ packs: {}, done, cards, answers: [], reviews: [{ at: y, tl: 'salita 0', right: true, dir: 'meaning' }] }));
         if (window.WL && WL.modules.tagalog) WL.modules.tagalog.reload();
       }, info);
       await page.goto(base + '#home'); await page.reload();
