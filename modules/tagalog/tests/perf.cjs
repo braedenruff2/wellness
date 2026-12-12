@@ -60,4 +60,12 @@ step('practiceSet: 2000 answers, 4 packs, under 20 ms', () => {
   console.log('   practiceSet median ' + ms.toFixed(2) + ' ms');
   assert.ok(ms < 20, 'practiceSet took ' + ms.toFixed(1) + ' ms');
 });
+step('723/736: awayDays + backIn over 2000 answers, 600 reviews and every lesson done, under 5 ms (Home calls them twice per draw)', () => {
+  const st = Object.assign({}, S, { reviews: Array.from({ length: 600 }, (_, n) => ({ at: new Date(now.getTime() - (5 + n % 100) * 864e5).toISOString(), tl: 'w' + n, right: true, dir: 'meaning' })) });
+  const later = new Date(now.getTime() + 30 * 864e5);
+  assert.ok(T.awayDays(st, later) >= 3, 'away');
+  const ms = time(() => { T.awayDays(st, later); T.backIn(st, later, 40); });
+  console.log('   awayDays + backIn median ' + ms.toFixed(2) + ' ms');
+  assert.ok(ms < 5, 'awayDays + backIn took ' + ms.toFixed(1) + ' ms');
+});
 console.log(passed + ' tagalog perf tests passed');
