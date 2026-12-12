@@ -1126,4 +1126,35 @@ test('708: a saved leftovers meal stops counting as saved once its time has gone
   assert.strictEqual(P.cookedList(s, at(15, 0))[0].saved.length, 0, 'lunch is over');
   assert.strictEqual(P.cookedList(s, new Date(at(0, 5).getTime() + 864e5))[0].saved.length, 0, 'the next day');
 });
+test('719: random sequences of cooking, leftovers, eating, Gone, prune and restore never leave a dangling fridge mark or bad counts', () => {
+  let seed = 719; const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+  const DAYSX = K.weekDays(NOW);
+  for (let run = 0; run < 60; run++) {
+    let s = fresh();
+    for (let step = 0; step < 25; step++) {
+      const d = DAYSX[rnd(7)], m = ['lunch', 'dinner'][rnd(2)], now = new Date(d + 'T' + String(8 + rnd(14)).padStart(2, '0') + ':00:00');
+      const key = d + '|' + m, cooked = P.get(s).cooked, ck = cooked.length ? cooked[rnd(cooked.length)].key : key;
+      switch (rnd(9)) {
+        case 0: K.markSlot(s, d, m, 'made', undefined, now); P.setCooked(s, d, m, (s.plan.days[d][m] || {}).title, rnd(5), now); break;
+        case 1: P.planCookedFirst(s, now); break;
+        case 2: K.markSlot(s, d, m, 'leftovers', undefined, now); break;
+        case 3: K.markSlot(s, d, m, ['planned', 'mama', 'out', 'skipped'][rnd(4)], '', now); break;
+        case 4: P.eatCooked(s, ck, rnd(2) ? 1 : 'all'); break;
+        case 5: P.goneCooked(s, ck, now); break;
+        case 6: P.dropCooked(s, ck); break;
+        case 7: P.prune(s, new Date(now.getTime() + rnd(20) * 864e5)); break;
+        default: s = K.validate(JSON.parse(JSON.stringify(s)));
+      }
+      const list = P.get(s).cooked;
+      list.forEach((c) => assert.ok(c.servings >= 0 && c.servings <= 20, 'servings in range: ' + c.servings));
+      assert.strictEqual(new Set(list.map((c) => c.key)).size, list.length, 'one entry per dish');
+      Object.keys(s.plan.days).forEach((dd) => ['breakfast', 'lunch', 'dinner'].forEach((mm) => {
+        const x = s.plan.days[dd][mm];
+        if (!x || !x.cookedTaken) return;
+        assert.strictEqual(x.status, 'leftovers', 'only a leftovers meal holds a serving: ' + JSON.stringify(x));
+        assert.ok(list.some((c) => c.key === x.from), 'run ' + run + ' step ' + step + ': its dish is listed: ' + JSON.stringify(x));
+      }));
+    }
+  }
+});
 console.log(n + ' planner unit tests passed');
