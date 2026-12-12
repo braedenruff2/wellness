@@ -294,12 +294,30 @@
       }
     }
     var w = P.get(S).waiting;
+    var cw = document.getElementById('ck-chat-wait');
     if (!w) {
-      var cw = document.getElementById('ck-chat-wait');
       if (cw && cw.parentNode) cw.parentNode.removeChild(cw);
+    } else if (cw && w.id !== 'pc' && (!cw.querySelector('#ck-chat-check') || (cw.querySelector('[data-cloud-cancel]') && cw.querySelector('[data-cloud-cancel]').getAttribute('data-cloud-cancel') !== w.id))) {
+      var msg = w.pcOld
+        ? 'Your PC link is an older version — run Set up PC link.bat on the PC to update it. This will be answered by the next cloud run.'
+        : 'PC isn’t answering — queued for the cloud (usually answers within the hour).';
+      var cancelBtn = (WL.pc && WL.pc.cancelHtml) ? WL.pc.cancelHtml(w.id, 'this question') : '';
+      cw.innerHTML = '<span class="meta">' + msg + '</span> ' +
+        '<button type="button" class="btn ghost" id="ck-chat-check">Check now</button>' +
+        (cancelBtn ? ' ' + cancelBtn : '');
+      wireChatCheck(cw);
     }
     var cs = document.getElementById('ck-chat-send');
     if (cs) cs.disabled = !askable() || !!(w && w.id === 'pc');
+  }
+  function wireChatCheck(root) {
+    var ck = (root || view || document).querySelector('#ck-chat-check');
+    if (ck) ck.onclick = function () {
+      ck.disabled = true;
+      var jobs = [WL.pc && WL.pc.pcAnswers ? WL.pc.pcAnswers(true) : Promise.resolve(0)];
+      if (WL.driveSync && WL.driveSync.status().configured) jobs.push(WL.driveSync.sync().catch(function () {}));
+      Promise.all(jobs).then(function () { if (WL.pc && WL.pc.deliver) WL.pc.deliver(); if (P.get(S).waiting && onCook() && curTab === 'chat') { if (!cookTyping()) render(); else ck.disabled = false; WL.toast('No reply yet'); } });
+    };
   }
   function redrawCookBg(tabs, errMsg) {
     if (!onCook()) return;
@@ -895,13 +913,7 @@
       var rt = $('#ck-chat-retry', view); if (rt) rt.onclick = function () { askChat(); };
       var ag = $('#ck-chat-again', view); if (ag) ag.onclick = function () { askChat(); };
       var cp = $('#ck-chat-price', view); if (cp) cp.onclick = function () { askPrices(); location.hash = '#cook/pantry'; };
-      var ck = $('#ck-chat-check', view);
-      if (ck) ck.onclick = function () {
-        ck.disabled = true;
-        var jobs = [WL.pc && WL.pc.pcAnswers ? WL.pc.pcAnswers(true) : Promise.resolve(0)];
-        if (WL.driveSync && WL.driveSync.status().configured) jobs.push(WL.driveSync.sync().catch(function () {}));
-        Promise.all(jobs).then(function () { if (WL.pc && WL.pc.deliver) WL.pc.deliver(); if (P.get(S).waiting && onCook() && curTab === 'chat') { if (!cookTyping()) render(); else ck.disabled = false; WL.toast('No reply yet'); } });
-      };
+      wireChatCheck(view);
       var cl = $('#ck-chat-clear', view);
       if (cl) cl.onclick = function () {
         var pl = P.get(S);

@@ -226,7 +226,13 @@
     var b = e.target && e.target.closest ? e.target.closest('[data-cloud-cancel]') : null; if (!b) return;
     e.preventDefault(); e.stopPropagation();
     var drafts = {};
-    ['lk-q', 'lk-host', 'lk-code', 'co-real', 'co-answer', 'co-hist-search', 'me-ck-note'].forEach(function (id) {
+    [
+      'lk-q', 'lk-host', 'lk-code',
+      'co-real', 'co-answer', 'co-hist-search',
+      'me-ck-note',
+      'w-z-sit', 'w-z-assume', 'w-z-other', 'w-z-year', 'w-z-step',
+      'ck-m-text', 'ck-c-offered', 'ck-photo-note', 'ck-p-name', 'ck-p-qty', 'ck-p-unit', 'ck-chat-in'
+    ].forEach(function (id) {
       var el = document.getElementById(id);
       if (el && typeof el.value === 'string') drafts[id] = el.value;
     });
@@ -239,6 +245,7 @@
       if (el && el.value !== drafts[id]) {
         el.value = drafts[id];
         if (id === 'co-hist-search' && typeof el.oninput === 'function') el.oninput();
+        else if (id === 'ck-chat-in') { try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch (x) {} }
       }
     });
   });
