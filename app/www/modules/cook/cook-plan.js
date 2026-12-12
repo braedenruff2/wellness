@@ -170,6 +170,7 @@
       if (isDate(p[0]) && MEALS.indexOf(p[1]) >= 0 && n > 0 && n <= 30) d.guests[key] = n;
     });
     d.cooked = cleanCooked(s.cooked);
+    if (isDate(s.smallerHide)) d.smallerHide = s.smallerHide;
     if (typeof s.chartWho === 'string') d.chartWho = cleanText(s.chartWho, 20);
     d.unread = s.unread === true;
     d.updated = typeof s.updated === 'string' && !isNaN(Date.parse(s.updated)) ? s.updated : null;
@@ -198,7 +199,9 @@
       if (!isDate(kp[0]) || MEALS.indexOf(kp[1]) < 0 || !isDate(c.made)) return;
       var n = Math.round(+c.servings); if (!(n >= 0 && n <= 20)) return;
       if (out.some(function (o) { return o.key === key; })) return;
-      out.push({ key: key, title: cleanText(c.title, 120) || 'Cooked food', servings: n, made: c.made });
+      var rec = { key: key, title: cleanText(c.title, 120) || 'Cooked food', servings: n, made: c.made };
+      var l0 = Math.round(+c.left0); if (l0 >= 0 && l0 <= 20) rec.left0 = l0; // 684: what he said was left at first
+      out.push(rec);
     });
     return out;
   }
@@ -215,7 +218,7 @@
     var p = get(state), key = date + '|' + meal, n = Math.max(0, Math.min(20, Math.round(+servings) || 0));
     clearTakenFrom(state, key);
     p.cooked = p.cooked.filter(function (c) { return c.key !== key; });
-    var rec = { key: key, title: cleanText(title, 120) || 'Cooked food', servings: n, made: date };
+    var rec = { key: key, title: cleanText(title, 120) || 'Cooked food', servings: n, made: date, left0: n };
     p.cooked.unshift(rec);
     if (p.cooked.length > COOKED_MAX) p.cooked = p.cooked.slice(0, COOKED_MAX);
     return rec;
@@ -297,6 +300,18 @@
     });
     return out;
   }
+  /* 684: dinners keep leaving 2+ servings (3 of the last 5 he answered "Any left over?" for, in the last 3 weeks):
+     suggest cooking smaller, unless he already does or hid the suggestion in the last 14 days */
+  function suggestSmaller(state, now) {
+    var Kc = K(), p = get(state), today = iso(now);
+    if (Kc.cookSmaller && Kc.cookSmaller(state)) return false;
+    if (isDate(p.smallerHide) && p.smallerHide > today) return false;
+    var since = addDays(today, -21);
+    var last = p.cooked.filter(function (c) { return /\|dinner$/.test(c.key) && c.made >= since && c.made <= today && typeof c.left0 === 'number'; })
+      .sort(function (a, b) { return a.made < b.made ? 1 : a.made > b.made ? -1 : 0; }).slice(0, 5);
+    return last.filter(function (c) { return c.left0 >= 2; }).length >= 3;
+  }
+  function hideSmaller(state, now) { get(state).smallerHide = addDays(iso(now), 14); }
   // what's in the fridge now, oldest first: {key, title, servings, made, eatBy, daysLeft, old}
   function cookedList(state, now) {
     var today = iso(now);
@@ -674,7 +689,7 @@
     slotEstimate: slotEstimate, targetsFor: targetsFor, pastSlotConfirmed: pastSlotConfirmed, weekNutrition: weekNutrition, gaps: gaps,
     addMessage: addMessage, chatInput: chatInput, applyChat: applyChat, prune: prune,
     COOKED_DAYS: COOKED_DAYS, setCooked: setCooked, cookedAsked: cookedAsked, eatCooked: eatCooked, cookedList: cookedList,
-    clearTakenFrom: clearTakenFrom, dropCooked: dropCooked, planCookedFirst: planCookedFirst, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot
+    clearTakenFrom: clearTakenFrom, dropCooked: dropCooked, planCookedFirst: planCookedFirst, suggestSmaller: suggestSmaller, hideSmaller: hideSmaller, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot
   };
   root.CookPlan = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

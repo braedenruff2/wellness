@@ -800,6 +800,17 @@
           if (target && target.focus) try { target.focus(); } catch (e) {}
         }
       }
+      // 684: cook smaller (¾ size) or back to full size; "Not now" hides the suggestion for 14 days
+      $$('[data-ck-smaller]', view).forEach(function (b) {
+        b.onclick = function () {
+          var on = b.dataset.ckSmaller === '1';
+          K.setPrefs(S, { smaller: on }); save();
+          rerenderWeek(on ? '[data-ck-smaller="0"]' : '#ck-regen');
+          WL.toast(on ? 'Cooking ¾ size: recipes and the shopping list are smaller' : 'Back to full-size meals');
+        };
+      });
+      var sh = $('[data-ck-smaller-hide]', view);
+      if (sh) sh.onclick = function () { P.hideSmaller(S, realNow()); save(); rerenderWeek('#ck-regen'); };
       $$('[data-ck-batch]', view).forEach(function (b) {
         b.onclick = function () {
           var on = b.dataset.ckBatch === '1';

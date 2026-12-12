@@ -52,6 +52,7 @@
     var ing = split.dish.map(fmtDish), extraIng = split.extra.map(fmt);
     var scaleNote = [];
     if (servMode === '3+baby') scaleNote.push('3 adults + baby');
+    if (ctx.state && K.cookSmaller && K.cookSmaller(ctx.state)) scaleNote.push('¾ size');
     if (cookDays > 1) scaleNote.push('batch for ' + cookDays + ' days');
     if (guests) scaleNote.push('+' + guests + ' guest' + (guests === 1 ? '' : 's'));
     return '<details class="ui" style="margin-top:6px"><summary class="meta">How to make it (' + r.mins + ' min' + (r.protein ? ' · ' + esc(r.protein) : '') + ')</summary>' +

@@ -886,4 +886,39 @@ test('686: cooked food eat-by around midnight (runs in New York, Manila and Hali
   assert.deepStrictEqual([at(13, 0, 30).daysLeft, at(13, 0, 30).old], [-1, true], 'Sun 00:30: past it');
   assert.strictEqual(P.cookedList(s, new Date(2026, 11, 8, 23, 30)).length, 0, 'not listed before the day it was made');
 });
+test('684: dinners leaving 2+ servings 3 times in the last 5 suggest cooking ¾ size; the choice scales the shopping list and survives a backup', () => {
+  const now = new Date(2026, 11, 12, 18, 0);
+  const s = K.defaults();
+  K.ensureWeekPlan(s, now);
+  const left = (date, meal, n) => P.setCooked(s, date, meal, 'Dish ' + date, n, now);
+  left('2026-12-05', 'dinner', 3); left('2026-12-07', 'dinner', 0); left('2026-12-08', 'dinner', 2);
+  left('2026-12-09', 'lunch', 4); // lunches don't count
+  assert.strictEqual(P.suggestSmaller(s, now), false, '2 of 3 dinners');
+  left('2026-12-10', 'dinner', 1);
+  P.eatCooked(s, '2026-12-05|dinner', 'all'); // eating it later doesn't change what was left at first
+  left('2026-12-11', 'dinner', 2);
+  assert.strictEqual(P.suggestSmaller(s, now), true, '3 of the last 5 dinners left 2+');
+  assert.strictEqual(P.suggestSmaller(s, new Date(2026, 11, 30, 18, 0)), false, 'only the last 3 weeks count');
+  // Not now: hidden 14 days
+  const h = JSON.parse(JSON.stringify(s));
+  P.hideSmaller(h, now);
+  assert.strictEqual(P.suggestSmaller(h, new Date(2026, 11, 25, 18, 0)), false);
+  assert.strictEqual(P.validate(h.planner).smallerHide, '2026-12-26', 'kept in a backup');
+  // Cook ¾ size: shopping amounts x0.75, no more suggestion, undo goes back
+  const before = K.shoppingList(s, now).map((x) => x.qty);
+  K.setPrefs(s, { smaller: true });
+  assert.strictEqual(K.servingScale(s), 0.75);
+  assert.strictEqual(P.suggestSmaller(s, now), false);
+  const after = K.shoppingList(s, now).map((x) => x.qty);
+  assert.ok(after.length && after.some((q, i) => q < before[i]), 'the list got smaller');
+  assert.deepStrictEqual(K.validate(JSON.parse(JSON.stringify(s))).prefs, { servings: '2+baby', batch: false, smaller: true }, 'kept in a backup');
+  K.setPrefs(s, { batch: true });
+  assert.strictEqual(K.cookSmaller(s), true, 'changing the rhythm keeps it');
+  K.setPrefs(s, { smaller: false, batch: false });
+  assert.strictEqual(s.prefs, undefined, 'all defaults again');
+  assert.strictEqual(K.servingScale(s), 1);
+  // with a third adult: 1.5 x 0.75
+  P.setPerson(s, { id: 'lola', name: 'Lola', kind: 'adult-f', eats: true }); K.setPrefs(s, { smaller: true });
+  assert.strictEqual(K.servingScale(s), 1.125);
+});
 console.log(n + ' planner unit tests passed');
