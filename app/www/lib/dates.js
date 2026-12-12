@@ -16,7 +16,20 @@
     var p = s.split('-'), y = +p[0], mo = +p[1] - 1, d = +p[2], dt = new Date(y, mo, d);
     return dt.getFullYear() === y && dt.getMonth() === mo && dt.getDate() === d;
   }
-  var api = { iso: iso, addDays: addDays, isDate: isDate };
+  /* 736: whole calendar days from the newest of these dates that is before today to today; null when there's none.
+     Each item is a 'YYYY-MM-DD' or anything new Date() takes (an ISO time counts on its local day). Shared by the
+     "back after a break" rules (Tagalog 723). */
+  function daysSince(dates, now) {
+    var t = iso(now || new Date()), last = '';
+    (dates || []).forEach(function (x) {
+      var d = isDate(x) ? x : (function () { var v = new Date(x); return x != null && x !== '' && !isNaN(v.getTime()) ? iso(v) : ''; })();
+      if (d && d < t && d > last) last = d;
+    });
+    if (!last) return null;
+    var a = last.split('-'), b = t.split('-');
+    return Math.round((Date.UTC(+b[0], +b[1] - 1, +b[2]) - Date.UTC(+a[0], +a[1] - 1, +a[2])) / 864e5);
+  }
+  var api = { iso: iso, addDays: addDays, isDate: isDate, daysSince: daysSince };
   root.WLDates = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : this);

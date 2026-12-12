@@ -404,14 +404,11 @@
      knows least) instead of the whole pile; doing them (or all that's due) counts as today's Tagalog. */
   var QUICK = 10, AWAY = 3;
   function awayDays(state, now) {
-    var t = iso(now || new Date()), last = '';
-    var see = function (d) { if (d && d < t && d > last) last = d; };
-    var atDay = function (at) { var x = new Date(at); if (!isNaN(x.getTime())) see(iso(x)); };
-    Object.keys(state.done || {}).forEach(function (k) { atDay(state.done[k]); });
-    (state.answers || []).forEach(function (a) { if (a) atDay(a.at); });
-    (state.reviews || []).forEach(function (r) { if (r) atDay(r.at); });
-    Object.keys(state.listened || {}).forEach(function (k) { if (WLD.isDate(k)) see(k); });
-    return last ? Math.round((Date.parse(t) - Date.parse(last)) / 864e5) : null;
+    var all = Object.keys(state.done || {}).map(function (k) { return state.done[k]; });
+    (state.answers || []).forEach(function (a) { if (a && a.at) all.push(a.at); });
+    (state.reviews || []).forEach(function (r) { if (r && r.at) all.push(r.at); });
+    Object.keys(state.listened || {}).forEach(function (k) { if (WLD.isDate(k)) all.push(k); });
+    return WLD.daysSince(all, now); // 736: the shared rule
   }
   function reviewsOn(state, day) { return (state.reviews || []).filter(function (r) { return r && !isNaN(new Date(r.at).getTime()) && iso(new Date(r.at)) === day; }).length; }
   function backIn(state, now, due) { var n = reviewsOn(state, iso(now || new Date())); return n >= QUICK || (n > 0 && !due); }
