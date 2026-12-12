@@ -944,6 +944,27 @@ test('689: cooking ¾ size changes what is bought, not what each person eats: sl
     assert.deepStrictEqual(w.days, full[i].days, id + ': each day stays');
   });
 });
+test('699: a chat answer that changes who eats keeps ¾ size and rescales the shopping list (2+baby 0.75 -> 3+baby 1.125 -> back)', () => {
+  const s = fresh();
+  const people = (n) => [{ name: 'You', kind: 'adult-m', eats: true }, { name: 'Mama', kind: 'adult-f', eats: true }]
+    .concat(n === 3 ? [{ name: 'Lola', kind: 'adult-f', eats: true }] : []).concat([{ name: 'Baby', kind: 'toddler', eats: true }]);
+  K.setPrefs(s, { smaller: true });
+  const qty = () => K.shoppingList(s, NOW).reduce((a, x) => a + (+x.qty || 0), 0);
+  assert.strictEqual(K.servingScale(s), 0.75);
+  const two = qty();
+  assert.ok(two > 0, 'the offline plan has a list');
+  assert.ok(P.applyChat(s, { reply: 'Lola is staying this week.', people: people(3) }, NOW).people);
+  assert.strictEqual(K.servingMode(s), '3+baby');
+  assert.strictEqual(K.cookSmaller(s), true, '¾ size kept');
+  assert.strictEqual(K.servingScale(s), 1.125);
+  const three = qty();
+  assert.ok(three > two * 1.3 && three < two * 1.7, 'list x1.5: ' + two + ' -> ' + three);
+  assert.strictEqual(P.chatInput(s, NOW, {}).cookSmaller, true, 'the next chat still hears ¾ size');
+  assert.ok(P.applyChat(s, { reply: 'Lola went home.', people: people(2) }, NOW).people);
+  assert.strictEqual(K.servingScale(s), 0.75);
+  assert.ok(Math.abs(qty() - two) < 1e-6, 'back to the same list');
+  assert.deepStrictEqual(K.validate(JSON.parse(JSON.stringify(s))).prefs.smaller, true, 'kept in a backup');
+});
 test('692: the chat input says cookSmaller only while ¾ size is on', () => {
   const s = fresh();
   assert.strictEqual('cookSmaller' in P.chatInput(s, NOW, {}), false);
