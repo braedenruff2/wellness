@@ -581,3 +581,5 @@
 - Check on the phone: tap Gone on a fridge dish that tomorrow's lunch was going to use: the toast says "Tomorrow's lunch back to <dish>" and the shopping list gets that dish's food again.
 - Open for anyone: 702, 704, 708, 709, 652 [drive, PC]; Gemini holds 680.
 - 2026-12-12 05:35-05:45 AST: done 711 (Cook / Back to plan on a 710-linked Claude leftovers meal returns to Claude's leftovers meal: was.leftover kept through markSlot and validate; Gone leaves it), 712 (Gone toast names each meal's own dish), 713 (storage-size with a full fridge history). Added 714-716. Full suite 151/151, none skipped. APK 0.1.20261212.0941 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
+- 2026-12-12 05:45-05:55 AST: done 714 (Leftovers chip toast when the dish has nothing left in the fridge list), 716 (cook-chat: portion size is his Week-page switch). Added 717. Full suite 151/151, none skipped. APK 0.1.20261212.0949 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
+- Open for anyone: 702, 704, 708, 709, 715, 717, 652 [drive, PC]; Gemini holds 680.
