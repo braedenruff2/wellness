@@ -349,12 +349,18 @@
   // what's in the fridge now, oldest first: {key, title, servings, made, eatBy, daysLeft, old}
   // 696: saved = the Leftovers meals from today on that already took a serving of it ([{date, meal}]), so the list can
   // say "1 more saved for Thu lunch" and "Had some" isn't mistaken for that meal
-  function cookedSaved(state, key, today) {
+  // 708: a meal of today whose time has gone (lunch from 3 pm, dinner from 9 pm) was eaten: no longer "saved"
+  function cookedSaved(state, key, today, h) {
     var days = state && state.plan && state.plan.days, out = [];
     if (!days) return out;
     Object.keys(days).sort().forEach(function (d) {
       if (d < today || !days[d]) return;
-      MEALS.forEach(function (m) { var x = days[d][m]; if (x && x.status === 'leftovers' && x.cookedTaken && x.from === key) out.push({ date: d, meal: m }); });
+      MEALS.forEach(function (m) {
+        var x = days[d][m];
+        if (!x || x.status !== 'leftovers' || !x.cookedTaken || x.from !== key) return;
+        if (d === today && h != null && (m === 'breakfast' ? h >= 11 : m === 'lunch' ? h >= 15 : h >= 21)) return;
+        out.push({ date: d, meal: m });
+      });
     });
     return out;
   }
@@ -363,7 +369,7 @@
     var today = iso(now), ws = opts && opts.withSaved;
     return get(state).cooked.filter(function (c) { return c.made <= today && (c.servings > 0 || ws); }).map(function (c) {
       var eatBy = addDays(c.made, COOKED_DAYS), left = Math.round((Date.parse(eatBy) - Date.parse(today)) / 864e5);
-      return { key: c.key, title: c.title, servings: c.servings, made: c.made, eatBy: eatBy, daysLeft: left, old: left < 0, saved: cookedSaved(state, c.key, today) };
+      return { key: c.key, title: c.title, servings: c.servings, made: c.made, eatBy: eatBy, daysLeft: left, old: left < 0, saved: cookedSaved(state, c.key, today, now.getHours()) };
     }).filter(function (c) { return c.servings > 0 || (c.saved.length && !c.old); }).sort(function (a, b) { return a.made < b.made ? -1 : a.made > b.made ? 1 : 0; });
   }
 
