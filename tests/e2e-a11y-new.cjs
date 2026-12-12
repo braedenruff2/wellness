@@ -1470,6 +1470,49 @@ const W = require('./lib/web.cjs');
       assert.ok((await ov()) <= 2, theme + ' #home overflow ' + (await ov()));
     });
   }
+  // Task 730 (723/729): Tagalog back after a break: Home's card (offer and done), the Tagalog page's #tl-back and the
+  // quick round's end at 320 px / 1.3x in light/dark/night: contrast, >= 44 px targets, no overflow
+  for (const theme of ['light', 'dark', 'night']) {
+    const min = theme === 'night' ? 3 : 4.5;
+    await t.step('730 Tagalog 5 minutes after a break at 1.3x ' + theme + ' (320px): Home card, #tl-back, quick round end', async () => {
+      await page.setViewportSize({ width: 320, height: 760 });
+      await look(1.3, theme);
+      const ov = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      const bad = async (sel) => (await contrast(sel)).filter((x) => x.r < min);
+      await page.clock.setSystemTime(new Date(2026, 11, 12, 18, 0));
+      await page.evaluate(() => {
+        localStorage.removeItem('wl.tagalog.sitting');
+        const cards = {};
+        for (let n = 0; n < 15; n++) cards['salita ' + n] = { en: 'word ' + n, box: 2, due: '2026-12-02', seen: 2, right: 2, wrong: 0, from: 'x' };
+        localStorage.setItem('wl.tagalog.v1', JSON.stringify({ packs: {}, done: { '2026-11-18/1': '2026-12-01T20:00:00.000Z' }, cards, answers: [], reviews: [] }));
+        const me = JSON.parse(localStorage.getItem('wl.me.v1') || '{}'); if (me.checkins) delete me.checkins['2026-12-12']; localStorage.setItem('wl.me.v1', JSON.stringify(me));
+        if (window.WL && WL.modules.tagalog) WL.modules.tagalog.reload();
+      });
+      await page.goto(base + '#home'); await page.reload();
+      await page.waitForSelector('#tl-card-quick');
+      const card = '.home-card[data-module="tagalog"]';
+      assert.deepStrictEqual(await bad(card), [], theme + ' Home back card contrast');
+      assert.deepStrictEqual(await small(card + ' a'), [], theme + ' Home back card targets');
+      assert.ok((await ov()) <= 2, theme + ' #home overflow ' + (await ov()));
+      await page.goto(base + '#tagalog');
+      await page.waitForSelector('#tl-back');
+      assert.deepStrictEqual(await bad('#tl-back'), [], theme + ' #tl-back contrast');
+      assert.deepStrictEqual(await small('#tl-back a'), [], theme + ' #tl-back targets');
+      assert.ok((await ov()) <= 2, theme + ' #tagalog overflow ' + (await ov()));
+      await page.click('#tl-back-quick');
+      await page.waitForSelector('#tl-show');
+      for (let i = 0; i < 10; i++) { await page.keyboard.press('Space'); await page.clock.runFor(450); await page.keyboard.press('2'); }
+      await page.waitForSelector('#tl-quick-done');
+      assert.deepStrictEqual(await bad('#tl-card'), [], theme + ' quick round end contrast');
+      assert.deepStrictEqual(await small('#tl-card a, #tl-card button'), [], theme + ' quick round end targets');
+      assert.ok((await ov()) <= 2, theme + ' quick round overflow ' + (await ov()));
+      await page.goto(base + '#home');
+      await page.waitForSelector('#tl-card-back');
+      assert.ok(/Back in: 5 minutes done/.test(await page.textContent(card)));
+      assert.deepStrictEqual(await bad(card), [], theme + ' Home done card contrast');
+      assert.deepStrictEqual(await small(card + ' a'), [], theme + ' Home done card targets');
+    });
+  }
   // Task 656: Cooking "Price this list at my stores" (#ck-stores setup form, priced store results incl. Other,
   // #ck-price-stale, #ck-price-copy) and Copy list (#ck-shop-copy) at 320 px / 1.3x in light/dark/night
   for (const theme of ['light', 'dark', 'night']) {
