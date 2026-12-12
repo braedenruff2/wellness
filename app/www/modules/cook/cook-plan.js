@@ -341,12 +341,13 @@
     });
     return out;
   }
-  function cookedList(state, now) {
-    var today = iso(now);
-    return get(state).cooked.filter(function (c) { return c.servings > 0 && c.made <= today; }).map(function (c) {
+  // opts.withSaved (703): also a dish with every serving saved for a planned Leftovers meal (servings 0), for the lists
+  function cookedList(state, now, opts) {
+    var today = iso(now), ws = opts && opts.withSaved;
+    return get(state).cooked.filter(function (c) { return c.made <= today && (c.servings > 0 || ws); }).map(function (c) {
       var eatBy = addDays(c.made, COOKED_DAYS), left = Math.round((Date.parse(eatBy) - Date.parse(today)) / 864e5);
       return { key: c.key, title: c.title, servings: c.servings, made: c.made, eatBy: eatBy, daysLeft: left, old: left < 0, saved: cookedSaved(state, c.key, today) };
-    }).sort(function (a, b) { return a.made < b.made ? -1 : a.made > b.made ? 1 : 0; });
+    }).filter(function (c) { return c.servings > 0 || (c.saved.length && !c.old); }).sort(function (a, b) { return a.made < b.made ? -1 : a.made > b.made ? 1 : 0; });
   }
 
   /* ---- who is eating ---- */
