@@ -3,7 +3,7 @@
 const assert = require('assert');
 const W = require('../../../tests/lib/web.cjs');
 
-async function auditContainers(page, theme, ts, selectors) {
+async function auditContainers(page, theme, ts, selectors, opts) {
   await page.evaluate(([th, size]) => {
     localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: th, textSize: size, since: '2026-10-01T12:00:00.000Z' }));
   }, [theme, ts]);
@@ -76,6 +76,7 @@ async function auditContainers(page, theme, ts, selectors) {
   assert.strictEqual(res.ov, 0, theme + ' overflow: ' + res.ov);
   assert.deepStrictEqual(res.small, [], theme + ' small targets');
   assert.deepStrictEqual(res.badContrast, [], theme + ' bad contrast');
+  if (opts && opts.home) return; // Home's list (722): no #ck-cooked on that page
   assert.ok(res.soonColors.length === 2, theme + ' two .meta.ck-soon entries');
   if (res.metaColor) assert.notStrictEqual(res.soonColors[0], res.metaColor, theme + ' .meta.ck-soon has distinct warning color');
 }
@@ -123,6 +124,15 @@ async function auditContainers(page, theme, ts, selectors) {
     await page.waitForSelector('.ck-left-ask', { timeout: 3000 });
     for (const [theme, ts] of [['light', 1], ['light', 1.3], ['dark', 1.3], ['night', 1.3]]) {
       await auditContainers(page, theme, ts, ['#ck-cooked', '.ck-left-ask']);
+    }
+    assert.deepStrictEqual(t.errors, []);
+  });
+
+  await t.step('722: Home\'s cooked-food list passes 320px/1.3x a11y (light, dark, night)', async () => {
+    await page.goto(base + '#home');
+    await page.waitForSelector('#ck-home-cooked', { timeout: 3000 });
+    for (const [theme, ts] of [['light', 1], ['light', 1.3], ['dark', 1.3], ['night', 1.3]]) {
+      await auditContainers(page, theme, ts, ['#ck-home-cooked'], { home: true });
     }
     assert.deepStrictEqual(t.errors, []);
   });
