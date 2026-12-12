@@ -1102,4 +1102,17 @@ test('711: Cook on a Claude leftovers meal linked to the fridge goes back to Cla
   const g = P.goneCooked(s, '2026-12-09|dinner', NOW);
   assert.deepStrictEqual(g.back, []);
 });
+test('709: the plan keeps one week, and the fridge list with 30 dishes and saved meals is quick', () => {
+  const s = K.defaults();
+  for (let i = 0; i < 30; i++) K.ensureWeekPlan(s, new Date(2026, 11, 1 + i, 9, 0));
+  assert.ok(Object.keys(s.plan.days).length <= 7, 'plan days: ' + Object.keys(s.plan.days).length);
+  const now = new Date(2026, 11, 30, 19, 0);
+  for (let i = 0; i < 30; i++) P.setCooked(s, K.iso(new Date(2026, 11, 30 - (i % 10))), i % 2 ? 'lunch' : 'dinner', 'Dish ' + i, 2, now);
+  P.planCookedFirst(s, now);
+  P.cookedList(s, now, { withSaved: true });
+  const t0 = process.hrtime.bigint();
+  for (let i = 0; i < 50; i++) P.cookedList(s, now, { withSaved: true });
+  const ms = Number(process.hrtime.bigint() - t0) / 1e6 / 50;
+  assert.ok(ms < 5, 'cookedList took ' + ms.toFixed(2) + ' ms');
+});
 console.log(n + ' planner unit tests passed');
