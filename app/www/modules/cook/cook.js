@@ -270,12 +270,42 @@
     }
     return false;
   }
+  function syncCookBgUi() {
+    if (!onCook()) return;
+    var qLen = function (k) { return WL.pc && WL.pc.queued ? WL.pc.queued(k).length : 0; };
+    var pb = document.getElementById('ck-ai-plan');
+    if (pb && !planBusy) {
+      if (!qLen('cook-plan')) pb.disabled = false;
+      pb.textContent = 'Quick plan from Claude';
+    }
+    var sb = document.getElementById('ck-price');
+    if (sb && !shopBusy) {
+      var CS = window.CookShop;
+      sb.disabled = !!qLen('cook-shop');
+      sb.textContent = (CS && CS.get(S).last) ? 'Check prices again' : 'Check prices at my stores';
+    }
+    var pl = document.getElementById('ck-photo-lbl');
+    if (pl && !photoBusy) pl.textContent = '📷 Take or pick a photo';
+    if (!nutriBusyId) {
+      var nbs = view.querySelectorAll('[data-log-ai]');
+      for (var i = 0; i < nbs.length; i++) {
+        nbs[i].disabled = false;
+        nbs[i].textContent = 'Estimate with AI';
+      }
+    }
+    var w = P.get(S).waiting;
+    if (!w) {
+      var cw = document.getElementById('ck-chat-wait');
+      if (cw && cw.parentNode) cw.parentNode.removeChild(cw);
+    }
+    var cs = document.getElementById('ck-chat-send');
+    if (cs) cs.disabled = !askable() || !!(w && w.id === 'pc');
+  }
   function redrawCookBg(tabs, errMsg) {
     if (!onCook()) return;
     var okTab = !tabs || (Array.isArray(tabs) ? tabs.indexOf(curTab) >= 0 : curTab === tabs);
     if (!okTab || cookTyping()) {
-      var pb = document.getElementById('ck-ai-plan');
-      if (pb && !planBusy && !(WL.pc && WL.pc.queued && WL.pc.queued('cook-plan').length)) pb.disabled = false;
+      syncCookBgUi();
       if (errMsg) WL.toast(errMsg);
       return;
     }
@@ -308,7 +338,7 @@
         render(); scrollChat();
         if (wasIn) { var nc = document.getElementById('ck-chat-in'); if (nc && nc.focus) try { nc.focus(); } catch (e) {} }
       } else {
-        P.get(S).unread = true; save(); WL.toast('Claude answered in Cooking › Chat');
+        P.get(S).unread = true; save(); syncCookBgUi(); WL.toast('Claude answered in Cooking › Chat');
       }
     }, function (e) {
       chatBusy = false;

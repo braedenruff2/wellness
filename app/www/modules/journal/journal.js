@@ -64,7 +64,12 @@
   function redrawZoom(errMsg) {
     if (!view || !/^#journal\/wisdom/.test(location.hash)) return;
     if ((wisdomMode || 'zoom') !== 'zoom' || wisdomTyping()) {
-      var zb = document.getElementById('w-z-ai'); if (zb) zb.disabled = false;
+      if (!aiBusy) {
+        var zb = document.getElementById('w-z-ai');
+        if (zb) { zb.disabled = false; zb.textContent = 'Save & check blind spots'; }
+        var zbs = view.querySelectorAll('[data-z-ai]');
+        for (var i = 0; i < zbs.length; i++) zbs[i].disabled = false;
+      }
       if (errMsg) WL.toast(errMsg);
       return;
     }

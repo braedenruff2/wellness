@@ -434,6 +434,45 @@ const W = require('../../../tests/lib/web.cjs');
     assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.id), 'w-d-choice', 'focus kept in #w-d-choice');
     await page.evaluate(() => { window.WL.pc = window.__origPc670; });
   });
+  await t.step('673: skipped redraw restores #w-z-ai label and re-enables existing [data-z-ai] buttons', async () => {
+    await page.evaluate(() => {
+      window.__origPc673 = window.WL.pc;
+      window.__heldZoom673 = [];
+      window.WL.pc = Object.assign({}, window.WL.pc || {}, {
+        canAsk: () => true,
+        ready: () => true,
+        queued: () => [],
+        ask: function (task, inp, onSec, meta) {
+          if (task === 'wisdom-check') return new Promise((resolve, reject) => window.__heldZoom673.push({ task, inp, meta, resolve, reject }));
+          return window.__origPc673 && window.__origPc673.ask ? window.__origPc673.ask.apply(this, arguments) : Promise.reject(new Error('unexpected ' + task));
+        }
+      });
+    });
+    try {
+      await page.goto(base + '#journal/wisdom/zoom');
+      await page.waitForSelector('#w-z-ai');
+      await page.waitForSelector('[data-z-ai]');
+      await page.fill('#w-z-sit', '673 label check.');
+      await page.click('#w-z-ai');
+      await page.waitForFunction(() => window.__heldZoom673.length === 1);
+      assert.strictEqual(await page.isDisabled('#w-z-ai'), true);
+      assert.strictEqual((await page.textContent('#w-z-ai')).trim(), 'Checking…');
+      assert.strictEqual(await page.evaluate(() => Array.from(document.querySelectorAll('[data-z-ai]')).every((b) => b.disabled)), true, 'existing [data-z-ai] disabled while checking');
+      await page.fill('#w-z-sit', 'Still drafting 673');
+      await page.focus('#w-z-sit');
+      await page.evaluate(() => {
+        window.__heldZoom673.shift().resolve({ blindSpots: ['Check 673'], otherSide: 'Short', reframe: 'Minor', nextStep: 'Breathe' });
+      });
+      await page.waitForFunction(() => /Blind-spot check ready/.test((document.getElementById('toast') || {}).textContent || ''));
+      assert.strictEqual(await page.inputValue('#w-z-sit'), 'Still drafting 673');
+      assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.id), 'w-z-sit');
+      assert.strictEqual(await page.isDisabled('#w-z-ai'), false, '#w-z-ai unlocked');
+      assert.strictEqual((await page.textContent('#w-z-ai')).trim(), 'Save & check blind spots', '#w-z-ai label restored');
+      assert.strictEqual(await page.evaluate(() => Array.from(document.querySelectorAll('[data-z-ai]')).every((b) => !b.disabled)), true, 'existing [data-z-ai] unlocked');
+    } finally {
+      await page.evaluate(() => { window.WL.pc = window.__origPc673; });
+    }
+  });
   await t.step('no overflow, no errors', async () => {
     await t.noOverflow(['#journal', '#journal/journal', '#journal/awe', '#journal/gratitude', '#journal/wisdom/zoom', '#journal/wisdom/decisions', '#journal/wisdom/principles']);
     assert.deepStrictEqual(t.errors, []);
