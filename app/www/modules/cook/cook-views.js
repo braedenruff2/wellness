@@ -28,12 +28,20 @@
     return '<span class="ck-urg ck-ok">' + daysLeft + ' d</span>';
   }
 
+  // 707: a Leftovers meal eating fridge food: "Cooked Wed, eat by Sat"
+  function cookedWhen(S, slot) {
+    if (!S || !slot || slot.status !== 'leftovers' || !slot.from || !root.CookPlan || !root.CookPlan.fromFridge(S, slot)) return '';
+    var c = ((S.planner && S.planner.cooked) || []).filter(function (x) { return x.key === slot.from; })[0];
+    if (!c) return '';
+    var wd = function (iso) { return new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)).toLocaleDateString('en-US', { weekday: 'short' }); };
+    return 'Cooked ' + wd(c.made) + ', eat by ' + wd(root.WLDates.addDays(c.made, root.CookPlan.COOKED_DAYS || 3));
+  }
   function recipeDetailsHtml(r, ctx, slot, key) {
     if (!r) return '';
     var K = root.CookCore;
     if (slot && (slot.leftover || slot.status === 'leftovers')) { // 573: a slot tapped Leftovers reheats too
       return '<details class="ui" style="margin-top:6px"><summary class="meta">Leftovers · Reheat &amp; original recipe (' + r.mins + ' min)</summary>' +
-        '<p class="meta" style="margin:.2em 0 .5em">Already cooked earlier in the batch — reheat until piping hot (cool ' + esc(ctx.childLabel()) + '’s portion before serving).</p>' +
+        '<p class="meta" style="margin:.2em 0 .5em">' + esc(cookedWhen(ctx.state, slot) || 'Already cooked earlier in the batch') + ' — reheat until piping hot (cool ' + esc(ctx.childLabel()) + '’s portion before serving).</p>' +
         (r.babyNote ? '<p class="gentle" style="margin:.4em 0"><b>For ' + esc(ctx.childLabel()) + ':</b> ' + esc(ctx.pers(r.babyNote)) + '</p>' : '') +
         '</details>';
     }

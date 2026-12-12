@@ -53,6 +53,7 @@ const Wb = require('../../../tests/lib/web.cjs');
     const lunch = await page.textContent('[data-wk-slot="2026-12-10|lunch"]');
     assert.ok(/from the fridge/.test(lunch) && /Leftovers: /.test(lunch), lunch);
     assert.ok(!/from the fridge/.test(await page.textContent('[data-wk-slot="2026-12-10|dinner"]')), 'the planned dinner is cooked as usual');
+    assert.ok(/Cooked Wed, eat by Sat — reheat/.test(lunch), '707: ' + lunch);
     await page.clock.setSystemTime(new Date(2026, 11, 10, 12, 0)); // Thu noon: Home's card is about lunch
     await page.goto(base + '#home');
     await page.waitForSelector('.home-card[data-module="cook"] #ck-home-left');
