@@ -563,3 +563,5 @@
 - Plan: MULTI-PC marked done (shipped 11 Dec).
 - Tested: full suite 151/151, none skipped (ANDROID_JAR set). APK 0.1.20261212.0407 (real key, cert 6795e499 verified, keystore copy deleted): includes Gemini 658-679 + the merge.
 - Check on the phone: Cooking week: mark a dinner Made it, say 2 left over, then tap Skip on it: the fridge list drops it.
+- 2026-12-12 00:20-00:50 AST: done 681 (Cooking chat reply shows while typing the next message), 685 (CookPlan.dropCooked), 683 (Home card: cooked food to eat today/tomorrow, Had some / Gone), 688 (tinola/adobo 6 -> 5 thighs; portions unit), 682 (CookPlan.planCookedFirst: next free lunch/dinner becomes leftovers after "Any left over?" and on Refresh plan). Added tasks 682-688. Full suite 151/151 after each, none skipped. APK 0.1.20261212.0448 (real key, cert 6795e499 verified, keystore copy deleted).
+- Check on the phone: Made it on a dinner, say 3 left: toast names tomorrow's lunch as leftovers and the week shows it (shopping list drops that lunch's food); on Friday Home's Cooking card lists it "eat by tomorrow".
