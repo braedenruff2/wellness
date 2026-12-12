@@ -96,7 +96,9 @@
     var todayIso = T.iso(new Date()), doneToday = Object.keys(S.done).some(function (k) { return T.iso(new Date(S.done[k])) === todayIso; });
     var h = subnav('') + '<h1>Tagalog</h1><p class="meta ui">' + esc(T.advice(S, all)) + '</p>' + voiceNudgeHtml();
     h += checksHtml();
-    if (st.due) h += '<div class="card ui"><div class="row"><div class="grow"><b>' + st.due + '</b> word' + (st.due === 1 ? '' : 's') + ' to review' + (st.due > 20 ? '<div class="meta">20 at a time: one round is plenty today</div>' : '') + '</div><a class="btn primary" href="#tagalog/review">Review</a></div></div>';
+    var bk = st.due ? back(st) : null; // 729: back after a break: the 5 minutes first, like Home (723)
+    if (bk && !bk.done) h += '<div class="card ui" id="tl-back"><div class="row"><div class="grow"><b>5 minutes</b> to get back in<div class="meta">' + Math.min(st.due, T.QUICK) + ' words, the ones you know least first. ' + st.due + ' due in all: they keep.</div></div><a class="btn primary" id="tl-back-quick" href="#tagalog/review/quick">5 minutes</a></div><p class="ui" style="margin:.4em 0 0"><a class="link" href="#tagalog/review">Review all instead</a></p></div>';
+    else if (st.due) h += '<div class="card ui"><div class="row"><div class="grow"><b>' + st.due + '</b> word' + (st.due === 1 ? '' : 's') + ' to review' + (st.due > 20 ? '<div class="meta">20 at a time: one round is plenty today</div>' : '') + '</div><a class="btn primary" href="#tagalog/review">Review</a></div></div>';
     if (doneToday) {
       h += '<div class="card done-banner ui" id="tl-done-today"><h3 style="margin:.2em 0">\u2713 Lesson done for today</h3>' +
         '<p class="meta" style="margin-bottom:4px">That\u2019s enough for one day. Come back tomorrow' + (nx ? ' for lesson ' + nx.lesson.day + ' (' + esc(nx.lesson.title) + ')' : '') + '.</p>' +
