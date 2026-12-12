@@ -65,6 +65,8 @@ assert.ok(td.tasks.some((x) => x.repeat === 'weekly') && td.tasks.some((x) => x.
     pl.guests[day + '|' + m] = 2; pl.days[day] = { out: true, note: long(120, 'o') };
   }
   for (let w = 0; w < 12; w++) { ck.bought = ck.bought || {}; ck.bought[CK.weekDays(new Date(now.getTime() - w * 7 * 864e5))[0]] = Object.fromEntries(Array.from({ length: 60 }, (_, k) => ['=food ' + k + ' ' + w, true])); }
+  // 713: a full fridge history (693 keeps eaten dishes 3 weeks, at most 30): 60 dishes with long names over 3 weeks
+  for (let i = 0; i < 60; i++) { const day = CK.iso(new Date(now.getTime() - (i % 21) * 864e5)); const m = i % 2 ? 'lunch' : 'dinner'; P.setCooked(ck, day, m, long(200, 'c' + i), i % 3, now); }
   P.prune(ck, now); // every chat answer prunes old estimates, days out and guests (applyChat)
   const raw = JSON.stringify(ck).length;
   const loaded = CK.validate(JSON.parse(JSON.stringify(ck)));
@@ -77,5 +79,7 @@ assert.ok(td.tasks.some((x) => x.repeat === 'weekly') && td.tasks.some((x) => x.
   assert.ok(raw < 650000, 'a full Cooking planner as kept stays under 650k chars: ' + raw);
   assert.ok(sz < 350000, 'and under 350k after the app loads it (fridge capped at 150, older chat trimmed): ' + sz);
   assert.ok(loaded.pantry.length <= 150 && Object.keys(loaded.planner.meals).length <= 120 && Object.keys(loaded.planner.days).length <= 40, 'fridge and planner capped on load');
+  assert.ok(P.get(ck).cooked.length <= 30 && loaded.planner.cooked.length <= 30, '713: cooked food list capped at 30: ' + P.get(ck).cooked.length);
+  assert.ok(JSON.stringify(loaded.planner.cooked).length < 8000, '713: the fridge history stays small: ' + JSON.stringify(loaded.planner.cooked).length);
 }
 console.log('storage size checks passed');
