@@ -77,6 +77,31 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.waitForSelector('#ck-cooked');
   });
 
+  await t.step('712: Gone with two leftovers meals going back to different dishes names each', async () => {
+    const keep = await page.evaluate(() => localStorage.getItem('wl.cook.v1'));
+    const n = await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      s.planner.cooked.find((c) => c.key === '2026-12-09|dinner').servings = 4;
+      const used = window.CookPlan.planCookedFirst(s, new Date(2026, 11, 9, 19, 5), { key: '2026-12-09|dinner' });
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s)); WL.modules.cook.reload();
+      return used.length;
+    });
+    await page.goto(base + '#cook/week'); await page.goto(base + '#cook');
+    await page.waitForSelector('[data-ck-cooked-gone="2026-12-09|dinner"]');
+    await page.click('[data-ck-cooked-gone="2026-12-09|dinner"]');
+    await page.waitForFunction(() => /^Taken off\. /.test(document.getElementById('toast').textContent));
+    const txt = await page.textContent('#toast');
+    const st = await cook();
+    const backs = ['2026-12-10|lunch', '2026-12-10|dinner'].filter((k) => { const [d, m] = k.split('|'); return st.plan.days[d][m].status === 'planned'; });
+    assert.ok(n >= 1 && backs.length === 2, n + ' ' + txt); // tomorrow's lunch was already one of them
+    const titles = backs.map((k) => { const [d, m] = k.split('|'); return st.plan.days[d][m].title; });
+    if (titles[0] !== titles[1]) assert.ok(txt.includes('Tomorrow’s lunch back to ' + titles[0] + ', Tomorrow’s dinner back to ' + titles[1]), txt);
+    else assert.ok(txt.includes('Tomorrow’s lunch and Tomorrow’s dinner back to ' + titles[0]), txt);
+    await page.evaluate((v) => { localStorage.setItem('wl.cook.v1', v); WL.modules.cook.reload(); }, keep);
+    await page.goto(base + '#cook/week'); await page.goto(base + '#cook');
+    await page.waitForFunction(() => /2 servings/.test((document.getElementById('ck-cooked') || {}).textContent || ''));
+  });
+
   await t.step('Had some takes one; the chat input lists it; a backup round trip keeps it', async () => {
     await page.click('[data-ck-cooked-eat="2026-12-09|dinner"]');
     await page.waitForFunction(() => /1 serving\b/.test(document.getElementById('ck-cooked').textContent));

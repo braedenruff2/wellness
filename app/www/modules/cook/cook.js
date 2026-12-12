@@ -268,7 +268,9 @@
   // 705: "Taken off", and which planned leftovers meals went back to being cooked
   function goneToast(g, todayIso) {
     if (!g || !g.back || !g.back.length) return 'Taken off';
-    return 'Taken off. ' + g.back.map(function (b) { return dayMealName(b.date, b.meal, todayIso); }).join(' and ') + ' back to ' + g.back[0].title;
+    var same = g.back.every(function (b) { return b.title === g.back[0].title; });
+    if (same) return 'Taken off. ' + g.back.map(function (b) { return dayMealName(b.date, b.meal, todayIso); }).join(' and ') + ' back to ' + g.back[0].title;
+    return 'Taken off. ' + g.back.map(function (b) { return dayMealName(b.date, b.meal, todayIso) + ' back to ' + b.title; }).join(', '); // 712
   }
   function cookTyping() {
     if (!view) return false;
