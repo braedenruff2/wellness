@@ -1082,6 +1082,7 @@ _pr692 = W.prompt_for("cook-chat", {"today": "2026-12-09", "cookSmaller": True, 
 check("692: cook-chat prompt carries cookSmaller and says not to shrink amounts",
       '"cookSmaller": true' in _pr692[0] and "`cookSmaller`" in _pr692[0] and "never pre-scale or shrink" in _pr692[0], _pr692[0][-600:])
 check("700: cook-chat prompt says a fromFridge meal already eats a serving", "`fromFridge: true`" in _pr692[0], "")
+check("716: cook-chat prompt points him to the Week page's ¾ size switch", "Cook ¾ size" in _pr692[0] and "Back to full size" in _pr692[0], "")
 
 # forget
 W.main(["x", "forget"])
