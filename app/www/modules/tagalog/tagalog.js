@@ -299,7 +299,14 @@
     };
   }
 
-  var reviewCtx = { state: function () { return S; }, subnav: subnav, hear: hear, wireHear: wireHear, say: say, packs: packs, logNow: logNow, save: save };
+  var reviewCtx = { state: function () { return S; }, subnav: subnav, hear: hear, wireHear: wireHear, say: say, packs: packs, logNow: logNow, save: save,
+    next: function () { var nx = T.nextLesson(S, packs()); return nx ? { day: nx.lesson.day, href: '#tagalog/l/' + nx.pack.id + '/' + nx.lesson.day } : null; } };
+  // 723: back after 3+ days away (not on a sick day): "5 minutes" first; done = the quick round finished today
+  function back(st) {
+    var now = new Date(), away = T.awayDays(S, now);
+    if (away == null || away < T.AWAY || sick()) return null;
+    return { away: away, done: T.backIn(S, now, st.due) };
+  }
 
   function settingsHtml() {
     var h = subnav('settings') + '<h1>Lessons & sharing</h1>';
@@ -418,7 +425,7 @@
       });
       return;
     }
-    if (parts[0] === 'review') { var hd = parts[1] === 'hard'; view.innerHTML = TagalogReview.html(reviewCtx, hd); TagalogReview.run(reviewCtx, hd); return; }
+    if (parts[0] === 'review') { var hd = parts[1] === 'hard', qk = parts[1] === 'quick'; view.innerHTML = TagalogReview.html(reviewCtx, hd, qk); TagalogReview.run(reviewCtx, hd, qk); return; }
     if (parts[0] === 'words') { view.innerHTML = wordsHtml(); wireWords(); return; }
     if (parts[0] === 'settings') {
       view.innerHTML = settingsHtml();
@@ -477,6 +484,13 @@
         '<p class="meta ui">' + (nx ? 'Next tomorrow: Lesson ' + nx.lesson.day + ' (' + esc(nx.lesson.title) + '). ' : '') + st.known + ' words known well</p>' +
         '<div class="row ui">' + (st.due ? '<a class="btn primary" href="#tagalog/review">Review (' + st.due + ')</a>' : '') + '<a class="btn" href="#tagalog">Open</a></div>';
     }
+    var bk = back(st);
+    if (bk && bk.done) return '<div class="meta ui">Tagalog</div><h3>\u2713 Back in: 5 minutes done</h3>' +
+      '<p class="meta ui" id="tl-card-back">That counts for today.' + (nx ? ' Lesson ' + nx.lesson.day + ' is there if you have time.' : '') + '</p>' +
+      '<div class="row ui">' + (nx ? '<a class="btn" href="#tagalog/l/' + nx.pack.id + '/' + nx.lesson.day + '">Lesson ' + nx.lesson.day + '</a>' : '') + '<a class="btn" href="#tagalog">Open</a></div>';
+    if (bk && st.due) return '<div class="meta ui">Tagalog</div><h3>Back to Tagalog: 5 minutes</h3>' +
+      '<p class="meta ui" id="tl-card-back">' + Math.min(st.due, T.QUICK) + ' review words, the ones you know least first' + (nx ? ', then Lesson ' + nx.lesson.day + ' if you like' : '') + '. The rest keep.</p>' +
+      '<div class="row ui"><a class="btn primary" id="tl-card-quick" href="#tagalog/review/quick">5 minutes</a>' + (nx ? '<a class="btn" href="#tagalog/l/' + nx.pack.id + '/' + nx.lesson.day + '">Lesson ' + nx.lesson.day + '</a>' : '') + '</div>';
     var restL = sick() ? T.restLesson(S, all) : null;
     if (restL) {
       if (T.listenedOn(S, todayIso)) return '<div class="meta ui">Tagalog</div><h3>\u2713 Listened while resting</h3>' +
@@ -503,6 +517,9 @@
       // a sick day is a rest day here too: nothing left undone on Home (listening stays one tap away), even when all lessons are done
       if (sick() && T.listenedOn(S, d)) return { label: 'Tagalog: listened while resting', done: true, href: '#tagalog' };
       if ((nx || st.due) && sick()) return { label: 'Tagalog: rest today (listening is optional)', done: true, href: '#tagalog' }; // the page offers the listening; a ticked item never starts audio by itself
+      var bk = back(st);
+      if (bk && bk.done) return { label: 'Tagalog: back in, 5 minutes done' + (nx ? ' (lesson ' + nx.lesson.day + ' optional)' : ''), done: true, href: '#tagalog' };
+      if (bk && st.due) return { label: 'Tagalog: 5 minutes to get back in (' + Math.min(st.due, T.QUICK) + ' words)', done: false, href: '#tagalog/review/quick' };
       // 568: a big backlog after days away reads as one short round, not a chore (review comes in rounds of 20)
       var rv = st.due > 20 ? 'a short review (' + st.due + ' due)' : st.due + ' to review';
       var wa = weeksAfter(allP, nx);

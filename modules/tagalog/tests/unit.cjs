@@ -812,4 +812,26 @@ t('587: Easy at the top box stays there (32 days); Easy on a box-0 card goes to 
   assert.strictEqual(T.direction(s.cards.zero), 'say', 'box 2: asked English first next time');
   assert.ok(!T.dueCards(s, day).length, 'nothing due again the same day');
 });
+t('723 awayDays / backIn: days since the last Tagalog before today; 10 reviews today (or all that was due) = back in', () => {
+  const s = T.defaults(), now = new Date(2026, 11, 12, 19, 0);
+  assert.strictEqual(T.awayDays(s, now), null, 'nothing yet');
+  s.done['2026-11-25/6'] = new Date(2026, 11, 1, 21, 30).toISOString();
+  assert.strictEqual(T.awayDays(s, now), 11);
+  s.answers.push({ at: new Date(2026, 11, 3, 8, 0).toISOString(), pack: 'x', day: 1, ok: true });
+  assert.strictEqual(T.awayDays(s, now), 9);
+  s.listened = { '2026-12-08': 1 };
+  assert.strictEqual(T.awayDays(s, now), 4, 'listening counts');
+  s.reviews.push({ at: new Date(2026, 11, 9, 23, 50).toISOString(), tl: 'a', right: true, dir: 'meaning' });
+  assert.strictEqual(T.awayDays(s, now), 3, 'a late-evening review counts for its own local day');
+  // today's own reviews don't shorten today's "away" (the card stays a back-in card all day)
+  for (let i = 0; i < 9; i++) s.reviews.push({ at: new Date(2026, 11, 12, 18, i).toISOString(), tl: 'w' + i, right: true, dir: 'meaning' });
+  assert.strictEqual(T.awayDays(s, now), 3);
+  assert.strictEqual(T.reviewsOn(s, '2026-12-12'), 9);
+  assert.strictEqual(T.backIn(s, now, 30), false, '9 of 10');
+  assert.strictEqual(T.backIn(s, now, 0), true, 'nothing left due: done');
+  s.reviews.push({ at: new Date(2026, 11, 12, 18, 30).toISOString(), tl: 'w9', right: false, dir: 'meaning' });
+  assert.strictEqual(T.backIn(s, now, 30), true, '10 reviewed');
+  assert.strictEqual(T.backIn(s, new Date(2026, 11, 13, 9), 30), false, 'the next day starts again');
+  assert.strictEqual(T.awayDays(s, new Date(2026, 11, 13, 9)), 1, 'and he is no longer away');
+});
 console.log(n + ' tagalog unit tests passed');
