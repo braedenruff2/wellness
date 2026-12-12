@@ -1,8 +1,9 @@
 /* Cooking & family nutrition module (#cook, #cook/week, #cook/log, #cook/pantry).
    Tab HTML rendering lives in cook-views.js (loaded before this file); core logic lives in cook-core.js.
-   This file handles state, event wiring, image compression, AI/cloud request lifecycles, and WL registration. */
+   This file handles state, event wiring, AI/cloud request lifecycles, and WL registration (photo and clipboard helpers: cook-util.js). */
 (function () {
   'use strict';
+  var compressImage = window.CookUtil.compressImage, copyToClipboard = window.CookUtil.copyToClipboard; // 704: in cook-util.js
   var K = window.CookCore, V = window.CookViews, P = window.CookPlan, PV = window.CookPlanViews, $ = WL.$, $$ = WL.$$;
   var store = WL.store('wl.cook.v1', K.defaults);
   var S = store.load(), view = null, curTab = '', pantryCat = 'all';
@@ -59,39 +60,6 @@
   }
 
   /* Resize and JPEG-compress a picked photo in browser so it fits comfortably inside PC / Drive payloads (~60-100 KB). */
-  function compressImage(file) {
-    return new Promise(function (res, rej) {
-      if (!file) return rej(new Error('No photo selected.'));
-      var reader = new FileReader();
-      reader.onerror = function () { rej(new Error('Could not read that photo.')); };
-      reader.onload = function () {
-        var dataUrl = String(reader.result || '');
-        if (!/^data:image\//i.test(dataUrl)) return rej(new Error('Please choose a photo (JPEG, PNG, or WebP).'));
-        var img = new Image();
-        img.onerror = function () {
-          // fallback: send raw base64 if small enough (e.g. test fixtures)
-          var b64 = dataUrl.split(',')[1] || '';
-          if (b64.length > 0 && b64.length < 350000) res(b64);
-          else rej(new Error('Could not decode that photo.'));
-        };
-        img.onload = function () {
-          try {
-            var maxDim = 800, w = img.naturalWidth || img.width || 640, h = img.naturalHeight || img.height || 480;
-            if (w > maxDim || h > maxDim) {
-              if (w >= h) { h = Math.max(1, Math.round(h * maxDim / w)); w = maxDim; }
-              else { w = Math.max(1, Math.round(w * maxDim / h)); h = maxDim; }
-            }
-            var c = document.createElement('canvas'); c.width = w; c.height = h;
-            c.getContext('2d').drawImage(img, 0, 0, w, h);
-            var out = c.toDataURL('image/jpeg', 0.72);
-            res(out.split(',')[1] || '');
-          } catch (e) { rej(new Error('Could not resize that photo.')); }
-        };
-        img.src = dataUrl;
-      };
-      reader.readAsDataURL(file);
-    });
-  }
 
   function compactWeekPlan(d) {
     var days = K.weekDays(d), out = [];
@@ -212,23 +180,6 @@
       if (!e.queued) shopErr = (e && e.message) || 'Checking prices failed.';
       redrawCookBg('pantry', !e.queued ? shopErr : '');
     });
-  }
-  function copyToClipboard(txt, okMsg, badMsg) {
-    if (!txt) return;
-    var p = navigator.clipboard && typeof navigator.clipboard.writeText === 'function'
-      ? Promise.resolve().then(function () { return navigator.clipboard.writeText(txt); })
-      : new Promise(function (resolve, reject) {
-          try {
-            var ta = document.createElement('textarea');
-            ta.value = txt; ta.setAttribute('readonly', '');
-            ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0';
-            document.body.appendChild(ta); ta.select();
-            var ok = document.execCommand && document.execCommand('copy');
-            document.body.removeChild(ta);
-            if (ok) resolve(); else reject(new Error('copy failed'));
-          } catch (err) { reject(err); }
-        });
-    p.then(function () { WL.toast(okMsg); }, function () { WL.toast(badMsg); });
   }
 
   function askNutriEstimate(log) {
@@ -1189,22 +1140,8 @@
     K.ensureWeekPlan(S, d);
     var pl = P.get(S);
     return (pl.unread ? '<p class="ui" style="margin:0 0 6px"><a href="#cook/chat" id="ck-home-chat">💬 Claude sent a message about the week’s meals</a></p>' : '') +
-      cookedHomeHtml(d) +
+      V.cookedHomeHtml(S, d) +
       V.cardHtml(S, { realNow: d, childLabel: childLabel, sick: isSick(), undo: undoNow() });
-  }
-  // 683: cooked food that needs eating today or tomorrow (or is past 3 days) on Home, so it gets eaten before
-  // more is cooked; one tap for a serving eaten, or all of it gone
-  function cookedHomeHtml(d) {
-    var esc = WL.esc, list = P.cookedList ? P.cookedList(S, d, { withSaved: true }).filter(function (c) { return c.old || c.daysLeft <= 1; }) : [];
-    if (!list.length) return '';
-    return '<div class="ui" id="ck-home-cooked" tabindex="-1" style="margin:0 0 8px"><p class="meta" style="margin:0">In the fridge, cooked:</p><ul class="list">' +
-      list.map(function (c) {
-        var when = V.eatWhen(c, d);
-        return '<li class="row"><div class="grow"><span>' + esc(c.title) + '</span><div class="meta ck-soon">' +
-          (c.old || !c.servings ? '' : c.servings + ' serving' + (c.servings === 1 ? '' : 's') + ' · ') + esc(when) + (c.old ? '' : esc(V.savedText(c, d))) + '</div></div>' +
-          (c.old || !c.servings ? '' : '<button type="button" data-ck-home-eat="' + esc(c.key) + '" aria-label="Had one serving of ' + esc(c.title) + '">Had some</button>') +
-          '<button class="link" type="button" data-ck-home-gone="' + esc(c.key) + '" aria-label="' + esc(c.title) + ' is gone">Gone</button></li>';
-      }).join('') + '</ul></div>';
   }
   function wireCard(el) {
     el.addEventListener('click', function (e) {

@@ -146,6 +146,19 @@
     if (c.daysLeft <= 0) return now && now.getHours() >= 21 ? 'last day: best thrown out tomorrow' : 'eat today';
     return long ? 'eat by ' + dn(c.eatBy) : c.daysLeft === 1 ? 'eat by tomorrow' : 'eat by ' + dn(c.eatBy);
   }
+  // 683: cooked food that needs eating today or tomorrow (or is past 3 days) on Home, so it gets eaten before
+  // more is cooked; one tap for a serving eaten, or all of it gone (cook.js wires the buttons; moved here in 704)
+  function cookedHomeHtml(S, d) {
+    var P = root.CookPlan, list = P && P.cookedList ? P.cookedList(S, d, { withSaved: true }).filter(function (c) { return c.old || c.daysLeft <= 1; }) : [];
+    if (!list.length) return '';
+    return '<div class="ui" id="ck-home-cooked" tabindex="-1" style="margin:0 0 8px"><p class="meta" style="margin:0">In the fridge, cooked:</p><ul class="list">' +
+      list.map(function (c) {
+        return '<li class="row"><div class="grow"><span>' + esc(c.title) + '</span><div class="meta ck-soon">' +
+          (c.old || !c.servings ? '' : c.servings + ' serving' + (c.servings === 1 ? '' : 's') + ' · ') + esc(eatWhen(c, d)) + (c.old ? '' : esc(savedText(c, d))) + '</div></div>' +
+          (c.old || !c.servings ? '' : '<button type="button" data-ck-home-eat="' + esc(c.key) + '" aria-label="Had one serving of ' + esc(c.title) + '">Had some</button>') +
+          '<button class="link" type="button" data-ck-home-gone="' + esc(c.key) + '" aria-label="' + esc(c.title) + ' is gone">Gone</button></li>';
+      }).join('') + '</ul></div>';
+  }
   // 696: " · 1 more saved for Thu lunch" (servings a planned Leftovers meal already took)
   function savedText(c, now) {
     var sv = c && c.saved || [];
@@ -506,6 +519,6 @@
   root.CookViews = {
     tlState: tlState, tlOffer: tlOffer,
     subnav: subnav, dayHeading: dayHeading, expiryBadge: expiryBadge, recipeDetailsHtml: recipeDetailsHtml,
-    targetsCardHtml: targetsCardHtml, todayHtml: todayHtml, logHtml: logHtml, pantryHtml: pantryHtml, cardHtml: cardHtml, savedText: savedText, eatWhen: eatWhen
+    targetsCardHtml: targetsCardHtml, todayHtml: todayHtml, logHtml: logHtml, pantryHtml: pantryHtml, cardHtml: cardHtml, savedText: savedText, eatWhen: eatWhen, cookedHomeHtml: cookedHomeHtml
   };
 })(typeof window !== 'undefined' ? window : this);
