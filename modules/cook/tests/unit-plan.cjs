@@ -1052,4 +1052,18 @@ test('705: Gone on a dish puts the leftovers meals still ahead back to what was 
   assert.strictEqual(second.status, 'planned'); assert.strictEqual(second.title, was[1]); assert.strictEqual(second.from, undefined);
   assert.strictEqual(P.goneCooked(s, 'nope|dinner', now), null);
 });
+test('706: a leftovers lunch logged from Today counts once in the week (the log replaces the plan estimate for him)', () => {
+  const s = fresh();
+  P.setCooked(s, '2026-12-09', 'dinner', 'Tinola', 3, NOW);
+  const now = new Date(2026, 11, 9, 19, 0);
+  const used = P.planCookedFirst(s, now, { key: '2026-12-09|dinner' });
+  const u = used[0], at = new Date(u.date + 'T13:00:00');
+  const before = P.weekNutrition(s, 'me', at);
+  const f = K.slotFood(s, u.date, u.meal);
+  assert.ok(f && f.recipeId, 'logged as the dish');
+  K.logMe(s, { date: u.date, meal: u.meal, text: f.text, portion: 'Regular', tags: f.tags, recipeId: f.recipeId }, at);
+  const after = P.weekNutrition(s, 'me', at);
+  assert.strictEqual(after.counted, before.counted, 'same number of meals counted');
+  assert.strictEqual(after.logged, before.logged + 1);
+});
 console.log(n + ' planner unit tests passed');
