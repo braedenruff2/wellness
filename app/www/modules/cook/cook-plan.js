@@ -330,11 +330,22 @@
   }
   function hideSmaller(state, now) { get(state).smallerHide = addDays(iso(now), 14); }
   // what's in the fridge now, oldest first: {key, title, servings, made, eatBy, daysLeft, old}
+  // 696: saved = the Leftovers meals from today on that already took a serving of it ([{date, meal}]), so the list can
+  // say "1 more saved for Thu lunch" and "Had some" isn't mistaken for that meal
+  function cookedSaved(state, key, today) {
+    var days = state && state.plan && state.plan.days, out = [];
+    if (!days) return out;
+    Object.keys(days).sort().forEach(function (d) {
+      if (d < today || !days[d]) return;
+      MEALS.forEach(function (m) { var x = days[d][m]; if (x && x.status === 'leftovers' && x.cookedTaken && x.from === key) out.push({ date: d, meal: m }); });
+    });
+    return out;
+  }
   function cookedList(state, now) {
     var today = iso(now);
     return get(state).cooked.filter(function (c) { return c.servings > 0 && c.made <= today; }).map(function (c) {
       var eatBy = addDays(c.made, COOKED_DAYS), left = Math.round((Date.parse(eatBy) - Date.parse(today)) / 864e5);
-      return { key: c.key, title: c.title, servings: c.servings, made: c.made, eatBy: eatBy, daysLeft: left, old: left < 0 };
+      return { key: c.key, title: c.title, servings: c.servings, made: c.made, eatBy: eatBy, daysLeft: left, old: left < 0, saved: cookedSaved(state, c.key, today) };
     }).sort(function (a, b) { return a.made < b.made ? -1 : a.made > b.made ? 1 : 0; });
   }
 

@@ -25,7 +25,7 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual(await page.$('[data-ck-left^="dinner|"]'), null, 'asked once');
     const txt = await page.textContent('#ck-cooked');
     // 682: tomorrow's lunch becomes leftovers of it (3 servings for 2 adults: one meal), which takes a serving
-    assert.ok(/2 servings · eat by Sat/.test(txt), txt);
+    assert.ok(/2 servings · eat by Sat · 1 more saved for tomorrow’s lunch/.test(txt), txt); // 696
     const s = await cook();
     assert.deepStrictEqual(s.planner.cooked.map((c) => c.key + ' ' + c.servings), ['2026-12-09|dinner 2']);
     const thu = s.plan.days['2026-12-10'];

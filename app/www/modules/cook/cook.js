@@ -1191,7 +1191,7 @@
       list.map(function (c) {
         var when = c.old ? 'over 3 days old: best thrown out' : c.daysLeft === 0 ? 'eat today' : 'eat by tomorrow';
         return '<li class="row"><div class="grow"><span>' + esc(c.title) + '</span><div class="meta ck-soon">' +
-          (c.old ? '' : c.servings + ' serving' + (c.servings === 1 ? '' : 's') + ' · ') + esc(when) + '</div></div>' +
+          (c.old ? '' : c.servings + ' serving' + (c.servings === 1 ? '' : 's') + ' · ') + esc(when) + (c.old ? '' : esc(V.savedText(c, d))) + '</div></div>' +
           (c.old ? '' : '<button type="button" data-ck-home-eat="' + esc(c.key) + '" aria-label="Had one serving of ' + esc(c.title) + '">Had some</button>') +
           '<button class="link" type="button" data-ck-home-gone="' + esc(c.key) + '" aria-label="' + esc(c.title) + ' is gone">Gone</button></li>';
       }).join('') + '</ul></div>';
