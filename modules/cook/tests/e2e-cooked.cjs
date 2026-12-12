@@ -48,6 +48,15 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.goto(base + '#cook');
     await page.waitForSelector('[data-ck-meal="lunch"]');
     assert.ok(/Leftovers from the fridge/.test(await page.textContent('[data-ck-meal="lunch"]')));
+    // 697: the leftovers meal can go to the food log (as the dish), once
+    const lb = await page.$eval('[data-ck-logmeal="lunch"]', (e) => Math.round(e.getBoundingClientRect().height));
+    assert.ok(lb >= 44, 'tap target >= 44 px: ' + lb);
+    const keep697 = await page.evaluate(() => localStorage.getItem('wl.cook.v1'));
+    await page.click('[data-ck-logmeal="lunch"]');
+    await page.waitForSelector('[data-ck-logged="lunch"]');
+    const lg = (await cook()).logs.filter((l) => l.date === '2026-12-10' && l.meal === 'lunch');
+    assert.strictEqual(lg.length, 1); assert.ok(lg[0].recipeId, 'logged with the dish\'s recipe');
+    await page.evaluate((v) => { localStorage.setItem('wl.cook.v1', v); WL.modules.cook.reload(); }, keep697);
     await page.clock.setSystemTime(new Date(2026, 11, 9, 19, 5));
     await page.goto(base + '#cook');
     await page.waitForSelector('#ck-cooked');
