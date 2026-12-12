@@ -834,4 +834,15 @@ t('723 awayDays / backIn: days since the last Tagalog before today; 10 reviews t
   assert.strictEqual(T.backIn(s, new Date(2026, 11, 13, 9), 30), false, 'the next day starts again');
   assert.strictEqual(T.awayDays(s, new Date(2026, 11, 13, 9)), 1, 'and he is no longer away');
 });
+t('732 weeklySummary says when he is back after a break (days away, 5 minutes done), and nothing on an ordinary day', () => {
+  const s = T.defaults(), now = new Date(2026, 11, 12, 19, 0);
+  s.done['2026-11-25/6'] = new Date(2026, 11, 1, 21, 30).toISOString();
+  s.cards['bata'] = { en: 'child', box: 1, due: '2026-12-02', seen: 1, right: 1, wrong: 0, from: 'x' };
+  assert.deepStrictEqual(T.weeklySummary(s, packs, now).back, { awayDays: 11, quickDone: false });
+  s.reviews.push({ at: new Date(2026, 11, 12, 18, 0).toISOString(), tl: 'bata', right: true, dir: 'meaning' });
+  s.cards['bata'].due = '2026-12-20';
+  assert.deepStrictEqual(T.weeklySummary(s, packs, now).back, { awayDays: 11, quickDone: true }, 'all that was due, done');
+  assert.strictEqual('back' in T.weeklySummary(s, packs, new Date(2026, 11, 13, 9)), false, 'the next day: ordinary');
+  assert.strictEqual(T.weeklySummary(s, packs, new Date(2026, 11, 13, 9)).app, 'wellness-tagalog-summary');
+});
 console.log(n + ' tagalog unit tests passed');

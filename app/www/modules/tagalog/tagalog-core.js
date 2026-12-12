@@ -591,7 +591,7 @@
     var st = stats(state, now);
     var wrongPrompts = {};
     state.answers.slice(-300).forEach(function (a) { if (!a.ok) wrongPrompts[a.prompt] = (wrongPrompts[a.prompt] || 0) + 1; });
-    return { app: 'wellness-tagalog-summary', made: (now || new Date()).toISOString(), stats: st,
+    var out = { app: 'wellness-tagalog-summary', made: (now || new Date()).toISOString(), stats: st,
       lessonsDone: Object.keys(state.done).sort(), weakWords: weakWords(state, 15).map(function (k) { var c = state.cards[k]; return { tl: k, en: c.en, right: c.right, wrong: c.wrong }; }),
       missed: Object.keys(wrongPrompts).sort(function (a, b) { return wrongPrompts[b] - wrongPrompts[a]; }).slice(0, 15),
       // the specific slips the app recognised (word order, a short word out of second place, a missing linker), newest last
@@ -602,6 +602,11 @@
       listenedDays: (function () { var n = now || new Date(), from = iso(new Date(n.getFullYear(), n.getMonth(), n.getDate() - 6)), to = iso(n); return Object.keys(state.listened || {}).filter(function (d) { return d >= from && d <= to; }).sort(); })(),
       packs: packs.map(function (p) { return p.id; }),
       pace: pace(state, packs) };
+    // 732: back after a break (723): how long he was away and whether today's 5 minutes are done, so next week's
+    // lessons and plan start gently instead of a full lesson a day straight away
+    var n = now || new Date(), away = awayDays(state, n);
+    if (away != null && away >= AWAY) out.back = { awayDays: away, quickDone: backIn(state, n, dueCards(state, n).length) };
+    return out;
   }
 
   /* Claude's check of a typed answer, kept to the fields the app shows (text only, cut to size). */
