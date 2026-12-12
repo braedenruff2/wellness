@@ -102,6 +102,21 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.waitForFunction(() => /2 servings/.test((document.getElementById('ck-cooked') || {}).textContent || ''));
   });
 
+  await t.step('714: Leftovers on a meal after a dish with nothing left in the fridge list says so (and is kept)', async () => {
+    const keep = await page.evaluate(() => localStorage.getItem('wl.cook.v1'));
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('wl.cook.v1')); s.planner.cooked.find((c) => c.key === '2026-12-09|dinner').servings = 0; localStorage.setItem('wl.cook.v1', JSON.stringify(s)); WL.modules.cook.reload(); });
+    await page.goto(base + '#cook'); await page.goto(base + '#cook/week');
+    await page.waitForSelector('[data-wk-left="2026-12-10|dinner"]');
+    await page.evaluate(() => { document.getElementById('toast').textContent = ''; });
+    await page.click('[data-wk-left="2026-12-10|dinner"]');
+    await page.waitForFunction(() => /^Nothing of .* left in your fridge list$/.test(document.getElementById('toast').textContent));
+    const sl = (await cook()).plan.days['2026-12-10'].dinner;
+    assert.strictEqual(sl.status, 'leftovers'); assert.ok(!sl.cookedTaken);
+    await page.evaluate((v) => { localStorage.setItem('wl.cook.v1', v); WL.modules.cook.reload(); }, keep);
+    await page.goto(base + '#cook/week'); await page.goto(base + '#cook');
+    await page.waitForFunction(() => /2 servings/.test((document.getElementById('ck-cooked') || {}).textContent || ''));
+  });
+
   await t.step('Had some takes one; the chat input lists it; a backup round trip keeps it', async () => {
     await page.click('[data-ck-cooked-eat="2026-12-09|dinner"]');
     await page.waitForFunction(() => /1 serving\b/.test(document.getElementById('ck-cooked').textContent));
