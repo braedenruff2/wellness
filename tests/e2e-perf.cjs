@@ -10,6 +10,12 @@ const { simulate } = require('./lib/year.cjs');
   const stores = simulate(DAYS);
   stores['wl.todo.v1'] = { tasks: Array.from({ length: 300 }, (_, i) => ({ id: 't' + i, text: 'Task number ' + i, due: '2027-11-' + String(1 + (i % 28)).padStart(2, '0'), repeat: i % 7 === 0 ? 'weekly' : null, at: i % 3 ? null : '09:00', done: i % 2 ? '2027-11-10T10:00:00.000Z' : null, created: '2027-01-01T10:00:00.000Z' })) };
   const end = new Date(2026, 10, 18 + DAYS - 1, 18, 0);
+  // 694: a fridge with 12 cooked dishes from the last days (Home's Cooking card lists the ones to eat soon, 683)
+  const isoOf = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  stores['wl.cook.v1'].planner = { cooked: Array.from({ length: 12 }, (_, i) => {
+    const made = isoOf(new Date(end.getFullYear(), end.getMonth(), end.getDate() - (i % 6)));
+    return { key: made + '|' + (i % 2 ? 'lunch' : 'dinner'), title: 'Cooked dish ' + i, servings: 1 + (i % 3), made, left0: 2 + (i % 3) };
+  }).filter((c, i, a) => a.findIndex((x) => x.key === c.key) === i) };
   const t = await W.open({ time: end });
   const { page, base } = t;
   const json = Object.fromEntries(Object.entries(stores).map(([k, v]) => [k, JSON.stringify(v)]));
@@ -64,6 +70,7 @@ const { simulate } = require('./lib/year.cjs');
       });
       return out;
     });
+    assert.ok(await page.evaluate(() => /In the fridge, cooked/.test(WL.modules.cook.card())), '694: the cooked list is on the Cooking card');
     console.log('   per card (ms): ' + Object.entries(per).map(([k, v]) => k + ' ' + v.toFixed(1)).join(', '));
     const slow = Object.entries(per).filter(([, v]) => v > 100);
     assert.deepStrictEqual(slow, [], 'slow cards');
