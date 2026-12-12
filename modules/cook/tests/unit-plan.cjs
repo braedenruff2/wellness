@@ -998,4 +998,17 @@ test('698: at ¾ size countable amounts stay whole (eggs, cans, cloves, thighs, 
     assert.ok(!/\b\d+\.\d+ (eggs?|cans?|cloves?|pcs|onions?)\b/.test(txt), txt);
   });
 });
+test('701: a backup whose Leftovers meal holds a serving of a dish no longer in the fridge list loads without the mark', () => {
+  const s = fresh();
+  P.setCooked(s, '2026-12-09', 'dinner', 'Tinola', 3, NOW);
+  const used = P.planCookedFirst(s, new Date(2026, 11, 9, 19, 0), { key: '2026-12-09|dinner' });
+  const slot = s.plan.days[used[0].date][used[0].meal];
+  assert.strictEqual(slot.cookedTaken, true);
+  const ok = K.validate(JSON.parse(JSON.stringify(s)));
+  assert.strictEqual(ok.plan.days[used[0].date][used[0].meal].cookedTaken, true, 'kept while the dish is listed');
+  const raw = JSON.parse(JSON.stringify(s)); raw.planner.cooked = [];
+  const v = K.validate(raw), vs = v.plan.days[used[0].date][used[0].meal];
+  assert.strictEqual(vs.status, 'leftovers'); assert.strictEqual(vs.cookedTaken, undefined);
+  assert.strictEqual(P.fromFridge(v, vs), false);
+});
 console.log(n + ' planner unit tests passed');
