@@ -70,6 +70,40 @@ public class PcListTest {
             String j = c4.get("/v1/job?id=" + java.net.URLEncoder.encode(job, "UTF-8"), 5000);
             check("job checks go to the PC that started it", j.contains("\"state\""), j);
         }
+        // 671: Make main (makeFirst), re-pairing (withPaired), and clearDown clear the down-skip so the PC is tried first at once
+        PcLink.skipMs = 60_000;
+        final java.net.ServerSocket ss = new java.net.ServerSocket(0, 10, java.net.InetAddress.getByName("127.0.0.1"));
+        final java.util.concurrent.atomic.AtomicInteger hits = new java.util.concurrent.atomic.AtomicInteger();
+        Thread acceptThread = new Thread(new Runnable() {
+            public void run() {
+                while (!ss.isClosed()) {
+                    try { java.net.Socket s = ss.accept(); hits.incrementAndGet(); s.close(); }
+                    catch (java.io.IOException ignored) { break; }
+                }
+            }
+        });
+        acceptThread.setDaemon(true);
+        acceptThread.start();
+        try {
+            PcLink probe = new PcLink("127.0.0.1", ss.getLocalPort(), fp("77"), "k", "Probe PC");
+            PcLink ch = PcLink.chain(new java.util.ArrayList<>(java.util.Arrays.asList(probe, real)));
+            ch.get("/v1/health", 2000);
+            check("unreachable probe PC is tried first time and marked down", hits.get() == 1, hits.get());
+            ch.get("/v1/health", 2000);
+            check("down probe PC is skipped while down-skip is active", hits.get() == 1, hits.get());
+            java.util.List<PcLink> firstList = PcLink.makeFirst(new java.util.ArrayList<>(java.util.Arrays.asList(real, probe)), 1);
+            check("makeFirst moves picked PC to position 0", firstList.get(0) == probe && firstList.get(1) == real, firstList);
+            PcLink.chain(firstList).get("/v1/health", 2000);
+            check("makeFirst clears down-skip so promoted PC is tried immediately", hits.get() == 2, hits.get());
+            PcLink probe2 = new PcLink("127.0.0.1", ss.getLocalPort(), fp("77"), "k2", "Probe PC");
+            PcLink.chain(PcLink.withPaired(new java.util.ArrayList<>(java.util.Arrays.asList(probe, real)), probe2)).get("/v1/health", 2000);
+            check("withPaired clears down-skip so re-paired PC is tried immediately", hits.get() == 3, hits.get());
+            PcLink.clearDown();
+            PcLink.chain(new java.util.ArrayList<>(java.util.Arrays.asList(probe, real))).get("/v1/health", 2000);
+            check("clearDown resets all down-skip state", hits.get() == 4, hits.get());
+        } finally {
+            ss.close();
+        }
         if (fails > 0) { System.out.println(fails + " failed"); System.exit(1); }
         System.out.println("PcListTest: all ok");
     }

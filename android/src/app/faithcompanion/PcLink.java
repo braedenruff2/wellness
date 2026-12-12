@@ -94,8 +94,22 @@ final class PcLink {
         return pcs.isEmpty() ? null : pcs.get(0);
     }
 
+    /** Clears any temporary down-skip so a promoted, re-paired, or forgotten PC is tried first right away. */
+    static void clearDown() { DOWN.clear(); }
+    static void clearDown(String fp) { if (fp != null) DOWN.remove(fp); }
+
+    /** Moves the PC at idx to position 0 (main) and clears its down-skip state. */
+    static List<PcLink> makeFirst(List<PcLink> pcs, int idx) {
+        List<PcLink> out = new ArrayList<>(pcs);
+        PcLink picked = out.remove(idx);
+        clearDown(picked.fp);
+        out.add(0, picked);
+        return out;
+    }
+
     /** The list after pairing pc: the same PC (same certificate) paired again keeps its place, a new one goes last. */
     static List<PcLink> withPaired(List<PcLink> pcs, PcLink pc) {
+        clearDown(pc.fp);
         List<PcLink> out = new ArrayList<>(pcs); boolean put = false;
         for (int i = 0; i < out.size(); i++) if (out.get(i).fp.equals(pc.fp)) { out.set(i, pc); put = true; }
         if (!put) out.add(pc);
