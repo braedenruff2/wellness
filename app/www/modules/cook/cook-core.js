@@ -333,7 +333,7 @@
       babyNote: 'Ladle {child}’s bowl before adding fish sauce: shred her chicken off the bone, mash the soft chayote, and leave out the ginger slices.',
       tip: 'Cook the ginger and garlic until they smell strong before the chicken goes in; that is where the flavour comes from.',
       ingredients: [
-        { name: 'chicken thighs', qty: 6, unit: 'pcs', cat: 'meat', shelfDays: 3 },
+        { name: 'chicken thighs', qty: 5, unit: 'pcs', cat: 'meat', shelfDays: 3 },
         { name: 'ginger', qty: 1, unit: 'thumb', cat: 'produce', shelfDays: 21 },
         { name: 'onion', qty: 1, unit: 'pcs', cat: 'produce', shelfDays: 21 },
         { name: 'garlic', qty: 3, unit: 'cloves', cat: 'produce', shelfDays: 21 },
@@ -345,7 +345,7 @@
         'Slice the ginger into thin coins, dice the onion and crush the garlic. Peel the chayote (sayote) and cut it into wedges.',
         'Heat 1 tbsp oil in a pot over medium heat. Cook ginger, onion and garlic for 2 minutes until they smell strong.',
         'Add the chicken and stir for 5 minutes until the outside turns white.',
-        'Pour in 6 cups of water, bring to a boil, then simmer covered for 20 minutes.',
+        'Pour in 5 cups of water, bring to a boil, then simmer covered for 20 minutes.',
         'Add the chayote and simmer 5–8 minutes until a fork slides in easily. Stir in the spinach (or malunggay leaves) for the last minute.',
         'Take {child}’s portion out first, then season the pot with fish sauce (patis) and pepper to taste.'
       ]
@@ -427,7 +427,7 @@
       babyNote: 'Adobo sauce is salty: give {child} a little shredded chicken with plenty of plain rice, and only a spoon of the sauce.',
       tip: 'Let the vinegar boil for a few minutes before you stir it in; it softens the sharp smell.',
       ingredients: [
-        { name: 'chicken thighs', qty: 6, unit: 'pcs', cat: 'meat', shelfDays: 3 },
+        { name: 'chicken thighs', qty: 5, unit: 'pcs', cat: 'meat', shelfDays: 3 },
         { name: 'garlic', qty: 6, unit: 'cloves', cat: 'produce', shelfDays: 21 },
         { name: 'soy sauce', qty: 0.33, unit: 'cup', cat: 'pantry', shelfDays: 365 },
         { name: 'vinegar', qty: 0.33, unit: 'cup', cat: 'pantry', shelfDays: 365 },
