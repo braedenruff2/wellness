@@ -130,6 +130,16 @@
 
   /* ---- Tab 1: Today (#cook) ---- */
   var MAMA_CHIPS = ['Nilaga', 'Tinolang manok', 'Chicken adobo', 'Sinigang na baboy', 'Sopas', 'Ginisang monggo', 'Arroz caldo', 'Pancit bihon', 'Giniling'];
+  // 696: " · 1 more saved for Thu lunch" (servings a planned Leftovers meal already took)
+  function savedText(c, now) {
+    var sv = c && c.saved || [];
+    if (!sv.length) return '';
+    var t = root.CookCore.iso(now), tom = root.WLDates ? root.WLDates.addDays(t, 1) : null;
+    return ' · ' + sv.length + ' more saved for ' + sv.slice(0, 2).map(function (x) {
+      var dn = x.date === t ? 'today’s' : x.date === tom ? 'tomorrow’s' : new Date(+x.date.slice(0, 4), +x.date.slice(5, 7) - 1, +x.date.slice(8, 10)).toLocaleDateString('en-US', { weekday: 'short' });
+      return dn + ' ' + x.meal;
+    }).join(' and ') + (sv.length > 2 ? ' and more' : '');
+  }
   // 690/691: a Leftovers meal eating cooked food from the fridge (nothing to cook or buy)
   function fridgeLeft(S, slot) { var P = root.CookPlan; return !!(P && P.fromFridge && P.fromFridge(S, slot)); }
   function todayHtml(S, ctx) {
@@ -175,7 +185,7 @@
       h += '<div class="card ui" id="ck-cooked"><h3>In the fridge, cooked</h3><ul class="list">' + cooked.map(function (c) {
         var when = c.old ? 'made ' + dayName(c.made) + ': over 3 days, best thrown out' : c.daysLeft === 0 ? 'eat today' : 'eat by ' + dayName(c.eatBy);
         return '<li class="row" data-ck-cooked="' + esc(c.key) + '"><div class="grow"><span>' + esc(c.title) + '</span><div class="meta' + (c.old || c.daysLeft === 0 ? ' ck-soon' : '') + '">' +
-          c.servings + ' serving' + (c.servings === 1 ? '' : 's') + ' · ' + esc(when) + '</div></div>' +
+          c.servings + ' serving' + (c.servings === 1 ? '' : 's') + ' · ' + esc(when) + esc(savedText(c, d)) + '</div></div>' +
           (c.old ? '' : '<button type="button" data-ck-cooked-eat="' + esc(c.key) + '" aria-label="Had one serving of ' + esc(c.title) + '">Had some</button>') +
           '<button class="link" type="button" data-ck-cooked-gone="' + esc(c.key) + '" aria-label="' + esc(c.title) + ' is gone">Gone</button></li>';
       }).join('') + '</ul><p class="meta" style="margin:.3em 0 0">Cooked food keeps about 3 days in the fridge. The Cooking chat plans these first.</p></div>';
@@ -480,6 +490,6 @@
   root.CookViews = {
     tlState: tlState, tlOffer: tlOffer,
     subnav: subnav, dayHeading: dayHeading, expiryBadge: expiryBadge, recipeDetailsHtml: recipeDetailsHtml,
-    targetsCardHtml: targetsCardHtml, todayHtml: todayHtml, logHtml: logHtml, pantryHtml: pantryHtml, cardHtml: cardHtml
+    targetsCardHtml: targetsCardHtml, todayHtml: todayHtml, logHtml: logHtml, pantryHtml: pantryHtml, cardHtml: cardHtml, savedText: savedText
   };
 })(typeof window !== 'undefined' ? window : this);

@@ -976,4 +976,17 @@ test('693: eaten fridge entries stay 3 weeks for the ¾-size suggestion; the cap
   const v = P.validate(raw);
   assert.ok(v.cooked.length <= 30 && v.cooked.some((x) => x.key === '2026-12-08|dinner' && x.servings === 2));
 });
+test('696: the fridge list knows which servings a planned Leftovers meal already took', () => {
+  const s = fresh();
+  P.setCooked(s, '2026-12-09', 'dinner', 'Tinola', 5, NOW);
+  const now = new Date(2026, 11, 9, 19, 0);
+  const used = P.planCookedFirst(s, now, { key: '2026-12-09|dinner' });
+  assert.ok(used.length >= 1);
+  const c = P.cookedList(s, now)[0];
+  assert.strictEqual(c.servings, 5 - used.length);
+  assert.deepStrictEqual(c.saved, used.map((u) => ({ date: u.date, meal: u.meal })));
+  // the day after that meal it no longer counts as saved
+  const later = new Date(2026, 11, 13, 9, 0);
+  assert.deepStrictEqual(P.cookedList(s, later)[0].saved.filter((x) => x.date < '2026-12-13'), []);
+});
 console.log(n + ' planner unit tests passed');
