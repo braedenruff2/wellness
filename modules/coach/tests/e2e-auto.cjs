@@ -218,6 +218,43 @@ const CHILD = { child: { name: 'Mila', birth: '2025-11-24' }, history: [], curre
     await p2.close();
   });
 
+  await t.step('724: an answer that comes while the "Not for me?" sheet is open: drawn once the sheet closes', async () => {
+    const p2 = await page.context().newPage();
+    await p2.clock.install({ time: new Date(2026, 10, 22, 9, 0) });
+    await p2.addInitScript(() => {
+      window.__start = {};
+      window.FCAndroid = {
+        pcStatus: () => '{"paired":true,"host":"192.168.1.20","name":"PC"}',
+        pcRequest: (id, op, a, b) => {
+          let out = '{}';
+          if (op === 'post' && a === '/v1/ask') { const task = JSON.parse(b).task; window.__start[task] = Date.now(); out = JSON.stringify({ job: 'job-' + task }); }
+          else if (op === 'get') out = JSON.stringify(Date.now() - window.__start['coach-scenario'] < 30000 ? { state: 'running' } : { state: 'done', answer: { title: 'Sheet past', skill: 'Connection', scenario: 'A quiet morning.', question: 'What do you do?' } });
+          Promise.resolve().then(() => window.FCPcDone(id, true, out));
+        }
+      };
+    });
+    await p2.goto(base + '#home');
+    await p2.evaluate((s) => {
+      s = JSON.parse(JSON.stringify(s)); s.autoTried = '2026-11-22';
+      s.history = [{ id: 'tp1', at: new Date(2026, 10, 21, 9).toISOString(), title: 'S1', skill: 'Feeding', scenario: 'S', question: 'Q', age: '12 months', answer: 'A', result: { score: 8, verdict: 'V', good: [], improve: [], better: '', why: '', practice: 'Offer water in an open cup', text: '', sources: [] } }];
+      localStorage.setItem('wl.coach.v1', JSON.stringify(s));
+    }, CHILD);
+    await p2.goto(base + '#coach'); await p2.reload();
+    await p2.click('#co-new');
+    await p2.waitForSelector('#co-wait');
+    await p2.waitForSelector('#co-tips [data-me-fit]');
+    await p2.click('#co-tips [data-me-fit]');
+    await p2.waitForSelector('#me-sheet');
+    await p2.clock.runFor(40000);
+    await p2.waitForFunction(() => !document.getElementById('co-wait'));
+    assert.ok(await p2.$('#me-sheet'), 'the sheet stays open');
+    assert.ok((await p2.textContent('#toast')).includes('New parenting scenario ready'), await p2.textContent('#toast'));
+    assert.ok(!/Sheet past/.test(await p2.textContent('#view')), 'not drawn under the sheet');
+    await p2.click('#me-cancel');
+    await p2.waitForFunction(() => /Sheet past/.test(document.getElementById('view').textContent));
+    await p2.close();
+  });
+
   await t.step('PC not paired, Drive sync on: the day\'s scenario is queued once; cancelling it stops it for the day', async () => {
     const p2 = await page.context().newPage();
     await p2.clock.install({ time: new Date(2026, 10, 22, 9, 0) });

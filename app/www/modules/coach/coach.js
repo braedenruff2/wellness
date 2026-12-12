@@ -459,6 +459,7 @@
     var w = $('#co-wait'); if (w) w.remove();
     if (msg) WL.toast(msg);
   }
+  document.addEventListener('wl-fitsheet-closed', function () { setTimeout(function () { if (stale && here() && !typingHere()) render([]); }, 0); });
   function openOrToast(id, msg) {
     if (!here()) return;
     if (typingHere()) { WL.toast(msg); return; }
