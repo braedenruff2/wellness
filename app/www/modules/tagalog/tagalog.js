@@ -233,7 +233,16 @@
           el.innerHTML = picked.length
             ? picked.map(function (k, pos) { return '<button type="button" class="chip built-w" data-pos="' + pos + '" aria-label="Remove ' + esc(words[k]) + '"' + (answered ? ' disabled' : '') + '>' + esc(words[k]) + '</button>'; }).join(' ')
             : '<span class="meta">…</span>';
-          $$('.built-w', el).forEach(function (b) { b.onclick = function () { if (!answered) { picked.splice(+b.dataset.pos, 1); draw(); } }; });
+          $$('.built-w', el).forEach(function (b) { b.onclick = function () {
+            if (!answered) {
+              var pos = +b.dataset.pos;
+              picked.splice(pos, 1);
+              draw();
+              var rem = $$('.built-w', el);
+              var target = rem[Math.min(pos, rem.length - 1)] || $('.word:not([disabled])', box) || $('#tl-check');
+              if (target && target.focus) try { target.focus(); } catch (e) {}
+            }
+          }; });
           $$('.word', box).forEach(function (b) { b.disabled = answered || picked.indexOf(+b.dataset.k) >= 0; });
         };
         $$('.word', box).forEach(function (b) { b.onclick = function () { picked.push(+b.dataset.k); draw(); }; });
@@ -374,7 +383,7 @@
           var k = 0;
           (function next() {
             if (tok !== playTok || location.hash !== here || wk.getAttribute('aria-pressed') !== 'true') return;
-            if (k >= seq.length) { wk.setAttribute('aria-pressed', 'false'); wk.textContent = '🎧 Listen again'; walkScreen(false); T.markListened(S, new Date()); save(); return; }
+            if (k >= seq.length) { wk.setAttribute('aria-pressed', 'false'); wk.textContent = '🎧 Listen again'; walkScreen(false); T.markListened(S, logNow()); save(); return; }
             var it = seq[k++];
             WL.speech.speak(it[0], function () { if (tok === playTok) playTimer = setTimeout(next, it[2]); }, it[1] ? { lang: it[1], rate: rate } : { rate: 1 });
           })();

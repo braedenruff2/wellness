@@ -102,6 +102,14 @@ const W = require('./lib/web.cjs');
     await page.click('#tl-show'); await page.clock.runFor(450); await page.click('#tl-yes');
     s = await st('wl.tagalog.v1');
     assert.strictEqual(new Date(s.reviews[0].at).getDate(), 17, 'review recorded on yesterday');
+    // 672: finishing Listen while walking records the picked earlier day, not real today
+    await page.goto(base + '#tagalog/l/2026-11-18/1');
+    await page.waitForSelector('#tl-walk');
+    await page.click('#tl-walk');
+    for (let i = 0; i < 400 && (await page.getAttribute('#tl-walk', 'aria-pressed')) === 'true'; i++) await page.clock.runFor(1000);
+    s = await st('wl.tagalog.v1');
+    assert.strictEqual(s.listened && s.listened['2026-11-17'], 1, 'listened recorded on yesterday: ' + JSON.stringify(s.listened));
+    assert.strictEqual(s.listened['2026-11-18'], undefined, 'today listened untouched');
   });
   await t.step('"Back to today" ends it; after that everything is today again', async () => {
     await page.click('#logday-back');

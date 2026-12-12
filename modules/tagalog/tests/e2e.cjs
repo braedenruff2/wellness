@@ -53,12 +53,17 @@ const RAW = 'https://raw.githubusercontent.com/test/wellness/main/modules/tagalo
         const ws = ex.answer.split(' ').map(clean);
         // tap an out-of-order word first, then tap it in #tl-built to pull just that word back
         if (ws.length >= 2) {
+          await page.click(`#tl-ex .word:not([disabled]):text-is("${ws[0]}")`);
           await page.click(`#tl-ex .word:not([disabled]):text-is("${ws[1]}")`);
           const placed = page.locator('#tl-built .built-w').first();
           const box = await placed.boundingBox();
           assert.ok(box && box.height >= 44, 'placed build word chip is >= 44px tall: ' + JSON.stringify(box));
           await placed.click();
-          assert.strictEqual(await page.locator('#tl-built .built-w').count(), 0, 'tapping placed word removes it back to bank');
+          assert.strictEqual(await page.locator('#tl-built .built-w').count(), 1, 'tapping first placed word leaves second chip');
+          assert.strictEqual(await page.evaluate(() => !!(document.activeElement && document.activeElement.classList.contains('built-w') && document.activeElement.getAttribute('data-pos') === '0')), true, '672: focus moves to remaining placed chip');
+          await page.locator('#tl-built .built-w').first().click();
+          assert.strictEqual(await page.locator('#tl-built .built-w').count(), 0, 'tapping last placed word removes it back to bank');
+          assert.strictEqual(await page.evaluate(() => !!(document.activeElement && document.activeElement.classList.contains('word') && !document.activeElement.disabled)), true, '672: removing last chip focuses enabled bank word');
         }
         for (const w of ws) await page.click(`#tl-ex .word:not([disabled]):text-is("${w}")`);
         await page.click('#tl-check');
