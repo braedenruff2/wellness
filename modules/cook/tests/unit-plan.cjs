@@ -941,4 +941,12 @@ test('689: cooking ¾ size changes what is bought, not what each person eats: sl
     assert.deepStrictEqual(w.days, full[i].days, id + ': each day stays');
   });
 });
+test('692: the chat input says cookSmaller only while ¾ size is on', () => {
+  const s = fresh();
+  assert.strictEqual('cookSmaller' in P.chatInput(s, NOW, {}), false);
+  K.setPrefs(s, { smaller: true });
+  assert.strictEqual(P.chatInput(s, NOW, {}).cookSmaller, true);
+  K.setPrefs(s, { smaller: false });
+  assert.strictEqual('cookSmaller' in P.chatInput(s, NOW, {}), false);
+});
 console.log(n + ' planner unit tests passed');

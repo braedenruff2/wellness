@@ -1077,6 +1077,11 @@ _pr687 = W.prompt_for("cook-chat", {"today": "2026-12-09", "cooked": _ck663, "co
 check("687: cook-chat prompt carries cookedOld and the rule for it",
       _old687[0] in _pr687[0] and "`cookedOld`" in _pr687[0] and "never plan it" in _pr687[0], _pr687[0][-600:])
 
+# 692: cookSmaller (he chose ¾ size) goes along, and the prompt says the app shrinks amounts itself
+_pr692 = W.prompt_for("cook-chat", {"today": "2026-12-09", "cookSmaller": True, "messages": [{"who": "him", "text": "hi"}]})
+check("692: cook-chat prompt carries cookSmaller and says not to shrink amounts",
+      '"cookSmaller": true' in _pr692[0] and "`cookSmaller`" in _pr692[0] and "never pre-scale or shrink" in _pr692[0], _pr692[0][-600:])
+
 # forget
 W.main(["x", "forget"])
 st, o, _ = req("GET", "/v1/health", token=token)
