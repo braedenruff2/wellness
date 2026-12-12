@@ -39,6 +39,40 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.deepStrictEqual(back.cooked.map((c) => c.servings), [2]);
   });
 
+  await t.step('683: Home shows cooked food to eat today or tomorrow, Had some / Gone work there', async () => {
+    // Wed 9 Dec dinner, 2 servings: on Wed and Thu it isn't urgent; Fri (eat by Sat) it is
+    await page.goto(base + '#home');
+    await page.waitForSelector('.home-card[data-module="cook"]');
+    assert.strictEqual(await page.$('#ck-home-cooked'), null, 'not on Home while it keeps 3 more days');
+    await page.clock.setSystemTime(new Date(2026, 11, 11, 17, 0));
+    await page.goto(base + '#cook'); await page.goto(base + '#home');
+    await page.waitForSelector('#ck-home-cooked');
+    assert.ok(/2 servings · eat by tomorrow/.test(await page.textContent('#ck-home-cooked')));
+    const h = await page.$eval('[data-ck-home-eat="2026-12-09|dinner"]', (e) => Math.round(e.getBoundingClientRect().height));
+    assert.ok(h >= 44, 'tap target >= 44 px: ' + h);
+    await page.click('[data-ck-home-eat="2026-12-09|dinner"]');
+    await page.waitForFunction(() => /1 serving · eat by tomorrow/.test((document.getElementById('ck-home-cooked') || {}).textContent || ''));
+    assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-ck-home-eat')), '2026-12-09|dinner', 'focus stays on the dish');
+    assert.deepStrictEqual((await cook()).planner.cooked.map((c) => c.servings), [1]);
+    // Sat: eat today; Sun (past 3 days): best thrown out, Gone only
+    await page.clock.setSystemTime(new Date(2026, 11, 12, 12, 0));
+    await page.goto(base + '#cook'); await page.goto(base + '#home');
+    await page.waitForSelector('#ck-home-cooked');
+    assert.ok(/1 serving · eat today/.test(await page.textContent('#ck-home-cooked')));
+    await page.clock.setSystemTime(new Date(2026, 11, 13, 9, 0));
+    await page.goto(base + '#cook'); await page.goto(base + '#home');
+    await page.waitForSelector('#ck-home-cooked');
+    assert.ok(/best thrown out/.test(await page.textContent('#ck-home-cooked')));
+    assert.strictEqual(await page.$('[data-ck-home-eat]'), null, 'no Had some on old food');
+    // put the serving back for the next step's checks (Gone is tested there on the Cooking page and here below on a copy)
+    const keep = await page.evaluate(() => localStorage.getItem('wl.cook.v1'));
+    await page.click('[data-ck-home-gone="2026-12-09|dinner"]');
+    await page.waitForFunction(() => !document.getElementById('ck-home-cooked'));
+    assert.deepStrictEqual((await cook()).planner.cooked.map((c) => c.servings), [0]);
+    await page.evaluate((v) => { localStorage.setItem('wl.cook.v1', v); WL.modules.cook.reload(); }, keep);
+    await page.clock.setSystemTime(new Date(2026, 11, 9, 19, 30));
+  });
+
   await t.step('four days later it says to throw it out (no "Had some"), Gone takes it off; Back to plan clears it', async () => {
     await page.clock.setSystemTime(new Date(2026, 11, 13, 12, 0));
     await page.goto(base + '#home'); await page.goto(base + '#cook');

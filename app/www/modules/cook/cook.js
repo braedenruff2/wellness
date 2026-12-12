@@ -1153,12 +1153,40 @@
     K.ensureWeekPlan(S, d);
     var pl = P.get(S);
     return (pl.unread ? '<p class="ui" style="margin:0 0 6px"><a href="#cook/chat" id="ck-home-chat">💬 Claude sent a message about the week’s meals</a></p>' : '') +
+      cookedHomeHtml(d) +
       V.cardHtml(S, { realNow: d, childLabel: childLabel, sick: isSick(), undo: undoNow() });
+  }
+  // 683: cooked food that needs eating today or tomorrow (or is past 3 days) on Home, so it gets eaten before
+  // more is cooked; one tap for a serving eaten, or all of it gone
+  function cookedHomeHtml(d) {
+    var esc = WL.esc, list = P.cookedList ? P.cookedList(S, d).filter(function (c) { return c.old || c.daysLeft <= 1; }) : [];
+    if (!list.length) return '';
+    return '<div class="ui" id="ck-home-cooked" tabindex="-1" style="margin:0 0 8px"><p class="meta" style="margin:0">In the fridge, cooked:</p><ul class="list">' +
+      list.map(function (c) {
+        var when = c.old ? 'over 3 days old: best thrown out' : c.daysLeft === 0 ? 'eat today' : 'eat by tomorrow';
+        return '<li class="row"><div class="grow"><span>' + esc(c.title) + '</span><div class="meta ck-soon">' +
+          (c.old ? '' : c.servings + ' serving' + (c.servings === 1 ? '' : 's') + ' · ') + esc(when) + '</div></div>' +
+          (c.old ? '' : '<button type="button" data-ck-home-eat="' + esc(c.key) + '" aria-label="Had one serving of ' + esc(c.title) + '">Had some</button>') +
+          '<button class="link" type="button" data-ck-home-gone="' + esc(c.key) + '" aria-label="' + esc(c.title) + ' is gone">Gone</button></li>';
+      }).join('') + '</ul></div>';
   }
   function wireCard(el) {
     el.addEventListener('click', function (e) {
       var un = e.target.closest && e.target.closest('[data-sick-undo]');
       if (un) { var u = sickUndo(); save(); el.innerHTML = card(); WL.toast(u ? 'Back to ' + u.prevTitle : 'Too late to undo: change dinner in Cooking'); return; }
+      var ce = e.target.closest && e.target.closest('[data-ck-home-eat],[data-ck-home-gone]');
+      if (ce) {
+        var eat = !!ce.dataset.ckHomeEat, ckey = eat ? ce.dataset.ckHomeEat : ce.dataset.ckHomeGone;
+        var left = P.eatCooked(S, ckey, eat ? 1 : 'all');
+        if (left == null) return;
+        save(); el.innerHTML = card();
+        WL.toast(eat ? (left ? left + ' left' : 'All eaten') : 'Taken off');
+        // focus stays in the card: the same dish's button, else the list, else the card itself
+        var nf = el.querySelector('[data-ck-home-eat="' + ckey + '"]') || el.querySelector('#ck-home-cooked') || el;
+        if (nf === el && !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+        try { nf.focus({ preventScroll: true }); } catch (x) {}
+        return;
+      }
       var hm = e.target.closest && e.target.closest('[data-ck-home-mama],[data-ck-home-skip]');
       if (hm) {
         var mama = !!hm.dataset.ckHomeMama, date = mama ? hm.dataset.ckHomeMama : hm.dataset.ckHomeSkip;
