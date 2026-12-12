@@ -40,6 +40,7 @@ const Wb = require('../../../tests/lib/web.cjs');
     const before = await store();
     await page.click('#tl-repeat');
     await page.waitForSelector('#tl-show');
+    assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.id), 'tl-show', '674: focus on #tl-show on repeat');
     await answer([true]);
     assert.ok(/1 of 1 this time/.test(await page.textContent('#tl-again-done')));
     assert.strictEqual((await store()).reviews.length, before.reviews.length, 'the repeat logs no review');

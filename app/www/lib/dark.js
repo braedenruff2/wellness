@@ -9,7 +9,7 @@
     if (n && n.dimScreen) try { n.dimScreen(!!on); } catch (e) {}
   }
 
-  var darkSt = { on: false, t: null, id: 'wl-dark', label: '', after: 10000 };
+  var darkSt = { on: false, t: null, id: 'wl-dark', label: '', after: 10000, prevFocus: null };
   var UNDER = ['view', 'tabs', 'logday', 'wl-bar'];
   function setUnderInert(on) {
     UNDER.forEach(function (id) {
@@ -24,6 +24,8 @@
     if (!darkSt.on) return;
     darkSt.t = setTimeout(function () {
       if (!darkSt.on || darkEl()) return;
+      var a = document.activeElement;
+      darkSt.prevFocus = a && a !== document.body && a.tagName ? a : null;
       var d = document.createElement('div');
       d.id = darkSt.id; d.className = 'c-dark wl-dark'; d.tabIndex = 0; d.setAttribute('role', 'button');
       d.setAttribute('aria-label', darkSt.label || 'Dark screen. Tap to show the page.');
@@ -37,10 +39,15 @@
   }
   function darkUncover() {
     clearTimeout(darkSt.t);
-    var d = darkEl();
+    var d = darkEl(), pf = darkSt.prevFocus;
+    darkSt.prevFocus = null;
     if (d) {
+      var hadFocus = document.activeElement === d;
       d.parentNode.removeChild(d); dimScreen(false);
       setUnderInert(false);
+      if (hadFocus && pf && pf.isConnected && !pf.disabled && pf.offsetParent !== null) {
+        try { pf.focus({ preventScroll: true }); } catch (e) {}
+      }
     }
   }
   function darkLight() { darkUncover(); darkArm(); }

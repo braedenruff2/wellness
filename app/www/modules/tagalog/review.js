@@ -104,7 +104,11 @@
           var sh = $('#tl-show', el); if (sh) sh.focus();
         };
         var rp = $('#tl-repeat', el);
-        if (rp) rp.onclick = function () { due = miss.slice(); i = 0; missed = []; again++; reviewKey || document.addEventListener('keydown', reviewKey = keyFn); show(); };
+        if (rp) rp.onclick = function () {
+          due = miss.slice(); i = 0; missed = []; again++;
+          reviewKey || document.addEventListener('keydown', reviewKey = keyFn); show();
+          var sh = $('#tl-show', el); if (sh) sh.focus();
+        };
         return;
       }
       var k = due[i], c = S.cards[k], sayIt = T.direction(c) === 'say';
