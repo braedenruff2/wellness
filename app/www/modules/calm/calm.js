@@ -578,7 +578,7 @@
   }
   var prevBackCalm = window.FCBack;
   window.FCBack = function () {
-    if (WL.darkScreen && WL.darkScreen.lit && WL.darkScreen.lit()) return prevBackCalm ? prevBackCalm() : true;
+    if (WL.darkScreen && WL.darkScreen.isDark && WL.darkScreen.isDark()) return prevBackCalm ? prevBackCalm() : true;
     if (document.getElementById('c-all-modal')) { closeAllModal(); return true; }
     return prevBackCalm ? prevBackCalm() : false;
   };

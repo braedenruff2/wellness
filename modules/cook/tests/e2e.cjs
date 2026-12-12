@@ -556,6 +556,13 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.id), 'ck-c-pick', 'Escape restores focus to picker button');
     await page.click('#ck-m-pick');
     await page.waitForSelector('#ck-food-modal');
+    await page.evaluate(() => WL.darkScreen.start({ id: 'ck-dark-t', after: 10 }));
+    await page.clock.runFor(50);
+    assert.strictEqual(await page.evaluate(() => WL.darkScreen.isDark()), true, 'dark cover active over food modal');
+    assert.strictEqual(await page.evaluate(() => window.FCBack()), true, 'FCBack lights dark cover first');
+    assert.strictEqual(await page.evaluate(() => WL.darkScreen.isDark()), false, 'dark cover lit');
+    assert.ok(await page.$('#ck-food-modal'), '#ck-food-modal stays open when lighting dark cover');
+    await page.evaluate(() => WL.darkScreen.stop());
     assert.strictEqual(await page.evaluate(() => window.FCBack()), true, 'FCBack consumes Back when food modal is open');
     assert.strictEqual(await page.$('#ck-food-modal'), null);
 

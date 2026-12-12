@@ -208,9 +208,16 @@ const W = require('../../../tests/lib/web.cjs');
     await page.keyboard.press('Escape');
     assert.strictEqual(await page.$('#co-teach-modal'), null, 'Escape closes milestones modal');
     assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.id), 'co-teach-open', 'focus restored to Open button');
-    // Android Back (FCBack) also closes it
+    // Android Back (FCBack) lights dark cover first, then closes modal
     await page.click('#co-teach-open');
     await page.waitForSelector('#co-teach-modal');
+    await page.evaluate(() => WL.darkScreen.start({ id: 'co-dark-t', after: 10 }));
+    await page.clock.runFor(50);
+    assert.strictEqual(await page.evaluate(() => WL.darkScreen.isDark()), true, 'dark cover active over milestones modal');
+    assert.strictEqual(await page.evaluate(() => window.FCBack && window.FCBack()), true, 'FCBack lights dark cover first');
+    assert.strictEqual(await page.evaluate(() => WL.darkScreen.isDark()), false, 'dark cover lit');
+    assert.ok(await page.$('#co-teach-modal'), '#co-teach-modal stays open when lighting dark cover');
+    await page.evaluate(() => WL.darkScreen.stop());
     assert.strictEqual(await page.evaluate(() => window.FCBack && window.FCBack()), true, 'FCBack handles open milestones modal');
     assert.strictEqual(await page.$('#co-teach-modal'), null, 'FCBack closed milestones modal');
     await page.reload();
