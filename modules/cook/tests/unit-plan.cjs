@@ -1036,4 +1036,20 @@ test('703: a dish with every serving saved for a planned Leftovers meal still sh
   // once that meal's day has passed it's gone from the list
   assert.deepStrictEqual(P.cookedList(s, new Date(2026, 11, 11, 9, 0), { withSaved: true }), []);
 });
+test('705: Gone on a dish puts the leftovers meals still ahead back to what was planned; ones being eaten stay', () => {
+  const s = fresh();
+  P.setCooked(s, '2026-12-09', 'dinner', 'Tinola', 5, NOW);
+  const now = new Date(2026, 11, 9, 19, 0);
+  const used = P.planCookedFirst(s, now, { key: '2026-12-09|dinner' });
+  assert.strictEqual(used.length, 2, 'two meals of it');
+  const was = used.map((u) => s.plan.days[u.date][u.meal].was.title);
+  // the next day at 12:30: the first (Thu lunch) is being eaten, the second goes back
+  const g = P.goneCooked(s, '2026-12-09|dinner', new Date(2026, 11, 10, 12, 30));
+  assert.strictEqual(g.servings, 0);
+  assert.deepStrictEqual(g.back.map((b) => b.date + '|' + b.meal), used.slice(1).map((u) => u.date + '|' + u.meal));
+  const first = s.plan.days[used[0].date][used[0].meal], second = s.plan.days[used[1].date][used[1].meal];
+  assert.strictEqual(first.status, 'leftovers'); assert.strictEqual(first.cookedTaken, undefined);
+  assert.strictEqual(second.status, 'planned'); assert.strictEqual(second.title, was[1]); assert.strictEqual(second.from, undefined);
+  assert.strictEqual(P.goneCooked(s, 'nope|dinner', now), null);
+});
 console.log(n + ' planner unit tests passed');

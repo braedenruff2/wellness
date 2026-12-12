@@ -38,6 +38,10 @@ const Wb = require('../../../tests/lib/web.cjs');
     for (let i = 0; i < 2; i++) { await page.click('[data-ck-cooked-eat="2026-12-09|dinner"]'); await page.waitForTimeout(50); }
     await page.waitForFunction(() => /all saved for tomorrow’s lunch/.test((document.getElementById('ck-cooked') || {}).textContent || ''));
     assert.strictEqual(await page.$('[data-ck-cooked-eat="2026-12-09|dinner"]'), null, 'nothing left to eat but the saved serving');
+    // 705: Gone: tomorrow's lunch goes back to being cooked
+    await page.click('[data-ck-cooked-gone="2026-12-09|dinner"]');
+    await page.waitForFunction(() => /^Taken off\. Tomorrow’s lunch back to /.test(document.getElementById('toast').textContent));
+    assert.strictEqual((await cook()).plan.days['2026-12-10'].lunch.status, 'planned');
     await page.evaluate((v) => { localStorage.setItem('wl.cook.v1', v); WL.modules.cook.reload(); }, keep);
     await page.goto(base + '#cook/week'); await page.goto(base + '#cook');
     await page.waitForFunction(() => /2 servings/.test((document.getElementById('ck-cooked') || {}).textContent || ''));

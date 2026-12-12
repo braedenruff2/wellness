@@ -265,6 +265,11 @@
       new Date(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)).toLocaleDateString('en-US', { weekday: 'short' });
     return dn + (dn === 'Today' || dn === 'Tomorrow' ? '’s ' : ' ') + meal;
   }
+  // 705: "Taken off", and which planned leftovers meals went back to being cooked
+  function goneToast(g, todayIso) {
+    if (!g || !g.back || !g.back.length) return 'Taken off';
+    return 'Taken off. ' + g.back.map(function (b) { return dayMealName(b.date, b.meal, todayIso); }).join(' and ') + ' back to ' + g.back[0].title;
+  }
   function cookTyping() {
     if (!view) return false;
     var a = document.activeElement;
@@ -730,7 +735,7 @@
         b.onclick = function () { var left = P.eatCooked(S, b.dataset.ckCookedEat, 1); save(); render(); WL.toast(left ? left + ' left' : 'All eaten'); };
       });
       $$('[data-ck-cooked-gone]', view).forEach(function (b) {
-        b.onclick = function () { P.eatCooked(S, b.dataset.ckCookedGone, 'all'); save(); render(); WL.toast('Taken off'); };
+        b.onclick = function () { var g = P.goneCooked(S, b.dataset.ckCookedGone, d); save(); render(); WL.toast(goneToast(g, K.iso(d))); };
       });
       $$('[data-ck-mama]', view).forEach(function (b) {
         b.onclick = function () {
@@ -1203,10 +1208,10 @@
       var ce = e.target.closest && e.target.closest('[data-ck-home-eat],[data-ck-home-gone]');
       if (ce) {
         var eat = !!ce.dataset.ckHomeEat, ckey = eat ? ce.dataset.ckHomeEat : ce.dataset.ckHomeGone;
-        var left = P.eatCooked(S, ckey, eat ? 1 : 'all');
+        var g = eat ? null : P.goneCooked(S, ckey, realNow()), left = eat ? P.eatCooked(S, ckey, 1) : g && g.servings;
         if (left == null) return;
         save(); el.innerHTML = card();
-        WL.toast(eat ? (left ? left + ' left' : 'All eaten') : 'Taken off');
+        WL.toast(eat ? (left ? left + ' left' : 'All eaten') : goneToast(g, K.iso(realNow())));
         // focus stays in the card: the same dish's button, else the list, else the card itself
         var nf = el.querySelector('[data-ck-home-eat="' + ckey + '"]') || el.querySelector('#ck-home-cooked') || el;
         if (nf === el && !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');

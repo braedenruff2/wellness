@@ -251,6 +251,23 @@
     if (n === 'all') clearTakenFrom(state, key);
     return c.servings;
   }
+  // 705: all of it gone: Leftovers meals still ahead that were to eat it go back to what was planned before
+  // (so it gets cooked and bought again); returns {servings, back: [{date, meal, title}]} or null
+  function goneCooked(state, key, now) {
+    var back = [], days = state && state.plan && state.plan.days, today = iso(now), h = now.getHours();
+    if (days) Object.keys(days).sort().forEach(function (d) {
+      if (d < today || !days[d]) return;
+      ['lunch', 'dinner'].forEach(function (m) {
+        var x = days[d][m];
+        if (!x || x.status !== 'leftovers' || x.from !== key || !x.cookedTaken || !x.was) return;
+        if (d === today && (m === 'lunch' ? h >= 12 : h >= 17)) return; // being eaten now, or already
+        days[d][m] = { recipeId: x.was.recipeId || null, title: x.was.title || '', status: 'planned', note: '' };
+        back.push({ date: d, meal: m, title: x.was.title || '' });
+      });
+    });
+    var left = eatCooked(state, key, 'all');
+    return left == null && !back.length ? null : { servings: left || 0, back: back };
+  }
   // 660: Leftovers slot takes 1 serving from planner.cooked only if servings > 0 (marking cookedTaken), and restores 1 if untoggled/changed
   function takeCookedForSlot(state, slot) {
     if (!slot || !slot.from) return 0;
@@ -724,7 +741,7 @@
     slotEstimate: slotEstimate, targetsFor: targetsFor, pastSlotConfirmed: pastSlotConfirmed, weekNutrition: weekNutrition, gaps: gaps,
     addMessage: addMessage, chatInput: chatInput, applyChat: applyChat, prune: prune,
     COOKED_DAYS: COOKED_DAYS, setCooked: setCooked, cookedAsked: cookedAsked, eatCooked: eatCooked, cookedList: cookedList,
-    clearTakenFrom: clearTakenFrom, dropCooked: dropCooked, planCookedFirst: planCookedFirst, suggestSmaller: suggestSmaller, hideSmaller: hideSmaller, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot, fromFridge: fromFridge
+    clearTakenFrom: clearTakenFrom, dropCooked: dropCooked, planCookedFirst: planCookedFirst, suggestSmaller: suggestSmaller, hideSmaller: hideSmaller, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot, fromFridge: fromFridge, goneCooked: goneCooked
   };
   root.CookPlan = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
