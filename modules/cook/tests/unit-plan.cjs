@@ -1023,4 +1023,17 @@ test('700: the chat input marks a leftovers meal that eats a serving from the fr
   const other = inp.week.flatMap((r) => ['breakfast', 'lunch', 'dinner'].map((m) => r[m])).filter((x) => x && x.fromFridge);
   assert.strictEqual(other.length, used.length);
 });
+test('703: a dish with every serving saved for a planned Leftovers meal still shows in the lists (withSaved), never in the chat input', () => {
+  const s = fresh();
+  P.setCooked(s, '2026-12-09', 'dinner', 'Tinola', 1, NOW);
+  const now = new Date(2026, 11, 9, 19, 0);
+  const used = P.planCookedFirst(s, now, { key: '2026-12-09|dinner' });
+  assert.strictEqual(used.length, 1);
+  assert.deepStrictEqual(P.cookedList(s, now), [], 'nothing left to plan');
+  const l = P.cookedList(s, now, { withSaved: true });
+  assert.strictEqual(l.length, 1); assert.strictEqual(l[0].servings, 0); assert.strictEqual(l[0].saved.length, 1);
+  assert.deepStrictEqual(P.chatInput(s, now, {}).cooked, []);
+  // once that meal's day has passed it's gone from the list
+  assert.deepStrictEqual(P.cookedList(s, new Date(2026, 11, 11, 9, 0), { withSaved: true }), []);
+});
 console.log(n + ' planner unit tests passed');

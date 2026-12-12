@@ -33,6 +33,16 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual(thu.dinner.status, 'planned', 'one meal of leftovers only');
   });
 
+  await t.step('703: with the other servings eaten, the saved one still shows ("all saved for tomorrow’s lunch"), no Had some', async () => {
+    const keep = await page.evaluate(() => localStorage.getItem('wl.cook.v1'));
+    for (let i = 0; i < 2; i++) { await page.click('[data-ck-cooked-eat="2026-12-09|dinner"]'); await page.waitForTimeout(50); }
+    await page.waitForFunction(() => /all saved for tomorrow’s lunch/.test((document.getElementById('ck-cooked') || {}).textContent || ''));
+    assert.strictEqual(await page.$('[data-ck-cooked-eat="2026-12-09|dinner"]'), null, 'nothing left to eat but the saved serving');
+    await page.evaluate((v) => { localStorage.setItem('wl.cook.v1', v); WL.modules.cook.reload(); }, keep);
+    await page.goto(base + '#cook/week'); await page.goto(base + '#cook');
+    await page.waitForFunction(() => /2 servings/.test((document.getElementById('ck-cooked') || {}).textContent || ''));
+  });
+
   await t.step('690/691: the Week page and Home say that leftovers meal comes from the fridge (nothing to cook)', async () => {
     await page.goto(base + '#cook/week');
     await page.waitForSelector('[data-wk-slot="2026-12-10|lunch"]');
