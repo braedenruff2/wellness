@@ -586,3 +586,4 @@
 - 2026-12-12 05:55-06:00 AST: done 708 (today's leftovers meal past its time isn't "saved" any more), 709 (checked: plan stays one week; fridge list quick). Added 718-719. Full suite 151/151, none skipped. APK 0.1.20261212.0957 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted). Pace now: start SKIP / continue RUN (weekly 70% vs 65%).
 - 2026-12-12 06:00-06:15 AST: done 715 (new e2e-leftovers-loop: the 3-day leftovers loop end to end), 717 (checked), 719 (fuzz over fridge/leftovers operations: no dangling marks). Tests only, no app change since APK 0.1.20261212.0957. Full suite 152/152, none skipped.
 - Open for anyone: 702, 704, 718, 652 [drive, PC]; Gemini holds 680.
+- 2026-12-12 06:15-06:25 AST: done 722 (Home's cooked-food list a11y audit, passes). Tests only. Full suite 152/152, none skipped.
