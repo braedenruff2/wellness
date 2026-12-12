@@ -921,4 +921,24 @@ test('684: dinners leaving 2+ servings 3 times in the last 5 suggest cooking ¾ 
   P.setPerson(s, { id: 'lola', name: 'Lola', kind: 'adult-f', eats: true }); K.setPrefs(s, { smaller: true });
   assert.strictEqual(K.servingScale(s), 1.125);
 });
+test('689: cooking ¾ size changes what is bought, not what each person eats: slot estimates and the week chart stay the same', () => {
+  const s = fresh();
+  const at = new Date(DAYS[0] + 'T08:00:00');
+  const ids = ['me', 'child'];
+  const full = ids.map((id) => P.weekNutrition(s, id, at));
+  const slots = [];
+  DAYS.forEach((d) => ['breakfast', 'lunch', 'dinner'].forEach((m) => ['adult-m', 'toddler'].forEach((k) => slots.push(JSON.stringify(P.slotEstimate(s, d, m, k))))));
+  assert.ok(slots.some((x) => x !== 'null'), 'the offline plan has estimates');
+  K.setPrefs(s, { smaller: true });
+  assert.strictEqual(K.servingScale(s), 0.75);
+  const slots2 = [];
+  DAYS.forEach((d) => ['breakfast', 'lunch', 'dinner'].forEach((m) => ['adult-m', 'toddler'].forEach((k) => slots2.push(JSON.stringify(P.slotEstimate(s, d, m, k))))));
+  assert.deepStrictEqual(slots2, slots, 'per-person portions ignore the cooking scale');
+  ids.forEach((id, i) => {
+    const w = P.weekNutrition(s, id, at);
+    assert.ok(full[i].counted > 0 && full[i].bars && full[i].days.length === 7, id + ': the week has counted meals');
+    assert.deepStrictEqual(w.bars, full[i].bars, id + ': the chart bars stay');
+    assert.deepStrictEqual(w.days, full[i].days, id + ': each day stays');
+  });
+});
 console.log(n + ' planner unit tests passed');
