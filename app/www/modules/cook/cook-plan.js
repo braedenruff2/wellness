@@ -190,11 +190,22 @@
   /* ---- 655: cooked food in the fridge ----
      After "Made it" on a lunch or dinner he says how many servings are left (0 = none, so it isn't asked again).
      Cooked food keeps about 3 days in the fridge (eat by = made + 3); past that it's shown as one to throw out. */
-  var COOKED_DAYS = 3, COOKED_MAX = 12;
+  // 693: eaten entries (servings 0) stay up to COOKED_KEEP days for 684's "dinners keep leaving 2+ servings"; a cap that
+  // drops eaten ones first, so a dish still in the fridge is never pushed out
+  var COOKED_DAYS = 3, COOKED_MAX = 30, COOKED_KEEP = 21;
+  function capCooked(list) {
+    while (list.length > COOKED_MAX) {
+      var i = -1;
+      for (var j = list.length - 1; j >= 0; j--) if (!(list[j].servings > 0) && (i < 0 || list[j].made < list[i].made)) i = j;
+      if (i < 0) for (j = list.length - 1; j >= 0; j--) if (i < 0 || list[j].made < list[i].made) i = j;
+      list.splice(i, 1);
+    }
+    return list;
+  }
   function cleanCooked(list) {
     var out = [];
     (Array.isArray(list) ? list : []).forEach(function (c) {
-      if (!c || typeof c !== 'object' || out.length >= COOKED_MAX) return;
+      if (!c || typeof c !== 'object' || out.length >= 3 * COOKED_MAX) return;
       var key = typeof c.key === 'string' ? c.key : '', kp = key.split('|');
       if (!isDate(kp[0]) || MEALS.indexOf(kp[1]) < 0 || !isDate(c.made)) return;
       var n = Math.round(+c.servings); if (!(n >= 0 && n <= 20)) return;
@@ -203,7 +214,7 @@
       var l0 = Math.round(+c.left0); if (l0 >= 0 && l0 <= 20) rec.left0 = l0; // 684: what he said was left at first
       out.push(rec);
     });
-    return out;
+    return capCooked(out);
   }
   function clearTakenFrom(state, key) {
     var days = state && state.plan && state.plan.days;
@@ -220,7 +231,7 @@
     p.cooked = p.cooked.filter(function (c) { return c.key !== key; });
     var rec = { key: key, title: cleanText(title, 120) || 'Cooked food', servings: n, made: date, left0: n };
     p.cooked.unshift(rec);
-    if (p.cooked.length > COOKED_MAX) p.cooked = p.cooked.slice(0, COOKED_MAX);
+    capCooked(p.cooked);
     return rec;
   }
   // 685: the dish wasn't made after all (Back to plan, Skip, or a made meal changed to Mama / Out / Leftovers):
@@ -687,8 +698,10 @@
     Object.keys(p.meals).forEach(function (k) { if (k.slice(0, 10) < from) delete p.meals[k]; });
     Object.keys(p.days).forEach(function (k) { if (k < from) delete p.days[k]; });
     Object.keys(p.guests).forEach(function (k) { if (k.slice(0, 10) < from) delete p.guests[k]; });
-    var old = addDays(iso(now), -7);
-    p.cooked = p.cooked.filter(function (c) { return c.made >= old; });
+    // 693: food still listed a week after it was made is long gone (it keeps 3 days); eaten entries stay 3 weeks
+    var week = addDays(iso(now), -7), keep = addDays(iso(now), -COOKED_KEEP);
+    p.cooked.forEach(function (c) { if (c.made < week && c.servings > 0) { c.servings = 0; clearTakenFrom(state, c.key); } });
+    p.cooked = p.cooked.filter(function (c) { return c.made >= keep; });
   }
 
   var api = {
