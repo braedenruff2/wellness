@@ -535,6 +535,10 @@
       cooked: cookedList(state, now).filter(function (c) { return !c.old; }).map(function (c) {
         return c.title + ': ' + c.servings + ' serving' + (c.servings === 1 ? '' : 's') + ', made ' + c.made + ', eat by ' + c.eatBy;
       }),
+      // 687: still in the fridge past its 3 days: never to be planned (Claude may say it's best thrown out)
+      cookedOld: cookedList(state, now).filter(function (c) { return c.old; }).map(function (c) {
+        return c.title + ': made ' + c.made + ', past its eat-by ' + c.eatBy + ' (don’t plan it)';
+      }),
       pantry: (state.pantry || []).filter(function (x) { return x.status !== 'out'; }).slice(0, 25).map(function (x) { var dl = Kc.daysUntilExpiry(x, now); return x.name + (dl != null && dl <= 3 ? ' (use in ' + Math.max(0, dl) + ' d)' : ''); }),
       workout: ex.workout || {},
       recentMeals: (state.logs || []).slice(0, 10).map(function (l) { return l.who === 'child' ? 'child ' + l.date + ': ' + l.offered + ' (' + l.ate + ')' : 'me ' + l.date + ': ' + l.text; }),

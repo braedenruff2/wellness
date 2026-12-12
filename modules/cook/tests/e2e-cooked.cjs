@@ -86,6 +86,8 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual(await page.$('[data-ck-cooked-eat]'), null);
     const input = await page.evaluate(() => window.CookPlan.chatInput(JSON.parse(localStorage.getItem('wl.cook.v1')), new Date(2026, 11, 13, 12, 0), {}));
     assert.deepStrictEqual(input.cooked, [], 'too old to plan with');
+    assert.deepStrictEqual(input.cookedOld.length, 1, '687: sent as past its eat-by');
+    assert.ok(/: made 2026-12-09, past its eat-by 2026-12-12 \(don’t plan it\)$/.test(input.cookedOld[0]), input.cookedOld[0]);
     await page.click('[data-ck-cooked-gone="2026-12-09|dinner"]');
     await page.waitForFunction(() => !document.getElementById('ck-cooked'));
     // today's dinner: made with 2 left, then Back to plan: the leftovers go too
