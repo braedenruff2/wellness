@@ -5,7 +5,7 @@
   'use strict';
   var K = window.CoachCore, esc = WL.esc, $ = WL.$, $$ = WL.$$, pc = WL.pc;
   var store = WL.store('wl.coach.v1', K.defaults);
-  var S = store.load(), view = null, waiting = null, err = null, pickSkill = '', showAllHist = false;
+  var S = store.load(), view = null, waiting = null, err = null, pickSkill = '', showAllHist = false, stale = false;
   function save() { store.save(S); }
   function today() { return K.iso(new Date()); }
   function here() { return view && /^#coach(\/real)?\/?$/.test(location.hash); } // the main screen (#coach/real: Home's "Finish and send")
@@ -230,7 +230,7 @@
     if (err) h += '<p class="no ui">' + esc(err) + '</p>' + (/reach|time|connect|fail|network|wi-?fi|answer/i.test(err) && !/Claude didn/i.test(err)
       ? '<p class="meta ui" id="co-offline">Your PC isn’t answering (away from home Wi-Fi, or it’s asleep). The tips and past advice below still work; try again at home.</p>' : '');
     h += queuedHtml();
-    if (waiting) h += '<div class="card ui"><p>' + (waiting.kind === 'grade' ? 'Claude is checking current guidance and grading your answer…' : waiting.kind === 'real' ? 'Claude is checking current guidance for your situation…' : 'Claude is writing a scenario for her age…') +
+    if (waiting) h += '<div class="card ui" id="co-wait"><p>' + (waiting.kind === 'grade' ? 'Claude is checking current guidance and grading your answer…' : waiting.kind === 'real' ? 'Claude is checking current guidance for your situation…' : 'Claude is writing a scenario for her age…') +
       ' <span id="co-secs">' + (waiting.secs || 0) + ' s</span></p><p class="meta">This can take a minute or two. You can leave this screen; it carries on.</p></div>';
     var c = S.current;
     if (c && !waiting) {
@@ -269,7 +269,7 @@
   }
 
   function render(parts) {
-    parts = parts || [];
+    parts = parts || []; stale = false;
     if (!S.child.birth || parts[0] === 'setup') { view.innerHTML = '<h1>Parenting practice</h1>' + setupHtml(); wireSetup(); return; }
     if (parts[0] === 'h') {
       var h = S.history.filter(function (x) { return x.id === parts[1]; })[0];
@@ -326,7 +326,10 @@
       $$('#co-hist-list > li[data-extra]').forEach(function (li) { li.hidden = false; });
       hm.hidden = true;
     };
-    var hs = $('#co-hist-search'); if (hs) hs.oninput = function () {
+    var hs = $('#co-hist-search');
+    // 680: an answer that came while he typed here left the screen as it was; draw it once he leaves the search
+    if (hs) hs.onblur = function () { setTimeout(function () { if (stale && here() && !typingHere()) render([]); }, 0); };
+    if (hs) hs.oninput = function () {
       var q = hs.value.trim().toLowerCase(), n = 0;
       $$('#co-hist-list > li').forEach(function (li) {
         if (!q) { li.hidden = !showAllHist && !!li.dataset.extra; return; }
@@ -365,6 +368,7 @@
     start('coach-scenario', input, function (a) {
       K.setScenario(S, a); S.autoTried = today(); save();
       if (auto) WL.toast('Today’s parenting scenario is ready');
+      else if (here() && typingHere()) WL.toast('New parenting scenario ready');
     }, { auto: auto });
   }
   function gradeIt(answer) {
@@ -375,7 +379,7 @@
     err = null; waiting = { kind: 'grade', secs: 0 }; render([]);
     start('coach-grade', withNotes({ child: S.child.name, age: c.age, can: K.canText(S), scenario: c.scenario, question: c.question, answer: answer }), function (a) {
       var h = K.grade(S, answer, a, null, c); save();
-      if (h && here()) location.hash = '#coach/h/' + h.id;
+      if (h) openOrToast(h.id, 'Parenting feedback is ready: it’s in your practice history');
       pc.sync().catch(function () {});
     });
   }
@@ -386,7 +390,7 @@
     err = null; waiting = { kind: 'real', secs: 0 }; render([]);
     start('coach-advice', withNotes({ child: S.child.name, age: K.ageText(S.child.birth), can: K.canText(S), situation: text.slice(0, 3000) }), function (a) {
       var h = K.addReal(S, text, a); S.realDraft = ''; save();
-      if (here()) location.hash = '#coach/h/' + h.id;
+      openOrToast(h.id, 'Parenting advice is ready: it’s in your practice history');
       pc.sync().catch(function () {});
     });
   }
@@ -400,7 +404,7 @@
       var q = pc.orQueue(new Error('Pair the PC link first (Settings › PC link).'), task, input, meta);
       if (auto && q.queued) { S.autoTried = today(); save(); }
       err = q.queued || auto ? null : q.message;
-      if (here() && typingHere()) { waiting = null; return; }
+      if (here() && typingHere()) { quiet(err); return; }
       finish(); return;
     }
     var reached = false, mine = null, w = waiting;
@@ -419,14 +423,14 @@
       return pc.poll(r.job, Date.now(), tick);
     }).then(function (a) { clearMine(); onAnswer(a); save(); })
       // an answer Claude sent as prose (onAnswer throws) ends the wait with a message instead of a spinner forever
-      .then(function () { if (!ownsUi()) return; if (here() && typingHere()) { waiting = null; return; } finish(); }, function (e) {
+      .then(function () { if (!ownsUi()) return; if (here() && typingHere()) { quiet(); return; } finish(); }, function (e) {
         clearMine();
         if (auto && (e.queued || reached)) S.autoTried = today();
         else if (auto) autoFailed();
         save();
         if (!ownsUi()) { if (!auto && !e.queued) err = e.message || String(e); return; } // shown on the next render
         err = e.queued || auto ? null : e.message || String(e);
-        if (here() && typingHere()) { waiting = null; return; }
+        if (here() && typingHere()) { quiet(err); return; }
         finish();
       });
   }
@@ -448,15 +452,23 @@
     if (hs && hs.value.trim()) return true;
     return !!$('#me-sheet');
   }
+  /* 680: an answer (or error) that arrives while he types on this screen: no redraw under his fingers and no jump
+     to the result; the spinner goes, a toast says so, and the screen redraws once he leaves the search box. */
+  function quiet(msg) {
+    waiting = null; stale = true;
+    var w = $('#co-wait'); if (w) w.remove();
+    if (msg) WL.toast(msg);
+  }
+  function openOrToast(id, msg) {
+    if (!here()) return;
+    if (typingHere()) { WL.toast(msg); return; }
+    location.hash = '#coach/h/' + id;
+  }
   /* Answers from the cloud run (when the PC wasn't answering): shown through the same code as a PC answer. */
   function cloudDone(err0, note) {
     if (err0) err = err0;
     save();
-    if (here() && typingHere()) {
-      waiting = null;
-      if (err0 || note) WL.toast(err0 || note);
-      return;
-    }
+    if (here() && typingHere()) { quiet(err0 || note); return; }
     finish();
   }
   if (pc.onCloudAnswer) {
@@ -498,10 +510,11 @@
     waiting = { kind: p.task === 'coach-grade' ? 'grade' : p.task === 'coach-advice' ? 'real' : 'scenario', secs: Math.round((Date.now() - p.at) / 1000) };
     pc.poll(p.job, p.at, tick).then(function (a) {
       S.pending = null;
-      if (p.task === 'coach-grade') { var h = K.grade(S, p.answer, a, null, p.scn || null); save(); if (h && here()) location.hash = '#coach/h/' + h.id; }
-      else if (p.task === 'coach-advice') { var r = K.addReal(S, p.answer, a); S.realDraft = ''; save(); if (here()) location.hash = '#coach/h/' + r.id; }
-      else { K.setScenario(S, a); save(); }
-    }).then(finish, function (e) { S.pending = null; save(); err = e.message || String(e); finish(); });
+      if (p.task === 'coach-grade') { var h = K.grade(S, p.answer, a, null, p.scn || null); save(); if (h) openOrToast(h.id, 'Parenting feedback is ready: it’s in your practice history'); }
+      else if (p.task === 'coach-advice') { var r = K.addReal(S, p.answer, a); S.realDraft = ''; save(); openOrToast(r.id, 'Parenting advice is ready: it’s in your practice history'); }
+      else { K.setScenario(S, a); save(); if (here() && typingHere()) WL.toast('New parenting scenario ready'); }
+    }).then(function () { if (here() && typingHere()) quiet(); else finish(); },
+      function (e) { S.pending = null; save(); err = e.message || String(e); if (here() && typingHere()) quiet(err); else finish(); });
   }
 
   function sickDay() { return !!(window.WLMe && WLMe.unwell && WLMe.unwell()); }
