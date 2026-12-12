@@ -876,4 +876,14 @@ test('682: planCookedFirst puts cooked food on the next offline-planned lunch/di
     assert.ok(!was.leftover && !(was.cookDays > 1), 'replaced only a single-day meal: ' + u.date + ' ' + u.meal + ' ' + JSON.stringify(was));
   }
 });
+test('686: cooked food eat-by around midnight (runs in New York, Manila and Halifax time too)', () => {
+  const s = K.defaults();
+  P.setCooked(s, '2026-12-09', 'dinner', 'Tinola', 2, new Date(2026, 11, 9, 19, 0));
+  const at = (d, h, m) => P.cookedList(s, new Date(2026, 11, d, h, m))[0];
+  assert.deepStrictEqual([at(11, 23, 30).daysLeft, at(11, 23, 30).eatBy, at(11, 23, 30).old], [1, '2026-12-12', false], 'Fri 23:30: eat by tomorrow');
+  assert.deepStrictEqual([at(12, 0, 30).daysLeft, at(12, 0, 30).old], [0, false], 'Sat 00:30: eat today');
+  assert.deepStrictEqual([at(12, 23, 59).daysLeft, at(12, 23, 59).old], [0, false], 'Sat 23:59: still today');
+  assert.deepStrictEqual([at(13, 0, 30).daysLeft, at(13, 0, 30).old], [-1, true], 'Sun 00:30: past it');
+  assert.strictEqual(P.cookedList(s, new Date(2026, 11, 8, 23, 30)).length, 0, 'not listed before the day it was made');
+});
 console.log(n + ' planner unit tests passed');
