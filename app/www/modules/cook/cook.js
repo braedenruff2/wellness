@@ -262,13 +262,27 @@
   function cookTyping() {
     if (!view) return false;
     var a = document.activeElement;
-    if (a && view.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !(a.id === 'ck-chat-in' && !a.value)) return true;
+    // the chat box doesn't count: its draft (chatDraft, kept on every keystroke) is drawn back by render(), and
+    // chatRender() puts focus and the caret back, so a reply arriving while he types the next message shows at once
+    if (a && view.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.id !== 'ck-chat-in') return true;
     if (document.getElementById('ck-food-modal') || view.querySelector('.ck-log-ed:not([hidden])')) return true;
     var els = view.querySelectorAll('input:not([type="file"]):not([type="checkbox"]):not([type="radio"]), textarea');
     for (var i = 0; i < els.length; i++) {
+      if (els[i].id === 'ck-chat-in' && els[i].value === chatDraft) continue;
       if (els[i].value !== els[i].defaultValue) return true;
     }
     return false;
+  }
+  // render() keeping the chat box's focus and caret (its text comes back from chatDraft)
+  function chatRender(scroll) {
+    var a = document.activeElement, inChat = !!(a && a.id === 'ck-chat-in'), s0 = 0, s1 = 0;
+    if (inChat) { try { s0 = a.selectionStart; s1 = a.selectionEnd; } catch (e) {} }
+    render();
+    if (scroll && curTab === 'chat') scrollChat();
+    if (inChat && curTab === 'chat') {
+      var nc = document.getElementById('ck-chat-in');
+      if (nc && nc.focus) try { nc.focus({ preventScroll: true }); nc.setSelectionRange(s0, s1); } catch (e) {}
+    }
   }
   function syncCookBgUi() {
     if (!onCook()) return;
@@ -327,9 +341,7 @@
       if (errMsg) WL.toast(errMsg);
       return;
     }
-    var wasIn = document.activeElement && document.activeElement.id === 'ck-chat-in';
-    render();
-    if (wasIn && curTab === 'chat') { var nc = document.getElementById('ck-chat-in'); if (nc && nc.focus) try { nc.focus(); } catch (e) {} }
+    chatRender(curTab === 'chat');
   }
   function chatDone(ans, askedAt) {
     var r = P.applyChat(S, ans, realNow(), askedAt);
@@ -351,10 +363,7 @@
     }, { at: at }).then(function (ans) {
       chatBusy = false; P.get(S).waiting = null; chatDone(ans, at);
       if (onCook() && curTab === 'chat' && !cookTyping()) {
-        save();
-        var wasIn = document.activeElement && document.activeElement.id === 'ck-chat-in';
-        render(); scrollChat();
-        if (wasIn) { var nc = document.getElementById('ck-chat-in'); if (nc && nc.focus) try { nc.focus(); } catch (e) {} }
+        save(); chatRender(true);
       } else {
         P.get(S).unread = true; save(); syncCookBgUi(); WL.toast('Claude answered in Cooking › Chat');
       }

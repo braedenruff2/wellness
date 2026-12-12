@@ -204,6 +204,9 @@ const FAKE = `
     });
     assert.strictEqual(await page.inputValue('#ck-chat-in'), 'Follow-up draft while waiting', '#ck-chat-in draft kept');
     assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.id), 'ck-chat-in', 'focus kept in #ck-chat-in');
+    // the reply shows in the conversation while he is still typing (it only reached storage before), and the caret stays at the end
+    await page.waitForFunction(() => /Thursday salmon planned/.test((document.getElementById('ck-chat') || {}).textContent || ''));
+    assert.strictEqual(await page.evaluate(() => { const e = document.getElementById('ck-chat-in'); return e.selectionStart === e.value.length; }), true, 'caret kept at the end');
     assert.strictEqual(await page.$('#ck-chat-wait'), null, '#ck-chat-wait removed after cloud answer while typing');
     assert.strictEqual(await page.isDisabled('#ck-chat-send'), false, '#ck-chat-send unlocked after cloud answer while typing');
   });
@@ -241,6 +244,10 @@ const FAKE = `
       assert.strictEqual(await page.isDisabled('#ck-chat-send'), false, '#ck-chat-send re-enabled after live PC answer while typing');
       assert.strictEqual(await page.inputValue('#ck-chat-in'), 'Follow-up live draft');
       assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.id), 'ck-chat-in');
+      assert.ok(/Live PC dinner idea/.test(await page.textContent('#ck-chat')), 'the PC reply shows while he types the next message');
+      // typing on after the redraw goes on from where he was
+      await page.keyboard.type(' too');
+      assert.strictEqual(await page.inputValue('#ck-chat-in'), 'Follow-up live draft too');
 
       // 2. cook-nutri resolving while typing in #ck-m-text unlocks [data-log-ai] and restores 'Estimate with AI'
       await page.goto(base + '#cook/log');
