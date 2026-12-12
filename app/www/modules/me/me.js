@@ -47,6 +47,8 @@
     if (fitKey) { document.removeEventListener('keydown', fitKey); fitKey = null; }
     var old = $('#me-sheet'); if (old) old.remove();
     if (trigger && trigger.isConnected && trigger.focus) try { trigger.focus(); } catch (e) {}
+    // 724: a screen that held back a redraw while the sheet was open (an answer came) can draw now
+    if (old) try { document.dispatchEvent(new CustomEvent('wl-fitsheet-closed')); } catch (e) {}
   }
   window.addEventListener('hashchange', function () { closeFitSheet(); });
 
