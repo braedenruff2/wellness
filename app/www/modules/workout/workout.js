@@ -214,10 +214,18 @@
           '<button class="primary ed-save">Save</button><button class="ed-del">Remove</button><button class="link ed-cancel">Cancel</button></div>';
         var v = row.querySelector('.ed-val'); v.focus(); v.select();
         var wt = row.querySelector('.ed-wt');
-        var y = function () { var sy = window.scrollY; renderToday(); window.scrollTo(0, sy); };
+        var y = function (focusNext) {
+          var sy = window.scrollY; renderToday(); window.scrollTo(0, sy);
+          if (focusNext) focusNext();
+        };
         var doSave = function () {
           if (!(+v.value > 0)) { v.focus(); return; }
-          W.editSet(S, idx, k, v.value, wt ? wt.value : undefined, now()); save(); y(); WL.toast('Set ' + (k + 1) + ' fixed: ' + (+v.value));
+          W.editSet(S, idx, k, v.value, wt ? wt.value : undefined, now()); save();
+          y(function () {
+            var ed = document.querySelector('#ex-' + idx + ' [data-edit="' + k + '"]');
+            if (ed && ed.focus) try { ed.focus(); } catch (e) {}
+          });
+          WL.toast('Set ' + (k + 1) + ' fixed: ' + (+v.value));
         };
         var doCancel = function () {
           row.onkeydown = null;
@@ -225,7 +233,16 @@
           if (b && b.isConnected && b.focus) try { b.focus(); } catch (e) {}
         };
         row.querySelector('.ed-save').onclick = doSave;
-        row.querySelector('.ed-del').onclick = function () { W.editSet(S, idx, k, 0, undefined, now()); save(); y(); WL.toast('Set ' + (k + 1) + ' removed'); };
+        row.querySelector('.ed-del').onclick = function () {
+          W.editSet(S, idx, k, 0, undefined, now()); save();
+          y(function () {
+            var next = document.querySelector('#ex-' + idx + ' [data-edit="' + k + '"]') ||
+              document.querySelector('#ex-' + idx + ' [data-edit="' + Math.max(0, k - 1) + '"]') ||
+              document.querySelector('#ex-' + idx + ' .logbtn');
+            if (next && next.focus) try { next.focus(); } catch (e) {}
+          });
+          WL.toast('Set ' + (k + 1) + ' removed');
+        };
         row.querySelector('.ed-cancel').onclick = doCancel;
         row.onkeydown = function (ev) {
           if (ev.key === 'Escape') { ev.preventDefault(); doCancel(); }
