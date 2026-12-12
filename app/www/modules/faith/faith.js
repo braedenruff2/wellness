@@ -590,12 +590,20 @@
         row.style.display = 'none'; row.parentNode.appendChild(f);
         var inp = f.querySelector('.ans-note'); inp.focus();
         var done = function () {
-          var p = S.prayers.filter(function (x) { return x.id === b.dataset.id; })[0]; if (!p) return;
+          var pid = b.dataset.id;
+          var p = S.prayers.filter(function (x) { return x.id === pid; })[0]; if (!p) return;
           p.answered = logNow().toISOString(); p.note = inp.value.trim(); save(); routeKeepPrayerSearch();
+          var undo = Array.prototype.filter.call(document.querySelectorAll('.p-undo'), function (u) {
+            return u.dataset.id === pid && !u.closest('[hidden]');
+          })[0];
+          var openBtn = document.querySelector('.p-list li:not([hidden]) .answered') || document.querySelector('.answered');
+          var ps = $('#p-search');
+          var fb = undo || (openBtn && !openBtn.closest('[hidden]') ? openBtn : null) || (ps && !ps.closest('[hidden]') ? ps : null) || $('#new-prayer') || $('#add-prayer');
+          if (fb) fb.focus();
         };
         var cancel = function () { f.remove(); row.style.display = ''; if (b.isConnected) b.focus(); };
         f.querySelector('.ans-save').onclick = done;
-        inp.onkeydown = function (ev) { if (ev.key === 'Enter') done(); };
+        inp.onkeydown = function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); done(); } };
         f.onkeydown = function (ev) { if (ev.key === 'Escape') { ev.preventDefault(); cancel(); } };
         f.querySelector('.ans-cancel').onclick = cancel;
       };

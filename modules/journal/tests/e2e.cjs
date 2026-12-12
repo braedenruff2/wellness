@@ -473,6 +473,60 @@ const W = require('../../../tests/lib/web.cjs');
       await page.evaluate(() => { window.WL.pc = window.__origPc673; });
     }
   });
+  await t.step('677: clicking [data-z-ai] on a saved Zoom Out preserves active #w-z-* drafts and restores button labels', async () => {
+    await page.evaluate(() => {
+      window.__origPc677 = window.WL.pc;
+      window.__heldZoom677 = [];
+      window.WL.pc = Object.assign({}, window.WL.pc || {}, {
+        canAsk: () => true,
+        ready: () => true,
+        queued: () => [],
+        ask: function (task, inp, onSec, meta) {
+          if (task === 'wisdom-check') return new Promise((resolve, reject) => window.__heldZoom677.push({ task, inp, meta, resolve, reject }));
+          return window.__origPc677 && window.__origPc677.ask ? window.__origPc677.ask.apply(this, arguments) : Promise.reject(new Error('unexpected ' + task));
+        }
+      });
+    });
+    try {
+      await page.goto(base + '#journal/wisdom/zoom');
+      await page.waitForSelector('[data-z-ai]');
+      const origLabel = (await page.locator('[data-z-ai]').first().textContent()).trim();
+      await page.fill('#w-z-sit', 'Unsaved evening situation 677');
+      await page.fill('#w-z-assume', 'Unsaved assumption 677');
+      await page.locator('[data-z-ai]').first().click();
+      await page.waitForFunction(() => window.__heldZoom677.length === 1);
+      assert.strictEqual(await page.inputValue('#w-z-sit'), 'Unsaved evening situation 677', 'click on [data-z-ai] preserves #w-z-sit draft');
+      assert.strictEqual(await page.inputValue('#w-z-assume'), 'Unsaved assumption 677', 'click on [data-z-ai] preserves #w-z-assume draft');
+      assert.strictEqual(await page.isDisabled('#w-z-ai'), true, '#w-z-ai disabled while checking existing card');
+      assert.strictEqual((await page.textContent('#w-z-ai')).trim(), 'Checking…');
+      assert.strictEqual(await page.evaluate(() => Array.from(document.querySelectorAll('[data-z-ai]')).every((b) => b.disabled)), true, 'all [data-z-ai] disabled while checking');
+      assert.strictEqual((await page.locator('[data-z-ai]').first().textContent()).trim(), 'Checking…');
+
+      await page.evaluate(() => {
+        window.__heldZoom677.shift().resolve({ blindSpots: ['Check 677'], otherSide: 'Calm evening', reframe: 'Small in a week', nextStep: 'Pause' });
+      });
+      await page.waitForFunction(() => /Blind-spot check ready/.test((document.getElementById('toast') || {}).textContent || ''));
+      assert.strictEqual(await page.inputValue('#w-z-sit'), 'Unsaved evening situation 677', '#w-z-sit draft survives resolve');
+      assert.strictEqual(await page.inputValue('#w-z-assume'), 'Unsaved assumption 677', '#w-z-assume draft survives resolve');
+      assert.strictEqual(await page.isDisabled('#w-z-ai'), false, '#w-z-ai re-enabled on resolve');
+      assert.strictEqual((await page.textContent('#w-z-ai')).trim(), 'Save & check blind spots');
+      assert.strictEqual(await page.isDisabled('[data-z-ai]'), false, '[data-z-ai] re-enabled on resolve');
+      assert.strictEqual((await page.locator('[data-z-ai]').first().textContent()).trim(), origLabel, '[data-z-ai] original label restored on resolve');
+
+      // Rejection also preserves drafts and restores labels
+      await page.locator('[data-z-ai]').first().click();
+      await page.waitForFunction(() => window.__heldZoom677.length === 1);
+      await page.evaluate(() => {
+        window.__heldZoom677.shift().reject({ message: 'Network drop 677' });
+      });
+      await page.waitForFunction(() => /Network drop 677/.test((document.getElementById('toast') || {}).textContent || ''));
+      assert.strictEqual(await page.inputValue('#w-z-sit'), 'Unsaved evening situation 677', '#w-z-sit draft survives reject');
+      assert.strictEqual(await page.isDisabled('[data-z-ai]'), false, '[data-z-ai] re-enabled on reject');
+      assert.strictEqual((await page.locator('[data-z-ai]').first().textContent()).trim(), origLabel, '[data-z-ai] original label restored on reject');
+    } finally {
+      await page.evaluate(() => { window.WL.pc = window.__origPc677; });
+    }
+  });
   await t.step('no overflow, no errors', async () => {
     await t.noOverflow(['#journal', '#journal/journal', '#journal/awe', '#journal/gratitude', '#journal/wisdom/zoom', '#journal/wisdom/decisions', '#journal/wisdom/principles']);
     assert.deepStrictEqual(t.errors, []);

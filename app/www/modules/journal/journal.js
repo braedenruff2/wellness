@@ -29,7 +29,37 @@
   function askBlindSpots(z) {
     if (!z || aiBusy || !WL.pc) return;
     aiBusy = true; aiErr = ''; pendingZoomId = z.id;
-    route(['wisdom', 'zoom']);
+    var activeEl = document.activeElement;
+    var fromCard = !!(activeEl && activeEl.hasAttribute && activeEl.hasAttribute('data-z-ai'));
+    var zBtns0 = view ? view.querySelectorAll('[data-z-ai]') : [];
+    for (var k = 0; k < zBtns0.length; k++) {
+      if (zBtns0[k].getAttribute('data-z-ai') === z.id || zBtns0[k].getAttribute('data-id') === z.id) { fromCard = true; break; }
+    }
+    if (wisdomTyping() && fromCard && view) {
+      var errEl = view.querySelector('#w-z-err');
+      if (errEl) { errEl.textContent = ''; errEl.hidden = true; }
+      var aiBtn = view.querySelector('#w-z-ai');
+      if (aiBtn) { aiBtn.disabled = true; aiBtn.textContent = 'Checking…'; }
+      for (var i = 0; i < zBtns0.length; i++) {
+        zBtns0[i].disabled = true;
+        if (zBtns0[i].getAttribute('data-z-ai') === z.id || zBtns0[i].getAttribute('data-id') === z.id) {
+          if (!zBtns0[i].dataset.origText) zBtns0[i].dataset.origText = zBtns0[i].textContent;
+          zBtns0[i].textContent = 'Checking…';
+        }
+      }
+    } else {
+      route(['wisdom', 'zoom']);
+    }
+    var restoreCardBtns = function () {
+      if (!view) return;
+      var zBtns = view.querySelectorAll('[data-z-ai]');
+      for (var j = 0; j < zBtns.length; j++) {
+        if (zBtns[j].dataset.origText) {
+          zBtns[j].textContent = zBtns[j].dataset.origText;
+          delete zBtns[j].dataset.origText;
+        }
+      }
+    };
     var inp = {
       zoomId: z.id,
       situation: z.situation,
@@ -39,12 +69,12 @@
       nextStep: z.nextStep || ''
     };
     WL.pc.ask('wisdom-check', inp, null, { input: { zoomId: z.id } }).then(function (ans) { // meta: the cloud answer finds this one
-      aiBusy = false;
+      aiBusy = false; restoreCardBtns();
       var saved = WC && WC.setZoomOutFeedback(W, z.id, ans);
       if (saved) { openZoomId = z.id; saveW(); WL.toast('Blind-spot check ready'); redrawZoom(''); }
       else { aiErr = 'Could not read that reflection reply. Try again.'; redrawZoom(aiErr); }
     }, function (e) {
-      aiBusy = false;
+      aiBusy = false; restoreCardBtns();
       if (!e.queued) aiErr = (e && e.message) || 'Could not reach Claude.';
       redrawZoom(!e.queued ? aiErr : '');
     });

@@ -99,8 +99,14 @@
     $('#td-date').onchange = function () { due = this.value; $$('[data-due]', d).forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.due === due); }); };
     $$('[data-rep]', d).forEach(function (b) { b.onclick = function () { rep = b.dataset.rep; $$('[data-rep]', d).forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); }; });
     var delTimer = null;
+    var focusBack = function () {
+      var listRoot = ($('#td-new') && $('#td-new').closest('main')) || document;
+      var moreBtn = Array.prototype.filter.call(listRoot.querySelectorAll('[data-more]'), function (b) { return b.dataset.more === t.id; })[0];
+      var fb = moreBtn || listRoot.querySelector('[data-more]') || $('#td-new');
+      if (fb) fb.focus();
+    };
     $('#td-save').onclick = function () {
-      var txt = $('#td-edit').value.trim(); if (!txt) return;
+      var txt = $('#td-edit').value.trim(); if (!txt) { $('#td-edit').focus(); return; }
       clearTimeout(delTimer);
       var at = $('#td-time').value; at = /^\d\d:\d\d$/.test(at) ? at : null;
       var d0 = due;
@@ -114,7 +120,7 @@
         if (typeof t.lastWd === 'number' && !dueChanged) delete t.mday;
         else { delete t.lastWd; t.mday = +t.due.slice(8, 10); }
       } else { delete t.mday; delete t.lastWd; }
-      save(); render();
+      save(); render(); focusBack();
       if (at) WL.toast('Reminder at ' + T.fmtTime(at) + ', ' + fmtDue(t.due));
     };
     $('#td-notime').onclick = function () { $('#td-time').value = ''; };
@@ -123,7 +129,7 @@
       var txt = $('#td-edit').value.trim(); if (txt) t.text = txt;
       if (!T.remindIn(S, t.id, 60)) return;
       clearTimeout(delTimer);
-      save(); render();
+      save(); render(); focusBack();
       WL.toast('Reminder at ' + T.fmtTime(t.at) + ', ' + fmtDue(t.due));
     };
     var close = function () {
