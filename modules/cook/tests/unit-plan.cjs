@@ -989,4 +989,13 @@ test('696: the fridge list knows which servings a planned Leftovers meal already
   const later = new Date(2026, 11, 13, 9, 0);
   assert.deepStrictEqual(P.cookedList(s, later)[0].saved.filter((x) => x.date < '2026-12-13'), []);
 });
+test('698: at ¾ size countable amounts stay whole (eggs, cans, cloves, thighs, onions); never 2.25 eggs', () => {
+  const cases = [[3 * 0.75, '', 'eggs', '3 eggs'], [0.75, 'can', 'coconut milk', '1 can coconut milk'], [0.75, '', 'onion', '1 onion'], [3 * 0.75, 'cloves', 'garlic', '3 cloves garlic'], [5 * 0.75, 'pcs', 'chicken thighs', '4 chicken thighs']];
+  cases.forEach(([q, u, n, want]) => assert.strictEqual(K.fmtQty(q, u, n).text, want));
+  const s = fresh(); K.setPrefs(s, { smaller: true });
+  K.shoppingList(s, NOW).forEach((x) => {
+    const txt = K.fmtQty(x.qty, x.unit, x.name).text;
+    assert.ok(!/\b\d+\.\d+ (eggs?|cans?|cloves?|pcs|onions?)\b/.test(txt), txt);
+  });
+});
 console.log(n + ' planner unit tests passed');
