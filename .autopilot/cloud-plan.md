@@ -58,6 +58,24 @@ directly (claude -p) and the reply comes in about a minute; the scheduled task o
 - Tagalog: natural, correct everyday Tagalog only; never invent words.
 - No paid services, API keys, accounts or required network for core use.
 
+## DO NEXT (owner's request, 12 Dec): 744 before any other open task
+744. [any] Voice logging from the phone (Pixel, "Hey Google"): he wants to say things like "we just ate half a pear
+   dipped in yogurt" (a food log entry) or "we have 2 bags of spinach and a daikon radish that needs using up soon"
+   (fridge items, flagged use soon) without opening forms. Build in chunks, each tested:
+   a. In-app voice capture: a mic button on Home's Cooking card and in Cooking (Android SpeechRecognizer via the
+      bridge, on-device when available; typed text as fallback), one sentence in, a confirm card out (what will be
+      logged / added, Edit, Undo). Fake recognizer in browser tests.
+   b. Offline parser (CookCore, unit): eaten vs have/bought/use-up; amounts and fractions ("half a", "2 bags of",
+      "a"), common foods against the food list, "dipped in / with" as a second item, "we" = the eaters on the planner
+      (him + {child} by default, each with their own portion), "needs using up soon" -> pantry use-soon date. Anything
+      it can't place goes to Claude as a cook-chat request (same queue as the Cooking chat) instead of guessing.
+   c. "Hey Google": Android App Actions (shortcuts.xml capability with a free-text parameter, deep link into the
+      capture screen with the sentence) so "Hey Google, tell Wellness we just ate ..." works where the phone's
+      assistant supports App Actions; plus a static launcher shortcut and a Quick Settings tile "Tell Wellness" that
+      open the capture screen listening, which also works from "Hey Google, open Tell Wellness". Gemini on newer
+      Pixels may not route App Actions: log what to ask him to try, and keep the tile/shortcut path working.
+   d. Java unit tests for the intent/deep-link handling (like the others in tests/java.cjs); e2e for the full path.
+
 ## Tasks (cloud-first move, 21 Nov; do these first, in order)
 (done 11 Dec 13:40 AST, Claude: merged and shipped in APK 0.1.20261211.1737) MULTI-PC (11 Dec, branch claude-work): the phone can pair several PCs in order (main PC first, home lab as a
    backup): PcLink.next chain + each()/getAll(), skip a PC that can't be reached for 2 min, NoRetry for the PC's own
