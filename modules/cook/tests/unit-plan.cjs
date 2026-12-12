@@ -1011,4 +1011,16 @@ test('701: a backup whose Leftovers meal holds a serving of a dish no longer in 
   assert.strictEqual(vs.status, 'leftovers'); assert.strictEqual(vs.cookedTaken, undefined);
   assert.strictEqual(P.fromFridge(v, vs), false);
 });
+test('700: the chat input marks a leftovers meal that eats a serving from the fridge', () => {
+  const s = fresh();
+  P.setCooked(s, '2026-12-09', 'dinner', 'Tinola', 3, NOW);
+  const now = new Date(2026, 11, 9, 19, 0);
+  const used = P.planCookedFirst(s, now, { key: '2026-12-09|dinner' });
+  const inp = P.chatInput(s, now, {});
+  const row = inp.week.find((r) => r.date === used[0].date)[used[0].meal];
+  assert.strictEqual(row.status, 'leftovers'); assert.strictEqual(row.fromFridge, true);
+  assert.ok(/Tinola: 2 servings/.test(inp.cooked[0]), inp.cooked[0]);
+  const other = inp.week.flatMap((r) => ['breakfast', 'lunch', 'dinner'].map((m) => r[m])).filter((x) => x && x.fromFridge);
+  assert.strictEqual(other.length, used.length);
+});
 console.log(n + ' planner unit tests passed');

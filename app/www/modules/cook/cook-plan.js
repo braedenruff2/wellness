@@ -556,6 +556,7 @@
         if (!s) return;
         var x = { status: s.status === 'planned' ? 'cook' : s.status, title: s.status === 'mama' ? (s.note || 'Mama cooks') : s.status === 'out' ? (s.note || 'eating out') : s.title };
         var g = p.guests[date + '|' + meal]; if (g) x.guests = g;
+        if (fromFridge(state, s)) x.fromFridge = true; // 700: eats a serving already cooked (counted in `cooked`)
         row[meal] = x;
       });
       var dd = p.days[date];
