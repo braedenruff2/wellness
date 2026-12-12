@@ -48,7 +48,12 @@ const FAKE = `
             return window.FCPcDone(id, true, JSON.stringify({ state: 'done', answer: pc.jobs[j] }));
           }
           if (op === 'post' && a === '/v1/activity') return window.FCPcDone(id, true, '{"ok":true}');
-          if (op === 'get' && a === '/v1/answers') { pc.answerGets = (pc.answerGets || 0) + 1; return window.FCPcDone(id, true, JSON.stringify({ answers: window.__pcAnswers || {} })); }
+          if (op === 'get' && a === '/v1/answers') {
+            if (ls('test.pc.offline') === '1') { pc.offlineGetFallbacks = (pc.offlineGetFallbacks || 0) + 1; return window.FCPcDone(id, false, "couldn't reach the PC"); }
+            pc.answerGets = (pc.answerGets || 0) + 1; return window.FCPcDone(id, true, JSON.stringify({ answers: window.__pcAnswers || {} }));
+          }
+          if (op === 'getAll' && a === '/v1/answers' && ls('test.pc.offline') === '1') return window.FCPcDone(id, false, "couldn't reach the PC");
+          if (op === 'getAll' && a === '/v1/answers' && ls('test.pc.oldGetAll') === '1') { pc.getAllRejects = (pc.getAllRejects || 0) + 1; return window.FCPcDone(id, false, 'unknown request'); }
           // several paired PCs (getAll): the main one has nothing, the backup has the answers
           if (op === 'getAll' && a === '/v1/answers' && ls('test.pc.multi') === '1') { pc.answerGets = (pc.answerGets || 0) + 1; return window.FCPcDone(id, true, JSON.stringify([{ answers: {} }, { answers: window.__pcAnswers || {} }])); }
           if (op === 'getAll' && a === '/v1/answers' && ls('test.pc.oldapk') === '1') { pc.getAllFails = (pc.getAllFails || 0) + 1; return window.FCPcDone(id, false, 'unknown request'); }
@@ -778,6 +783,46 @@ const FAKE = `
     assert.strictEqual(await page.$('#ck-chat-check'), null, '#cook/chat did not overwrite #home');
     assert.ok(!/No reply yet/.test((await page.textContent('#toast')) || ''), 'no stale toast on #home');
     await page.evaluate(() => { WL.driveSync.sync = window.__origSync668; WL.pc.ask = window.__origAsk668; });
+    assert.deepStrictEqual(t.errors, []);
+  });
+
+  await t.step('pcAnswers: falls back to GET /v1/answers when old APK rejects getAll as unknown request', async () => {
+    const res = await page.evaluate(async () => {
+      localStorage.setItem('test.pc.oldGetAll', '1');
+      localStorage.setItem('test.pc.multi', '0');
+      localStorage.setItem('test.pc.offline', '0');
+      window.__pcAnswers = { req_old_1: { task: 'cook-chat', answer: { reply: 'Fallback chat reply' }, at: '2026-12-11T10:00:00Z' } };
+      const oldAdded = await WL.pc.pcAnswers(true);
+      const chat1 = ((JSON.parse(localStorage.getItem('wl.cook.v1') || '{}').planner || {}).chat || []).map((m) => m.text);
+
+      localStorage.setItem('test.pc.oldGetAll', '0');
+      localStorage.setItem('test.pc.multi', '1');
+      window.__pcAnswers = { req_multi_1: { task: 'cook-chat', answer: { reply: 'Backup PC chat reply' }, at: '2026-12-11T10:01:00Z' } };
+      const multiAdded = await WL.pc.pcAnswers(true);
+      const chat2 = ((JSON.parse(localStorage.getItem('wl.cook.v1') || '{}').planner || {}).chat || []).map((m) => m.text);
+
+      localStorage.setItem('test.pc.multi', '0');
+      localStorage.setItem('test.pc.offline', '1');
+      const offAdded = await WL.pc.pcAnswers(true);
+
+      return {
+        oldAdded,
+        multiAdded,
+        offAdded,
+        getAllRejects: window.__pc.getAllRejects || 0,
+        answerGets: window.__pc.answerGets || 0,
+        offlineGetFallbacks: window.__pc.offlineGetFallbacks || 0,
+        hasOld: chat1.includes('Fallback chat reply'),
+        hasMulti: chat2.includes('Backup PC chat reply')
+      };
+    });
+    assert.strictEqual(res.oldAdded, 1, 'old APK unknown-request falls back and merges answer');
+    assert.strictEqual(res.hasOld, true, 'fallback answer delivered to cook-chat');
+    assert.strictEqual(res.getAllRejects, 1, 'getAll was tried once');
+    assert.strictEqual(res.multiAdded, 1, 'multi-PC getAll merges backup answer');
+    assert.strictEqual(res.hasMulti, true, 'multi-PC backup answer delivered to cook-chat');
+    assert.strictEqual(res.offAdded, 0, 'offline PC returns 0 cleanly');
+    assert.strictEqual(res.offlineGetFallbacks, 0, 'offline PC does not redundantly probe /v1/answers');
     assert.deepStrictEqual(t.errors, []);
   });
 

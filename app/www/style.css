@@ -225,6 +225,8 @@ summary { min-height: 44px; box-sizing: border-box; padding: 10px 0; cursor: poi
 /* Cooking module */
 .ck-urg { display: inline-block; font-size: .78em; font-weight: 600; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--line); }
 .ck-urg.ck-soon { color: var(--warn); border-color: var(--warn); }
+.meta.ck-soon { color: var(--warn); font-weight: 600; }
+.ck-left-ask button { min-width: 44px; min-height: 44px; }
 .ck-urg.ck-ok { color: var(--good); border-color: var(--good); }
 .ck-slot { border-top: 1px solid var(--line); padding: 10px 0; }
 .ck-slot:first-child { border-top: 0; padding-top: 0; }
