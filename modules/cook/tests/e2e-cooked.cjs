@@ -175,6 +175,25 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.clock.setSystemTime(new Date(2026, 11, 9, 19, 30));
   });
 
+  await t.step('720: Home left open: coming back after midnight or after 9 pm redraws the fridge card\'s wording', async () => {
+    const resume = () => page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.clock.setSystemTime(new Date(2026, 11, 11, 20, 30));
+    await page.goto(base + '#cook'); await page.goto(base + '#home');
+    await page.waitForSelector('#ck-home-cooked');
+    assert.ok(/1 serving · eat by tomorrow/.test(await page.textContent('#ck-home-cooked')));
+    await page.clock.setSystemTime(new Date(2026, 11, 12, 0, 10));
+    await resume();
+    await page.waitForFunction(() => /1 serving · eat today/.test((document.getElementById('ck-home-cooked') || {}).textContent || ''));
+    await page.clock.setSystemTime(new Date(2026, 11, 12, 21, 30));
+    await resume();
+    await page.waitForFunction(() => /last day: best thrown out tomorrow/.test((document.getElementById('ck-home-cooked') || {}).textContent || ''));
+    await page.clock.setSystemTime(new Date(2026, 11, 9, 19, 30));
+    await page.goto(base + '#cook');
+  });
+
   await t.step('four days later it says to throw it out (no "Had some"), Gone takes it off; Back to plan clears it', async () => {
     await page.clock.setSystemTime(new Date(2026, 11, 13, 12, 0));
     await page.goto(base + '#home'); await page.goto(base + '#cook');
