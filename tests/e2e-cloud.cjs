@@ -186,6 +186,11 @@ const QUEUED_CLOUD = 'This will be answered by the next cloud run (within about 
     assert.strictEqual(await page.inputValue('#co-hist-search'), 'Nap transitions', 'search filter preserved');
     assert.strictEqual(await page.locator('#co-hist-list > li:not([hidden])').count(), 1, 'filtered list untouched');
     assert.ok((await coach()).history.some((h) => h.title === 'Snack throw' && h.result && h.result.score === 9), 'graded scenario saved in history');
+    // 725 (680's cloud path): a toast says so, and leaving the cleared search draws the screen with the feedback
+    assert.ok((await page.textContent('#toast')).includes('Parenting feedback is ready'), await page.textContent('#toast'));
+    await page.fill('#co-hist-search', '');
+    await page.evaluate(() => document.activeElement.blur());
+    await page.waitForFunction(() => /9\/10/.test((document.getElementById('co-hist-list') || {}).textContent || ''));
     await page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem('wl.coach.v1'));
       s.current = null; s.realDraft = '';
