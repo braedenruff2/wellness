@@ -59,7 +59,7 @@ directly (claude -p) and the reply comes in about a minute; the scheduled task o
 - No paid services, API keys, accounts or required network for core use.
 
 ## Tasks (cloud-first move, 21 Nov; do these first, in order)
-[claude] MULTI-PC (11 Dec, branch claude-work): the phone can pair several PCs in order (main PC first, home lab as a
+(done 11 Dec 13:40 AST, Claude: merged and shipped in APK 0.1.20261211.1737) MULTI-PC (11 Dec, branch claude-work): the phone can pair several PCs in order (main PC first, home lab as a
    backup): PcLink.next chain + each()/getAll(), skip a PC that can't be reached for 2 min, NoRetry for the PC's own
    errors, Claude jobs checked on the PC that started them; MainActivity keeps the main PC in the old prefs keys and the
    backups in "backups"; ops forget(index)/first(index)/getAll; Settings > PC link lists the PCs (Make main, Remove,

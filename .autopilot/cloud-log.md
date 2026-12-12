@@ -556,3 +556,10 @@
 
 2026-12-11 (claude-work): several paired PCs, main first then backups (PcLink chain/each/getAll, NoRetry, job stickiness; MainActivity prefs "backups"; pc.js pcs()/getAll answers; link.js list, Make main, Remove, Add a backup PC). PcListTest (new, in java.cjs) passes against the real PC server; all non-browser suites pass. Not run here: java.cjs compile of MainActivity (no android.jar) and browser suites (no Chromium): see cloud-plan task MULTI-PC.
 - 2026-12-11 (live chat, owner's request): the PC link's progress folder moved from Desktop\wellness-progress to Google Drive "Wellness (private)/wellness-progress" (Windows setting WELLNESS_PROGRESS; one copy only). Repo follows: README, Set up PC link.bat (makes the folder named by WELLNESS_PROGRESS), tests/privacy.cjs (private words from WELLNESS_PROGRESS), cloud-plan PC drop (only from a session linked to the PC), cook-chat-task paths, cloud-answer.cjs/wellness_pc.py comments. App text = task 661. Full suite run before push.
+
+## 2026-12-12 00:10 AST (cloud run)
+- Cross-review: Gemini 658-679 since e3b4e81; Java (PcLink.clearDown/makeFirst, Sync pdfReadable), dark.js prevFocus, pc.js getAll fallback read: no bugs found.
+- Merged origin/gemini-work (4 commits from 11 Dec 18:39 UTC never landed): kept main's pc.js / e2e-rounds / plan / log (already had them); took the cook.js fix (a made slot changed to Mama/Out/Leftovers/Skip, or Skip on Today, drops its planner.cooked entry), .meta.ck-soon + 44px .ck-left-ask, new e2e-cooked-a11y and the pcAnswers fallback e2e. Dropped the branch's eatCooked line (660 moved that into markSlot).
+- Plan: MULTI-PC marked done (shipped 11 Dec).
+- Tested: full suite 151/151, none skipped (ANDROID_JAR set). APK 0.1.20261212.0407 (real key, cert 6795e499 verified, keystore copy deleted): includes Gemini 658-679 + the merge.
+- Check on the phone: Cooking week: mark a dinner Made it, say 2 left over, then tap Skip on it: the fridge list drops it.
