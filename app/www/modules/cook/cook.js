@@ -1199,7 +1199,7 @@
     if (!list.length) return '';
     return '<div class="ui" id="ck-home-cooked" tabindex="-1" style="margin:0 0 8px"><p class="meta" style="margin:0">In the fridge, cooked:</p><ul class="list">' +
       list.map(function (c) {
-        var when = c.old ? 'over 3 days old: best thrown out' : c.daysLeft === 0 ? 'eat today' : 'eat by tomorrow';
+        var when = V.eatWhen(c, d);
         return '<li class="row"><div class="grow"><span>' + esc(c.title) + '</span><div class="meta ck-soon">' +
           (c.old || !c.servings ? '' : c.servings + ' serving' + (c.servings === 1 ? '' : 's') + ' · ') + esc(when) + (c.old ? '' : esc(V.savedText(c, d))) + '</div></div>' +
           (c.old || !c.servings ? '' : '<button type="button" data-ck-home-eat="' + esc(c.key) + '" aria-label="Had one serving of ' + esc(c.title) + '">Had some</button>') +
