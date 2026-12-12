@@ -130,6 +130,8 @@
 
   /* ---- Tab 1: Today (#cook) ---- */
   var MAMA_CHIPS = ['Nilaga', 'Tinolang manok', 'Chicken adobo', 'Sinigang na baboy', 'Sopas', 'Ginisang monggo', 'Arroz caldo', 'Pancit bihon', 'Giniling'];
+  // 690/691: a Leftovers meal eating cooked food from the fridge (nothing to cook or buy)
+  function fridgeLeft(S, slot) { var P = root.CookPlan; return !!(P && P.fromFridge && P.fromFridge(S, slot)); }
   function todayHtml(S, ctx) {
     var K = root.CookCore, d = ctx.realNow, tIso = K.iso(d);
     var soon = K.expiringSoon(S, d, 3);
@@ -210,7 +212,7 @@
         return;
       }
       var statusBadge = slot.status === 'made' ? ' <span class="tick">✓ Made</span>'
-        : slot.status === 'mama' ? ' <span class="meta">· Mama cooked</span>' : slot.status === 'leftovers' ? ' <span class="meta">· Leftovers</span>' : '';
+        : slot.status === 'mama' ? ' <span class="meta">· Mama cooked</span>' : slot.status === 'leftovers' ? ' <span class="meta">· Leftovers' + (fridgeLeft(S, slot) ? ' from the fridge' : '') + '</span>' : '';
       h += '<div class="card" data-ck-meal="' + meal + '">' +
         '<div class="meta ui">' + esc(K.MEAL_LABEL[meal]) + (slot.cookDays > 1 ? ' · Cook for ' + slot.cookDays + ' days' : slot.leftover ? ' · Leftovers' : '') + statusBadge + '</div>' +
         '<h3 style="margin:.2em 0">' + esc(slot.status === 'mama' ? (slot.note || 'Mama’s cooking') : (slot.title || 'Open slot')) + '</h3>' +
@@ -447,6 +449,7 @@
     var sickOffer = ctx.sick && K.sickSoupOffer ? K.sickSoupOffer(S, d) : null;
     return '<div class="meta ui">Cooking · ' + esc(K.MEAL_LABEL[pickMeal] || 'Today') + '</div>' +
       '<h3>' + esc(headline) + '</h3>' +
+      (slot.status === 'leftovers' ? '<p class="meta ui" id="ck-home-left">' + (fridgeLeft(S, slot) ? 'From the fridge: just reheat, nothing to cook.' : 'Leftovers: just reheat, nothing to cook.') + '</p>' : '') +
       (soon.length ? '<p class="meta ui" style="color:var(--warn)">Use soon: ' + esc(soon.slice(0, 3).map(function (x) { return x.item.name + ' (' + (x.daysLeft <= 0 ? 'today' : x.daysLeft + ' d') + ')'; }).join(', ')) + '</p>'
         : '<p class="meta ui">Beginner recipes, flexible when Mama cooks, food logs &amp; targets for you &amp; ' + esc(ctx.childLabel()) + '.</p>') +
       undoHtml(ctx) + (sickOffer ? '<div class="row ui" id="ck-sick-soup-row" style="margin-bottom:6px"><button class="btn" id="ck-sick-soup" type="button" data-sick-soup="' + esc(sickOffer.date + '|' + sickOffer.recipe.id) + '">Swap ' + (sickOffer.isTomorrow ? 'tomorrow’s' : 'tonight’s') + ' dinner for ' + esc(sickOffer.shortName) + '</button>' +

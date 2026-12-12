@@ -33,6 +33,26 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual(thu.dinner.status, 'planned', 'one meal of leftovers only');
   });
 
+  await t.step('690/691: the Week page and Home say that leftovers meal comes from the fridge (nothing to cook)', async () => {
+    await page.goto(base + '#cook/week');
+    await page.waitForSelector('[data-wk-slot="2026-12-10|lunch"]');
+    const lunch = await page.textContent('[data-wk-slot="2026-12-10|lunch"]');
+    assert.ok(/from the fridge/.test(lunch) && /Leftovers: /.test(lunch), lunch);
+    assert.ok(!/from the fridge/.test(await page.textContent('[data-wk-slot="2026-12-10|dinner"]')), 'the planned dinner is cooked as usual');
+    await page.clock.setSystemTime(new Date(2026, 11, 10, 12, 0)); // Thu noon: Home's card is about lunch
+    await page.goto(base + '#home');
+    await page.waitForSelector('.home-card[data-module="cook"] #ck-home-left');
+    const card = await page.textContent('.home-card[data-module="cook"]');
+    assert.ok(/Leftovers: /.test(card) && /From the fridge: just reheat, nothing to cook/.test(card), card);
+    assert.strictEqual(await page.$('#ck-sick-soup'), null);
+    await page.goto(base + '#cook');
+    await page.waitForSelector('[data-ck-meal="lunch"]');
+    assert.ok(/Leftovers from the fridge/.test(await page.textContent('[data-ck-meal="lunch"]')));
+    await page.clock.setSystemTime(new Date(2026, 11, 9, 19, 5));
+    await page.goto(base + '#cook');
+    await page.waitForSelector('#ck-cooked');
+  });
+
   await t.step('Had some takes one; the chat input lists it; a backup round trip keeps it', async () => {
     await page.click('[data-ck-cooked-eat="2026-12-09|dinner"]');
     await page.waitForFunction(() => /1 serving\b/.test(document.getElementById('ck-cooked').textContent));
