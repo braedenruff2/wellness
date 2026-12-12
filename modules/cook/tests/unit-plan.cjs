@@ -791,4 +791,24 @@ test('664: batch leftover status/swap/day-out updates source cookDays and slotEs
   K.swapSlot(s, DAYS[4], 'lunch', K.RECIPES[0].id, NOW);
   assert.strictEqual(thuDinner().cookDays, undefined, 'swapSlot drops unbatching leftover from cookDays');
 });
+test('685: dropCooked removes the fridge entry and clears cookedTaken on leftovers meals that took from it', () => {
+  const Kc = require('../../../app/www/modules/cook/cook-core.js');
+  const now = new Date(2026, 11, 9, 18, 0);
+  const s = Kc.defaults();
+  Kc.ensureWeekPlan(s, now);
+  Kc.markSlot(s, '2026-12-09', 'dinner', 'made', '', now);
+  P.setCooked(s, '2026-12-09', 'dinner', 'Tinola', 3, now);
+  P.setCooked(s, '2026-12-08', 'dinner', 'Adobo', 1, now);
+  const sl = Kc.markSlot(s, '2026-12-10', 'lunch', 'leftovers', undefined, now);
+  assert.strictEqual(sl.cookedTaken, true);
+  assert.strictEqual(P.dropCooked(s, '2026-12-09|dinner'), true);
+  assert.deepStrictEqual(P.get(s).cooked.map((c) => c.key), ['2026-12-08|dinner'], 'only that dish goes');
+  assert.strictEqual(s.plan.days['2026-12-10'].lunch.cookedTaken, undefined, 'no serving claim left pointing at nothing');
+  assert.strictEqual(P.dropCooked(s, '2026-12-09|dinner'), false, 'nothing to drop twice');
+  // made again later: the leftovers lunch can take a serving again, untoggling gives it back
+  P.setCooked(s, '2026-12-09', 'dinner', 'Tinola', 2, now);
+  Kc.markSlot(s, '2026-12-10', 'lunch', 'planned', '', now);
+  Kc.markSlot(s, '2026-12-10', 'lunch', 'leftovers', undefined, now);
+  assert.strictEqual(P.get(s).cooked.find((c) => c.key === '2026-12-09|dinner').servings, 1);
+});
 console.log(n + ' planner unit tests passed');
