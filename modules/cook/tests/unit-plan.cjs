@@ -811,4 +811,22 @@ test('685: dropCooked removes the fridge entry and clears cookedTaken on leftove
   Kc.markSlot(s, '2026-12-10', 'lunch', 'leftovers', undefined, now);
   assert.strictEqual(P.get(s).cooked.find((c) => c.key === '2026-12-09|dinner').servings, 1);
 });
+test('688: portions: built-in lunches/dinners are sized for 2 adults + a toddler; a third adult scales by 1.5 and leaving goes back', () => {
+  // meat/fish per recipe in grams (bone-in thighs ~100 g of meat each, a can of tuna ~140 g): about 200 g an adult + the
+  // toddler's share, so no more than ~500 g; the 11 Dec report was 4 servings of tinola left from one dinner
+  const gramsOf = (i) => /^g$/i.test(i.unit) ? i.qty : /^kg$/i.test(i.unit) ? i.qty * 1000 : /^pcs$/i.test(i.unit) && /thigh|breast|drumstick/i.test(i.name) ? i.qty * 100 : /^cans?$/i.test(i.unit) ? i.qty * 140 : 0;
+  for (const r of K.RECIPES.filter((x) => x.meal === 'lunch' || x.meal === 'dinner')) {
+    const meat = (r.ingredients || []).filter((i) => /^(meat|fish|seafood)$/.test(i.cat) || /chicken|pork|beef|salmon|tuna|shrimp/i.test(i.name) && !/broth|stock/i.test(i.name));
+    const g = meat.reduce((a, i) => a + gramsOf(i), 0);
+    assert.ok(g <= 500, r.id + ': ' + g + ' g of meat/fish for 2 adults + a toddler');
+  }
+  const s = K.defaults();
+  assert.strictEqual(K.servingScale(s), 1, 'You, Mama, {child}');
+  P.setPerson(s, { id: 'lola', name: 'Lola', kind: 'adult-f', eats: true });
+  assert.strictEqual(K.servingScale(s), 1.5, 'a third adult eating with them');
+  assert.strictEqual(P.removePerson(s, 'lola'), true);
+  assert.strictEqual(K.servingScale(s), 1, 'back to 2 adults + baby once she has left');
+  P.setPerson(s, { id: 'lola', name: 'Lola', kind: 'adult-f', eats: false });
+  assert.strictEqual(K.servingScale(s), 1, 'someone not eating with them does not count');
+});
 console.log(n + ' planner unit tests passed');
