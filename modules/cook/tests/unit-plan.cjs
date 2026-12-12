@@ -907,6 +907,13 @@ test('684: dinners leaving 2+ servings 3 times in the last 5 suggest cooking ¾ 
   P.hideSmaller(h, now);
   assert.strictEqual(P.suggestSmaller(h, new Date(2026, 11, 25, 18, 0)), false);
   assert.strictEqual(P.validate(h.planner).smallerHide, '2026-12-26', 'kept in a backup');
+  // 737: after Not now it comes back only for dinners made since, not on day 15 by itself
+  assert.strictEqual(P.suggestSmaller(h, new Date(2026, 11, 26, 18, 0)), false, 'day 15: the old dinners no longer count');
+  const leftH = (date, n) => P.setCooked(h, date, 'dinner', 'Dish ' + date, n, now);
+  leftH('2026-12-24', 2); leftH('2026-12-25', 3);
+  assert.strictEqual(P.suggestSmaller(h, new Date(2026, 11, 26, 18, 0)), false, '2 new big dinners');
+  leftH('2026-12-26', 2);
+  assert.strictEqual(P.suggestSmaller(h, new Date(2026, 11, 26, 19, 0)), true, '3 new dinners left 2+: offered again');
   // Cook ¾ size: shopping amounts x0.75, no more suggestion, undo goes back
   const before = K.shoppingList(s, now).map((x) => x.qty);
   K.setPrefs(s, { smaller: true });
