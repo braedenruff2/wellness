@@ -1101,7 +1101,7 @@ def prompt_values(task, inp):
     while len(j(cd)) > 24000 and isinstance(cd.get("chat"), list) and len(cd["chat"]) > 2: cd["chat"] = cd["chat"][1:]
     v["cookdata"] = fit_json(cd, 24000, ("recentMeals", "pantry", "childSummary", "expiring", "workout", "chat", "weekBreakdown"))
     # the Cooking planner chat (cook-chat): the whole conversation and week, newest messages kept if it is long
-    pd = {k: inp.get(k) for k in ("today", "weekStart", "people", "household", "childAge", "week", "cooked", "cookedOld", "nutrition", "pantry", "workout", "recentMeals", "messages") if k in inp}
+    pd = {k: inp.get(k) for k in ("today", "weekStart", "people", "household", "cookSmaller", "childAge", "week", "cooked", "cookedOld", "nutrition", "pantry", "workout", "recentMeals", "messages") if k in inp}
     while len(j(pd)) > 30000 and isinstance(pd.get("messages"), list) and len(pd["messages"]) > 2: pd["messages"] = pd["messages"][1:]
     v["plandata"] = fit_json(pd, 30000, ("recentMeals", "pantry", "workout", "cookedOld", "nutrition", "cooked"))
     # cook-shop: his stores (with what an extra stop must save) and what's left to buy

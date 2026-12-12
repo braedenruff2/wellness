@@ -545,7 +545,7 @@
       var wn = weekNutrition(state, q.id, now);
       return { who: q.name, kind: q.kind, low: gaps(wn).map(function (g) { return g.label + ' ' + g.pct + '%'; }), mealsCounted: wn.counted };
     });
-    return {
+    var out = {
       today: iso(now), weekStart: days[0],
       people: p.people.map(function (q) { return { id: q.id, name: q.name, kind: q.kind, eats: q.eats }; }),
       household: p.household || '',
@@ -565,6 +565,9 @@
       recentMeals: (state.logs || []).slice(0, 10).map(function (l) { return l.who === 'child' ? 'child ' + l.date + ': ' + l.offered + ' (' + l.ate + ')' : 'me ' + l.date + ': ' + l.text; }),
       messages: p.chat.filter(function (m) { return !m.err; }).slice(-16).map(function (m) { return { who: m.who === 'me' ? 'him' : 'claude', text: m.text.slice(0, 1500), at: m.at }; })
     };
+    // 692: he chose ¾ size (684): the app shrinks the amounts itself, so Claude writes normal ones
+    if (Kc.cookSmaller && Kc.cookSmaller(state)) out.cookSmaller = true;
+    return out;
   }
 
   // 647: what the day's snacks need to buy (Claude's `snack.ingredients`), so they never end up in a meal's recipe
