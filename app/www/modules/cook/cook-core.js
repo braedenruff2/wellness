@@ -1499,7 +1499,8 @@
     if (slot.status === 'mama') return { text: slot.note || 'Mama’s cooking', tags: ['Mama cooked'] };
     if (slot.status === 'out') return { text: slot.note || 'Ate out', tags: [] };
     if (!slot.title) return null;
-    return { text: slot.title, recipeId: slot.status === 'made' && slot.recipeId ? slot.recipeId : undefined, tags: [] };
+    // 697: a Leftovers meal is the earlier dish again: logged as that dish (its recipe gives the numbers)
+    return { text: slot.title, recipeId: (slot.status === 'made' || slot.status === 'leftovers') && slot.recipeId ? slot.recipeId : undefined, tags: [] };
   }
   /* His food log already has this slot's meal (same day, meal and text): "Log to food log" adds it once. */
   function slotLogged(state, date, meal) {
