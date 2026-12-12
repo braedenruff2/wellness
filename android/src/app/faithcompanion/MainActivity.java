@@ -443,11 +443,11 @@ public class MainActivity extends Activity {
         }
         // forget: every PC (no index), or the PC at index a; first: make the PC at index a the main one (tried first)
         if ("forget".equals(op)) {
-            if (a == null || a.trim().isEmpty()) { savePcList(new java.util.ArrayList<>()); return "{}"; }
-            java.util.List<PcLink> pcs = pcList(); pcs.remove(pcIndex(a, pcs.size())); savePcList(pcs); return "{}";
+            if (a == null || a.trim().isEmpty()) { PcLink.clearDown(); savePcList(new java.util.ArrayList<>()); return "{}"; }
+            java.util.List<PcLink> pcs = pcList(); PcLink gone = pcs.remove(pcIndex(a, pcs.size())); PcLink.clearDown(gone.fp); savePcList(pcs); return "{}";
         }
         if ("first".equals(op)) {
-            java.util.List<PcLink> pcs = pcList(); pcs.add(0, pcs.remove(pcIndex(a, pcs.size()))); savePcList(pcs); return "{}";
+            java.util.List<PcLink> pcs = pcList(); savePcList(PcLink.makeFirst(pcs, pcIndex(a, pcs.size()))); return "{}";
         }
         PcLink l = pcLink();
         if (l == null) throw new java.io.IOException("not paired with the PC");
