@@ -259,7 +259,7 @@
       if (d < today || !days[d]) return;
       ['lunch', 'dinner'].forEach(function (m) {
         var x = days[d][m];
-        if (!x || x.status !== 'leftovers' || x.from !== key || !x.cookedTaken || !x.was) return;
+        if (!x || x.status !== 'leftovers' || x.from !== key || !x.cookedTaken || !x.was || x.was.leftover) return; // 711: Claude's own leftovers meal stays
         if (d === today && (m === 'lunch' ? h >= 12 : h >= 17)) return; // being eaten now, or already
         days[d][m] = { recipeId: x.was.recipeId || null, title: x.was.title || '', status: 'planned', note: '' };
         back.push({ date: d, meal: m, title: x.was.title || '' });

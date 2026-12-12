@@ -1007,13 +1007,14 @@
       if (cur.cookedTaken) {
         var CPr = planMod(); if (CPr && CPr.releaseCookedForSlot) CPr.releaseCookedForSlot(state, cur);
       }
-      if (cur.was) { cur.recipeId = cur.was.recipeId; cur.title = cur.was.title; }
+      if (cur.was) { cur.recipeId = cur.was.recipeId; cur.title = cur.was.title; if (cur.was.leftover === true) cur.leftover = true; }
     }
     if (status !== 'leftovers') { delete cur.was; delete cur.from; delete cur.cookedTaken; }
     if (status === 'leftovers' && cur.status !== 'leftovers') {
       var src = leftoversFrom(state, date, meal);
       if (!src) return null;
       cur.was = { recipeId: cur.recipeId || null, title: cur.title || '' };
+      if (cur.leftover === true) cur.was.leftover = true; // 711: Cook goes back to it
       cur.recipeId = src.recipeId; cur.title = src.title; cur.from = src.date + '|' + src.meal;
       if (cur.from && state.planner && Array.isArray(state.planner.cooked) && state.planner.cooked.length) {
         var CPt = planMod(); if (CPt && CPt.takeCookedForSlot) CPt.takeCookedForSlot(state, cur);
@@ -1127,7 +1128,9 @@
         var CPl = src.status === 'made' && planMod(), ck = order[i];
         var fr = CPl && state.planner && Array.isArray(state.planner.cooked) && state.planner.cooked.filter(function (c) { return c.key === ck && c.servings > 0; })[0];
         if (fr) {
-          var lo = { recipeId: slot.recipeId || null, title: slot.title.replace(LEFTOVER_TITLE, '') || fr.title, status: 'leftovers', note: '', from: ck };
+          // 711: was = Claude's own leftovers meal, so Cook / Back to plan go back to it (nothing bought), not to cooking X again
+          var lo = { recipeId: slot.recipeId || null, title: slot.title.replace(LEFTOVER_TITLE, '') || fr.title, status: 'leftovers', note: '', from: ck,
+            was: { recipeId: slot.recipeId || null, title: slot.title, leftover: true } };
           if (CPl.takeCookedForSlot(state, lo)) state.plan.days[t.date][t.meal] = lo;
         }
         break;
@@ -1744,7 +1747,7 @@
             if (rec.status === 'leftovers') {
               if (typeof m.from === 'string' && /^\d{4}-\d\d-\d\d\|(breakfast|lunch|dinner)$/.test(m.from)) rec.from = m.from;
               if (m.cookedTaken === true) rec.cookedTaken = true;
-              if (m.was && typeof m.was === 'object') rec.was = { recipeId: typeof m.was.recipeId === 'string' ? m.was.recipeId.slice(0, 60) : null, title: typeof m.was.title === 'string' ? m.was.title.slice(0, 120) : '' };
+              if (m.was && typeof m.was === 'object') { rec.was = { recipeId: typeof m.was.recipeId === 'string' ? m.was.recipeId.slice(0, 60) : null, title: typeof m.was.title === 'string' ? m.was.title.slice(0, 120) : '' }; if (m.was.leftover === true) rec.was.leftover = true; }
             }
             d.plan.days[day][meal] = rec;
           });
