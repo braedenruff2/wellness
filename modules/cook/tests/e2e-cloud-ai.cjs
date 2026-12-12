@@ -322,6 +322,87 @@ const FAKE = `
     }
   });
 
+  await t.step('676: Cancel preserves Wisdom & Cooking drafts; PC->cloud chat fallback while typing updates #ck-chat-wait', async () => {
+    // 1. Wisdom Zoom Out drafts survive Cancel
+    await page.goto(base + '#journal/wisdom/zoom');
+    await page.waitForSelector('#w-z-ai:not([disabled])');
+    await page.fill('#w-z-sit', 'Queued situation 676');
+    await page.click('#w-z-ai');
+    await page.waitForSelector('#w-z-queued [data-cloud-cancel]');
+    await page.fill('#w-z-sit', 'Unsaved Zoom situation 676');
+    await page.fill('#w-z-assume', 'Unsaved assumption 676');
+    await page.fill('#w-z-other', 'Unsaved other view 676');
+    await page.fill('#w-z-year', 'Unsaved year view 676');
+    await page.fill('#w-z-step', 'Unsaved step 676');
+    await page.click('#w-z-queued [data-cloud-cancel]');
+    await page.waitForFunction(() => !document.getElementById('w-z-queued'));
+    assert.strictEqual(await page.inputValue('#w-z-sit'), 'Unsaved Zoom situation 676');
+    assert.strictEqual(await page.inputValue('#w-z-assume'), 'Unsaved assumption 676');
+    assert.strictEqual(await page.inputValue('#w-z-other'), 'Unsaved other view 676');
+    assert.strictEqual(await page.inputValue('#w-z-year'), 'Unsaved year view 676');
+    assert.strictEqual(await page.inputValue('#w-z-step'), 'Unsaved step 676');
+
+    // 2. Cooking chat & pantry drafts survive Cancel (#ck-chat-send re-enables for restored chat draft)
+    await page.goto(base + '#cook/chat');
+    await page.waitForSelector('#ck-chat-in');
+    await page.fill('#ck-chat-in', 'Queued menu chat 676');
+    await page.click('#ck-chat-send');
+    await page.waitForSelector('#ck-chat-wait [data-cloud-cancel]');
+    await page.fill('#ck-chat-in', 'Follow-up dinner question draft 676');
+    await page.click('#ck-chat-wait [data-cloud-cancel]');
+    await page.waitForFunction(() => !document.getElementById('ck-chat-wait'));
+    assert.strictEqual(await page.inputValue('#ck-chat-in'), 'Follow-up dinner question draft 676');
+    assert.strictEqual(await page.isDisabled('#ck-chat-send'), false, '#ck-chat-send enabled with restored chat draft');
+
+    await page.goto(base + '#cook/pantry');
+    await page.waitForSelector('#ck-price');
+    await page.click('#ck-price');
+    await page.waitForSelector('#ck-price-queued [data-cloud-cancel]');
+    await page.fill('#ck-p-name', 'ginger');
+    await page.fill('#ck-p-qty', '50');
+    await page.fill('#ck-p-unit', 'g');
+    await page.click('#ck-price-queued [data-cloud-cancel]');
+    await page.waitForFunction(() => !document.getElementById('ck-price-queued'));
+    assert.strictEqual(await page.inputValue('#ck-p-name'), 'ginger');
+    assert.strictEqual(await page.inputValue('#ck-p-qty'), '50');
+    assert.strictEqual(await page.inputValue('#ck-p-unit'), 'g');
+
+    // 3. Real FCAndroid.pcRequest failing to cloud queue while typing updates #ck-chat-wait in place
+    await page.goto(base + '#cook/chat');
+    await page.waitForSelector('#ck-chat-in');
+    await page.evaluate(() => {
+      window.__origPcReq676 = window.FCAndroid.pcRequest;
+      window.__heldPcReq676 = [];
+      window.FCAndroid.pcRequest = function (id, op, a) {
+        window.__heldPcReq676.push({ id, op, a });
+      };
+    });
+    try {
+      await page.fill('#ck-chat-in', 'Plan Friday stew');
+      await page.click('#ck-chat-send');
+      await page.waitForFunction(() => window.__heldPcReq676.length > 0);
+      await page.waitForSelector('#ck-chat-wait');
+      assert.strictEqual(await page.$('#ck-chat-check'), null, 'live PC thinking has no Check now yet');
+      await page.fill('#ck-chat-in', 'Also make it baby-friendly');
+      await page.focus('#ck-chat-in');
+      await page.evaluate(() => {
+        const req = window.__heldPcReq676.shift();
+        window.FCPcDone(req.id, false, "couldn't reach the PC");
+      });
+      await page.waitForSelector('#ck-chat-wait #ck-chat-check');
+      await page.waitForSelector('#ck-chat-wait [data-cloud-cancel]');
+      assert.ok(/within the hour/.test(await page.textContent('#ck-chat-wait')), await page.textContent('#ck-chat-wait'));
+      assert.strictEqual(await page.inputValue('#ck-chat-in'), 'Also make it baby-friendly', 'chat draft preserved');
+      assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.id), 'ck-chat-in', 'chat focus preserved');
+      assert.strictEqual(await page.isDisabled('#ck-chat-send'), false, '#ck-chat-send unlocked once cloud-queued');
+      await page.click('#ck-chat-wait [data-cloud-cancel]');
+      await page.waitForFunction(() => !document.getElementById('ck-chat-wait'));
+      assert.strictEqual(await page.inputValue('#ck-chat-in'), 'Also make it baby-friendly', 'chat draft still preserved after cancel');
+    } finally {
+      await page.evaluate(() => { window.FCAndroid.pcRequest = window.__origPcReq676; });
+    }
+  });
+
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('cloud AI answers find their entry');
 })().catch((e) => { console.error(String(e && e.stack || e).slice(0, 3000)); process.exit(1); });
