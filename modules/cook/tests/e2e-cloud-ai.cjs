@@ -204,6 +204,122 @@ const FAKE = `
     });
     assert.strictEqual(await page.inputValue('#ck-chat-in'), 'Follow-up draft while waiting', '#ck-chat-in draft kept');
     assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.id), 'ck-chat-in', 'focus kept in #ck-chat-in');
+    assert.strictEqual(await page.$('#ck-chat-wait'), null, '#ck-chat-wait removed after cloud answer while typing');
+    assert.strictEqual(await page.isDisabled('#ck-chat-send'), false, '#ck-chat-send unlocked after cloud answer while typing');
+  });
+
+  await t.step('673: skipped redraws restore busy buttons, labels, and remove #ck-chat-wait in Cook', async () => {
+    const todayIso = await page.evaluate(() => CookCore.weekDays(new Date())[0]);
+    await page.evaluate(() => {
+      window.__origPc673 = window.WL.pc;
+      window.__held673 = [];
+      window.WL.pc = Object.assign({}, window.WL.pc || {}, {
+        canAsk: () => true,
+        ready: () => true,
+        queued: () => [],
+        ask: function (task, inp, onSec, meta) {
+          return new Promise((resolve, reject) => window.__held673.push({ task, inp, meta, resolve, reject }));
+        }
+      });
+    });
+    try {
+      // 1. Live PC cook-chat resolving while user writes a follow-up removes #ck-chat-wait and re-enables #ck-chat-send
+      await page.goto(base + '#cook/chat');
+      await page.waitForSelector('#ck-chat-in');
+      await page.fill('#ck-chat-in', 'Live 673 dinner question');
+      await page.click('#ck-chat-send');
+      await page.waitForFunction(() => window.__held673.some((x) => x.task === 'cook-chat'));
+      await page.waitForSelector('#ck-chat-wait');
+      assert.strictEqual(await page.isDisabled('#ck-chat-send'), true, '#ck-chat-send disabled while live PC thinks');
+      await page.fill('#ck-chat-in', 'Follow-up live draft');
+      await page.focus('#ck-chat-in');
+      await page.evaluate(() => {
+        const i = window.__held673.findIndex((x) => x.task === 'cook-chat');
+        window.__held673.splice(i, 1)[0].resolve({ reply: 'Live PC dinner idea.' });
+      });
+      await page.waitForFunction(() => !document.getElementById('ck-chat-wait'));
+      assert.strictEqual(await page.isDisabled('#ck-chat-send'), false, '#ck-chat-send re-enabled after live PC answer while typing');
+      assert.strictEqual(await page.inputValue('#ck-chat-in'), 'Follow-up live draft');
+      assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.id), 'ck-chat-in');
+
+      // 2. cook-nutri resolving while typing in #ck-m-text unlocks [data-log-ai] and restores 'Estimate with AI'
+      await page.goto(base + '#cook/log');
+      await page.waitForSelector('[data-log-ai]');
+      const logSel = await page.evaluate(() => {
+        const b = document.querySelector('[data-log-ai]');
+        return '[data-log-ai="' + b.getAttribute('data-log-ai') + '"]';
+      });
+      await page.click(logSel);
+      await page.waitForFunction(() => window.__held673.some((x) => x.task === 'cook-nutri'));
+      assert.strictEqual(await page.isDisabled(logSel), true);
+      assert.strictEqual((await page.textContent(logSel)).trim(), 'Estimating…');
+      await page.fill('#ck-m-text', 'Typing next snack 673');
+      await page.focus('#ck-m-text');
+      await page.evaluate((ans) => {
+        const i = window.__held673.findIndex((x) => x.task === 'cook-nutri');
+        window.__held673.splice(i, 1)[0].resolve(ans);
+      }, ANS);
+      await page.waitForFunction(() => /Updated nutrition estimate/.test((document.getElementById('toast') || {}).textContent || ''));
+      assert.strictEqual(await page.isDisabled(logSel), false, '[data-log-ai] re-enabled while typing');
+      assert.strictEqual((await page.textContent(logSel)).trim(), 'Estimate with AI', '[data-log-ai] label restored');
+      assert.strictEqual(await page.inputValue('#ck-m-text'), 'Typing next snack 673');
+      assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.id), 'ck-m-text');
+
+      // 3. cook-shop, cook-plan, and cook-photo settling while typing in #ck-p-name restore buttons/labels
+      await page.goto(base + '#cook/pantry');
+      await page.waitForSelector('#ck-price');
+      await page.click('#ck-price');
+      await page.waitForFunction(() => window.__held673.some((x) => x.task === 'cook-shop'));
+      assert.strictEqual(await page.isDisabled('#ck-price'), true);
+      assert.ok(/Checking prices/.test(await page.textContent('#ck-price')));
+      await page.fill('#ck-p-name', 'onions');
+      await page.focus('#ck-p-name');
+      await page.evaluate((d) => {
+        const i = window.__held673.findIndex((x) => x.task === 'cook-shop');
+        window.__held673.splice(i, 1)[0].resolve({ checked: d, stores: [{ name: 'Store A', items: [{ item: 'chicken', buy: '500 g', price: 7.5 }] }], total: 7.5, why: 'Close.' });
+      }, todayIso);
+      await page.waitForFunction(() => /Prices are in/.test((document.getElementById('toast') || {}).textContent || ''));
+      assert.strictEqual(await page.isDisabled('#ck-price'), false, '#ck-price unlocked while typing');
+      assert.strictEqual((await page.textContent('#ck-price')).trim(), 'Check prices again', '#ck-price label restored');
+      assert.strictEqual(await page.inputValue('#ck-p-name'), 'onions');
+
+      const png1x1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64');
+      await page.setInputFiles('#ck-photo-in', { name: 'fridge.png', mimeType: 'image/png', buffer: png1x1 });
+      await page.waitForFunction(() => window.__held673.some((x) => x.task === 'cook-photo'));
+      assert.strictEqual((await page.textContent('#ck-photo-lbl')).trim(), 'Checking photo…');
+      await page.fill('#ck-p-name', 'onions');
+      await page.focus('#ck-p-name');
+      await page.evaluate(() => {
+        const i = window.__held673.findIndex((x) => x.task === 'cook-photo');
+        window.__held673.splice(i, 1)[0].resolve({ summary: 'Carrots spotted.', items: [{ name: 'carrots', qty: 2, unit: 'pcs', status: 'plenty', cat: 'produce', expiresInDays: 5, amount: '2 carrots' }] });
+      });
+      await page.waitForFunction(() => /Found 1 item/.test((document.getElementById('toast') || {}).textContent || ''));
+      assert.strictEqual((await page.textContent('#ck-photo-lbl')).trim(), '📷 Take or pick a photo', '#ck-photo-lbl label restored while typing');
+      assert.strictEqual(await page.inputValue('#ck-p-name'), 'onions');
+      assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.id), 'ck-p-name');
+
+      // 4. cook-plan on #cook/week settling while typing in #ck-person-new unlocks #ck-ai-plan and restores label
+      await page.goto(base + '#cook/week');
+      await page.waitForSelector('#ck-ai-plan');
+      await page.click('#ck-ai-plan');
+      await page.waitForFunction(() => window.__held673.some((x) => x.task === 'cook-plan'));
+      assert.strictEqual(await page.isDisabled('#ck-ai-plan'), true);
+      assert.strictEqual((await page.textContent('#ck-ai-plan')).trim(), 'Asking Claude…');
+      await page.click('#ck-people summary');
+      await page.fill('#ck-person-new', 'Ate');
+      await page.focus('#ck-person-new');
+      await page.evaluate((d) => {
+        const i = window.__held673.findIndex((x) => x.task === 'cook-plan');
+        window.__held673.splice(i, 1)[0].resolve({ days: [{ date: d, dinner: { title: 'Tinolang Manok', steps: ['Simmer'], ingredients: [] } }] });
+      }, todayIso);
+      await page.waitForFunction(() => /Updated this week/.test((document.getElementById('toast') || {}).textContent || ''));
+      assert.strictEqual(await page.isDisabled('#ck-ai-plan'), false, '#ck-ai-plan unlocked while typing');
+      assert.strictEqual((await page.textContent('#ck-ai-plan')).trim(), 'Quick plan from Claude', '#ck-ai-plan label restored');
+      assert.strictEqual(await page.inputValue('#ck-person-new'), 'Ate');
+      assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.id), 'ck-person-new');
+    } finally {
+      await page.evaluate(() => { window.WL.pc = window.__origPc673; });
+    }
   });
 
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
