@@ -211,8 +211,8 @@ const W = require('../../../tests/lib/web.cjs');
     // Android Back (FCBack) lights dark cover first, then closes modal
     await page.click('#co-teach-open');
     await page.waitForSelector('#co-teach-modal');
-    await page.evaluate(() => WL.darkScreen.start({ id: 'co-dark-t', after: 10 }));
-    await page.clock.runFor(50);
+    await page.evaluate(() => WL.darkScreen.start({ id: 'co-dark-t', after: 5000 }));
+    await page.clock.runFor(5100);
     assert.strictEqual(await page.evaluate(() => WL.darkScreen.isDark()), true, 'dark cover active over milestones modal');
     assert.strictEqual(await page.evaluate(() => window.FCBack && window.FCBack()), true, 'FCBack lights dark cover first');
     assert.strictEqual(await page.evaluate(() => WL.darkScreen.isDark()), false, 'dark cover lit');
