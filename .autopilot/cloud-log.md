@@ -587,3 +587,10 @@
 - 2026-12-12 06:00-06:15 AST: done 715 (new e2e-leftovers-loop: the 3-day leftovers loop end to end), 717 (checked), 719 (fuzz over fridge/leftovers operations: no dangling marks). Tests only, no app change since APK 0.1.20261212.0957. Full suite 152/152, none skipped.
 - Open for anyone: 702, 704, 718, 652 [drive, PC]; Gemini holds 680.
 - 2026-12-12 06:15-06:25 AST: done 722 (Home's cooked-food list a11y audit, passes). Tests only. Full suite 152/152, none skipped.
+
+## 2026-12-12 09:42-10:15 AST (cloud run)
+- Pace RUN (weekly 67-69% left vs 63-68% needed). Drive: no queued requests, all 7 phone notes already read; the phone still runs 0.1.20261211.1737. gemini-work has nothing new for main; no new [gemini] commits since the last run. Gemini's 680 claim (04:06Z) passed 8 h without a commit, so Claude took 680.
+- Done 718 (CookViews.eatWhen: from 21:00 on a cooked dish's last day "last day: best thrown out tomorrow" on Home and the Cooking page), 680 (coach.js quiet()/openOrToast(): an answer arriving while typing in the history search removes #co-wait, toasts instead of jumping to #coach/h/, redraws on leaving the search; resume() too), 699 (checked, no bug: people change keeps ¾ size, 0.75 -> 1.125 -> 0.75), 702 (checked, passes; auditContainers now checks the container's own text), 721 (cook-chat leftovers rules as one rule in two parts).
+- Tested: full suite 152/152 twice, none skipped (ANDROID_JAR set, private words checked); the 680 e2e fails without the fix. APK 0.1.20261212.1410 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
+- Check on the phone: Parenting: ask for advice, then type in "Search past practice" while it's on its way: the screen stays put and a toast says the advice is ready; clear the search and tap away to see it. Cooking after 9 pm on a dish's last day: "last day: best thrown out tomorrow".
+- Open for anyone: 704, 720, 652 [drive, PC].
