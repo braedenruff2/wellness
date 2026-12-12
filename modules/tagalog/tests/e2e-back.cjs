@@ -74,6 +74,43 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.clock.setSystemTime(new Date(2026, 11, 12, 18, 0));
   });
 
+  await t.step('731: after the 5 minutes, "Another 20" is an ordinary round; "Go through again" says nothing about today', async () => {
+    await seed('2026-12-01');
+    await page.goto(base + '#tagalog/review/quick'); await page.reload();
+    await page.waitForSelector('#tl-show');
+    for (let i = 0; i < 10; i++) { await page.click('#tl-show'); await page.clock.runFor(450); await page.click(i < 2 ? '#tl-no' : '#tl-yes'); }
+    await page.waitForSelector('#tl-quick-done');
+    await page.click('#tl-repeat');
+    for (let i = 0; i < 2; i++) { await page.click('#tl-show'); await page.clock.runFor(450); await page.click('#tl-yes'); }
+    await page.waitForSelector('#tl-again-done');
+    assert.strictEqual(await page.$('#tl-quick-done'), null);
+    assert.strictEqual(await page.$('#tl-quick-lesson'), null, 'the lesson offer comes once');
+    await page.click('#tl-next-round');
+    assert.ok(/^Round 2 · 1 \/ 20/.test(await page.textContent('#tl-card .meta')), await page.textContent('#tl-card .meta'));
+    for (let i = 0; i < 20; i++) { await page.click('#tl-show'); await page.clock.runFor(450); await page.click('#tl-yes'); }
+    await page.waitForSelector('#tl-round-done');
+    assert.strictEqual(await page.$('#tl-quick-done'), null, 'round 2 is a normal round');
+    assert.strictEqual((await store()).reviews.length, 30, 'Go through again rescheduled nothing');
+  });
+
+  await t.step('731: only 6 due: the 5 minutes are those 6, then all done for today', async () => {
+    await seed('2026-12-01');
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('wl.tagalog.v1')); Object.keys(s.cards).forEach((k, i) => { if (i >= 6) s.cards[k].due = '2026-12-20'; }); localStorage.setItem('wl.tagalog.v1', JSON.stringify(s)); WL.modules.tagalog.reload(); });
+    await page.goto(base + '#home'); await page.reload();
+    await page.waitForSelector('#tl-card-back');
+    assert.ok(/6 review words/.test(await page.textContent('#tl-card-back')), await page.textContent('#tl-card-back'));
+    await page.click('#tl-card-quick');
+    await page.waitForSelector('#tl-show');
+    assert.ok(/^6 words/.test(await page.textContent('#tl-due-line')));
+    for (let i = 0; i < 6; i++) { await page.click('#tl-show'); await page.clock.runFor(450); await page.click('#tl-yes'); }
+    await page.waitForSelector('#tl-quick-done');
+    assert.ok(/6 of 6 got/.test(await page.textContent('#tl-quick-done')));
+    assert.strictEqual(await page.$('#tl-next-round'), null, 'nothing more due');
+    await page.goto(base + '#home');
+    await page.waitForSelector('#tl-card-back');
+    assert.ok(/Back in: 5 minutes done/.test(await card()), 'all that was due counts');
+  });
+
   await t.step('2 days away: the usual card; a sick day: the sick card, not 5 minutes', async () => {
     await seed('2026-12-10');
     await page.goto(base + '#tagalog'); await page.goto(base + '#home');
