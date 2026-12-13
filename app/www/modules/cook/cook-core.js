@@ -760,6 +760,15 @@
     if (!it) return null;
     it.status = status;
     if (status === 'out') it.qty = 0;
+    if (status === 'plenty') delete it.rebuy; // 747: back in stock, off the shopping list
+    it.updated = (now || new Date()).toISOString();
+    return it;
+  }
+  /* 754: an Out or Low item on the shopping list or not ("Add to shopping list" / "Don't need it") */
+  function setRebuy(state, id, on, now) {
+    var it = (state.pantry || []).filter(function (x) { return x && x.id === id; })[0];
+    if (!it || (on && it.status === 'plenty')) return null;
+    if (on) it.rebuy = true; else delete it.rebuy;
     it.updated = (now || new Date()).toISOString();
     return it;
   }
@@ -1906,7 +1915,7 @@
     SERVING_MODES: SERVING_MODES, servingMode: servingMode, servingScale: servingScale, cookSmaller: cookSmaller, SMALLER: SMALLER, batchMode: batchMode, setPrefs: setPrefs,
     addPlanChat: addPlanChat, clearPlanChat: clearPlanChat, weekPlanNutrition: weekPlanNutrition,
     defaults: defaults, iso: iso, weekDays: weekDays, recipeById: recipeById, guessShelfDays: guessShelfDays,
-    daysUntilExpiry: daysUntilExpiry, addPantryItem: addPantryItem, updatePantryStatus: updatePantryStatus,
+    daysUntilExpiry: daysUntilExpiry, addPantryItem: addPantryItem, updatePantryStatus: updatePantryStatus, setRebuy: setRebuy,
     removePantryItem: removePantryItem, expiringSoon: expiringSoon, sortedPantry: sortedPantry,
     matchExpiring: matchExpiring, deductRecipe: deductRecipe, applyPhotoScan: applyPhotoScan,
     ensureWeekPlan: ensureWeekPlan, markSlot: markSlot, SLOT_STATUS: SLOT_STATUS, leftoversFrom: leftoversFrom, swapSlot: swapSlot, restoreSlot: restoreSlot, sickSoupOffer: sickSoupOffer, SOUP_IDS: SOUP_IDS, applyAiPlan: applyAiPlan,

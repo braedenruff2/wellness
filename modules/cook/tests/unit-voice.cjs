@@ -372,6 +372,24 @@ test('752: "we ate the last of the adobo" / "finished the tinola": all of it off
   assert.deepStrictEqual([P.get(s).cooked[0].servings, s.plan.days, s.logs.length], [3, plan1, 0]);
 });
 
+test('754: setRebuy puts an Out/Low item on the shopping list or takes it off; Plenty (status chip) clears it; a Plenty item cannot be added', () => {
+  const s = K.defaults();
+  const oil = K.addPantryItem(s, { name: 'oil', cat: 'pantry', status: 'out', expires: null }, AFTERNOON);
+  const has = () => K.shoppingList(s, AFTERNOON).some((x) => x.name === 'oil');
+  assert.strictEqual(has(), false);
+  assert.ok(K.setRebuy(s, oil.id, true, AFTERNOON));
+  assert.strictEqual(has(), true);
+  assert.ok(K.setRebuy(s, oil.id, false, AFTERNOON));
+  assert.deepStrictEqual([oil.rebuy, has()], [undefined, false]);
+  K.setRebuy(s, oil.id, true, AFTERNOON);
+  K.updatePantryStatus(s, oil.id, 'low', AFTERNOON);
+  assert.deepStrictEqual([oil.rebuy, has()], [true, true]);
+  K.updatePantryStatus(s, oil.id, 'plenty', AFTERNOON);
+  assert.deepStrictEqual([oil.rebuy, has()], [undefined, false]);
+  assert.strictEqual(K.setRebuy(s, oil.id, true, AFTERNOON), null);
+  assert.strictEqual(K.setRebuy(s, 'nope', true, AFTERNOON), null);
+});
+
 test('fuzz: odd input never throws, at most 12 items a part, names at most 80 characters', () => {
   const words = ['we', 'ate', 'have', 'and', 'a', 'half', 'bag', 'of', 'spinach', ',', '.', 'that', 'needs', 'using', 'up', 'she', 'I', 'had',
     'for', 'lunch', 'dipped', 'in', 'yogurt', '2', '1/2', 'dozen', 'they', 'today', '"', "'", '½', 'x'.repeat(120), 'bought', 'there', 'is'];

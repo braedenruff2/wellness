@@ -155,4 +155,13 @@ test('651: items priced at a store that isn\'t his go under "Other" (with the st
   // without his stores (old callers) nothing changes
   assert.deepStrictEqual(C.cleanAnswer({ stores: [{ name: 'Costco', items: [{ item: 'rice', price: 9.5 }] }] }).stores.map((x) => x.name), ['Costco']);
 });
+test('753: what he ran out of (Tell Cooking "we\'re out of milk") goes into the price request as a plain item; bought, it leaves', () => {
+  const s = K.defaults(); K.ensureWeekPlan(s, NOW);
+  for (const d of K.weekDays(NOW)) for (const m of K.MEALS) K.markSlot(s, d, m, 'skipped', '', NOW);
+  const milk = K.addPantryItem(s, { name: 'milk', cat: 'dairy', status: 'out', expires: null }, NOW); milk.rebuy = true;
+  const inp = C.input(s, NOW);
+  assert.deepStrictEqual(inp.items, [{ item: 'milk', amount: 'milk', cat: 'dairy' }]);
+  K.toggleBought(s, K.shoppingList(s, NOW)[0], NOW);
+  assert.deepStrictEqual(C.input(s, NOW).items, []);
+});
 console.log(n + ' store price tests passed');

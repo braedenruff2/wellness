@@ -1205,6 +1205,15 @@
       $$('[data-pst]', view).forEach(function (b) {
         b.onclick = function () { var p = b.dataset.pst.split('|'); K.updatePantryStatus(S, p[0], p[1], d); save(); render(); };
       });
+      $$('[data-prebuy]', view).forEach(function (b) {
+        b.onclick = function () {
+          var on = b.getAttribute('aria-pressed') !== 'true', it = K.setRebuy(S, b.dataset.prebuy, on, d);
+          if (!it) return;
+          save(); render();
+          var nb = view.querySelector('[data-prebuy="' + (window.CSS && CSS.escape ? CSS.escape(it.id) : it.id) + '"]'); if (nb) try { nb.focus(); } catch (e) {}
+          WL.toast(on ? it.name + ' is on the shopping list' : it.name + ' is off the shopping list');
+        };
+      });
       $$('[data-pdel]', view).forEach(function (b) {
         b.onclick = function () { var back = WL.keepRowFocus(b, '[data-pdel]', 'h2, h3'); K.removePantryItem(S, b.dataset.pdel); save(); render(); back(); };
       });
