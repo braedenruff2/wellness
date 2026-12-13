@@ -630,7 +630,15 @@
     say.text = String(text || '').slice(0, 400); say.error = '';
     if (!say.text.trim()) { say.res = null; say.error = 'Say or type one sentence first.'; return; }
     say.res = VO().parse(say.text, { now: sayNow(), people: P.get(S).people, childName: childName(), cooked: P.cookedList ? P.cookedList(S, realNow()) : [],
-      planned: sayPlanned(K.iso(sayNow())) });
+      planned: sayPlanned(K.iso(sayNow())), made: sayMade(sayNow()) });
+  }
+  // 759: lunches and dinners made today or yesterday, for "we have 2 servings of adobo left"
+  function sayMade(d) {
+    var out = [], days = S.plan && S.plan.days || {};
+    [K.iso(d), K.iso(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1))].forEach(function (date) {
+      ['dinner', 'lunch'].forEach(function (m) { var x = days[date] && days[date][m]; if (x && x.status === 'made' && x.title) out.push({ date: date, meal: m, title: x.title }); });
+    });
+    return out;
   }
   // 748: today's meals still only planned, for "we had the tinola" -> Mark dinner made
   function sayPlanned(date) {
