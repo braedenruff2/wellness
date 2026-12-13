@@ -654,3 +654,5 @@
 - Open for anyone: 738, 742, 759, 764, 769, 770, 774; 750 [drive], 652 [drive, PC].
 - 2026-12-13 12:55-13:05 AST: done 759 (kind "cooked": servings of a dish in planner.cooked set, or a lunch/dinner made today/yesterday added; card servings box; undo). Added 775. Full suite 165/165, none skipped, private words checked. APK 0.1.20261213.1633 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
 - Open for anyone: 738, 742, 764, 769, 770, 774, 775; 750 [drive], 652 [drive, PC].
+- 2026-12-13 13:05-13:15 AST: done 775 ("some leftover tinola" with no number -> cooked entry with an empty servings box). Added 776. Full suite 165/165, none skipped, private words checked. APK 0.1.20261213.1641 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
+- Open for anyone: 738, 742, 764, 769, 770, 774, 776; 750 [drive], 652 [drive, PC].
