@@ -619,3 +619,5 @@
 - Open for anyone: 738, 741, 742; 750 [drive], 652 [drive, PC].
 - 2026-12-13 10:10-10:20 AST: done 741 (bug: a newer Parenting question saved on the phone was wiped when advice for the earlier one arrived after a restart / cause: resume() and askReal() cleared realDraft unconditionally / fixed: clearSentDraft() only clears the answered question / test: e2e-auto 741; checked: #co-real is hidden while advice waits), 751 (DISH_SAME: mungo/munggo, pansit, longanisa, petsay, camote, labanos name the planned/cooked dish). Added 751-756. Full suite 164/164, none skipped, private words checked. APK 0.1.20261213.1415 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
 - Open for anyone: 738, 742, 752-756; 750 [drive], 652 [drive, PC].
+- 2026-12-13 10:20-10:30 AST: done 752 (CookVoice act.cookedAll on "the last of / the rest of / all the / finished" or 1 serving left -> P.goneCooked; undo restores servings + plan.days). Full suite 164/164, none skipped, private words checked. APK 0.1.20261213.1424 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
+- Open for anyone: 738, 742, 753-756; 750 [drive], 652 [drive, PC].
