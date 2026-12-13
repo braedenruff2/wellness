@@ -109,6 +109,7 @@ directly (claude -p) and the reply comes in about a minute; the scheduled task o
 761. [any] Tell Cooking: text shared from other apps (Share > Tell Wellness) with emoji, bullets, several lines or a URL parses cleanly (Heard.clean + CookVoice.clean); unit-voice + HeardTest.
 762. (done 13 Dec, Claude: ATE_WORDS -> CookCore.CHILD_ATE; "and/but she ..." after an eaten part sets that line's ate (and adds her); "a few bites of rice" strips to rice; an unknown food ("she ate everything" alone) -> chat; card "<child> ate" select; segments split before refused/touched/barely/didn't...; unit-voice + e2e-voice) [any] Tell Cooking: how much {child} ate ("she ate all of it", "she barely touched her rice", "she only had a bite") sets her log's "ate" (the food log's own choices) instead of always "Most of it"; unit-voice.
 763. [any] Tell Cooking: the done card's "Food log" link opens the day the lines went in ("yesterday" -> yesterday's log); e2e-voice.
+764. [any] Tell Cooking: "Recent" under the box: the last 8 sentences added (what each did, tap one to say it again), kept in wl.cook.v1 (validate, capped, nothing sent anywhere); unit-voice + e2e-voice.
 750. [drive] Tell Cooking: once he has used it, look at the food log and fridge entries it made in the sync file
    (texts, meals, who, use-soon dates) and tune the parser; nothing personal in the repo.
 

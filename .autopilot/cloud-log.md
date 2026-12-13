@@ -630,3 +630,6 @@
 - Open for anyone: 738, 742, 756, 759, 760, 761; 750 [drive], 652 [drive, PC].
 - 2026-12-13 11:00-11:10 AST: done 760 (segments split at ", " / "while" / "whereas" before a new eater + verb: "I ate rice, she ate a banana" -> two lines), 756 (just "leftovers" -> newest cooked dish, logged "leftover <dish>"; 2+ dishes: "Which dish" select). Full suite 165/165, none skipped, private words checked. APK 0.1.20261213.1458 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
 - Open for anyone: 738, 742, 759, 761; 750 [drive], 652 [drive, PC].
+- 2026-12-13 11:10-11:20 AST: done 762 (how much {child} ate -> her log's "ate" via CookCore.CHILD_ATE words; "<child> ate" select on the card; segments split before refused/touched/barely/didn't). Added 764. Full suite 165/165, none skipped, private words checked. APK 0.1.20261213.1507 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
+- Check on the phone: "we had tinola but she barely touched it" -> card shows "<her name> ate: A few bites".
+- Open for anyone: 738, 742, 759, 761, 763, 764; 750 [drive], 652 [drive, PC].
