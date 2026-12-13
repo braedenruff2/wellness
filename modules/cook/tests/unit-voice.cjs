@@ -415,6 +415,43 @@ test('757: "we bought milk and 2 bags of spinach": lines on this week\'s shoppin
   assert.deepStrictEqual([d2.bought.length, m2.status], [0, 'plenty']);
 });
 
+test('760: two eaters, two foods in one breath: one food log line each ("and", ",", "but", "while")', () => {
+  for (const t of ['I had rice and she had a banana', 'I ate rice, she ate a banana', 'I had rice while she had a banana', 'I ate rice but she only had a banana']) {
+    const r = parse(t);
+    assert.deepStrictEqual([r.unplaced, r.actions.map((a) => [a.who, a.text])], [[], [[['me'], 'rice'], [['child'], 'a banana']]], t);
+  }
+  // a list after one verb stays one line; a fridge part then an eaten part stay two
+  assert.deepStrictEqual(parse('we ate pancit, rice and egg').actions.map((a) => a.text), ['pancit, rice, egg']);
+  assert.deepStrictEqual(parse('we have milk, she ate a pear').actions.map((a) => a.kind), ['have', 'ate']);
+  // apply: his line and hers
+  const s = K.defaults();
+  V.apply(s, parse('I ate rice, she ate a banana'), AFTERNOON);
+  assert.deepStrictEqual(s.logs.map((x) => [x.who, x.text || x.offered]).sort(), [['child', 'a banana'], ['me', 'rice']]);
+});
+
+test('756: "we had leftovers for lunch": the one cooked dish in the fridge (named in the log), or a choice of them, newest first', () => {
+  const one = [{ key: '2026-12-11|dinner', title: 'Chicken tinola', servings: 2, made: '2026-12-11' }];
+  const two = one.concat([{ key: '2026-12-12|lunch', title: 'Pork adobo', servings: 3, made: '2026-12-12' }]);
+  let a = parse('we had leftovers for lunch', { cooked: one }).actions[0];
+  assert.deepStrictEqual([a.text, a.meal, a.cooked.key, a.takeCooked, a.cookedChoices], ['leftover Chicken tinola', 'lunch', '2026-12-11|dinner', true, undefined]);
+  a = parse('we ate leftovers', { cooked: two }).actions[0];
+  assert.deepStrictEqual([a.text, a.cooked.title, a.cookedChoices.map((c) => c.title)], ['leftover Pork adobo', 'Pork adobo', ['Pork adobo', 'Chicken tinola']]);
+  assert.strictEqual(parse('we ate leftovers', { cooked: [] }).actions[0].cooked, undefined);
+  assert.strictEqual(parse('we ate leftovers').actions[0].text, 'leftovers');
+  // the dish picked on the card is the one a serving comes from, and the log names it
+  const s = K.defaults();
+  P.setCooked(s, '2026-12-11', 'dinner', 'Chicken tinola', 2, at(19));
+  P.setCooked(s, '2026-12-12', 'lunch', 'Pork adobo', 3, at(12));
+  const r = parse('we ate leftovers', { cooked: P.cookedList(s, AFTERNOON) });
+  const el = { querySelector: (sel) => ({ '#ck-say-0-text': { value: r.actions[0].text }, '#ck-say-0-me': { checked: true }, '#ck-say-0-child': { checked: false },
+    '#ck-say-0-meal': { value: 'snack' }, '#ck-say-0-cooked': { checked: true }, '#ck-say-0-dish': { value: '2026-12-11|dinner' } })[sel] || null };
+  const edited = V.readCard(r, el);
+  assert.deepStrictEqual([edited.actions[0].cooked.title, edited.actions[0].text], ['Chicken tinola', 'leftover Chicken tinola']);
+  V.apply(s, edited, AFTERNOON);
+  assert.deepStrictEqual(P.get(s).cooked.map((c) => [c.title, c.servings]).sort(), [['Chicken tinola', 1], ['Pork adobo', 3]]);
+  assert.deepStrictEqual(s.logs.map((x) => x.text), ['leftover Chicken tinola']);
+});
+
 test('fuzz: odd input never throws, at most 12 items a part, names at most 80 characters', () => {
   const words = ['we', 'ate', 'have', 'and', 'a', 'half', 'bag', 'of', 'spinach', ',', '.', 'that', 'needs', 'using', 'up', 'she', 'I', 'had',
     'for', 'lunch', 'dipped', 'in', 'yogurt', '2', '1/2', 'dozen', 'they', 'today', '"', "'", '½', 'x'.repeat(120), 'bought', 'there', 'is'];
