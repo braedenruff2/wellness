@@ -330,6 +330,28 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.ok(!(await cook()).pantry.some((x) => x.name === 'eggs' && x.rebuy));
   });
 
+  await t.step('754: the fridge row of something he ran out of says "on the shopping list"; "Don’t need it" takes it off, "Add to shopping list" puts it back', async () => {
+    await page.goto(base + '#cook/pantry');
+    await page.waitForSelector('#ck-pantry-list');
+    const id = (await cook()).pantry.find((x) => x.name === 'whole milk').id;
+    const sel = `[data-prebuy="${id}"]`;
+    const shopHas = () => page.evaluate(() => [...document.querySelectorAll('#ck-shop li')].some((li) => /whole milk/.test(li.textContent)));
+    assert.strictEqual(await page.getAttribute(sel, 'aria-pressed'), 'true');
+    assert.ok(/on the shopping list/.test(await page.evaluate((s) => document.querySelector(s).closest('li').textContent, sel)));
+    assert.strictEqual(await shopHas(), true);
+    await page.click(sel);
+    await page.waitForFunction(() => /off the shopping list/.test(document.getElementById('toast').textContent));
+    assert.deepStrictEqual([await page.getAttribute(sel, 'aria-pressed'), await shopHas(), await page.evaluate(() => document.activeElement && document.activeElement.dataset.prebuy)], ['false', false, id]);
+    assert.strictEqual((await cook()).pantry.find((x) => x.id === id).rebuy, undefined);
+    await page.click(sel);
+    await page.waitForFunction(() => /is on the shopping list/.test(document.getElementById('toast').textContent));
+    assert.strictEqual(await shopHas(), true);
+    // Plenty takes it off (back in stock) and the button goes
+    await page.click(`[data-pst="${id}|plenty"]`);
+    await page.waitForFunction((s) => !document.querySelector(s), sel);
+    assert.strictEqual(await shopHas(), false);
+  });
+
   assert.deepStrictEqual(t.errors, []);
   await t.close('voice');
 })().catch((e) => { console.error(e); process.exit(1); });

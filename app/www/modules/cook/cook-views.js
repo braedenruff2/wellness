@@ -454,10 +454,13 @@
         var dl = K.daysUntilExpiry(x, d);
         var qtyTxt = x.qty != null && x.qty > 0 ? ' · ' + K.fmtQty(x.qty, x.unit, '', { exact: true }).amount : '';
         return '<li data-pcat-item="' + esc(x.cat || '') + '"><div class="row"><div class="grow"><b>' + esc(x.name) + '</b>' + esc(qtyTxt) + ' ' + expiryBadge(dl) +
-          '<div class="meta">' + esc(K.CAT_LABEL[x.cat] || x.cat) + ' · ' + esc(x.status) + '</div></div></div>' +
+          '<div class="meta">' + esc(K.CAT_LABEL[x.cat] || x.cat) + ' · ' + esc(x.status) + (x.rebuy && x.status !== 'plenty' ? ' · on the shopping list' : '') + '</div></div></div>' +
           '<div class="chips" style="margin-top:6px">' + K.STATUS.map(function (st) {
             return '<button class="chip" type="button" data-pst="' + esc(x.id) + '|' + st + '" aria-pressed="' + (x.status === st) + '">' + (st === 'plenty' ? 'Plenty' : st === 'low' ? 'Low' : 'Out') + '</button>';
-          }).join('') + '<button class="link" type="button" data-pdel="' + esc(x.id) + '" aria-label="Remove ' + esc(x.name) + '">Remove</button></div></li>';
+          }).join('') +
+          // 754: Out / Low: on the shopping list or not
+          (x.status !== 'plenty' ? '<button class="link" type="button" data-prebuy="' + esc(x.id) + '" aria-pressed="' + !!x.rebuy + '" aria-label="' + esc((x.rebuy ? 'Don’t need ' : 'Add to shopping list: ') + x.name) + '">' + (x.rebuy ? 'Don’t need it' : 'Add to shopping list') + '</button>' : '') +
+          '<button class="link" type="button" data-pdel="' + esc(x.id) + '" aria-label="Remove ' + esc(x.name) + '">Remove</button></div></li>';
       }).join('') + '</ul>';
     } else if (items.length) {
       h += '<p class="meta" id="ck-pantry-empty">No items in ' + esc(K.CAT_LABEL[activeCat] || activeCat) + '.</p>';
