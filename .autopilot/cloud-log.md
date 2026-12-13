@@ -626,3 +626,5 @@
 - 2026-12-13 10:40-10:50 AST: done 757 (have + bought: an unbought shopping-list line is ticked via K.toggleBought with his amount; readCard keeps the bought flag; undo unticks). Added 757, 758. Full suite 164/164, none skipped, private words checked. APK 0.1.20261213.1442 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
 - Check on the phone: "we're out of oil", then "we bought oil" -> the shopping list shows oil ticked; the fridge row of an Out item: "Don't need it" / "Add to shopping list".
 - Open for anyone: 738, 742, 755, 756, 758; 750 [drive], 652 [drive, PC].
+- 2026-12-13 10:50-11:00 AST: done 755 (e2e-voice audit() helper; new Tell Cooking cards pass at 320 px 1.3x light/dark/night), 758 (cook perf.cjs: shoppingList ~4 ms for 150 items, 40 ran out). Tests only, no APK. Added 759-761. Full suite 165/165, none skipped.
+- Open for anyone: 738, 742, 756, 759, 760, 761; 750 [drive], 652 [drive, PC].
