@@ -102,6 +102,8 @@ directly (claude -p) and the reply comes in about a minute; the scheduled task o
 754. (done 13 Dec, Claude: K.setRebuy; fridge row "· on the shopping list" and a "Don’t need it" / "Add to shopping list" toggle (aria-pressed, focus kept, toast) on Out/Low rows; Plenty clears rebuy; unit-voice + e2e-voice) [any] Fridge page: an Out item that is on the shopping list (rebuy) says so and has "Don't need it" (clears rebuy, Undo); e2e-shop.
 755. [any] Tell Cooking a11y: the Out-of fieldset, "Take a serving" / "Mark today's dinner made" ticks and "Any left over?" at 320 px / 1.3x in light, dark and night (extend e2e-voice 745's audit to those cards).
 756. [any] Tell Cooking: "we had leftovers for lunch" with exactly one cooked dish in the fridge offers that dish; with several, a select of them; unit-voice + e2e-voice.
+757. [any] Tell Cooking: "we bought milk and eggs" when those are lines on this week's shopping list ticks them bought (K.toggleBought, so Undo/untick works as on the list) instead of a plain fridge add; unit-voice + e2e-voice.
+758. [any] Perf: K.shoppingList with 150 fridge items (40 of them ran-out, 747) and a full week plan stays under 10 ms in node (the Fridge page and Home call it); cook perf test.
 750. [drive] Tell Cooking: once he has used it, look at the food log and fridge entries it made in the sync file
    (texts, meals, who, use-soon dates) and tune the parser; nothing personal in the repo.
 
