@@ -112,7 +112,8 @@ directly (claude -p) and the reply comes in about a minute; the scheduled task o
 764. [any] Tell Cooking: "Recent" under the box: the last 8 sentences added (what each did, tap one to say it again), kept in wl.cook.v1 (validate, capped, nothing sent anywhere); unit-voice + e2e-voice.
 765. (done 13 Dec, Claude: CookVoice digits(): 13-99 in words, "N and a half", dozens, "three quarters of a"; oz unit; unit-voice) [any] Tell Cooking: numbers said as words beyond twelve and mixed ("a dozen and a half eggs", "fifteen", "1 and a half cups") read right in CookVoice amounts; unit-voice.
 766. [any] Tell Cooking: "we have chicken in the freezer" / "frozen peas" -> the Frozen shelf with the freezer's longer keep date (not produce/meat days); unit-voice.
-767. [any] Tell Cooking: "we threw out the spinach" / "the milk went bad" -> that fridge item removed (or Out), with Undo; nothing logged as eaten; unit-voice + e2e-voice.
+767. (done 13 Dec, Claude: kind "gone" (threw/tossed/binned/got rid of; went bad/off/moldy/rotten/sour): fridge item removed, a cooked dish all gone (goneCooked); undo puts back at its place; "had to throw" isn't eating; segments split before "and the milk went bad"; unit-voice + e2e-voice) [any] Tell Cooking: "we threw out the spinach" / "the milk went bad" -> that fridge item removed (or Out), with Undo; nothing logged as eaten; unit-voice + e2e-voice.
+768. [any] Tell Cooking: "the bananas are going bad" / "the spinach is about to go off" (no have-verb) -> those fridge items flagged use soon (or added with use soon), not the chat; unit-voice.
 750. [drive] Tell Cooking: once he has used it, look at the food log and fridge entries it made in the sync file
    (texts, meals, who, use-soon dates) and tune the parser; nothing personal in the repo.
 

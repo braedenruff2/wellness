@@ -509,6 +509,31 @@ test('765: amounts said as words past twelve and mixed: fifteen, thirty two, 1 a
   assert.deepStrictEqual(V.describe(parse('we bought thirty two ounces of yogurt and fifteen eggs')), ['Fridge: 32 oz of yogurt, 15 eggs']);
 });
 
+test('767: "we threw out the spinach" / "the milk went bad": off the fridge list (nothing eaten); a cooked dish thrown out is all gone; undo puts them back', () => {
+  const cases = { 'we threw out the spinach': [['gone', 'spinach']], 'the milk went bad': [['gone', 'milk']],
+    'I had to throw away the old lettuce and the yogurt': [['gone', 'lettuce/yogurt']], 'the spinach went bad so we threw it out': [['gone', 'spinach']],
+    'we had rice and the milk went off': [['ate', 'rice'], ['gone', 'milk']], 'we have milk and the cheese went bad': [['have', 'milk'], ['gone', 'cheese']],
+    'the yogurt is moldy': [['gone', 'yogurt']] };
+  for (const [t, want] of Object.entries(cases)) {
+    const r = parse(t);
+    assert.deepStrictEqual([r.unplaced, r.actions.map((a) => [a.kind, a.text || a.items.map((i) => i.name).join('/')])], [[], want], t);
+  }
+  assert.deepStrictEqual(V.describe(parse('we threw out the spinach and the milk')), ['Thrown out: spinach, milk (off the fridge list)']);
+  const s = K.defaults(); K.ensureWeekPlan(s, AFTERNOON);
+  K.addPantryItem(s, { name: 'Eggs', qty: 6, cat: 'dairy' }, at(9));
+  K.addPantryItem(s, { name: 'Spinach', qty: 1, unit: 'bag', cat: 'produce' }, at(9));
+  K.addPantryItem(s, { name: 'Milk', qty: 1, unit: 'L', cat: 'dairy' }, at(9));
+  P.setCooked(s, '2026-12-11', 'dinner', 'Pork adobo', 2, at(19));
+  const pantry0 = JSON.parse(JSON.stringify(s.pantry));
+  const done = V.apply(s, parse('we threw out the spinach and the leftover adobo, and the milk went bad'), AFTERNOON);
+  assert.deepStrictEqual([s.pantry.map((x) => x.name), P.cookedList(s, AFTERNOON).length, s.logs.length], [['Eggs'], 0, 0]);
+  assert.strictEqual(V.undo(s, done), true);
+  assert.deepStrictEqual([s.pantry, P.get(s).cooked[0].servings], [pantry0, 2]);
+  // something not in the fridge: nothing to take off, nothing breaks
+  const d2 = V.apply(s, parse('we threw out the kale'), AFTERNOON);
+  assert.deepStrictEqual([d2.removed.length, s.pantry.length], [0, 3]);
+});
+
 test('fuzz: odd input never throws, at most 12 items a part, names at most 80 characters', () => {
   const words = ['we', 'ate', 'have', 'and', 'a', 'half', 'bag', 'of', 'spinach', ',', '.', 'that', 'needs', 'using', 'up', 'she', 'I', 'had',
     'for', 'lunch', 'dipped', 'in', 'yogurt', '2', '1/2', 'dozen', 'they', 'today', '"', "'", '½', 'x'.repeat(120), 'bought', 'there', 'is'];

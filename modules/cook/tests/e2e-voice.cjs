@@ -444,6 +444,25 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.ok(logs.some((x) => x.who === 'child' && x.offered === 'rice' && x.ate === 'About half'));
   });
 
+  await t.step('767: "the spinach went bad so we threw it out" -> a "Thrown out" card; Add takes it off the fridge, Undo puts it back', async () => {
+    await page.goto(base + '#cook/say');
+    await page.fill('#ck-say-text', 'we have a bag of spinach');
+    await page.click('#ck-say-check'); await page.waitForSelector('#ck-say-add'); await page.click('#ck-say-add'); await page.waitForSelector('#ck-say-done');
+    const has = async () => (await cook()).pantry.some((x) => x.name === 'spinach');
+    assert.strictEqual(await has(), true);
+    await page.fill('#ck-say-text', 'the spinach went bad so we threw it out');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-0-0-name');
+    assert.ok(/Thrown out \(comes off the fridge list\)/.test(await page.textContent('#ck-say-card')));
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    assert.ok(/Thrown out: spinach/.test(await page.textContent('#ck-say-done')));
+    assert.strictEqual(await has(), false);
+    await page.click('#ck-say-undo');
+    await page.waitForFunction(() => document.getElementById('toast').textContent === 'Undone');
+    assert.strictEqual(await has(), true);
+  });
+
   assert.deepStrictEqual(t.errors, []);
   await t.close('voice');
 })().catch((e) => { console.error(e); process.exit(1); });
