@@ -120,6 +120,14 @@ body.in-session { padding-bottom: 0; }
 .is-done .task-text { text-decoration: line-through; color: var(--soft); }
 .late { color: var(--warn); }
 .link.small { min-height: 44px; min-width: 44px; padding: 4px 8px; font-size: 1.2em; }
+/* 744 Tell Cooking: whole-row tap targets for its ticks */
+.ck-say-tick { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px; }
+.ck-say-tick input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+/* a fridge row: the item, then amount and unit, then Use soon (fits 320 px at 1.3x text) */
+.ck-say-item { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; align-items: center; margin-bottom: 10px; }
+.ck-say-item > input { width: 100%; min-width: 0; box-sizing: border-box; }
+.ck-say-item > input[id$="-name"], .ck-say-item > .ck-say-tick { grid-column: 1 / -1; }
+.ck-say-tick input { flex: 0 0 22px; }
 .sheet { flex-basis: 100%; margin: 6px 0 0; }
 .sheet input[type="date"] { width: auto; padding: 6px 8px; }
 
