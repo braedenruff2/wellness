@@ -628,3 +628,5 @@
 - Open for anyone: 738, 742, 755, 756, 758; 750 [drive], 652 [drive, PC].
 - 2026-12-13 10:50-11:00 AST: done 755 (e2e-voice audit() helper; new Tell Cooking cards pass at 320 px 1.3x light/dark/night), 758 (cook perf.cjs: shoppingList ~4 ms for 150 items, 40 ran out). Tests only, no APK. Added 759-761. Full suite 165/165, none skipped.
 - Open for anyone: 738, 742, 756, 759, 760, 761; 750 [drive], 652 [drive, PC].
+- 2026-12-13 11:00-11:10 AST: done 760 (segments split at ", " / "while" / "whereas" before a new eater + verb: "I ate rice, she ate a banana" -> two lines), 756 (just "leftovers" -> newest cooked dish, logged "leftover <dish>"; 2+ dishes: "Which dish" select). Full suite 165/165, none skipped, private words checked. APK 0.1.20261213.1458 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
+- Open for anyone: 738, 742, 759, 761; 750 [drive], 652 [drive, PC].
