@@ -285,7 +285,7 @@
     var said = clean(text);
     var t = stripWake(said).toLowerCase();
     var res = { text: said, actions: [], unplaced: [], ok: false };
-    var lastHave = null, lastAte = null;
+    var lastHave = null, lastAte = null, carry = null; // 771: the meal / day said once for the whole sentence
     segments(t).forEach(function (seg) {
       // 762: "...and she ate most of it", "but she barely touched it": how much she ate of what came just before
       var amt = childAte(seg), childSubj = CHILD_SUBJ_RE.test(seg) || (c.childName && seg.indexOf(c.childName.toLowerCase()) === 0);
@@ -341,11 +341,18 @@
         if (!who.length) { res.unplaced.push(seg); return; } // someone else ate (Mama, a guest): not his food log
         var act = { kind: 'ate', who: who, meal: mealFor(seg, now), date: dateFor(seg, now), foods: foods,
           text: foods.map(function (f) { return f.text; }).join(', ') };
+        var ownDay = /\b(?:yesterday|last night|today|this morning|tonight)\b/.test(seg);
+        var mealSaid = !!namedMeal(seg) || !!(carry && carry.meal);
+        if (carry) {
+          if (!namedMeal(seg) && carry.meal) act.meal = carry.meal;
+          if (!ownDay && carry.day) act.date = carry.date;
+        }
+        carry = { meal: namedMeal(seg) || (carry && carry.meal) || null, day: ownDay || !!(carry && carry.day), date: ownDay ? act.date : carry ? carry.date : act.date };
         var said = seg.slice(e.index + e[0].length);
         // 748: today's planned meal ("we had the tinola"): the card offers "Mark <meal> made" (ticked); the food log
         // line goes under that meal unless he named another
         var pl = act.date === K().iso(now) ? plannedFor(foods, ctx.planned, act.meal, said) : null;
-        if (pl) { act.made = pl; act.markMade = true; if (!namedMeal(seg)) act.meal = pl.meal; }
+        if (pl) { act.made = pl; act.markMade = true; if (!mealSaid) act.meal = pl.meal; }
         // 746: a dish that's in the fridge as cooked food: the card offers taking a serving of it (ticked, unless it's
         // also today's planned meal and he didn't say leftover: then he most likely made it fresh)
         if (amt && who.indexOf('child') >= 0) {

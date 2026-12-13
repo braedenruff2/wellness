@@ -564,6 +564,18 @@ test('766: "chicken in the freezer" / "frozen peas": the Frozen shelf, kept 3 mo
   assert.deepStrictEqual([s.pantry[0].cat, s.pantry[0].expires], ['frozen', '2027-03-12']);
 });
 
+test('771: the meal or day said once goes with every part: "for breakfast she had oatmeal and I had coffee", "yesterday I ate adobo and she ate rice"', () => {
+  const rows = (t, ctx) => parse(t, ctx).actions.map((a) => [a.who, a.text, a.meal, a.date]);
+  assert.deepStrictEqual(rows('for breakfast she had oatmeal and I had coffee'), [[['child'], 'oatmeal', 'breakfast', '2026-12-12'], [['me'], 'coffee', 'breakfast', '2026-12-12']]);
+  assert.deepStrictEqual(rows('yesterday I ate adobo and she ate rice'), [[['me'], 'adobo', 'snack', '2026-12-11'], [['child'], 'rice', 'snack', '2026-12-11']]);
+  // each part's own words still win
+  assert.deepStrictEqual(rows('I had rice for lunch, she had a banana as a snack').map((r) => r[2]), ['lunch', 'snack']);
+  // a meal he named stays, even when the food is today's planned dinner
+  const planned = [{ meal: 'dinner', title: 'Tinolang manok' }];
+  const a = parse('for lunch she had oatmeal and I had the tinola', { planned }).actions[1];
+  assert.deepStrictEqual([a.meal, a.made.meal], ['lunch', 'dinner']);
+});
+
 test('fuzz: odd input never throws, at most 12 items a part, names at most 80 characters', () => {
   const words = ['we', 'ate', 'have', 'and', 'a', 'half', 'bag', 'of', 'spinach', ',', '.', 'that', 'needs', 'using', 'up', 'she', 'I', 'had',
     'for', 'lunch', 'dipped', 'in', 'yogurt', '2', '1/2', 'dozen', 'they', 'today', '"', "'", '½', 'x'.repeat(120), 'bought', 'there', 'is'];
