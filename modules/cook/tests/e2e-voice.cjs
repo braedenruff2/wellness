@@ -384,7 +384,8 @@ const Wb = require('../../../tests/lib/web.cjs');
       await page.evaluate((th) => {
         localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: th, textSize: 1.3, since: '2026-10-01T12:00:00.000Z' }));
         const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
-        s.planner.cooked = [{ key: '2026-12-11|dinner', title: 'Chicken tinola with a very long name for wrapping', servings: 3, made: '2026-12-11', left0: 3 }];
+        s.planner.cooked = [{ key: '2026-12-11|dinner', title: 'Chicken tinola with a very long name for wrapping', servings: 3, made: '2026-12-11', left0: 3 },
+          { key: '2026-12-10|dinner', title: 'Pork adobo', servings: 2, made: '2026-12-10', left0: 2 }];
         s.plan.days['2026-12-12'].dinner = { recipeId: 'tinola', title: 'Tinolang manok (chicken & ginger soup)', status: 'planned', note: '' };
         localStorage.setItem('wl.cook.v1', JSON.stringify(s));
       }, theme);
@@ -400,6 +401,12 @@ const Wb = require('../../../tests/lib/web.cjs');
       assert.deepStrictEqual(await audit('#ck-say-done .btn, #ck-say-done button', '#ck-say-done *'), { small: [], low: [], over: 0 }, theme + ' done');
       await page.click('#ck-say-undo');
       await page.waitForFunction(() => document.getElementById('toast').textContent === 'Undone');
+      // 776: the Which dish select (756) and the servings box (759)
+      await page.fill('#ck-say-text', 'we had leftovers and we have 2 servings of adobo left');
+      await page.click('#ck-say-check');
+      await page.waitForSelector('#ck-say-0-dish');
+      await page.waitForSelector('#ck-say-1-servings');
+      assert.deepStrictEqual(await audit('#ck-say-card button, #ck-say-card input[type="text"], #ck-say-card input[type="number"], #ck-say-card select, .ck-say-tick', '#ck-say-card *'), { small: [], low: [], over: 0 }, theme + ' dish + servings');
     }
     await page.evaluate(() => localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1, since: '2026-10-01T12:00:00.000Z' })));
     await page.setViewportSize({ width: 360, height: 760 });

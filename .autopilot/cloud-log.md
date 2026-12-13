@@ -656,3 +656,5 @@
 - Open for anyone: 738, 742, 764, 769, 770, 774, 775; 750 [drive], 652 [drive, PC].
 - 2026-12-13 13:05-13:15 AST: done 775 ("some leftover tinola" with no number -> cooked entry with an empty servings box). Added 776. Full suite 165/165, none skipped, private words checked. APK 0.1.20261213.1641 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
 - Open for anyone: 738, 742, 764, 769, 770, 774, 776; 750 [drive], 652 [drive, PC].
+- 2026-12-13 13:15-13:25 AST: done 776 (e2e-voice a11y audit also covers the Which dish select and the servings box: 320 px 1.3x light/dark/night pass). Tests only, no APK. Full suite 165/165, none skipped.
+- Open for anyone: 738, 742, 764, 769, 770, 774; 750 [drive], 652 [drive, PC].
