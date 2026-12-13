@@ -104,6 +104,9 @@ directly (claude -p) and the reply comes in about a minute; the scheduled task o
 756. [any] Tell Cooking: "we had leftovers for lunch" with exactly one cooked dish in the fridge offers that dish; with several, a select of them; unit-voice + e2e-voice.
 757. (done 13 Dec, Claude: kind have + bought (bought / picked up / grabbed / stocked up on): an unbought shopping-list line is ticked with K.toggleBought, his amount in the fridge; undo unticks; done card "Shopping list: … ticked off as bought"; unit-voice + e2e-voice) [any] Tell Cooking: "we bought milk and eggs" when those are lines on this week's shopping list ticks them bought (K.toggleBought, so Undo/untick works as on the list) instead of a plain fridge add; unit-voice + e2e-voice.
 758. (done 13 Dec, Claude: modules/cook/tests/perf.cjs: ~4 ms median for 150 items / 40 ran out / 63 lines) [any] Perf: K.shoppingList with 150 fridge items (40 of them ran-out, 747) and a full week plan stays under 10 ms in node (the Fridge page and Home call it); cook perf test.
+759. [any] Tell Cooking: "we have 2 servings of adobo left" / "there's leftover tinola" -> the cooked-food list (P.setCooked on the meal that made it today/yesterday, or a new entry) instead of the Cooking chat; unit-voice + e2e-voice.
+760. [any] Tell Cooking: two eaters, two foods in one breath ("I had rice and she had a banana") -> two food log lines, one each; unit-voice.
+761. [any] Tell Cooking: text shared from other apps (Share > Tell Wellness) with emoji, bullets, several lines or a URL parses cleanly (Heard.clean + CookVoice.clean); unit-voice + HeardTest.
 750. [drive] Tell Cooking: once he has used it, look at the food log and fridge entries it made in the sync file
    (texts, meals, who, use-soon dates) and tune the parser; nothing personal in the repo.
 
