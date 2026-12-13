@@ -621,3 +621,5 @@
 - Open for anyone: 738, 742, 752-756; 750 [drive], 652 [drive, PC].
 - 2026-12-13 10:20-10:30 AST: done 752 (CookVoice act.cookedAll on "the last of / the rest of / all the / finished" or 1 serving left -> P.goneCooked; undo restores servings + plan.days). Full suite 164/164, none skipped, private words checked. APK 0.1.20261213.1424 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
 - Open for anyone: 738, 742, 753-756; 750 [drive], 652 [drive, PC].
+- 2026-12-13 10:30-10:40 AST: done 753 (checked: cook-shop needed() takes the ran-out lines; unit-shop 753), 754 (K.setRebuy; fridge rows of Out/Low items: "· on the shopping list" + "Don't need it" / "Add to shopping list" toggle, aria-pressed, focus kept; updatePantryStatus plenty clears rebuy). Full suite 164/164, none skipped, private words checked. APK 0.1.20261213.1432 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
+- Open for anyone: 738, 742, 755, 756; 750 [drive], 652 [drive, PC].
