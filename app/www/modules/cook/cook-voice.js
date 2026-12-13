@@ -41,6 +41,9 @@
   ];
   function childAte(seg) { for (var i = 0; i < ATE_WORDS.length; i++) if (ATE_WORDS[i][1].test(seg)) return ATE_WORDS[i][0]; return null; }
   var CHILD_SUBJ_RE = /^(?:(?:but|and|then|so)\s+)?(?:she|her|the baby|baby|the little one|my daughter|our daughter|bunso)\b/;
+  // 767: thrown out / gone bad: off the fridge list (nothing eaten)
+  var TOSS_RE = /\b(?:(?:had\s+to\s+)?(?:threw|throw|thrown|tossed|toss|binned|chucked|dumped)\s+(?:out|away)?|got\s+rid\s+of)\b/;
+  var BAD_RE = /\b(?:went|has\s+gone|have\s+gone|had\s+gone|is|are|was|were|'s|'re|got|turned|gone)\s+(?:bad|off|moldy|mouldy|rotten|sour|slimy)\b/;
   var SUBJ_ALL_RE = /^(?:they|these|those|both|all of (?:it|them)|it all|all)\b/;
 
   /* 761: text shared from other apps (Share > Tell Wellness): links, emoji, bullets, quotes and several lines */
@@ -256,7 +259,7 @@
   /* Splits a sentence where a new "we/I ... ate/have" starts: "we ate X and we have Y left" -> two parts. */
   function segments(t) {
     var out = [];
-    t.split(/[.;!?]+\s*|(?:\s*,?\s+(?:and|but|also|plus|then|while|whereas)\s+|\s*,\s+)(?=(?:we|i|she|he|they|the baby|baby|mama|there)\b(?:\s+\w+){0,2}\s+(?:ate|had|have|has|got|bought|picked|drank|finished|need|needs|is|are|'s|still|refused|touched|tasted|cleaned|spat|asked|wanted|didn't|wouldn't|won't|barely|hardly)\b)|\s*,\s+(?=(?:they|both|these|those|it all)\s+(?:need|needs|have|has|are|is|should|must)\b)|\s*,?\s+(?:and|but|also|plus)\s+(?=(?:we|i)(?:'re|'m|'ve| are| am| have| just)?\s+(?:all\s+)?(?:out|ran|run|running)\s)/i)
+    t.split(/[.;!?]+\s*|(?:\s*,?\s+(?:and|but|also|plus|then|while|whereas)\s+|\s*,\s+)(?=(?:we|i|she|he|they|the baby|baby|mama|there)\b(?:\s+\w+){0,2}\s+(?:ate|had|have|has|got|bought|picked|drank|finished|need|needs|is|are|'s|still|refused|touched|tasted|cleaned|spat|asked|wanted|didn't|wouldn't|won't|barely|hardly|threw|tossed|binned|chucked|dumped)\b)|\s*,?\s+(?:and|but|so|also)\s+(?=(?:the|our|my|all\s+the)\s+[a-z' ]{1,40}?\s+(?:went|has\s+gone|is|are|was|were|got|turned)\s+(?:bad|off|moldy|mouldy|rotten|sour|slimy)\b)|\s*,\s+(?=(?:they|both|these|those|it all)\s+(?:need|needs|have|has|are|is|should|must)\b)|\s*,?\s+(?:and|but|also|plus)\s+(?=(?:we|i)(?:'re|'m|'ve| are| am| have| just)?\s+(?:all\s+)?(?:out|ran|run|running)\s)/i)
       .forEach(function (s) {
         s = (s || '').trim(); if (!s) return;
         // "she and I had oatmeal": a part that is only a name or two joins the next ("she" + "I had oatmeal")
@@ -296,6 +299,25 @@
         }
       }
       var o = OUT_RE.exec(seg), e = EAT_RE.exec(seg), h = HAVE_RE.exec(seg);
+      // 767: "we threw out the spinach", "the milk went bad"
+      var tz = TOSS_RE.exec(seg), bz = BAD_RE.exec(seg);
+      // "the spinach went bad so we threw it out": the thing is the one that went bad
+      if (tz && bz && /^\s*(?:it|them|those|that|these)\b/.test(seg.slice(tz.index + tz[0].length))) tz = null;
+      if (tz) bz = null;
+      var hadTo = e && e[1] === 'had' && /^had\s+to\s+(?:throw|toss|bin|chuck|dump|get\s+rid)/.test(seg.slice(e.index));
+      if ((tz || bz) && !(e && e.index < (tz || bz).index && !hadTo)) {
+        var part = tz ? seg.slice(tz.index + tz[0].length) : seg.slice(0, bz.index);
+        if (bz) part = part.replace(/^.*\b(?:and|but|so|also)\s+/, '');
+        var goneItems = splitList(part.replace(/\b(?:because|cause|since|as)\b.*$/, '').replace(/\b(?:it|they|them)\s+(?:went|was|were)\b.*$/, '')).slice(0, MAX_ITEMS).map(function (p) {
+          var an = amountName(p.replace(/\b(?:old|the rest of the|the last of the|all the|some of the)\s+/g, ''));
+          if (!an.name || /^(?:it|them|that|this|some|everything|stuff|food|we|i)$/.test(an.name)) return null;
+          return { name: an.name };
+        }).filter(Boolean);
+        if (!goneItems.length) { res.unplaced.push(seg); return; }
+        res.actions.push({ kind: 'gone', items: goneItems });
+        lastHave = null; lastAte = null;
+        return;
+      }
       // 747: ran out of something -> the fridge item set to Out, and it goes on the shopping list
       if (o && (!e || o.index < e.index)) {
         var outItems = splitList(seg.slice(o.index + o[0].length).replace(/\b(?:now|today|again|already|too)\b/g, '')).slice(0, MAX_ITEMS).map(function (p) {
@@ -393,7 +415,7 @@
   /* Writes the parsed actions (as edited on the confirm card) into wl.cook.v1. Returns what undo() needs. */
   function apply(state, res, now) {
     var Kc = K(); now = now || new Date();
-    var done = { logs: [], pantry: [], cooked: [], made: [], bought: [], at: now.toISOString() };
+    var done = { logs: [], pantry: [], cooked: [], made: [], bought: [], removed: [], at: now.toISOString() };
     (res && res.actions || []).forEach(function (a) {
       if (a.kind === 'ate') {
         var txt = String(a.text || '').trim(); if (!txt) return;
@@ -430,6 +452,20 @@
             .map(function (x) { return JSON.parse(pBefore[x.id]); });
           done.made.push({ date: a.date, meal: a.made.meal, slot: slotBefore, pantry: changedItems, updated: ded.updated });
         }
+      } else if (a.kind === 'gone') {
+        (a.items || []).forEach(function (it) {
+          var name = String(it && it.name || '').trim(); if (!name) return;
+          var list = state.pantry || [];
+          var i = list.findIndex(function (x) { return x && normName(x.name) === normName(name); });
+          if (i < 0) i = list.findIndex(function (x) { return x && Kc.sameFood && Kc.sameFood(x.name, name); });
+          if (i >= 0) { done.removed.push({ item: list[i], index: i }); list.splice(i, 1); return; }
+          // a cooked dish that went bad: all of it off the cooked-food list
+          var P = Pl(), ck = P && P.cookedList ? cookedFor([{ text: name }], P.cookedList(state, now), 'the') : null;
+          if (ck && P.goneCooked) {
+            var cb = { key: ck.key, before: ck.servings, days: JSON.parse(JSON.stringify(state.plan && state.plan.days || {})) };
+            P.goneCooked(state, ck.key, now); done.cooked.push(cb);
+          }
+        });
       } else if (a.kind === 'out') {
         (a.items || []).forEach(function (it) {
           var name = String(it && it.name || '').trim().slice(0, 80); if (!name) return;
@@ -488,6 +524,12 @@
       if (P0 && P0.dropCooked) P0.dropCooked(state, m.date + '|' + m.meal);
     });
     (done.logs || []).forEach(function (id) { if (Kc.removeLog(state, id)) changed = true; });
+    // 767: what was thrown out goes back where it was
+    (done.removed || []).slice().reverse().forEach(function (r) {
+      if (!state.pantry) state.pantry = [];
+      if (state.pantry.some(function (x) { return x && x.id === r.item.id; })) return;
+      state.pantry.splice(Math.min(r.index, state.pantry.length), 0, r.item); changed = true;
+    });
     (done.pantry || []).slice().reverse().forEach(function (p) {
       var i = (state.pantry || []).findIndex(function (x) { return x && x.id === p.id; });
       if (i < 0) return;
@@ -514,6 +556,8 @@
         lines.push('Food log (' + who + ', ' + a.meal + '): ' + a.text);
         if (a.made && a.markMade) lines.push('Today’s ' + a.made.meal + ': ' + a.made.title + ' marked made');
         if (a.cooked && a.takeCooked) lines.push(a.cookedAll ? 'Cooked food: ' + a.cooked.title + ' all eaten, off the fridge list' : 'Cooked food: 1 serving of ' + a.cooked.title + ' taken from the fridge');
+      } else if (a.kind === 'gone') {
+        lines.push('Thrown out: ' + a.items.map(function (it) { return it.name; }).join(', ') + ' (off the fridge list)');
       } else if (a.kind === 'out') {
         lines.push((a.low ? 'Running low on: ' : 'Out of: ') + a.items.map(function (it) { return it.name; }).join(', ') + ' (on the shopping list)');
       } else if (a.kind === 'have') {
@@ -582,6 +626,12 @@
             esc(a.cooked.title) + ' from the fridge (' + a.cooked.servings + ' left)') + '</label>' : '') +
           (unknown.length ? '<p class="meta" style="margin:6px 0 0">Not in the food list: ' + esc(unknown.join(', ')) + '. It’s saved as you said it; the food log can estimate it later.</p>' : '') +
           '</fieldset>';
+      } else if (a.kind === 'gone') {
+        h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>Thrown out (comes off the fridge list)</legend>';
+        a.items.forEach(function (it, j) {
+          h += '<div class="ck-say-item"><input id="ck-say-' + i + '-' + j + '-name" aria-label="Item thrown out" type="text" maxlength="80" value="' + esc(it.name) + '"></div>';
+        });
+        h += '</fieldset>';
       } else if (a.kind === 'out') {
         h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>' + (a.low ? 'Running low on' : 'Out of') + ' (goes on the shopping list)</legend>';
         a.items.forEach(function (it, j) {
@@ -632,6 +682,8 @@
         }
         if (a.made) o.markMade = on('ck-say-' + i + '-made');
         out.actions.push(o);
+      } else if (a.kind === 'gone') {
+        out.actions.push({ kind: 'gone', items: a.items.map(function (it, j) { return { name: v('ck-say-' + i + '-' + j + '-name').trim() }; }).filter(function (it) { return it.name; }) });
       } else if (a.kind === 'out') {
         out.actions.push({ kind: 'out', low: !!a.low, items: a.items.map(function (it, j) {
           var nm = v('ck-say-' + i + '-' + j + '-name').trim();
