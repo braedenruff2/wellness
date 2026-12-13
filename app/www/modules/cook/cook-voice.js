@@ -391,7 +391,10 @@
           var an = amountName(stripSoon(p));
           if (!an.name || /^(?:it|them|that|this|some|any)$/.test(an.name)) return null;
           if (soon == null && allSoon !== false) soon = allSoon;
-          return { name: an.name, qty: an.qty, unit: an.unit, cat: /^(?:can|tin|jar)$/.test(an.unit) ? 'pantry' : guessCat(an.name), soon: soon };
+          // 766: "chicken in the freezer", "frozen peas", "...in the freezer" said once for the list: the Frozen shelf
+          var frozen = /\bfrozen\b|\bin\s+the\s+freezer\b/.test(p) ||
+            (/\bin\s+the\s+freezer\b/.test(after.slice(after.lastIndexOf(p))) && /^(?:meat|produce)$/.test(guessCat(an.name)));
+          return { name: an.name.replace(/^frozen\s+/, ''), qty: an.qty, unit: an.unit, cat: frozen ? 'frozen' : /^(?:can|tin|jar)$/.test(an.unit) ? 'pantry' : guessCat(an.name), soon: frozen ? null : soon };
         }).filter(Boolean);
         if (!items.length) { res.unplaced.push(seg); return; }
         lastAte = null;
@@ -515,7 +518,7 @@
           }
           var rec = Kc.addPantryItem(state, {
             name: it.name, qty: it.qty, unit: it.unit, cat: it.cat, status: 'plenty',
-            expiresInDays: it.soon != null ? it.soon : undefined
+            expiresInDays: it.soon != null ? it.soon : it.cat === 'frozen' ? 90 : undefined // 766: the freezer keeps
           }, now);
           if (rec) done.pantry.push({ id: rec.id, before: before });
         });
