@@ -640,3 +640,5 @@
 - 2026-12-13 11:40-11:50 AST: done 767 (kind "gone": thrown out / went bad -> fridge item removed or cooked dish all gone; undo re-inserts at its place). Added 768. Full suite 165/165, none skipped, private words checked. APK 0.1.20261213.1532 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
 - Check on the phone: "the spinach went bad so we threw it out" -> Thrown out card; Fridge no longer lists it.
 - Open for anyone: 738, 742, 759, 763, 764, 766, 768; 750 [drive], 652 [drive, PC].
+- 2026-12-13 11:50-12:00 AST: done 768 (use-soon part with no have-verb -> have + soonOnly; an item in the fridge keeps amount/status, its date only moves closer). Added 769. Full suite 165/165, none skipped, private words checked. APK 0.1.20261213.1540 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
+- Open for anyone: 738, 742, 759, 763, 764, 766, 769; 750 [drive], 652 [drive, PC].
