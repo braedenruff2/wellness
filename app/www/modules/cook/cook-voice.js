@@ -43,8 +43,16 @@
   var CHILD_SUBJ_RE = /^(?:(?:but|and|then|so)\s+)?(?:she|her|the baby|baby|the little one|my daughter|our daughter|bunso)\b/;
   var SUBJ_ALL_RE = /^(?:they|these|those|both|all of (?:it|them)|it all|all)\b/;
 
+  /* 761: text shared from other apps (Share > Tell Wellness): links, emoji, bullets, quotes and several lines */
   function clean(text) {
-    return String(text || '').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT);
+    return String(text || '').slice(0, 4 * MAX_TEXT).replace(/[‘’]/g, "'").replace(/[“”"]/g, ' ')
+      .replace(/\bhttps?:\/\/\S+|\bwww\.\S+/gi, ' ')
+      .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}\u{20E3}]/gu, ' ')
+      // a list (bullets or "1." at line starts, or " • " inline) is one item after another; other line breaks are spaces
+      .replace(/^\s*(?:[•·*>\-–—]+|\d{1,2}[.)])[ \t]+/, '').replace(/\s*[\r\n]+[ \t]*(?:[•·*>\-–—]+|\d{1,2}[.)])[ \t]+/g, ', ')
+      .replace(/\s+[•·]\s+/g, ', ').replace(/^[,\s]+|[,\s]+$/g, '')
+      .replace(/\b(ate|had|have|got|bought|drank)\s*:\s*/gi, '$1 ')
+      .replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT);
   }
   /* Drops what the assistant hands over around his words: "Hey Google, tell Wellness that ..." */
   function stripWake(t) {

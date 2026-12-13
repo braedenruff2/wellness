@@ -13,6 +13,7 @@ public class HeardTest {
         StringBuilder big = new StringBuilder(); for (int i = 0; i < 300; i++) big.append("ab ");
         String c = Heard.clean(big.toString());
         check("clean: at most 400 characters, no trailing space", c.length() <= 400 && !c.endsWith(" "), c.length());
+        check("761: a shared list keeps its line breaks before bullets and numbers", "we have spinach\n• a radish\n2. milk".equals(Heard.clean("we have spinach\r\n  • a radish\n2. milk ")), Heard.clean("we have spinach\r\n  • a radish\n2. milk "));
         check("clean: control characters go", "we ate rice".equals(Heard.clean("we\u0000 ate\u0007 rice")), Heard.clean("we\u0000 ate\u0007 rice"));
         check("best: first usable result", "we ate rice".equals(Heard.best(Arrays.asList("  ", null, "we ate rice", "we 8 rice"))), "");
         check("best: none", Heard.best(null) == null && Heard.best(Arrays.asList(" ", "")) == null, "");

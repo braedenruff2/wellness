@@ -481,6 +481,23 @@ test('762: how much {child} ate: "and she ate most of it", "but she barely touch
   assert.ok(/<select id="ck-say-0-ate">/.test(V.sayHtml({ res: r, today: '2026-12-12' })));
 });
 
+test('761: text shared from other apps: emoji, links, quotes, bullets and numbered lines, "ate:" parse cleanly', () => {
+  const cases = [
+    ['🍐 we just ate half a pear dipped in yogurt 😋', 'we just ate half a pear dipped in yogurt', [['ate', 'half a pear, 2 tbsp yogurt']]],
+    ['• we have spinach\n• a daikon radish that needs using up soon', 'we have spinach, a daikon radish that needs using up soon', [['have', 'spinach/daikon radish']]],
+    ['we have spinach\n• a radish\n2. milk', 'we have spinach, a radish, milk', [['have', 'spinach/radish/milk']]],
+    ['1. we ate rice\n2. we have 2 bags of spinach', 'we ate rice, we have 2 bags of spinach', [['ate', 'rice'], ['have', 'spinach']]],
+    ['we ate pancit https://example.com/recipe?x=1', 'we ate pancit', [['ate', 'pancit']]],
+    ['"we ate adobo"', 'we ate adobo', [['ate', 'adobo']]],
+    ['We ate: rice, egg!!!', 'We ate rice, egg!!!', [['ate', 'rice, egg']]],
+    ['we just\n ate half a pear', 'we just ate half a pear', [['ate', 'half a pear']]],
+    ['we had lunch: rice and adobo', 'we had lunch: rice and adobo', [['ate', 'rice, adobo']]]];
+  for (const [said, text, acts] of cases) {
+    const r = parse(said);
+    assert.deepStrictEqual([r.text, r.unplaced, r.actions.map((a) => [a.kind, a.text || a.items.map((i) => i.name).join('/')])], [text, [], acts], said);
+  }
+});
+
 test('fuzz: odd input never throws, at most 12 items a part, names at most 80 characters', () => {
   const words = ['we', 'ate', 'have', 'and', 'a', 'half', 'bag', 'of', 'spinach', ',', '.', 'that', 'needs', 'using', 'up', 'she', 'I', 'had',
     'for', 'lunch', 'dipped', 'in', 'yogurt', '2', '1/2', 'dozen', 'they', 'today', '"', "'", '½', 'x'.repeat(120), 'bought', 'there', 'is'];
