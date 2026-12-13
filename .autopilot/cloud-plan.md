@@ -88,8 +88,10 @@ directly (claude -p) and the reply comes in about a minute; the scheduled task o
 746. [any] Tell Cooking: "we ate the leftover tinola" / "had some of the adobo" when that dish is in the cooked-food
    list (planner.cooked): the card offers "Take a serving from the fridge" (P.eatCooked) next to the food log line;
    unit-voice + e2e-voice.
-747. [any] Tell Cooking: "we're out of milk" / "we ran out of eggs": a fridge row set to Out (so it lands on the shopping
-   list) instead of sending it to the chat; unit-voice.
+747. [any] Tell Cooking: "we're out of milk" / "we ran out of eggs": a fridge row set to Out instead of sending it to the
+   chat; unit-voice. NOTE (Claude, 13 Dec): K.shoppingList only lists what planned recipes need (a pantry item's status
+   just hides "plenty" ones), so Out alone won't put milk on the list: this needs a small "also buy" list in wl.cook.v1
+   (validate, shown on the list and in shoppingListText / Copy list / cook-shop input) that an Out from Tell Cooking adds to.
 748. [any] Tell Cooking: an eaten line that names today's planned meal ("we had the tinola") offers "Mark <meal> Made
    it" on the card (K.markSlot made, then the usual Any left over?); unit + e2e.
 749. (done 13 Dec, Claude: aliases in cook-nutri.js: pansit, mungo, longanisa, camote, talong, pechay/petsay, moringa, galunggong, daikon/labanos; unit-voice) [any] Tell Cooking: words speech recognition writes differently ("pansit", "munggo", "calamansi", "sinigang na
