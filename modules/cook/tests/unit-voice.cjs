@@ -1,0 +1,195 @@
+/* Cooking: one spoken sentence into the food log or the fridge (744, cook-voice.js): parse, apply, undo, describe. */
+'use strict';
+const assert = require('assert');
+global.WL = { esc: (s) => String(s) };
+const K = require('../../../app/www/modules/cook/cook-core.js');
+const P = require('../../../app/www/modules/cook/cook-plan.js');
+const V = require('../../../app/www/modules/cook/cook-voice.js');
+let n = 0;
+function test(name, f) { f(); n++; console.log('ok', name); }
+
+const AFTERNOON = new Date(2026, 11, 12, 15, 20); // Saturday 3:20 pm local
+const at = (h, m) => new Date(2026, 11, 12, h, m || 0);
+const parse = (t, ctx) => V.parse(t, Object.assign({ now: AFTERNOON }, ctx || {}));
+
+test('his first example: "we just ate half a pear dipped in yogurt" -> one food log line for him and {child}', () => {
+  for (const said of ['We just ate half a pear dipped in yogurt', 'we just ate half a pear and dipped it in yogurt',
+    'Hey Google, tell Wellness we just ate half a pear dipped in yogurt.']) {
+    const r = parse(said);
+    assert.strictEqual(r.ok, true, said);
+    assert.deepStrictEqual(r.unplaced, [], said);
+    assert.strictEqual(r.actions.length, 1);
+    const a = r.actions[0];
+    assert.strictEqual(a.kind, 'ate');
+    assert.deepStrictEqual(a.who, ['me', 'child']);
+    assert.strictEqual(a.meal, 'snack'); // 3:20 pm
+    assert.strictEqual(a.date, '2026-12-12');
+    assert.strictEqual(a.text, 'half a pear, 2 tbsp yogurt'); // a dip is a spoonful or two, not a bowl
+    assert.ok(a.foods.every((f) => f.known));
+  }
+});
+
+test('his second example: spinach and a daikon radish into the fridge, the radish flagged use soon', () => {
+  const r = parse('We have 2 bags of spinach and a daikon radish that needs to be used up sometime soon');
+  assert.deepStrictEqual(r.unplaced, []);
+  assert.deepStrictEqual(r.actions, [{ kind: 'have', items: [
+    { name: 'spinach', qty: 2, unit: 'bag', cat: 'produce', soon: null },
+    { name: 'daikon radish', qty: 1, unit: '', cat: 'produce', soon: 2 }] }]);
+  assert.deepStrictEqual(V.describe(r), ['Fridge: 2 bags of spinach, 1 daikon radish (use soon)']);
+});
+
+test('"they need using up" after the list flags every item; today / tomorrow set how soon', () => {
+  let r = parse('we have chicken thighs and broccoli, they need using up tomorrow');
+  assert.deepStrictEqual(r.actions[0].items.map((i) => [i.name, i.cat, i.soon]), [['chicken thighs', 'meat', 1], ['broccoli', 'produce', 1]]);
+  r = parse('We got a bunch of cilantro. It all needs to be used today');
+  assert.deepStrictEqual(r.actions[0].items.map((i) => [i.name, i.unit, i.soon]), [['cilantro', 'bunch', 0]]);
+  assert.deepStrictEqual(r.unplaced, []);
+  r = parse('we have milk and yogurt that is going bad');
+  assert.deepStrictEqual(r.actions[0].items.map((i) => [i.name, i.soon]), [['milk', null], ['yogurt', 2]]);
+});
+
+test('amounts: a dozen, half a, a couple of, fractions, units, cans go to the pantry shelf', () => {
+  const am = (t) => { const x = V.amountName(t); return [x.qty, x.unit, x.name]; };
+  assert.deepStrictEqual(am('a dozen eggs'), [12, '', 'eggs']);
+  assert.deepStrictEqual(am('half a cabbage'), [0.5, '', 'cabbage']);
+  assert.deepStrictEqual(am('a couple of avocados'), [2, '', 'avocados']);
+  assert.deepStrictEqual(am('1/2 bag of carrots'), [0.5, 'bag', 'carrots']);
+  assert.deepStrictEqual(am('2 kg chicken thighs'), [2, 'kg', 'chicken thighs']);
+  assert.deepStrictEqual(am('three litres of milk'), [3, 'L', 'milk']);
+  assert.deepStrictEqual(am('some ground pork'), [null, '', 'ground pork']);
+  assert.deepStrictEqual(am('a bag of rice'), [1, 'bag', 'rice']);
+  const r = parse('we bought a dozen eggs, milk and 3 cans of tomatoes');
+  assert.deepStrictEqual(r.actions[0].items.map((i) => [i.name, i.qty, i.unit, i.cat]),
+    [['eggs', 12, '', 'dairy'], ['milk', null, '', 'dairy'], ['tomatoes', 3, 'can', 'pantry']]);
+});
+
+test('who: I / she / her name / "she and I"; "we" follows the planner (no child eating -> just him)', () => {
+  assert.deepStrictEqual(parse('I had 2 eggs and toast for breakfast').actions[0].who, ['me']);
+  assert.deepStrictEqual(parse('she ate a banana').actions[0].who, ['child']);
+  assert.deepStrictEqual(parse('the baby had some yogurt').actions[0].who, ['child']);
+  assert.deepStrictEqual(parse('Mira ate rice and egg', { childName: 'Mira' }).actions[0].who, ['child']);
+  assert.deepStrictEqual(parse('she and I had oatmeal').actions[0].who, ['me', 'child']);
+  assert.deepStrictEqual(parse('just ate an apple').actions[0].who, ['me']);
+  const s = K.defaults();
+  const people = P.get(s).people.map((q) => (q.id === 'child' ? Object.assign({}, q, { eats: false }) : q));
+  assert.deepStrictEqual(parse('we ate rice', { people }).actions[0].who, ['me']);
+  assert.deepStrictEqual(parse('we ate rice', { people: P.get(K.defaults()).people }).actions[0].who, ['me', 'child']);
+});
+
+test('someone else eating (Mama) is not his food log: it goes to the Cooking chat instead of a guess', () => {
+  const r = parse('Mama had rice');
+  assert.strictEqual(r.ok, false);
+  assert.deepStrictEqual(r.unplaced, ['mama had rice']);
+});
+
+test('meal: named words win, else the time of day; yesterday and last night move the day', () => {
+  assert.strictEqual(parse('I had pancit for lunch').actions[0].meal, 'lunch');
+  assert.strictEqual(parse('we had adobo for supper').actions[0].meal, 'dinner');
+  assert.strictEqual(parse('we had crackers as a snack', { now: at(12, 0) }).actions[0].meal, 'snack');
+  assert.strictEqual(parse('we ate oatmeal', { now: at(7, 30) }).actions[0].meal, 'breakfast');
+  assert.strictEqual(parse('we ate rice and egg', { now: at(12, 30) }).actions[0].meal, 'lunch');
+  assert.strictEqual(parse('we ate tinola', { now: at(18, 15) }).actions[0].meal, 'dinner');
+  assert.strictEqual(parse('we ate a banana', { now: at(22, 0) }).actions[0].meal, 'snack');
+  let a = parse('yesterday we had sinigang for dinner').actions[0];
+  assert.deepStrictEqual([a.date, a.meal], ['2026-12-11', 'dinner']);
+  a = parse('we had tinola last night', { now: at(8, 0) }).actions[0];
+  assert.deepStrictEqual([a.date, a.meal], ['2026-12-11', 'dinner']);
+  a = parse('we had tinola last night', { now: at(23, 30) }).actions[0];
+  assert.strictEqual(a.date, '2026-12-12'); // said before midnight, it's tonight
+});
+
+test('two things in one breath: "we ate X and we have Y" -> a food log line and fridge items', () => {
+  const r = parse('we ate rice and egg for lunch and we have 2 bags of spinach');
+  assert.deepStrictEqual(r.actions.map((a) => a.kind), ['ate', 'have']);
+  assert.strictEqual(r.actions[0].text, 'rice, egg');
+  assert.deepStrictEqual(r.actions[1].items.map((i) => i.name), ['spinach']);
+});
+
+test('what it cannot place goes to the chat, not a guess: questions, cooked leftovers, "we are out of"', () => {
+  for (const t of ['what should I make tonight', 'we have 2 servings of adobo left', 'we have some leftover tinola', "we're out of milk", 'hmm', '']) {
+    const r = parse(t);
+    assert.strictEqual(r.actions.length, 0, t);
+    assert.strictEqual(r.ok, false, t);
+  }
+  const r = parse('we ate pancit for lunch and we have 2 servings left');
+  assert.deepStrictEqual(r.actions.map((a) => a.kind), ['ate']);
+  assert.deepStrictEqual(r.unplaced, ['we have 2 servings left']);
+});
+
+test('an unknown food is kept as said and marked unknown (the log keeps it; nutrition can be asked later)', () => {
+  const a = parse('we ate pierogi').actions[0];
+  assert.deepStrictEqual(a.foods.map((f) => [f.text, f.known]), [['pierogi', false]]);
+});
+
+test('apply: one food log entry per eater ({child} "Most of it"), fridge items with their dates; undo takes it all back', () => {
+  const s = K.defaults();
+  const r = parse('we just ate half a pear dipped in yogurt and we have 2 bags of spinach and a daikon radish that needs to be used up soon');
+  assert.deepStrictEqual(r.actions.map((a) => a.kind), ['ate', 'have']);
+  const done = V.apply(s, r, AFTERNOON);
+  assert.strictEqual(s.logs.length, 2);
+  const me = s.logs.find((x) => x.who === 'me'), ch = s.logs.find((x) => x.who === 'child');
+  assert.deepStrictEqual([me.text, me.meal, me.date, me.portion], ['half a pear, 2 tbsp yogurt', 'snack', '2026-12-12', 'Regular']);
+  assert.deepStrictEqual([ch.offered, ch.ate, ch.meal], ['half a pear, 2 tbsp yogurt', 'Most of it', 'snack']);
+  const est = K.nutri.estimateEntry(me);
+  assert.ok(est.matched && est.nutri.kcal > 40 && est.nutri.kcal < 120, JSON.stringify(est)); // half a pear + a dip, not a bowl
+  const sp = s.pantry.find((x) => x.name === 'spinach'), dr = s.pantry.find((x) => x.name === 'daikon radish');
+  assert.deepStrictEqual([sp.qty, sp.unit, sp.status], [2, 'bag', 'plenty']);
+  assert.strictEqual(sp.expires, '2026-12-16'); // spinach keeps its usual 4 days
+  assert.strictEqual(dr.expires, '2026-12-14'); // use soon: 2 days
+  assert.ok(K.expiringSoon(s, AFTERNOON, 2).some((x) => x.item.name === 'daikon radish'));
+  assert.strictEqual(V.undo(s, done), true);
+  assert.deepStrictEqual([s.logs.length, s.pantry.length], [0, 0]);
+  assert.strictEqual(V.undo(s, done), false);
+});
+
+test('apply over an item already in the fridge updates it; undo puts the old one back exactly', () => {
+  const s = K.defaults();
+  const old = K.addPantryItem(s, { name: 'Spinach', qty: 1, unit: 'bag', cat: 'produce', status: 'low', expiresInDays: 1 }, at(9));
+  const snap = JSON.parse(JSON.stringify(s.pantry));
+  const done = V.apply(s, parse('we have 2 bags of spinach'), AFTERNOON);
+  assert.strictEqual(s.pantry.length, 1);
+  assert.deepStrictEqual([s.pantry[0].id, s.pantry[0].qty, s.pantry[0].status], [old.id, 2, 'plenty']);
+  V.undo(s, done);
+  assert.deepStrictEqual(s.pantry, snap);
+});
+
+test('the edited card is what gets written: a changed meal, who and text', () => {
+  const s = K.defaults();
+  const r = parse('we ate rice and egg');
+  r.actions[0].meal = 'lunch'; r.actions[0].who = ['child']; r.actions[0].text = 'rice, 1 egg';
+  V.apply(s, r, AFTERNOON);
+  assert.deepStrictEqual(s.logs.map((x) => [x.who, x.meal, x.offered]), [['child', 'lunch', 'rice, 1 egg']]);
+  const s2 = K.defaults();
+  r.actions[0].text = '   ';
+  V.apply(s2, r, AFTERNOON);
+  assert.strictEqual(s2.logs.length, 0);
+});
+
+test('saved through validate (a restore) unchanged', () => {
+  const s = K.defaults();
+  V.apply(s, parse('we just ate half a pear dipped in yogurt and we have a daikon radish that needs using up'), AFTERNOON);
+  const v = K.validate(JSON.parse(JSON.stringify(s)));
+  assert.deepStrictEqual(v.logs.map((x) => x.id), s.logs.map((x) => x.id));
+  assert.deepStrictEqual(v.pantry.map((x) => [x.name, x.expires]), s.pantry.map((x) => [x.name, x.expires]));
+});
+
+test('fuzz: odd input never throws, at most 12 items a part, names at most 80 characters', () => {
+  const words = ['we', 'ate', 'have', 'and', 'a', 'half', 'bag', 'of', 'spinach', ',', '.', 'that', 'needs', 'using', 'up', 'she', 'I', 'had',
+    'for', 'lunch', 'dipped', 'in', 'yogurt', '2', '1/2', 'dozen', 'they', 'today', '"', "'", '½', 'x'.repeat(120), 'bought', 'there', 'is'];
+  let seed = 7;
+  const rnd = (k) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % k; };
+  for (let i = 0; i < 1500; i++) {
+    const len = 1 + rnd(40), t = [];
+    for (let j = 0; j < len; j++) t.push(words[rnd(words.length)]);
+    const r = V.parse(t.join(' '), { now: AFTERNOON });
+    for (const a of r.actions) {
+      if (a.kind === 'have') { assert.ok(a.items.length <= 12); a.items.forEach((it) => assert.ok(it.name.length && it.name.length <= 80)); }
+      else { assert.ok(a.foods.length <= 12 && a.who.length >= 1); }
+    }
+    const s = K.defaults(); const done = V.apply(s, r, AFTERNOON); V.undo(s, done);
+    assert.deepStrictEqual([s.logs.length, s.pantry.length], [0, 0]);
+  }
+  for (const bad of [null, undefined, 42, {}, 'x'.repeat(5000)]) V.parse(bad, { now: AFTERNOON });
+});
+
+console.log(n + ' tests passed');
