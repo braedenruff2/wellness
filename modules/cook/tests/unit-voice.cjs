@@ -347,6 +347,31 @@ test('751: speech spellings name the planned dish: "mungo" / "munggo" -> Ginisan
   assert.strictEqual(parse('we ate rice', { planned }).actions[0].made, undefined);
 });
 
+test('752: "we ate the last of the adobo" / "finished the tinola": all of it off the fridge list; a Leftovers meal ahead that was to eat it goes back to its plan; undo puts both back', () => {
+  const s = K.defaults(); K.ensureWeekPlan(s, AFTERNOON);
+  P.setCooked(s, '2026-12-11', 'dinner', 'Pork adobo', 3, at(19));
+  const days0 = JSON.parse(JSON.stringify(s.plan.days));
+  // tomorrow's dinner was to be leftovers of it
+  const tmr = '2026-12-13';
+  s.plan.days[tmr].dinner = { recipeId: 'adobo', title: 'Pork adobo', status: 'leftovers', note: '', from: '2026-12-11|dinner', cookedTaken: true,
+    was: { recipeId: s.plan.days[tmr].dinner.recipeId, title: s.plan.days[tmr].dinner.title } };
+  const plan1 = JSON.parse(JSON.stringify(s.plan.days));
+  const cooked = P.cookedList(s, AFTERNOON);
+  for (const t of ['we ate the last of the adobo', 'we finished the adobo', 'I had the rest of the adobo']) {
+    const a = parse(t, { cooked }).actions[0];
+    assert.deepStrictEqual([a.cooked.title, a.cookedAll, a.takeCooked], ['Pork adobo', true, true], t);
+  }
+  assert.strictEqual(parse('we had some of the adobo', { cooked }).actions[0].cookedAll, undefined);
+  const r = parse('we ate the last of the adobo', { cooked });
+  assert.deepStrictEqual(V.describe(r, { child: '{child}' })[1], 'Cooked food: Pork adobo all eaten, off the fridge list');
+  const done = V.apply(s, r, AFTERNOON);
+  assert.deepStrictEqual([P.get(s).cooked[0].servings, P.cookedList(s, AFTERNOON).length], [0, 0]);
+  assert.strictEqual(s.plan.days[tmr].dinner.status, 'planned', 'tomorrow cooks again');
+  assert.strictEqual(s.plan.days[tmr].dinner.recipeId, days0[tmr].dinner.recipeId);
+  V.undo(s, done);
+  assert.deepStrictEqual([P.get(s).cooked[0].servings, s.plan.days, s.logs.length], [3, plan1, 0]);
+});
+
 test('fuzz: odd input never throws, at most 12 items a part, names at most 80 characters', () => {
   const words = ['we', 'ate', 'have', 'and', 'a', 'half', 'bag', 'of', 'spinach', ',', '.', 'that', 'needs', 'using', 'up', 'she', 'I', 'had',
     'for', 'lunch', 'dipped', 'in', 'yogurt', '2', '1/2', 'dozen', 'they', 'today', '"', "'", '½', 'x'.repeat(120), 'bought', 'there', 'is'];
