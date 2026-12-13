@@ -291,6 +291,34 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual(await page.$('[data-ck-logmeal="dinner"]'), null);
   });
 
+  await t.step('747: "we’re out of milk" -> an "Out of" card; Add sets it Out and the shopping list shows "milk · you ran out"; Undo takes it back', async () => {
+    await page.goto(base + '#cook/say');
+    await page.fill('#ck-say-text', 'we’re out of milk');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-0-0-name');
+    assert.ok(/Out of \(goes on the shopping list\)/.test(await page.textContent('#ck-say-card')));
+    assert.strictEqual(await page.inputValue('#ck-say-0-0-name'), 'milk');
+    await page.fill('#ck-say-0-0-name', 'whole milk');
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    assert.ok(/Out of: whole milk \(on the shopping list\)/.test(await page.textContent('#ck-say-done')));
+    const m = (await cook()).pantry.find((x) => x.name === 'whole milk');
+    assert.deepStrictEqual([m.status, m.rebuy], ['out', true]);
+    await page.goto(base + '#cook/pantry');
+    await page.waitForSelector('#ck-shop');
+    const row = await page.evaluate(() => [...document.querySelectorAll('#ck-shop li')].map((li) => li.textContent).find((x) => /whole milk/.test(x)) || '');
+    assert.ok(/you ran out/.test(row), row);
+    await page.goto(base + '#cook/say');
+    await page.fill('#ck-say-text', 'we ran out of eggs');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-add');
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-undo');
+    await page.click('#ck-say-undo');
+    await page.waitForFunction(() => document.getElementById('toast').textContent === 'Undone');
+    assert.ok(!(await cook()).pantry.some((x) => x.name === 'eggs' && x.rebuy));
+  });
+
   assert.deepStrictEqual(t.errors, []);
   await t.close('voice');
 })().catch((e) => { console.error(e); process.exit(1); });

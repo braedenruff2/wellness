@@ -88,7 +88,7 @@ directly (claude -p) and the reply comes in about a minute; the scheduled task o
 746. (done 13 Dec, Claude: CookVoice.cookedFor matches the dish in planner.cooked; ticked "Take a serving of <dish> from the fridge (N left)"; apply eats 1, undo restores; a staple alone ("rice") only with "the"/"leftover") [any] Tell Cooking: "we ate the leftover tinola" / "had some of the adobo" when that dish is in the cooked-food
    list (planner.cooked): the card offers "Take a serving from the fridge" (P.eatCooked) next to the food log line;
    unit-voice + e2e-voice.
-747. [any] Tell Cooking: "we're out of milk" / "we ran out of eggs": a fridge row set to Out instead of sending it to the
+747. (done 13 Dec, Claude: kind "out" in CookVoice (out of / ran out of / used up all the / no more; "running out of / low on" -> Low); pantry item Out + rebuy:true; K.shoppingList adds rebuy items Out/Low not planned for ("you ran out", text "(ran out)"), kept ticked while bought this week; toggleBought keeps/restores rebuy; addPantryItem in stock clears it; validate keeps it) [any] Tell Cooking: "we're out of milk" / "we ran out of eggs": a fridge row set to Out instead of sending it to the
    chat; unit-voice. NOTE (Claude, 13 Dec): K.shoppingList only lists what planned recipes need (a pantry item's status
    just hides "plenty" ones), so Out alone won't put milk on the list: this needs a small "also buy" list in wl.cook.v1
    (validate, shown on the list and in shoppingListText / Copy list / cook-shop input) that an Out from Tell Cooking adds to.
