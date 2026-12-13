@@ -11,6 +11,7 @@
   var chatBusy = false, chatWait = 0, chatDraft = '', chatResult = '', peopleOpen = false;
   var planBusy = false, photoBusy = false, photoErr = '', planErr = '', nutriBusyId = '', nutriErr = '', pendingNutriId = '';
   var shopBusy = false, shopErr = '', shopEditing = false; // cook-shop: prices at his stores
+  var say = { text: '', res: null, done: null, listening: false, error: '' }; // 744: #cook/say (Tell Cooking)
 
   function save() { store.save(S); }
   // the food log records on the day picked in "Log for an earlier day" (or picked from Week's "Log what we ate");
@@ -617,11 +618,85 @@
     if (q0) try { q0.focus(); } catch (e) {}
   }
 
+  /* ---- 744: Tell Cooking (#cook/say): one sentence, said or typed, into the food log or the fridge ---- */
+  function VO() { return window.CookVoice; }
+  function micOk() { return !!(window.FCAndroid && typeof FCAndroid.listen === 'function'); }
+  function sayCtx() {
+    return { text: say.text, res: say.res, done: say.done, mic: micOk(), listening: say.listening, error: say.error,
+      childLabel: childLabel, today: K.iso(sayNow()) };
+  }
+  function sayNow() { return WL.logNow ? WL.logNow() : new Date(); }
+  function sayParse(text) {
+    say.text = String(text || '').slice(0, 400); say.error = '';
+    if (!say.text.trim()) { say.res = null; say.error = 'Say or type one sentence first.'; return; }
+    say.res = VO().parse(say.text, { now: sayNow(), people: P.get(S).people, childName: childName() });
+  }
+  function sayArrive(how) {
+    say.done = null; say.error = ''; say.listening = false;
+    if (how === 'heard') {
+      // from "Hey Google, tell Wellness ..." / the share sheet: Android keeps the sentence until the page takes it once
+      var t = ''; try { t = window.FCAndroid && FCAndroid.takeHeard ? String(FCAndroid.takeHeard() || '') : ''; } catch (e) {}
+      if (t) sayParse(t);
+    } else if (how === 'listen') {
+      say.text = ''; say.res = null;
+      if (micOk()) setTimeout(sayListen, 0);
+    } else if (!say.res) say.text = say.text || '';
+  }
+  function sayListen() {
+    if (!micOk() || say.listening) return;
+    say.listening = true; say.error = '';
+    if (onCook() && curTab === 'say') render();
+    try { FCAndroid.listen('Say what you ate or what you have'); } catch (e) { say.listening = false; say.error = 'The microphone didn’t start: type it instead.'; if (onCook() && curTab === 'say') render(); }
+  }
+  // Android: the speech result (text, or '' with why)
+  window.FCHeard = function (text, err) {
+    say.listening = false;
+    if (text) sayParse(text);
+    else say.error = err === 'unavailable' ? 'Speech isn’t available on this phone: type it instead.' : err === 'cancel' ? '' : 'I didn’t catch that. Tap Speak to try again, or type it.';
+    if (onCook() && curTab === 'say') { render(); var f = $('#ck-say-add', view) || $('#ck-say-chat', view) || $('#ck-say-text', view); if (f) try { f.focus(); } catch (e) {} }
+  };
+  function wireSay() {
+    var form = $('#ck-say-form', view), ta = $('#ck-say-text', view);
+    if (ta) ta.oninput = function () { say.text = ta.value; };
+    if (form) form.onsubmit = function (ev) {
+      ev.preventDefault(); say.done = null; sayParse(ta.value); render();
+      var f = $('#ck-say-card', view) ? ($('#ck-say-add', view) || $('#ck-say-chat', view)) : $('#ck-say-text', view); if (f) try { f.focus(); } catch (e) {}
+    };
+    var mic = $('#ck-say-mic', view); if (mic) mic.onclick = sayListen;
+    var add = $('#ck-say-add', view);
+    if (add) add.onclick = function () {
+      var res = VO().readCard(say.res, view), d = realNow();
+      var lines = VO().describe(res, { me: 'you', child: childLabel() });
+      var done = VO().apply(S, res, d);
+      if (!done.logs.length && !done.pantry.length) { WL.toast('Nothing to add: tick who ate it or name the food'); return; }
+      save();
+      say.done = { undo: done, lines: lines }; say.res = null; say.text = '';
+      if (WL.refreshToday) WL.refreshToday();
+      render(); WL.toast('Added'); var u = $('#ck-say-undo', view); if (u) try { u.focus(); } catch (e) {}
+    };
+    var cancel = $('#ck-say-cancel', view); if (cancel) cancel.onclick = function () { say.res = null; render(); var t = $('#ck-say-text', view); if (t) try { t.focus(); } catch (e) {} };
+    var undo = $('#ck-say-undo', view);
+    if (undo) undo.onclick = function () {
+      var ok = say.done && VO().undo(S, say.done.undo); say.done = null;
+      if (ok) { save(); if (WL.refreshToday) WL.refreshToday(); }
+      render(); WL.toast(ok ? 'Undone' : 'Nothing to undo'); var t = $('#ck-say-text', view); if (t) try { t.focus(); } catch (e) {}
+    };
+    var chat = $('#ck-say-chat', view);
+    if (chat) chat.onclick = function () {
+      // the part it couldn't place (or the whole sentence) goes to the Cooking chat as he said it
+      var msg = say.res && say.res.actions.length ? say.res.unplaced.join('. ') : say.text;
+      if (!String(msg || '').trim()) return;
+      if (say.res && say.res.actions.length) say.res.unplaced = []; else { say.res = null; say.text = ''; }
+      location.hash = '#cook/chat'; sendChat(msg);
+    };
+  }
+
   function render() {
     if (!view) return;
     var ctx = viewCtx();
     if (curTab === '' || curTab === 'week' || curTab === 'chat') { K.ensureWeekPlan(S, ctx.realNow); save(); }
     else if (curTab === 'log') K.ensureWeekPlan(S, ctx.realNow);
+    if (curTab === 'say') { view.innerHTML = VO().sayHtml(sayCtx()); wireSay(); return; }
     view.innerHTML = curTab === 'week' ? PV.weekHtml(S, ctx)
       : curTab === 'chat' ? PV.chatHtml(S, ctx)
       : curTab === 'log' ? V.logHtml(S, ctx)
@@ -1194,7 +1269,8 @@
       view = v;
       closeFoodModal(true);
       var t = (parts && parts[0]) || '';
-      curTab = ['week', 'chat', 'log', 'pantry'].indexOf(t) >= 0 ? t : '';
+      curTab = ['week', 'chat', 'log', 'pantry', 'say'].indexOf(t) >= 0 ? t : '';
+      if (curTab === 'say') sayArrive(parts && parts[1]);
       if (curTab !== 'chat') chatResult = '';
       else if (P.get(S).unread) { P.get(S).unread = false; save(); }
       if (curTab !== 'pantry') pantryCat = 'all';

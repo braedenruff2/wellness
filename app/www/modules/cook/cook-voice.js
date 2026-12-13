@@ -305,7 +305,88 @@
     return String(Math.round(q * 100) / 100);
   }
 
-  var api = { parse: parse, apply: apply, undo: undo, describe: describe, amountName: amountName, guessCat: guessCat, segments: segments };
+  /* ---- the capture screen (#cook/say): sentence in, confirm card out ---- */
+  function esc(s) { return root.WL && root.WL.esc ? root.WL.esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var MEAL_OPTS = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snack', 'Snack']];
+  /* ctx: {text, res (parsed, as edited), done: {lines}, mic: bool, listening: bool, childLabel, error} */
+  function sayHtml(ctx) {
+    var h = '<p class="ui" style="margin:0 0 8px"><a class="link" href="#cook">‹ Cooking</a></p><h1>Tell Cooking</h1>' +
+      '<p class="meta ui">One sentence, said or typed: what you ate (“we just ate half a pear dipped in yogurt”) or what you have ' +
+      '(“we have 2 bags of spinach and a daikon radish that needs using up soon”). You check it before anything is saved.</p>';
+    if (ctx.done) {
+      h += '<div class="card ui" id="ck-say-done" role="status"><p style="margin:0 0 6px"><b>Added</b></p>' +
+        ctx.done.lines.map(function (l) { return '<p class="meta" style="margin:0 0 4px">' + esc(l) + '</p>'; }).join('') +
+        '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn" id="ck-say-undo">Undo</button>' +
+        '<a class="btn" href="#cook/log">Food log</a><a class="btn" href="#cook/pantry">Fridge</a></div></div>';
+    }
+    h += '<form id="ck-say-form" class="card ui" autocomplete="off"><label for="ck-say-text" class="meta">What happened</label>' +
+      '<textarea id="ck-say-text" rows="2" maxlength="400" style="width:100%">' + esc(ctx.text || '') + '</textarea>' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">' +
+      (ctx.mic ? '<button type="button" class="btn primary" id="ck-say-mic"' + (ctx.listening ? ' disabled aria-busy="true"' : '') + '>' + (ctx.listening ? '🎤 Listening…' : '🎤 Speak') + '</button>' : '') +
+      '<button type="submit" class="btn' + (ctx.mic ? '' : ' primary') + '" id="ck-say-check">Check</button></div>' +
+      (ctx.error ? '<p class="meta" id="ck-say-err" role="alert" style="margin:6px 0 0">' + esc(ctx.error) + '</p>' : '') + '</form>';
+    var res = ctx.res;
+    if (!res) return h;
+    var child = ctx.childLabel ? ctx.childLabel() : 'your daughter';
+    h += '<div class="card ui" id="ck-say-card" aria-labelledby="ck-say-card-h"><h2 id="ck-say-card-h" style="margin-top:0">Check before saving</h2>';
+    res.actions.forEach(function (a, i) {
+      if (a.kind === 'ate') {
+        var unknown = a.foods.filter(function (f) { return !f.known; }).map(function (f) { return f.text; });
+        h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>Food log</legend>' +
+          '<label for="ck-say-' + i + '-text" class="meta">Ate</label><input id="ck-say-' + i + '-text" type="text" maxlength="300" value="' + esc(a.text) + '" style="width:100%">' +
+          '<div class="row" style="gap:12px;flex-wrap:wrap;margin-top:6px">' +
+          '<label><input type="checkbox" id="ck-say-' + i + '-me"' + (a.who.indexOf('me') >= 0 ? ' checked' : '') + '> You</label>' +
+          '<label><input type="checkbox" id="ck-say-' + i + '-child"' + (a.who.indexOf('child') >= 0 ? ' checked' : '') + '> ' + esc(child) + '</label>' +
+          '<label for="ck-say-' + i + '-meal" class="meta">Meal</label><select id="ck-say-' + i + '-meal">' +
+          MEAL_OPTS.map(function (m) { return '<option value="' + m[0] + '"' + (a.meal === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select>' +
+          (a.date !== ctx.today ? '<span class="meta">' + esc(a.date) + '</span>' : '') + '</div>' +
+          (unknown.length ? '<p class="meta" style="margin:6px 0 0">Not in the food list: ' + esc(unknown.join(', ')) + '. It’s saved as you said it; the food log can estimate it later.</p>' : '') +
+          '</fieldset>';
+      } else {
+        h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>Fridge</legend>';
+        a.items.forEach(function (it, j) {
+          var id = 'ck-say-' + i + '-' + j;
+          h += '<div class="row ck-say-item" style="gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px">' +
+            '<input id="' + id + '-qty" aria-label="Amount" type="text" inputmode="decimal" size="3" value="' + (it.qty != null ? esc(it.qty) : '') + '" placeholder="amt">' +
+            '<input id="' + id + '-unit" aria-label="Unit" type="text" size="5" maxlength="20" value="' + esc(it.unit || '') + '" placeholder="unit">' +
+            '<input id="' + id + '-name" aria-label="Item" type="text" maxlength="80" value="' + esc(it.name) + '" class="grow">' +
+            '<label><input type="checkbox" id="' + id + '-soon"' + (it.soon != null ? ' checked' : '') + '> Use soon</label></div>';
+        });
+        h += '</fieldset>';
+      }
+    });
+    if (res.unplaced.length) {
+      h += '<div id="ck-say-unplaced"><p class="meta" style="margin:6px 0">' + (res.actions.length ? 'Not sure what to do with: ' : 'I couldn’t place that as food eaten or food you have: ') +
+        res.unplaced.map(function (u) { return '“' + esc(u) + '”'; }).join(', ') + '</p>' +
+        '<button type="button" class="btn" id="ck-say-chat">Ask the Cooking chat' + (res.actions.length ? ' about that part' : '') + '</button></div>';
+    }
+    if (res.actions.length) h += '<div class="row" style="gap:8px;margin-top:10px"><button type="button" class="btn primary" id="ck-say-add">Add</button><button type="button" class="btn" id="ck-say-cancel">Cancel</button></div>';
+    return h + '</div>';
+  }
+
+  /* Reads the confirm card's fields back into the parsed result (what apply() writes). */
+  function readCard(res, el) {
+    function v(id) { var x = el.querySelector('#' + id); return x ? x.value : ''; }
+    function on(id) { var x = el.querySelector('#' + id); return !!(x && x.checked); }
+    var out = { text: res.text, unplaced: res.unplaced.slice(), actions: [] };
+    res.actions.forEach(function (a, i) {
+      if (a.kind === 'ate') {
+        var who = []; if (on('ck-say-' + i + '-me')) who.push('me'); if (on('ck-say-' + i + '-child')) who.push('child');
+        var meal = v('ck-say-' + i + '-meal');
+        out.actions.push(Object.assign({}, a, { text: v('ck-say-' + i + '-text').trim(), who: who, meal: /^(?:breakfast|lunch|dinner|snack)$/.test(meal) ? meal : a.meal }));
+      } else {
+        out.actions.push({ kind: 'have', items: a.items.map(function (it, j) {
+          var id = 'ck-say-' + i + '-' + j, q = numOf(v(id + '-qty'));
+          return { name: v(id + '-name').trim(), qty: q, unit: v(id + '-unit').trim(), cat: guessCat(v(id + '-name')) === 'produce' ? it.cat : guessCat(v(id + '-name')),
+            soon: on(id + '-soon') ? (it.soon != null ? it.soon : 2) : null };
+        }).filter(function (it) { return it.name; }) });
+      }
+    });
+    return out;
+  }
+
+  var api = { parse: parse, apply: apply, undo: undo, describe: describe, amountName: amountName, guessCat: guessCat, segments: segments,
+    sayHtml: sayHtml, readCard: readCard };
   root.CookVoice = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : this);

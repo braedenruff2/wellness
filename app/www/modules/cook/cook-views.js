@@ -196,6 +196,7 @@
         h += '<div class="card ui" id="ck-today-targets"><div class="row"><span class="meta grow">' + esc(bits.join(' · ')) + '</span><a class="link" href="#cook/log">Targets</a></div></div>';
       }
     }
+    h += '<div class="row ui" style="margin:0 0 8px"><a class="btn" id="ck-say-open" href="#cook/say/listen">🎤 Tell Cooking what we ate or have</a></div>';
     if (ctx.undo) h += '<div class="card ui" id="ck-sick-undo-card">' + undoHtml(ctx) + '</div>';
     if (ctx.sick) {
       var sickOffer = K.sickSoupOffer && K.sickSoupOffer(S, d);
@@ -494,7 +495,9 @@
       undoHtml(ctx) + (sickOffer ? '<div class="row ui" id="ck-sick-soup-row" style="margin-bottom:6px"><button class="btn" id="ck-sick-soup" type="button" data-sick-soup="' + esc(sickOffer.date + '|' + sickOffer.recipe.id) + '">Swap ' + (sickOffer.isTomorrow ? 'tomorrow’s' : 'tonight’s') + ' dinner for ' + esc(sickOffer.shortName) + '</button>' +
         // a sick evening: often nobody cooks it (Mama does, or it's toast); both stay one tap away on Home (457)
         (sickOffer.isTomorrow ? '' : '<button class="btn" type="button" id="ck-home-mama" data-ck-home-mama="' + esc(sickOffer.date) + '">Mama cooked</button><button class="btn" type="button" id="ck-home-skip" data-ck-home-skip="' + esc(sickOffer.date) + '">Not making</button>') + '</div>' : '') +
-      '<div class="row ui"><a class="btn primary" href="#cook">Today’s meals</a><a class="btn" href="#cook/log">Log food</a><a class="btn" href="#cook/pantry">Fridge &amp; list</a></div>';
+      '<div class="row ui"><a class="btn primary" href="#cook">Today’s meals</a><a class="btn" href="#cook/log">Log food</a><a class="btn" href="#cook/pantry">Fridge &amp; list</a></div>' +
+      // 744: one sentence, said or typed, into the food log or the fridge
+      '<div class="row ui" style="margin-top:6px"><a class="btn" id="ck-home-say" href="#cook/say/listen">🎤 Tell Cooking what we ate or have</a></div>';
   }
 
   /* His Tagalog data as stored (only cards are added to it, nothing else is rewritten). */
