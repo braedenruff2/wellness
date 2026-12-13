@@ -213,6 +213,45 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual((await page.evaluate(() => window.__listens)).length, n + 1, 'listened again on the same screen');
   });
 
+  await t.step('746: "we ate the leftover tinola" with tinola in the fridge: the card offers a serving of it (ticked, 44 px); Add takes one, Undo puts it back; unticked keeps it', async () => {
+    await page.goto(base + '#cook/say');
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      s.planner.cooked = [{ key: '2026-12-11|dinner', title: 'Chicken tinola', servings: 3, made: '2026-12-11', left0: 3 }];
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+    });
+    await page.reload();
+    const left = async () => (await cook()).planner.cooked.find((c) => c.key === '2026-12-11|dinner').servings;
+    const logs0 = (await cook()).logs.length;
+    await page.fill('#ck-say-text', 'we ate the leftover tinola');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-0-cooked');
+    assert.strictEqual(await page.isChecked('#ck-say-0-cooked'), true);
+    assert.ok(/Take a serving of Chicken tinola from the fridge \(3 left\)/.test(await page.textContent('.ck-say-cooked')));
+    const box = await page.evaluate(() => { const r = document.querySelector('.ck-say-cooked').getBoundingClientRect(); return [r.height, document.documentElement.scrollWidth <= innerWidth]; });
+    assert.ok(box[0] >= 44 && box[1], JSON.stringify(box));
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    assert.ok(/1 serving of Chicken tinola taken from the fridge/.test(await page.textContent('#ck-say-done')));
+    assert.deepStrictEqual([(await cook()).logs.length - logs0, await left()], [2, 2]);
+    await page.click('#ck-say-undo');
+    await page.waitForFunction(() => document.getElementById('toast').textContent === 'Undone');
+    assert.deepStrictEqual([(await cook()).logs.length - logs0, await left()], [0, 3]);
+    await page.fill('#ck-say-text', 'I had some of the tinola');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-0-cooked');
+    await page.uncheck('#ck-say-0-cooked');
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    assert.ok(!/taken from the fridge/.test(await page.textContent('#ck-say-done')));
+    assert.deepStrictEqual([(await cook()).logs.length - logs0, await left()], [1, 3]);
+    // a food that isn't cooked food: no offer
+    await page.fill('#ck-say-text', 'we ate an apple');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-0-text');
+    assert.strictEqual(await page.$('#ck-say-0-cooked'), null);
+  });
+
   assert.deepStrictEqual(t.errors, []);
   await t.close('voice');
 })().catch((e) => { console.error(e); process.exit(1); });

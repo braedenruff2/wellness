@@ -7,6 +7,7 @@
   'use strict';
   function K() { return root.CookCore || (typeof require === 'function' ? require('./cook-core.js') : null); }
   function N() { var k = K(); return k && k.nutri; }
+  function Pl() { return root.CookPlan || (typeof require === 'function' ? (function () { try { return require('./cook-plan.js'); } catch (e) { return null; } })() : null); }
 
   var MAX_TEXT = 400, MAX_ITEMS = 12;
   var NUM_WORDS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
@@ -159,6 +160,37 @@
     });
   }
 
+  /* 746: "the leftover tinola" / "some of the adobo" -> the cooked dish in the fridge it names (planner.cooked, servings
+     left), or null. Every word he said (after "leftover", "the rest of" ...) must be in the dish's title, or every word of
+     the title in what he said; the newest dish wins a tie. */
+  var DISH_STOP = { leftover: 1, leftovers: 1, left: 1, over: 1, rest: 1, of: 1, the: 1, some: 1, a: 1, an: 1, and: 1, with: 1,
+    our: 1, my: 1, that: 1, this: 1, bit: 1, little: 1, serving: 1, servings: 1, bowl: 1, plate: 1, last: 1, more: 1, from: 1,
+    fridge: 1, yesterday: 1, night: 1, s: 1, half: 1, one: 1, two: 1 };
+  function dishWords(s) {
+    return String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(function (w) { return w && !DISH_STOP[w] && !/^\d+$/.test(w); })
+      .map(function (w) { return w.length > 3 ? w.replace(/(?:es|s)$/, function (x) { return /(?:ss|us|is)$/.test(w) ? x : ''; }) : w; });
+  }
+  // a staple alone ("we ate rice") names a dish only when he points at it: "the rice", "the leftover chicken"
+  var STAPLE = { rice: 1, chicken: 1, pork: 1, beef: 1, fish: 1, egg: 1, bread: 1, noodle: 1, soup: 1, vegetable: 1, veggie: 1,
+    salad: 1, pasta: 1, potato: 1, sauce: 1, meat: 1, garlic: 1, fried: 1, white: 1, brown: 1 };
+  function cookedFor(foods, cooked, said) {
+    if (!Array.isArray(cooked) || !cooked.length) return null;
+    var best = null, pointed = /\b(?:the|leftovers?|left ?over|rest of|that|those)\b/.test(String(said || ''));
+    (foods || []).forEach(function (f) {
+      if (best) return;
+      var fw = dishWords(f.text); if (!fw.length) return;
+      var plain = fw.every(function (w) { return STAPLE[w]; });
+      cooked.forEach(function (c) {
+        if (!c || !(c.servings > 0) || typeof c.key !== 'string') return;
+        var tw = dishWords(c.title); if (!tw.length) return;
+        var all = function (a, b) { return a.every(function (w) { return b.indexOf(w) >= 0; }); };
+        if (!all(tw, fw) && !(all(fw, tw) && (pointed || !plain))) return;
+        if (!best || String(c.made || '') > String(best.made || '')) best = { key: c.key, title: String(c.title || ''), servings: c.servings, made: c.made };
+      });
+    });
+    return best;
+  }
+
   /* Splits a sentence where a new "we/I ... ate/have" starts: "we ate X and we have Y left" -> two parts. */
   function segments(t) {
     var out = [];
@@ -198,8 +230,12 @@
         if (!foods.length) { res.unplaced.push(seg); return; }
         var who = whoFrom(subject, c);
         if (!who.length) { res.unplaced.push(seg); return; } // someone else ate (Mama, a guest): not his food log
-        res.actions.push({ kind: 'ate', who: who, meal: mealFor(seg, now), date: dateFor(seg, now), foods: foods,
-          text: foods.map(function (f) { return f.text; }).join(', ') });
+        var act = { kind: 'ate', who: who, meal: mealFor(seg, now), date: dateFor(seg, now), foods: foods,
+          text: foods.map(function (f) { return f.text; }).join(', ') };
+        // 746: a dish that's in the fridge as cooked food: the card offers taking a serving of it (ticked)
+        var ck = cookedFor(foods, ctx.cooked, seg.slice(e.index + e[0].length));
+        if (ck) { act.cooked = ck; act.takeCooked = true; }
+        res.actions.push(act);
         lastHave = null;
         return;
       }
@@ -239,16 +275,22 @@
   /* Writes the parsed actions (as edited on the confirm card) into wl.cook.v1. Returns what undo() needs. */
   function apply(state, res, now) {
     var Kc = K(); now = now || new Date();
-    var done = { logs: [], pantry: [], at: now.toISOString() };
+    var done = { logs: [], pantry: [], cooked: [], at: now.toISOString() };
     (res && res.actions || []).forEach(function (a) {
       if (a.kind === 'ate') {
         var txt = String(a.text || '').trim(); if (!txt) return;
+        var n0 = done.logs.length;
         (a.who || []).forEach(function (w) {
           var rec = w === 'child'
             ? Kc.logChild(state, { date: a.date, meal: a.meal, offered: txt, ate: a.ate || 'Most of it', note: '' }, now)
             : Kc.logMe(state, { date: a.date, meal: a.meal, text: txt, portion: a.portion || 'Regular', tags: [] }, now);
           if (rec) done.logs.push(rec.id);
         });
+        // 746: one serving of the cooked dish comes out of the fridge (only when something was logged)
+        if (a.cooked && a.takeCooked && done.logs.length > n0) {
+          var P = Pl(), c = P && (P.get(state).cooked || []).filter(function (x) { return x && x.key === a.cooked.key; })[0];
+          if (c && c.servings > 0) { var before = c.servings; P.eatCooked(state, c.key, 1); done.cooked.push({ key: c.key, before: before }); }
+        }
       } else if (a.kind === 'have') {
         (a.items || []).forEach(function (it) {
           if (!it || !String(it.name || '').trim()) return;
@@ -278,6 +320,11 @@
       if (p.before) state.pantry[i] = p.before; else state.pantry.splice(i, 1);
       changed = true;
     });
+    var P = Pl();
+    (done.cooked || []).forEach(function (x) {
+      var c = P && (P.get(state).cooked || []).filter(function (y) { return y && y.key === x.key; })[0];
+      if (c && c.servings !== x.before) { c.servings = x.before; changed = true; }
+    });
     return changed;
   }
 
@@ -290,6 +337,7 @@
       if (a.kind === 'ate') {
         var who = a.who.map(function (w) { return w === 'child' ? child : me; }).join(' and ');
         lines.push('Food log (' + who + ', ' + a.meal + '): ' + a.text);
+        if (a.cooked && a.takeCooked) lines.push('Cooked food: 1 serving of ' + a.cooked.title + ' taken from the fridge');
       } else if (a.kind === 'have') {
         lines.push('Fridge: ' + a.items.map(function (it) {
           var amt = it.qty != null ? (Kc_fmt(it.qty) + ' ' + (it.unit ? unitWord(it.unit, it.qty) + ' of ' : '')) : '';
@@ -344,6 +392,8 @@
           '<label for="ck-say-' + i + '-meal" class="meta">Meal</label><select id="ck-say-' + i + '-meal">' +
           MEAL_OPTS.map(function (m) { return '<option value="' + m[0] + '"' + (a.meal === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select>' +
           (a.date !== ctx.today ? '<span class="meta">' + esc(a.date) + '</span>' : '') + '</div>' +
+          (a.cooked ? '<label class="ck-say-tick ck-say-cooked"><input type="checkbox" id="ck-say-' + i + '-cooked"' + (a.takeCooked ? ' checked' : '') + '> Take a serving of ' +
+            esc(a.cooked.title) + ' from the fridge (' + a.cooked.servings + ' left)</label>' : '') +
           (unknown.length ? '<p class="meta" style="margin:6px 0 0">Not in the food list: ' + esc(unknown.join(', ')) + '. It’s saved as you said it; the food log can estimate it later.</p>' : '') +
           '</fieldset>';
       } else {
@@ -377,7 +427,9 @@
       if (a.kind === 'ate') {
         var who = []; if (on('ck-say-' + i + '-me')) who.push('me'); if (on('ck-say-' + i + '-child')) who.push('child');
         var meal = v('ck-say-' + i + '-meal');
-        out.actions.push(Object.assign({}, a, { text: v('ck-say-' + i + '-text').trim(), who: who, meal: /^(?:breakfast|lunch|dinner|snack)$/.test(meal) ? meal : a.meal }));
+        var o = Object.assign({}, a, { text: v('ck-say-' + i + '-text').trim(), who: who, meal: /^(?:breakfast|lunch|dinner|snack)$/.test(meal) ? meal : a.meal });
+        if (a.cooked) o.takeCooked = on('ck-say-' + i + '-cooked');
+        out.actions.push(o);
       } else {
         out.actions.push({ kind: 'have', items: a.items.map(function (it, j) {
           var id = 'ck-say-' + i + '-' + j, q = numOf(v(id + '-qty'));
