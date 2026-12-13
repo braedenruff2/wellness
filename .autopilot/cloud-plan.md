@@ -110,7 +110,9 @@ directly (claude -p) and the reply comes in about a minute; the scheduled task o
 762. (done 13 Dec, Claude: ATE_WORDS -> CookCore.CHILD_ATE; "and/but she ..." after an eaten part sets that line's ate (and adds her); "a few bites of rice" strips to rice; an unknown food ("she ate everything" alone) -> chat; card "<child> ate" select; segments split before refused/touched/barely/didn't...; unit-voice + e2e-voice) [any] Tell Cooking: how much {child} ate ("she ate all of it", "she barely touched her rice", "she only had a bite") sets her log's "ate" (the food log's own choices) instead of always "Most of it"; unit-voice.
 763. [any] Tell Cooking: the done card's "Food log" link opens the day the lines went in ("yesterday" -> yesterday's log); e2e-voice.
 764. [any] Tell Cooking: "Recent" under the box: the last 8 sentences added (what each did, tap one to say it again), kept in wl.cook.v1 (validate, capped, nothing sent anywhere); unit-voice + e2e-voice.
-765. [any] Tell Cooking: numbers said as words beyond twelve and mixed ("a dozen and a half eggs", "fifteen", "1 and a half cups") read right in CookVoice amounts; unit-voice.
+765. (done 13 Dec, Claude: CookVoice digits(): 13-99 in words, "N and a half", dozens, "three quarters of a"; oz unit; unit-voice) [any] Tell Cooking: numbers said as words beyond twelve and mixed ("a dozen and a half eggs", "fifteen", "1 and a half cups") read right in CookVoice amounts; unit-voice.
+766. [any] Tell Cooking: "we have chicken in the freezer" / "frozen peas" -> the Frozen shelf with the freezer's longer keep date (not produce/meat days); unit-voice.
+767. [any] Tell Cooking: "we threw out the spinach" / "the milk went bad" -> that fridge item removed (or Out), with Undo; nothing logged as eaten; unit-voice + e2e-voice.
 750. [drive] Tell Cooking: once he has used it, look at the food log and fridge entries it made in the sync file
    (texts, meals, who, use-soon dates) and tune the parser; nothing personal in the repo.
 

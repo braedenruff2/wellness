@@ -17,11 +17,11 @@
   var UNITS = ['bags', 'bag', 'boxes', 'box', 'bunches', 'bunch', 'heads', 'head', 'cans', 'can', 'tins', 'tin', 'packs', 'pack',
     'packets', 'packet', 'cartons', 'carton', 'bottles', 'bottle', 'jars', 'jar', 'loaves', 'loaf', 'containers', 'container',
     'tubs', 'tub', 'blocks', 'block', 'kg', 'kilos', 'kilo', 'g', 'grams', 'lbs', 'lb', 'pounds', 'pound', 'litres', 'liters',
-    'litre', 'liter', 'l', 'ml', 'cups', 'cup', 'slices', 'slice', 'pieces', 'piece', 'cloves', 'clove', 'stalks', 'stalk'];
+    'litre', 'liter', 'l', 'ml', 'ounces', 'ounce', 'oz', 'cups', 'cup', 'slices', 'slice', 'pieces', 'piece', 'cloves', 'clove', 'stalks', 'stalk'];
   var UNIT_ONE = { bags: 'bag', boxes: 'box', bunches: 'bunch', heads: 'head', cans: 'can', tins: 'tin', packs: 'pack', packets: 'packet',
     cartons: 'carton', bottles: 'bottle', jars: 'jar', loaves: 'loaf', containers: 'container', tubs: 'tub', blocks: 'block',
     kilos: 'kg', kilo: 'kg', grams: 'g', lbs: 'lb', pounds: 'lb', pound: 'lb', litres: 'L', liters: 'L', litre: 'L', liter: 'L', l: 'L',
-    cups: 'cup', slices: 'slice', pieces: 'piece', cloves: 'clove', stalks: 'stalk' };
+    ounces: 'oz', ounce: 'oz', cups: 'cup', slices: 'slice', pieces: 'piece', cloves: 'clove', stalks: 'stalk' };
   var UNIT_RE = UNITS.join('|');
   var MEAL_WORDS = { breakfast: 'breakfast', lunch: 'lunch', dinner: 'dinner', supper: 'dinner', snack: 'snack', 'a snack': 'snack', brunch: 'breakfast' };
 
@@ -70,8 +70,23 @@
 
   /* "2 bags of spinach" -> {qty: 2, unit: 'bag', name: 'spinach'}; "a daikon radish" -> {qty: 1, unit: '', name: 'daikon radish'};
      "some milk" -> {qty: null, name: 'milk'}. */
+  /* 765: numbers said as words past twelve and mixed amounts, as digits: "fifteen" 15, "thirty two" 32, "1 and a half" 1.5,
+     "a dozen and a half" 18, "half a dozen" 6, "2 dozen" 24, "three quarters of a cup" 0.75 cup */
+  var TEENS = { thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
+  var TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+  var ONES = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9 };
+  function digits(p) {
+    return p
+      .replace(/\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\s-](one|two|three|four|five|six|seven|eight|nine))?\b/gi, function (m, t, o) { return String(TENS[t.toLowerCase()] + (o ? ONES[o.toLowerCase()] : 0)); })
+      .replace(/\b(thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen)\b/gi, function (m, t) { return String(TEENS[t.toLowerCase()]); })
+      .replace(/\b(?:a|one)\s+dozen\s+and\s+a\s+half\b/gi, '18')
+      .replace(/\b(?:a\s+)?half\s+(?:a\s+)?dozen\b/gi, '6')
+      .replace(/\b(\d+)\s+dozen\b/gi, function (m, n) { return String(+n * 12); })
+      .replace(/\b(\d+)\s+and\s+a\s+half\b/gi, function (m, n) { return String(+n + 0.5); })
+      .replace(/\bthree\s+quarters?\s+(?:of\s+)?(?:an?\s+)?/gi, '0.75 ');
+  }
   function amountName(phrase) {
-    var p = phrase.replace(/^(?:some|more|lots of|a lot of|a bit of|a little(?: bit of)?|the|our|my|fresh)\s+/i, '');
+    var p = digits(phrase).replace(/^(?:some|more|lots of|a lot of|a bit of|a little(?: bit of)?|the|our|my|fresh)\s+/i, '');
     var m = AMOUNT_RE.exec(p), qty = null, unit = '';
     if (m && m[0].trim()) {
       qty = numOf(m[1]);
@@ -511,7 +526,7 @@
     return lines;
   }
   function unitWord(u, q) {
-    if (!(q > 1) || /^(?:kg|g|lb|L|ml)$/.test(u)) return u;
+    if (!(q > 1) || /^(?:kg|g|lb|L|ml|oz)$/.test(u)) return u;
     if (u === 'loaf') return 'loaves';
     return /(?:x|ch|sh)$/.test(u) ? u + 'es' : u + 's';
   }
