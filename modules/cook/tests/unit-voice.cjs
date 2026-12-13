@@ -590,6 +590,16 @@ test('772: two meals in one breath -> a line for each: "oatmeal for breakfast an
   assert.deepStrictEqual(s.logs.map((x) => [x.meal, x.text]).sort(), [['breakfast', 'oatmeal'], ['lunch', 'rice']]);
 });
 
+test('773: each line of a two-meal sentence gets the same offers as a one-line sentence (cooked dish, planned meal, her amount)', () => {
+  const planned = [{ meal: 'lunch', title: 'Ginisang monggo' }];
+  const cooked = [{ key: '2026-12-11|dinner', title: 'Chicken tinola', servings: 2, made: '2026-12-11' }];
+  const r = parse('we had the leftover tinola for breakfast and monggo for lunch', { planned, cooked });
+  assert.deepStrictEqual(r.actions.map((a) => [a.text, a.meal, a.cooked && a.cooked.title, a.made && a.made.meal]),
+    [['leftover tinola', 'breakfast', 'Chicken tinola', undefined], ['monggo', 'lunch', undefined, 'lunch']]);
+  const b = parse('she had a few bites of oatmeal for breakfast and rice for lunch').actions;
+  assert.deepStrictEqual(b.map((a) => [a.who, a.text, a.meal, a.ate]), [[['child'], 'oatmeal', 'breakfast', 'A few bites'], [['child'], 'rice', 'lunch', undefined]]);
+});
+
 test('fuzz: odd input never throws, at most 12 items a part, names at most 80 characters', () => {
   const words = ['we', 'ate', 'have', 'and', 'a', 'half', 'bag', 'of', 'spinach', ',', '.', 'that', 'needs', 'using', 'up', 'she', 'I', 'had',
     'for', 'lunch', 'dipped', 'in', 'yogurt', '2', '1/2', 'dozen', 'they', 'today', '"', "'", '½', 'x'.repeat(120), 'bought', 'there', 'is'];

@@ -314,6 +314,53 @@
     segments(t).forEach(function (seg) {
       // 762: "...and she ate most of it", "but she barely touched it": how much she ate of what came just before
       var amt = childAte(seg), childSubj = CHILD_SUBJ_RE.test(seg) || (c.childName && seg.indexOf(c.childName.toLowerCase()) === 0);
+      /* one eaten line (744) with its offers: today's planned meal (748), cooked food (746/752/756), how much she ate (762);
+         false when it went to the chat. forced: the meal a two-meal sentence named for it (772) */
+      function ateLine(foods, who, said, forced) {
+          var act = { kind: 'ate', who: who, meal: mealFor(seg, now), date: dateFor(seg, now), foods: foods,
+            text: foods.map(function (f) { return f.text; }).join(', ') };
+          var ownDay = /\b(?:yesterday|last night|today|this morning|tonight)\b/.test(seg);
+          var mealSaid = !!forced || !!namedMeal(seg) || !!(carry && carry.meal);
+          if (forced) act.meal = forced;
+          else if (carry && !namedMeal(seg) && carry.meal) act.meal = carry.meal;
+          if (carry && !ownDay && carry.day) act.date = carry.date;
+          carry = { meal: namedMeal(seg) || (carry && carry.meal) || null, day: ownDay || !!(carry && carry.day), date: ownDay ? act.date : carry ? carry.date : act.date };
+          // 748: today's planned meal ("we had the tinola"): the card offers "Mark <meal> made" (ticked); the food log
+          // line goes under that meal unless he named another
+          var pl = act.date === K().iso(now) ? plannedFor(foods, ctx.planned, act.meal, said) : null;
+          if (pl) { act.made = pl; act.markMade = true; if (!mealSaid) act.meal = pl.meal; }
+          // 746: a dish that's in the fridge as cooked food: the card offers taking a serving of it (ticked, unless it's
+          // also today's planned meal and he didn't say leftover: then he most likely made it fresh)
+          var amtL = forced ? childAte(said) : amt; // a two-meal sentence: only the part that says it
+          if (amtL && who.indexOf('child') >= 0) {
+            act.ate = amtL;
+            // "she ate a few bites of rice": the food is the rice
+            act.foods = foods = foods.map(function (f) { return { text: f.text.replace(/^(?:a\s+(?:few\s+)?bites?|most|half|all|a\s+little(?:\s+bit)?|a\s+bit)\s+of\s+(?:the\s+|her\s+)?/i, ''), dip: f.dip, known: f.known }; });
+            act.text = foods.map(function (f) { return f.text; }).join(', ');
+            // "she ate everything" with nothing said before: which food isn't known: the chat, not a guess
+            if (/^(?:everything|it|all of it|most of it|half of it|seconds|more|nothing|none of it)$/.test(act.text.trim())) { res.unplaced.push(seg); return false; }
+          }
+          lastAte = act;
+          var ck = cookedFor(foods, ctx.cooked, said);
+          // 756: just "leftovers": the one cooked dish in the fridge, or a choice of them (newest first)
+          if (!ck && foods.length === 1 && /^(?:the\s+|some\s+|our\s+|a\s+few\s+)?left ?overs?$/i.test(foods[0].text) && Array.isArray(ctx.cooked)) {
+            var lefts = ctx.cooked.filter(function (c) { return c && c.servings > 0 && typeof c.key === 'string'; })
+              .sort(function (x, y) { return String(y.made || '') > String(x.made || '') ? 1 : -1; })
+              .map(function (c) { return { key: c.key, title: String(c.title || ''), servings: c.servings, made: c.made }; });
+            if (lefts.length) {
+              ck = lefts[0];
+              if (lefts.length > 1) act.cookedChoices = lefts.slice(0, 8);
+              act.text = 'leftover ' + ck.title; act.foods = [{ text: act.text, dip: false, known: foods[0].known }];
+            }
+          }
+          if (ck) {
+            act.cooked = ck; act.takeCooked = !pl;
+            // 752: "the last of the adobo", "finished the tinola", "the rest of it": all of it is gone
+            if (/\b(?:the\s+last\s+of|the\s+rest\s+of|all\s+(?:of\s+)?the|finished(?:\s+off)?)\b/.test(seg) || ck.servings <= 1) act.cookedAll = true;
+          }
+          res.actions.push(act);
+          return true;
+      }
       if (amt && childSubj && lastAte) {
         var restFood = seg.replace(CHILD_SUBJ_RE, '').replace(ATE_WORDS.filter(function (w) { return w[0] === amt; })[0][1], ' ')
           .replace(/\b(?:only|just|ate|had|eaten|touched|it|her|hers|any|some|of|the|them|that|those|food|dinner|lunch|breakfast|snack|plate|bowl|really|not|much|then|at all)\b/g, ' ').replace(/[\s,.!]+/g, '');
@@ -365,61 +412,18 @@
         if (groups && groups.length > 1) {
           var whoG = whoFrom(subject, c);
           if (!whoG.length) { res.unplaced.push(seg); return; }
-          var dG = dateFor(seg, now);
           groups.forEach(function (g) {
             var fg = eatFoods(g.text); if (!fg.length) return;
-            res.actions.push({ kind: 'ate', who: whoG.slice(), meal: g.meal || timeMeal(now), date: dG, foods: fg, text: fg.map(function (f) { return f.text; }).join(', ') });
+            ateLine(fg, whoG.slice(), g.text, g.meal || null);
           });
-          lastHave = null; lastAte = res.actions[res.actions.length - 1] || null;
+          lastHave = null;
           return;
         }
         var foods = eatFoods(seg.slice(e.index + e[0].length));
         if (!foods.length) { res.unplaced.push(seg); return; }
         var who = whoFrom(subject, c);
         if (!who.length) { res.unplaced.push(seg); return; } // someone else ate (Mama, a guest): not his food log
-        var act = { kind: 'ate', who: who, meal: mealFor(seg, now), date: dateFor(seg, now), foods: foods,
-          text: foods.map(function (f) { return f.text; }).join(', ') };
-        var ownDay = /\b(?:yesterday|last night|today|this morning|tonight)\b/.test(seg);
-        var mealSaid = !!namedMeal(seg) || !!(carry && carry.meal);
-        if (carry) {
-          if (!namedMeal(seg) && carry.meal) act.meal = carry.meal;
-          if (!ownDay && carry.day) act.date = carry.date;
-        }
-        carry = { meal: namedMeal(seg) || (carry && carry.meal) || null, day: ownDay || !!(carry && carry.day), date: ownDay ? act.date : carry ? carry.date : act.date };
-        var said = seg.slice(e.index + e[0].length);
-        // 748: today's planned meal ("we had the tinola"): the card offers "Mark <meal> made" (ticked); the food log
-        // line goes under that meal unless he named another
-        var pl = act.date === K().iso(now) ? plannedFor(foods, ctx.planned, act.meal, said) : null;
-        if (pl) { act.made = pl; act.markMade = true; if (!mealSaid) act.meal = pl.meal; }
-        // 746: a dish that's in the fridge as cooked food: the card offers taking a serving of it (ticked, unless it's
-        // also today's planned meal and he didn't say leftover: then he most likely made it fresh)
-        if (amt && who.indexOf('child') >= 0) {
-          act.ate = amt;
-          // "she ate a few bites of rice": the food is the rice
-          act.foods = foods = foods.map(function (f) { return { text: f.text.replace(/^(?:a\s+(?:few\s+)?bites?|most|half|all|a\s+little(?:\s+bit)?|a\s+bit)\s+of\s+(?:the\s+|her\s+)?/i, ''), dip: f.dip, known: f.known }; });
-          act.text = foods.map(function (f) { return f.text; }).join(', ');
-          // "she ate everything" with nothing said before: which food isn't known: the chat, not a guess
-          if (/^(?:everything|it|all of it|most of it|half of it|seconds|more|nothing|none of it)$/.test(act.text.trim())) { res.unplaced.push(seg); return; }
-        }
-        lastAte = act;
-        var ck = cookedFor(foods, ctx.cooked, said);
-        // 756: just "leftovers": the one cooked dish in the fridge, or a choice of them (newest first)
-        if (!ck && foods.length === 1 && /^(?:the\s+|some\s+|our\s+|a\s+few\s+)?left ?overs?$/i.test(foods[0].text) && Array.isArray(ctx.cooked)) {
-          var lefts = ctx.cooked.filter(function (c) { return c && c.servings > 0 && typeof c.key === 'string'; })
-            .sort(function (x, y) { return String(y.made || '') > String(x.made || '') ? 1 : -1; })
-            .map(function (c) { return { key: c.key, title: String(c.title || ''), servings: c.servings, made: c.made }; });
-          if (lefts.length) {
-            ck = lefts[0];
-            if (lefts.length > 1) act.cookedChoices = lefts.slice(0, 8);
-            act.text = 'leftover ' + ck.title; act.foods = [{ text: act.text, dip: false, known: foods[0].known }];
-          }
-        }
-        if (ck) {
-          act.cooked = ck; act.takeCooked = !pl;
-          // 752: "the last of the adobo", "finished the tinola", "the rest of it": all of it is gone
-          if (/\b(?:the\s+last\s+of|the\s+rest\s+of|all\s+(?:of\s+)?the|finished(?:\s+off)?)\b/.test(seg) || ck.servings <= 1) act.cookedAll = true;
-        }
-        res.actions.push(act);
+        ateLine(foods, who, seg.slice(e.index + e[0].length));
         lastHave = null;
         return;
       }

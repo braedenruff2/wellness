@@ -118,7 +118,8 @@ directly (claude -p) and the reply comes in about a minute; the scheduled task o
 770. [any] Tell Cooking: the Frozen shelf on the Fridge page sorts and badges frozen items by "frozen on" date (not an eat-by countdown) and offers "Move to fridge to thaw" (2-day eat-by); e2e.
 771. (done 13 Dec, Claude: parse carries the named meal and day to later eaten parts unless they name their own; a carried meal isn't replaced by a planned-meal match; unit-voice) [any] Tell Cooking: "for breakfast she had oatmeal and I had coffee" (meal named once, at the start) puts both lines under breakfast; unit-voice.
 772. (done 13 Dec, Claude: CookVoice.mealGroups splits the foods where a meal is named, before or after its food; one line per meal; unit-voice) [any] Tell Cooking: "this morning we had oatmeal, then for lunch rice and adobo" (two meals, the second part has no verb) -> two lines; unit-voice.
-773. [any] Tell Cooking: the two-meal lines (772) also get the planned-meal / cooked-dish offers (746/748) and her "ate" (762): share one helper for an eaten line instead of the short path; unit-voice.
+773. (done 13 Dec, Claude: ateLine() shared by one-line and two-meal sentences; her amount per part; unit-voice) [any] Tell Cooking: the two-meal lines (772) also get the planned-meal / cooked-dish offers (746/748) and her "ate" (762): share one helper for an eaten line instead of the short path; unit-voice.
+774. [any] Code health: cook-voice.js parse() is long (~200 lines in one forEach): split it into one function per kind (ate / have / out / gone / soon) with the shared state in one object; no behaviour change; unit-voice + e2e-voice.
 750. [drive] Tell Cooking: once he has used it, look at the food log and fridge entries it made in the sync file
    (texts, meals, who, use-soon dates) and tune the parser; nothing personal in the repo.
 
