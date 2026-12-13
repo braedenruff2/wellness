@@ -1,0 +1,171 @@
+/* 744: "Tell Cooking" (#cook/say): one sentence, typed or said, checked on a card, then into the food log or the
+   fridge; Undo; what it can't place goes to the Cooking chat; the Android speech screen (faked) and the sentence
+   "Hey Google" hands over (takeHeard). */
+'use strict';
+const assert = require('assert');
+const Wb = require('../../../tests/lib/web.cjs');
+
+(async () => {
+  const t = await Wb.open({ time: new Date(2026, 11, 12, 15, 20) }); // Sat 12 Dec, 3:20 pm
+  const { page, base } = t;
+  const cook = () => page.evaluate(() => JSON.parse(localStorage.getItem('wl.cook.v1') || '{}'));
+  const focused = () => page.evaluate(() => document.activeElement && document.activeElement.id);
+
+  await t.step('Home and Cooking each have "Tell Cooking"; without the Android mic it is a text box (no Speak)', async () => {
+    await page.goto(base + '#home');
+    await page.waitForSelector('#ck-home-say');
+    assert.strictEqual(await page.getAttribute('#ck-home-say', 'href'), '#cook/say/listen');
+    await page.goto(base + '#cook');
+    await page.waitForSelector('#ck-say-open');
+    await page.click('#ck-say-open');
+    await page.waitForSelector('#ck-say-text');
+    assert.strictEqual(await page.$('#ck-say-mic'), null);
+    assert.strictEqual(await page.$('#ck-say-card'), null);
+  });
+
+  await t.step('his sentence -> the card: food log for him and {child}, snack, "half a pear, 2 tbsp yogurt"; Add saves both, Undo takes them back', async () => {
+    await page.fill('#ck-say-text', 'We just ate half a pear dipped in yogurt');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-card');
+    assert.strictEqual(await page.inputValue('#ck-say-0-text'), 'half a pear, 2 tbsp yogurt');
+    assert.strictEqual(await page.isChecked('#ck-say-0-me'), true);
+    assert.strictEqual(await page.isChecked('#ck-say-0-child'), true);
+    assert.strictEqual(await page.inputValue('#ck-say-0-meal'), 'snack');
+    assert.strictEqual(await focused(), 'ck-say-add');
+    assert.strictEqual((await cook()).logs.length, 0, 'nothing saved before Add');
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    const s = await cook();
+    assert.deepStrictEqual(s.logs.map((x) => [x.who, x.meal, x.date, x.text || x.offered]).sort(),
+      [['child', 'snack', '2026-12-12', 'half a pear, 2 tbsp yogurt'], ['me', 'snack', '2026-12-12', 'half a pear, 2 tbsp yogurt']]);
+    assert.ok(/Food log \(you and your daughter, snack\)/.test(await page.textContent('#ck-say-done')));
+    assert.strictEqual(await focused(), 'ck-say-undo');
+    assert.strictEqual(await page.inputValue('#ck-say-text'), '', 'ready for the next one');
+    await page.click('#ck-say-undo');
+    await page.waitForFunction(() => document.getElementById('toast').textContent === 'Undone');
+    assert.strictEqual((await cook()).logs.length, 0);
+    assert.strictEqual(await page.$('#ck-say-done'), null);
+  });
+
+  await t.step('the card is what gets saved: only {child}, lunch, changed words', async () => {
+    await page.fill('#ck-say-text', 'we ate rice and egg');
+    await page.press('#ck-say-text', 'Enter').catch(() => {});
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-0-text');
+    await page.uncheck('#ck-say-0-me');
+    await page.selectOption('#ck-say-0-meal', 'lunch');
+    await page.fill('#ck-say-0-text', 'rice, 1 egg');
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    assert.deepStrictEqual((await cook()).logs.map((x) => [x.who, x.meal, x.offered]), [['child', 'lunch', 'rice, 1 egg']]);
+    // nobody ticked: nothing is added
+    await page.fill('#ck-say-text', 'we ate an apple');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-0-me');
+    await page.uncheck('#ck-say-0-me'); await page.uncheck('#ck-say-0-child');
+    await page.click('#ck-say-add');
+    await page.waitForFunction(() => /Nothing to add/.test(document.getElementById('toast').textContent));
+    assert.strictEqual((await cook()).logs.length, 1);
+  });
+
+  await t.step('a sentence it can’t place goes to the Cooking chat as he said it (no guess, no Add)', async () => {
+    await page.goto(base + '#cook/say');
+    await page.fill('#ck-say-text', 'what should I make with the radish');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-chat');
+    assert.strictEqual(await page.$('#ck-say-add'), null);
+    assert.strictEqual(await focused(), 'ck-say-chat');
+    await page.click('#ck-say-chat');
+    await page.waitForFunction(() => location.hash === '#cook/chat');
+    const chat = (await cook()).planner.chat;
+    assert.ok(chat.some((m) => m.who === 'me' && m.text === 'what should I make with the radish'), JSON.stringify(chat));
+  });
+
+  await t.step('an empty Check says so (alert), not a card', async () => {
+    await page.goto(base + '#cook/say');
+    await page.fill('#ck-say-text', '   ');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-err[role="alert"]');
+    assert.strictEqual(await page.$('#ck-say-card'), null);
+  });
+
+  await t.step('no sideways scrolling at 320 px with a full card', async () => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto(base + '#cook/say');
+    await page.fill('#ck-say-text', 'we ate rice and egg for lunch and we have 2 bags of spinach, a dozen eggs and a daikon radish that needs using up soon');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-1-2-name');
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(over <= 0, 'overflows by ' + over + 'px');
+    await page.click('#ck-say-cancel');
+    await page.waitForFunction(() => !document.getElementById('ck-say-card'));
+    assert.strictEqual(await focused(), 'ck-say-text');
+    await page.setViewportSize({ width: 360, height: 760 });
+  });
+
+  // Android: the speech screen (faked) and the sentence from "Hey Google"
+  await page.addInitScript(() => {
+    window.__listens = [];
+    window.FCAndroid = Object.assign(window.FCAndroid || {}, {
+      listen: (p) => { window.__listens.push(p); const r = window.__reply || ['', 'nothing']; setTimeout(() => window.FCHeard(r[0], r[1]), 30); },
+      takeHeard: () => { const h = window.__heard || ''; window.__heard = ''; return h; }
+    });
+  });
+
+  await t.step('#cook/say/listen starts the speech screen; the spinach and radish sentence -> fridge card, Use soon on the radish, edits kept', async () => {
+    await page.goto(base + '#home');
+    await page.reload(); // the fake bridge comes with a fresh page
+    await page.waitForSelector('#ck-home-say');
+    await page.evaluate(() => { window.__reply = ['We have 2 bags of spinach and a daikon radish that needs to be used up sometime soon', '']; });
+    await page.click('#ck-home-say');
+    await page.waitForSelector('#ck-say-1-name, #ck-say-0-1-name');
+    assert.strictEqual((await page.evaluate(() => window.__listens)).length, 1);
+    assert.strictEqual(await page.inputValue('#ck-say-text'), 'We have 2 bags of spinach and a daikon radish that needs to be used up sometime soon');
+    assert.strictEqual(await page.inputValue('#ck-say-0-0-name'), 'spinach');
+    assert.strictEqual(await page.inputValue('#ck-say-0-0-qty'), '2');
+    assert.strictEqual(await page.inputValue('#ck-say-0-0-unit'), 'bag');
+    assert.strictEqual(await page.isChecked('#ck-say-0-0-soon'), false);
+    assert.strictEqual(await page.inputValue('#ck-say-0-1-name'), 'daikon radish');
+    assert.strictEqual(await page.isChecked('#ck-say-0-1-soon'), true);
+    await page.fill('#ck-say-0-0-qty', '3');
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    const p = (await cook()).pantry;
+    const sp = p.find((x) => x.name === 'spinach'), dr = p.find((x) => x.name === 'daikon radish');
+    assert.deepStrictEqual([sp.qty, sp.unit, sp.expires], [3, 'bag', '2026-12-16']);
+    assert.strictEqual(dr.expires, '2026-12-14');
+    await page.goto(base + '#home');
+    await page.waitForSelector('#ck-home-say');
+    assert.ok(/Use soon: .*daikon radish \(2 d\)/.test(await page.textContent('#ck-home-say >> xpath=ancestor::*[contains(@class,"card")][1]')), 'Home shows it under Use soon');
+  });
+
+  await t.step('Speak again from the screen; "didn’t catch that" and cancel', async () => {
+    await page.goto(base + '#cook/say');
+    await page.waitForSelector('#ck-say-mic');
+    await page.evaluate(() => { window.__reply = ['', 'nothing']; });
+    await page.click('#ck-say-mic');
+    await page.waitForSelector('#ck-say-err');
+    assert.ok(/didn’t catch that/.test(await page.textContent('#ck-say-err')));
+    await page.evaluate(() => { window.__reply = ['', 'cancel']; });
+    await page.click('#ck-say-mic');
+    await page.waitForFunction(() => !document.getElementById('ck-say-err') && !document.querySelector('#ck-say-mic[disabled]'));
+    await page.evaluate(() => { window.__reply = ['', 'unavailable']; });
+    await page.click('#ck-say-mic');
+    await page.waitForSelector('#ck-say-err');
+    assert.ok(/type it instead/.test(await page.textContent('#ck-say-err')));
+  });
+
+  await t.step('#cook/say/heard takes the sentence Android kept once ("Hey Google, tell Wellness ...")', async () => {
+    await page.evaluate(() => { window.__heard = 'she ate a banana'; });
+    await page.goto(base + '#cook/say/heard');
+    await page.waitForSelector('#ck-say-0-text');
+    assert.strictEqual(await page.inputValue('#ck-say-0-text'), 'a banana');
+    assert.strictEqual(await page.isChecked('#ck-say-0-me'), false);
+    assert.strictEqual(await page.isChecked('#ck-say-0-child'), true);
+    assert.strictEqual(await page.evaluate(() => window.__heard), '', 'taken once');
+    assert.strictEqual((await page.evaluate(() => window.__listens)).length, 4, 'heard text: no speech screen');
+  });
+
+  assert.deepStrictEqual(t.errors, []);
+  await t.close('voice');
+})().catch((e) => { console.error(e); process.exit(1); });

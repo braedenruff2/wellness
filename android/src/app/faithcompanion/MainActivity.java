@@ -46,6 +46,7 @@ public class MainActivity extends Activity {
     private static final int PICK_SYNC = 8;
     private static final int PICK_ANSWERS = 9;
     private static final int PICK_RESTORE = 10;
+    private static final int LISTEN = 11; // 744: Google's speech screen for "Tell Cooking"
     private WebView web;
     /** The activity on screen (or null), so a "Done" tapped on a to-do notification reaches an open page at once. */
     private static java.lang.ref.WeakReference<MainActivity> shown = new java.lang.ref.WeakReference<>(null);
@@ -356,6 +357,15 @@ public class MainActivity extends Activity {
             fileCallback = null;
             return;
         }
+        if (req == LISTEN) {
+            ownScreenOnTop = false;
+            String heard = res == RESULT_OK && data != null
+                ? Heard.best(data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)) : null;
+            final String js = heard != null ? "window.FCHeard&&FCHeard(" + jsString(heard) + ",'')"
+                : "window.FCHeard&&FCHeard('','" + (res == RESULT_CANCELED ? "cancel" : "nothing") + "')";
+            runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); });
+            return;
+        }
         if (req == PICK_SYNC) {
             ownScreenOnTop = false;
             boolean picked = false;
@@ -576,6 +586,25 @@ public class MainActivity extends Activity {
                 return "";
             }
         }
+
+        /** 744 "Tell Cooking": Google's speech screen (on-device on the Pixel when it can; the app itself needs no
+         *  microphone permission). The result comes back as FCHeard(text, '') or FCHeard('', 'cancel'|'nothing'|'unavailable'). */
+        @JavascriptInterface public void listen(String prompt) {
+            runOnUiThread(() -> {
+                Intent i = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                i.putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+                i.putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+                if (prompt != null && !prompt.isEmpty()) i.putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, prompt);
+                try { ownScreenOnTop = true; startActivityForResult(i, LISTEN); }
+                catch (Exception e) {
+                    ownScreenOnTop = false;
+                    if (web != null) web.evaluateJavascript("window.FCHeard&&FCHeard('','unavailable')", null);
+                }
+            });
+        }
+        /** The sentence "Hey Google" or the share sheet brought in, once. */
+        @JavascriptInterface public String takeHeard() { return Heard.take(); }
 
         /** Google Drive sync (Sync.java): SAF document picker, read, write, forget. */
         @JavascriptInterface public String syncStatus() { return Sync.status(getApplicationContext()); }
