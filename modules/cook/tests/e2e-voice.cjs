@@ -463,6 +463,26 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual(await has(), true);
   });
 
+  await t.step('763: the done card\'s Food log button opens the day the lines went in ("yesterday" -> yesterday\'s log; today -> the log)', async () => {
+    await page.goto(base + '#cook/say');
+    await page.fill('#ck-say-text', 'yesterday we had pancit for dinner');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-add');
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-log');
+    assert.strictEqual(await page.getAttribute('#ck-say-log', 'href'), '#cook/log/2026-12-11');
+    await page.click('#ck-say-log');
+    await page.waitForFunction(() => location.hash === '#cook/log/2026-12-11');
+    await page.waitForFunction(() => /pancit/.test(document.querySelector('main, #view, body').textContent));
+    await page.goto(base + '#cook/say');
+    await page.fill('#ck-say-text', 'we ate an apple');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-add');
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-log');
+    assert.strictEqual(await page.getAttribute('#ck-say-log', 'href'), '#cook/log');
+  });
+
   assert.deepStrictEqual(t.errors, []);
   await t.close('voice');
 })().catch((e) => { console.error(e); process.exit(1); });
