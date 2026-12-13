@@ -92,7 +92,7 @@ directly (claude -p) and the reply comes in about a minute; the scheduled task o
    chat; unit-voice. NOTE (Claude, 13 Dec): K.shoppingList only lists what planned recipes need (a pantry item's status
    just hides "plenty" ones), so Out alone won't put milk on the list: this needs a small "also buy" list in wl.cook.v1
    (validate, shown on the list and in shoppingListText / Copy list / cook-shop input) that an Out from Tell Cooking adds to.
-748. [any] Tell Cooking: an eaten line that names today's planned meal ("we had the tinola") offers "Mark <meal> Made
+748. (done 13 Dec, Claude: CookVoice.plannedFor; ticked "Mark today's <meal> (<title>) made"; the log line goes under that meal (with its recipeId, so Today's "Log to food log" shows it logged) unless he named another; apply = markSlot made + deductRecipe; undo restores the slot, the fridge items and drops a "left over" answer; "Any left over?" link; Tagalog -ng titles: tinolang = tinola) [any] Tell Cooking: an eaten line that names today's planned meal ("we had the tinola") offers "Mark <meal> Made
    it" on the card (K.markSlot made, then the usual Any left over?); unit + e2e.
 749. (done 13 Dec, Claude: aliases in cook-nutri.js: pansit, mungo, longanisa, camote, talong, pechay/petsay, moringa, galunggong, daikon/labanos; unit-voice) [any] Tell Cooking: words speech recognition writes differently ("pansit", "munggo", "calamansi", "sinigang na
    baboy") match the food list / recipes; unit-voice.

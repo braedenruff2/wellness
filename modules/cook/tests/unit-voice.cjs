@@ -243,6 +243,49 @@ test('746: "we ate the leftover tinola" / "had some of the adobo" with that dish
   assert.strictEqual(P.cookedList(s2, AFTERNOON).length, 1);
 });
 
+test('748: "we had the tinola" when tinola is today\'s planned dinner: Mark dinner made (ticked), the log line goes under dinner; apply marks it made and takes the recipe out of the fridge; undo puts both back', () => {
+  const EVE = at(18, 40);
+  const s = K.defaults(); K.ensureWeekPlan(s, EVE);
+  s.plan.days['2026-12-12'].dinner = { recipeId: 'tinola', title: 'Tinolang manok (chicken & ginger soup)', status: 'planned', note: '' };
+  K.addPantryItem(s, { name: 'Chicken thighs', qty: 1, unit: 'kg', cat: 'meat', status: 'plenty' }, at(9));
+  const planned = [{ meal: 'lunch', title: 'Ginisang monggo (mung bean stew)' }, { meal: 'dinner', title: 'Tinolang manok (chicken & ginger soup)' }];
+  let r = V.parse('we had the tinola', { now: EVE, planned });
+  assert.deepStrictEqual([r.actions[0].made, r.actions[0].markMade, r.actions[0].meal], [{ meal: 'dinner', title: 'Tinolang manok (chicken & ginger soup)' }, true, 'dinner']);
+  // at 3:20 pm (a snack by the clock) the line still goes under dinner; a named meal stays as he said it
+  assert.strictEqual(parse('we ate tinola', { planned }).actions[0].meal, 'dinner');
+  const named = parse('we had tinola as a snack', { planned }).actions[0];
+  assert.deepStrictEqual([named.meal, named.made.meal], ['snack', 'dinner']);
+  // lunch by name: the monggo
+  assert.strictEqual(parse('we had the monggo for lunch', { planned }).actions[0].made.meal, 'lunch');
+  // not today, leftovers, other food, or no plan: no offer
+  for (const [t, ctx] of [['we had tinola yesterday', { planned }], ['we ate the leftover tinola', { planned }], ['we ate an apple', { planned }], ['we had the tinola', {}]]) {
+    assert.strictEqual(V.parse(t, Object.assign({ now: EVE }, ctx)).actions[0].made, undefined, t);
+  }
+  // also cooked tinola in the fridge and he didn't say leftover: made fresh is ticked, the fridge serving offered unticked
+  const both = V.parse('we had the tinola', { now: EVE, planned, cooked: [{ key: '2026-12-11|dinner', title: 'Tinola', servings: 2, made: '2026-12-11' }] }).actions[0];
+  assert.deepStrictEqual([both.markMade, both.takeCooked], [true, false]);
+  // apply: logs with the recipe (so Today's "Log it" sees it), dinner made, chicken taken from the fridge
+  assert.deepStrictEqual(V.describe(r, { child: '{child}' }), ['Food log (you and {child}, dinner): the tinola'.replace('the tinola', r.actions[0].text), 'Today’s dinner: Tinolang manok (chicken & ginger soup) marked made']);
+  const pantry0 = JSON.parse(JSON.stringify(s.pantry)), dinner0 = JSON.parse(JSON.stringify(s.plan.days['2026-12-12'].dinner));
+  const done = V.apply(s, r, EVE);
+  assert.strictEqual(s.plan.days['2026-12-12'].dinner.status, 'made');
+  assert.ok(K.slotLogged(s, '2026-12-12', 'dinner'), 'Today shows it logged');
+  assert.notDeepStrictEqual(s.pantry, pantry0, 'the recipe came out of the fridge');
+  assert.ok(done.made[0].updated.length >= 1);
+  P.setCooked(s, '2026-12-12', 'dinner', 'Tinolang manok', 2, EVE); // he answered "Any left over?"
+  assert.strictEqual(V.undo(s, done), true);
+  assert.deepStrictEqual([s.plan.days['2026-12-12'].dinner, s.pantry, s.logs.length, P.get(s).cooked.length], [dinner0, pantry0, 0, 0]);
+  // unticked: the food log only
+  r.actions[0].markMade = false;
+  V.apply(s, r, EVE);
+  assert.deepStrictEqual([s.plan.days['2026-12-12'].dinner.status, s.logs.length], ['planned', 2]);
+  // nobody ticked: not made either
+  const s3 = K.defaults(); K.ensureWeekPlan(s3, EVE); s3.plan.days['2026-12-12'].dinner = Object.assign({}, dinner0);
+  const r3 = V.parse('we had the tinola', { now: EVE, planned }); r3.actions[0].who = [];
+  V.apply(s3, r3, EVE);
+  assert.strictEqual(s3.plan.days['2026-12-12'].dinner.status, 'planned');
+});
+
 test('fuzz: odd input never throws, at most 12 items a part, names at most 80 characters', () => {
   const words = ['we', 'ate', 'have', 'and', 'a', 'half', 'bag', 'of', 'spinach', ',', '.', 'that', 'needs', 'using', 'up', 'she', 'I', 'had',
     'for', 'lunch', 'dipped', 'in', 'yogurt', '2', '1/2', 'dozen', 'they', 'today', '"', "'", '½', 'x'.repeat(120), 'bought', 'there', 'is'];

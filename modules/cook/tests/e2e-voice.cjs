@@ -252,6 +252,45 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual(await page.$('#ck-say-0-cooked'), null);
   });
 
+  await t.step('748: "we had the tinola" with tinola as today’s planned dinner: Mark today’s dinner made (ticked); Add marks it made, then "Any left over?" goes to Cooking where Today asks; Undo puts it back', async () => {
+    await page.goto(base + '#cook');
+    await page.waitForSelector('#ck-say-open');
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      s.planner.cooked = [];
+      s.plan.days['2026-12-12'].dinner = { recipeId: 'tinola', title: 'Tinolang manok (chicken & ginger soup)', status: 'planned', note: '' };
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+    });
+    await page.goto(base + '#cook/say'); await page.reload();
+    const dinner = async () => (await cook()).plan.days['2026-12-12'].dinner;
+    const logs0 = (await cook()).logs.length;
+    await page.fill('#ck-say-text', 'we had the tinola');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-0-made');
+    assert.strictEqual(await page.isChecked('#ck-say-0-made'), true);
+    assert.strictEqual(await page.inputValue('#ck-say-0-meal'), 'dinner', 'under dinner, not a 3 pm snack');
+    assert.ok(/Mark today’s dinner \(Tinolang manok/.test(await page.textContent('#ck-say-card')));
+    const h = await page.evaluate(() => document.getElementById('ck-say-0-made').closest('label').getBoundingClientRect().height);
+    assert.ok(h >= 44, String(h));
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    assert.ok(/dinner: Tinolang manok .* marked made/.test(await page.textContent('#ck-say-done')));
+    assert.strictEqual((await dinner()).status, 'made');
+    await page.click('#ck-say-undo');
+    await page.waitForFunction(() => document.getElementById('toast').textContent === 'Undone');
+    assert.deepStrictEqual([(await dinner()).status, (await cook()).logs.length - logs0], ['planned', 0]);
+    await page.fill('#ck-say-text', 'we had the tinola');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-0-made');
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-left');
+    await page.click('#ck-say-left');
+    await page.waitForFunction(() => location.hash === '#cook');
+    await page.waitForSelector('[data-ck-left^="dinner|"]');
+    // Today doesn't offer to log the dinner a second time
+    assert.strictEqual(await page.$('[data-ck-logmeal="dinner"]'), null);
+  });
+
   assert.deepStrictEqual(t.errors, []);
   await t.close('voice');
 })().catch((e) => { console.error(e); process.exit(1); });
