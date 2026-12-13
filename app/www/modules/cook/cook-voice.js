@@ -1,0 +1,311 @@
+/* Cooking: one spoken (or typed) sentence into the food log or the fridge (744). "We just ate half a pear dipped in
+   yogurt" -> a food log entry for each eater; "we have 2 bags of spinach and a daikon radish that needs to be used up
+   soon" -> fridge items, the radish flagged use soon. Offline and pure (no DOM): parse() reads the sentence, apply()
+   writes what the confirm card shows, undo() takes it back. What it can't place (no "ate" / "have" in a part of the
+   sentence) is returned as `unplaced`, for the Cooking chat to answer instead of a guess. Loaded after cook-core.js. */
+(function (root) {
+  'use strict';
+  function K() { return root.CookCore || (typeof require === 'function' ? require('./cook-core.js') : null); }
+  function N() { var k = K(); return k && k.nutri; }
+
+  var MAX_TEXT = 400, MAX_ITEMS = 12;
+  var NUM_WORDS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+    eleven: 11, twelve: 12, couple: 2, 'a couple': 2, 'a couple of': 2, 'a few': 3, few: 3, dozen: 12, 'a dozen': 12,
+    'half a dozen': 6, half: 0.5, 'half a': 0.5, 'half an': 0.5, quarter: 0.25, 'a quarter': 0.25, 'a quarter of': 0.25,
+    'a half': 0.5, 'one and a half': 1.5, 'two and a half': 2.5, '½': 0.5, '¼': 0.25, '¾': 0.75 };
+  var UNITS = ['bags', 'bag', 'boxes', 'box', 'bunches', 'bunch', 'heads', 'head', 'cans', 'can', 'tins', 'tin', 'packs', 'pack',
+    'packets', 'packet', 'cartons', 'carton', 'bottles', 'bottle', 'jars', 'jar', 'loaves', 'loaf', 'containers', 'container',
+    'tubs', 'tub', 'blocks', 'block', 'kg', 'kilos', 'kilo', 'g', 'grams', 'lbs', 'lb', 'pounds', 'pound', 'litres', 'liters',
+    'litre', 'liter', 'l', 'ml', 'cups', 'cup', 'slices', 'slice', 'pieces', 'piece', 'cloves', 'clove', 'stalks', 'stalk'];
+  var UNIT_ONE = { bags: 'bag', boxes: 'box', bunches: 'bunch', heads: 'head', cans: 'can', tins: 'tin', packs: 'pack', packets: 'packet',
+    cartons: 'carton', bottles: 'bottle', jars: 'jar', loaves: 'loaf', containers: 'container', tubs: 'tub', blocks: 'block',
+    kilos: 'kg', kilo: 'kg', grams: 'g', lbs: 'lb', pounds: 'lb', pound: 'lb', litres: 'L', liters: 'L', litre: 'L', liter: 'L', l: 'L',
+    cups: 'cup', slices: 'slice', pieces: 'piece', cloves: 'clove', stalks: 'stalk' };
+  var UNIT_RE = UNITS.join('|');
+  var MEAL_WORDS = { breakfast: 'breakfast', lunch: 'lunch', dinner: 'dinner', supper: 'dinner', snack: 'snack', 'a snack': 'snack', brunch: 'breakfast' };
+
+  // "ate" before "have": "we have had" / "we had" is eating; "we have" is the fridge
+  var EAT_RE = /\b(?:just\s+)?(ate|eaten|eating|had|have had|'ve had|drank|drunk|finished|snacked on|fed (?:her|him|the baby))\b/;
+  var HAVE_RE = /\b(?:still\s+)?(have got|'ve got|have|got|bought|picked up|grabbed|there(?:'s| is| are)|we're out of|stocked up on)\b/;
+  var SOON_RE = /\b(?:(?:that|which|it|they|these|those|both|all of (?:it|them))\s+)?(?:needs?|has|have|got)\s+(?:to\s+be\s+|to\s+get\s+|got\s+to\s+be\s+)?us(?:ed|ing)(?:\s+up)?\b|\buse\s+(?:(?:it|them|these|those|that)\s+)?up\b|\bus(?:e|ing)\s+(?:it|them)?\s*soon\b|\bgoing\s+(?:bad|off)\b|\babout\s+to\s+(?:go\s+bad|go\s+off|expire|turn)\b|\bexpir(?:e|es|ing)\s+soon\b|\bbefore\s+(?:it|they)\s+go(?:es)?\s+bad\b/;
+  var SUBJ_ALL_RE = /^(?:they|these|those|both|all of (?:it|them)|it all|all)\b/;
+
+  function clean(text) {
+    return String(text || '').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT);
+  }
+  /* Drops what the assistant hands over around his words: "Hey Google, tell Wellness that ..." */
+  function stripWake(t) {
+    return t.replace(/^(?:(?:hey|ok|okay)\s+google[,.]?\s*)?(?:(?:tell|ask|log (?:to|in))\s+wellness\s*(?:that\s*)?[,:]?\s*)?(?:wellness[,:]\s*)?/i, '');
+  }
+  function numOf(w) {
+    w = String(w || '').toLowerCase().trim();
+    if (NUM_WORDS[w] != null) return NUM_WORDS[w];
+    var mix = /^(\d+)\s*([½¼¾])$/.exec(w); if (mix) return +mix[1] + NUM_WORDS[mix[2]];
+    var fr = /^(\d+)\/(\d+)$/.exec(w); if (fr) return +fr[2] ? +fr[1] / +fr[2] : null;
+    var v = parseFloat(w); return isFinite(v) && v > 0 ? v : null;
+  }
+  var AMOUNT_RE = new RegExp('^(?:(half a dozen|one and a half|two and a half|a couple of|a couple|a dozen|a quarter of|a quarter|a half|a few|half an|half a|\\d+\\s*[½¼¾]|\\d+/\\d+|\\d+(?:\\.\\d+)?|[½¼¾]|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|couple|few|dozen|half|quarter)\\b\\s*)' +
+    '(?:(' + UNIT_RE + ')\\b\\.?\\s*)?(?:of\\s+)?', 'i');
+
+  /* "2 bags of spinach" -> {qty: 2, unit: 'bag', name: 'spinach'}; "a daikon radish" -> {qty: 1, unit: '', name: 'daikon radish'};
+     "some milk" -> {qty: null, name: 'milk'}. */
+  function amountName(phrase) {
+    var p = phrase.replace(/^(?:some|more|lots of|a lot of|a bit of|a little(?: bit of)?|the|our|my|fresh)\s+/i, '');
+    var m = AMOUNT_RE.exec(p), qty = null, unit = '';
+    if (m && m[0].trim()) {
+      qty = numOf(m[1]);
+      if (m[2]) unit = UNIT_ONE[m[2].toLowerCase()] || m[2].toLowerCase();
+      p = p.slice(m[0].length);
+      // "a bag of", "half a bag of"
+      if (!unit) {
+        var u2 = new RegExp('^(?:(an?)\\s+)?(' + UNIT_RE + ')\\b\\s*(?:of\\s+)?', 'i').exec(p);
+        if (u2 && u2[2] && /^(?:bags?|boxes?|bunch(?:es)?|heads?|cans?|tins?|packs?|packets?|cartons?|bottles?|jars?|loa(?:f|ves)|containers?|tubs?|blocks?)$/i.test(u2[2])) {
+          unit = UNIT_ONE[u2[2].toLowerCase()] || u2[2].toLowerCase(); p = p.slice(u2[0].length);
+        }
+      }
+    }
+    p = p.replace(/^(?:the|some|of)\s+/i, '').replace(/\s+(?:left(?: over)?|in the fridge|at home|in the freezer|in the pantry|still)$/i, '')
+      .replace(/[\s,.;:!?]+$/, '').trim();
+    return { qty: qty, unit: unit, name: p.slice(0, 80) };
+  }
+
+  /* Rough fridge shelf for a name the planner doesn't know (the fridge list's own categories). */
+  var CAT_WORDS = [
+    ['frozen', /\bfrozen\b/],
+    ['meat', /\b(?:chicken|beef|pork|steak|ground|mince|lamb|turkey|ham|bacon|sausages?|hot ?dogs?|fish|salmon|tilapia|bangus|tuna steak|shrimps?|prawns?|tofu|thighs?|drumsticks?|wings?|ribs?|liempo|longganisa)\b/],
+    ['dairy', /\b(?:milk|yogh?urt|cheese|butter|cream|eggs?|kefir|formula)\b/],
+    ['pantry', /\b(?:rice|pasta|spaghetti|noodles|bihon|flour|sugar|oats|oatmeal|cereal|bread|tortillas?|crackers?|beans|lentils|monggo|mung beans|canned|soy sauce|vinegar|oil|peanut butter|honey|jam)\b/]
+  ];
+  function guessCat(name) {
+    var s = String(name || '').toLowerCase();
+    for (var i = 0; i < CAT_WORDS.length; i++) if (CAT_WORDS[i][1].test(s)) return CAT_WORDS[i][0];
+    return 'produce';
+  }
+
+  function soonDays(seg) {
+    if (/\b(?:today|tonight)\b/.test(seg)) return 0;
+    if (/\btomorrow\b/.test(seg)) return 1;
+    if (/\bthis week\b|\bin a few days\b/.test(seg)) return 3;
+    return 2;
+  }
+  function stripSoon(s) {
+    var m = SOON_RE.exec(s);
+    if (!m) return s;
+    return s.slice(0, m.index).replace(/\s+(?:that|which|it|they)(?:\s+(?:is|are|was|were|'s|'re))?\s*$/i, '').replace(/[\s,]+$/, '');
+  }
+
+  /* The list after the verb: "2 bags of spinach, and a daikon radish" -> ["2 bags of spinach", "a daikon radish"] */
+  function splitList(s) {
+    return s.split(/\s*,\s*(?:and\s+|plus\s+|&\s+)?|\s+(?:and|plus|&)\s+/i).map(function (x) { return x.trim(); }).filter(Boolean);
+  }
+
+  function whoFrom(subject, ctx) {
+    var s = ' ' + subject.toLowerCase() + ' ';
+    var child = /\s(?:she|her|the baby|baby|my daughter|our daughter|the little one|the kid|my girl|bunso)\s/.test(s) ||
+      (ctx.childName && s.indexOf(' ' + ctx.childName.toLowerCase() + ' ') >= 0);
+    var me = /\s(?:i|me|myself)\s/.test(s);
+    if (/\s(?:we|us|both of us|the two of us)\s/.test(s)) return ctx.weWho.slice();
+    var out = [];
+    if (me) out.push('me');
+    if (child) out.push('child');
+    if (/\s(?:and i|and me)\s/.test(s) && out.indexOf('me') < 0) out.unshift('me');
+    return out.length ? out : (/\S/.test(subject) && !/^\s*(?:just|then|also|so)?\s*$/.test(subject) && !me && !child && /\s(?:mama|my wife|mom|she|he|they)\s/.test(s) ? [] : ['me']);
+  }
+
+  function mealFor(seg, now) {
+    var m = /\b(?:for|at|with|during)\s+(breakfast|brunch|lunch|dinner|supper|a snack|snack)\b|\b(breakfast|brunch|lunch|dinner|supper)\s+(?:was|is)\b/.exec(seg);
+    if (m) return MEAL_WORDS[m[1] || m[2]];
+    if (/\bas a snack\b|\bsnack(?:ed)?\b/.test(seg)) return 'snack';
+    if (/\bthis morning\b/.test(seg)) return 'breakfast';
+    if (/\blast night\b|\btonight\b/.test(seg)) return 'dinner';
+    var h = now.getHours() + now.getMinutes() / 60;
+    if (h >= 5 && h < 10.5) return 'breakfast';
+    if (h >= 11.5 && h < 14) return 'lunch';
+    if (h >= 17 && h < 20.5) return 'dinner';
+    return 'snack';
+  }
+  function dateFor(seg, now) {
+    var Kc = K();
+    var d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (/\byesterday\b/.test(seg) || (/\blast night\b/.test(seg) && now.getHours() < 12)) d.setDate(d.getDate() - 1);
+    return Kc.iso(d);
+  }
+
+  /* One food the way the food log reads it: "dipped in yogurt" is a spoonful or two, not a bowl. */
+  function foodText(part) {
+    var dip = /^(?:and\s+)?(?:dipped|dunked|dip)\s+(?:it\s+|them\s+)?(?:in|into)\s+(.+)$/i.exec(part) || /^(?:with\s+)?(?:a (?:little|bit|bit of|dab of|spoon of|spoonful of)|a little bit of|some)\s+(.+?)\s+(?:on top|to dip|for dipping)$/i.exec(part);
+    if (dip) return { text: '2 tbsp ' + dip[1].replace(/^(?:some|the|a little|a bit of)\s+/i, ''), dip: true, name: dip[1] };
+    var t = part.replace(/^(?:some|the|a bit of|a little(?: bit of)?|a little)\s+/i, function (x) { return /little|bit/.test(x) ? 'a little ' : ''; });
+    return { text: t, dip: false, name: amountName(t).name };
+  }
+  function eatFoods(rest) {
+    rest = rest.replace(/\b(?:for|at|with|during)\s+(?:breakfast|brunch|lunch|dinner|supper|a snack|snack)\b.*$/i, '')
+      .replace(/\b(?:as a snack|this morning|last night|tonight|today|yesterday|just now|earlier|together|for (?:her|him|us|me))\b/gi, '')
+      .replace(/^\s*(?:just|some of the|some)\s+/i, function (x) { return /some/.test(x) ? '' : ''; }).replace(/[\s,.;:!?]+$/, '').trim();
+    // "half a pear dipped in yogurt" / "a pear with yogurt" -> two foods
+    var parts = [];
+    rest.split(/\s*,\s*(?:and\s+|plus\s+)?|\s+(?:and|plus|&)\s+|\s+with\s+|\s+(?=(?:dipped|dunked)\s+(?:in|into)\s)/i).forEach(function (p) {
+      p = p.trim(); if (p) parts.push(p);
+    });
+    var nu = N();
+    return parts.slice(0, MAX_ITEMS).map(function (p) {
+      var f = foodText(p);
+      var known = !!(nu && nu.estimateEntry({ who: 'me', text: f.text }).matched);
+      return { text: f.text, dip: f.dip, known: known };
+    });
+  }
+
+  /* Splits a sentence where a new "we/I ... ate/have" starts: "we ate X and we have Y left" -> two parts. */
+  function segments(t) {
+    var out = [];
+    t.split(/[.;!?]+\s*|\s*,?\s+(?:and|but|also|plus|then)\s+(?=(?:we|i|she|he|they|the baby|baby|mama|there)\b(?:\s+\w+){0,2}\s+(?:ate|had|have|has|got|bought|picked|drank|finished|need|needs|is|are|'s|still)\b)|\s*,\s+(?=(?:they|both|these|those|it all)\s+(?:need|needs|have|has|are|is|should|must)\b)/i)
+      .forEach(function (s) {
+        s = (s || '').trim(); if (!s) return;
+        // "she and I had oatmeal": a part that is only a name or two joins the next ("she" + "I had oatmeal")
+        if (out.length && out[out.length - 1].pending) { s = out.pop().text + ' and ' + s; }
+        if (/^[a-z']+(?:\s+[a-z']+)?$/.test(s) && !EAT_RE.test(s) && !HAVE_RE.test(s)) { out.push({ pending: true, text: s }); return; }
+        out.push(s);
+      });
+    return out.map(function (x) { return typeof x === 'string' ? x : x.text; });
+  }
+
+  /* parse(text, {now, people: the planner's people, childName}) -> {text, actions: [...], unplaced: [...], ok}
+     action: {kind: 'ate', who: ['me','child'], meal, date, foods: [{text, dip, known}], text}
+             {kind: 'have', items: [{name, qty, unit, cat, soon: days|null}]} */
+  function parse(text, ctx) {
+    ctx = ctx || {};
+    var now = ctx.now instanceof Date ? ctx.now : new Date();
+    var people = Array.isArray(ctx.people) ? ctx.people : null;
+    var weWho = [];
+    if (!people || people.some(function (q) { return q && q.id === 'me' && q.eats !== false; })) weWho.push('me');
+    if (!people || people.some(function (q) { return q && (q.kind === 'toddler' || q.kind === 'kid' || q.id === 'child') && q.eats !== false; })) weWho.push('child');
+    if (!weWho.length) weWho.push('me');
+    var c = { childName: String(ctx.childName || '').trim(), weWho: weWho };
+    var said = clean(text);
+    var t = stripWake(said).toLowerCase();
+    var res = { text: said, actions: [], unplaced: [], ok: false };
+    var lastHave = null;
+    segments(t).forEach(function (seg) {
+      var e = EAT_RE.exec(seg), h = HAVE_RE.exec(seg);
+      // "we have had", "we had" -> eating; "we have" / "we got" -> fridge (whichever verb comes first wins)
+      if (e && (!h || e.index <= h.index || /^have had|'ve had$/.test(e[1]))) {
+        var subject = seg.slice(0, e.index).trim();
+        var foods = eatFoods(seg.slice(e.index + e[0].length));
+        if (!foods.length) { res.unplaced.push(seg); return; }
+        var who = whoFrom(subject, c);
+        if (!who.length) { res.unplaced.push(seg); return; } // someone else ate (Mama, a guest): not his food log
+        res.actions.push({ kind: 'ate', who: who, meal: mealFor(seg, now), date: dateFor(seg, now), foods: foods,
+          text: foods.map(function (f) { return f.text; }).join(', ') });
+        lastHave = null;
+        return;
+      }
+      if (h) {
+        if (/^we're out of$/.test(h[1])) { res.unplaced.push(seg); return; } // running out is the shopping list's job: ask
+        var after = seg.slice(h.index + h[0].length);
+        var allSoon = false;
+        // "..., they all need using up" in the same part
+        var tail = /,?\s*(?:and\s+)?(?:they|these|those|both|it all|all of (?:it|them))\b.*$/i.exec(after);
+        if (tail && SOON_RE.test(tail[0])) { allSoon = soonDays(tail[0]); after = after.slice(0, tail.index); }
+        // cooked food ("2 servings left", "leftover adobo") is the cooked-food list's, which the Cooking chat plans: ask
+        if (/\b(?:servings?|portions?|leftovers?|left ?over)\b/.test(after)) { res.unplaced.push(seg); return; }
+        var items = splitList(after).slice(0, MAX_ITEMS).map(function (p) {
+          var soon = SOON_RE.test(p) ? soonDays(p + ' ' + seg) : null;
+          var an = amountName(stripSoon(p));
+          if (!an.name || /^(?:it|them|that|this|some|any)$/.test(an.name)) return null;
+          if (soon == null && allSoon !== false) soon = allSoon;
+          return { name: an.name, qty: an.qty, unit: an.unit, cat: /^(?:can|tin|jar)$/.test(an.unit) ? 'pantry' : guessCat(an.name), soon: soon };
+        }).filter(Boolean);
+        if (!items.length) { res.unplaced.push(seg); return; }
+        lastHave = { kind: 'have', items: items };
+        res.actions.push(lastHave);
+        return;
+      }
+      // "they need using up soon" after a fridge part: all of that part's items
+      if (lastHave && SUBJ_ALL_RE.test(seg) && SOON_RE.test(seg)) {
+        var sd = soonDays(seg);
+        lastHave.items.forEach(function (it) { if (it.soon == null) it.soon = sd; });
+        return;
+      }
+      res.unplaced.push(seg);
+    });
+    res.ok = res.actions.length > 0;
+    return res;
+  }
+
+  /* Writes the parsed actions (as edited on the confirm card) into wl.cook.v1. Returns what undo() needs. */
+  function apply(state, res, now) {
+    var Kc = K(); now = now || new Date();
+    var done = { logs: [], pantry: [], at: now.toISOString() };
+    (res && res.actions || []).forEach(function (a) {
+      if (a.kind === 'ate') {
+        var txt = String(a.text || '').trim(); if (!txt) return;
+        (a.who || []).forEach(function (w) {
+          var rec = w === 'child'
+            ? Kc.logChild(state, { date: a.date, meal: a.meal, offered: txt, ate: a.ate || 'Most of it', note: '' }, now)
+            : Kc.logMe(state, { date: a.date, meal: a.meal, text: txt, portion: a.portion || 'Regular', tags: [] }, now);
+          if (rec) done.logs.push(rec.id);
+        });
+      } else if (a.kind === 'have') {
+        (a.items || []).forEach(function (it) {
+          if (!it || !String(it.name || '').trim()) return;
+          var old = (state.pantry || []).filter(function (x) { return x && normName(x.name) === normName(it.name); })[0];
+          var before = old ? JSON.parse(JSON.stringify(old)) : null;
+          var rec = Kc.addPantryItem(state, {
+            name: it.name, qty: it.qty, unit: it.unit, cat: it.cat, status: 'plenty',
+            expiresInDays: it.soon != null ? it.soon : undefined
+          }, now);
+          if (rec) done.pantry.push({ id: rec.id, before: before });
+        });
+      }
+    });
+    return done;
+  }
+
+  // the same name test addPantryItem uses to update an item instead of adding a second one
+  function normName(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim(); }
+
+  function undo(state, done) {
+    if (!done || !state) return false;
+    var Kc = K(), changed = false;
+    (done.logs || []).forEach(function (id) { if (Kc.removeLog(state, id)) changed = true; });
+    (done.pantry || []).slice().reverse().forEach(function (p) {
+      var i = (state.pantry || []).findIndex(function (x) { return x && x.id === p.id; });
+      if (i < 0) return;
+      if (p.before) state.pantry[i] = p.before; else state.pantry.splice(i, 1);
+      changed = true;
+    });
+    return changed;
+  }
+
+  /* Plain lines for the confirm card and the toast: "Food log (you and {child}, snack): half a pear, 2 tbsp yogurt" */
+  function describe(res, names) {
+    names = names || {};
+    var me = names.me || 'you', child = names.child || '{child}';
+    var lines = [];
+    (res && res.actions || []).forEach(function (a) {
+      if (a.kind === 'ate') {
+        var who = a.who.map(function (w) { return w === 'child' ? child : me; }).join(' and ');
+        lines.push('Food log (' + who + ', ' + a.meal + '): ' + a.text);
+      } else if (a.kind === 'have') {
+        lines.push('Fridge: ' + a.items.map(function (it) {
+          var amt = it.qty != null ? (Kc_fmt(it.qty) + ' ' + (it.unit ? unitWord(it.unit, it.qty) + ' of ' : '')) : '';
+          return amt + it.name + (it.soon != null ? ' (use ' + (it.soon === 0 ? 'today' : it.soon === 1 ? 'by tomorrow' : 'soon') + ')' : '');
+        }).join(', '));
+      }
+    });
+    return lines;
+  }
+  function unitWord(u, q) {
+    if (!(q > 1) || /^(?:kg|g|lb|L|ml)$/.test(u)) return u;
+    if (u === 'loaf') return 'loaves';
+    return /(?:x|ch|sh)$/.test(u) ? u + 'es' : u + 's';
+  }
+  function Kc_fmt(q) {
+    if (q === 0.5) return '½'; if (q === 0.25) return '¼'; if (q === 0.75) return '¾';
+    return String(Math.round(q * 100) / 100);
+  }
+
+  var api = { parse: parse, apply: apply, undo: undo, describe: describe, amountName: amountName, guessCat: guessCat, segments: segments };
+  root.CookVoice = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : this);
