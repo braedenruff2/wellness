@@ -245,6 +245,17 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.waitForSelector('#ck-say-done');
     assert.ok(!/taken from the fridge/.test(await page.textContent('#ck-say-done')));
     assert.deepStrictEqual([(await cook()).logs.length - logs0, await left()], [1, 3]);
+    // 752: "the last of it" takes it off the fridge list (and Undo brings it back)
+    await page.fill('#ck-say-text', 'we ate the last of the tinola');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-0-cooked');
+    assert.ok(/That was the last of Chicken tinola/.test(await page.textContent('.ck-say-cooked')));
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    assert.strictEqual(await left(), 0);
+    await page.click('#ck-say-undo');
+    await page.waitForFunction(() => document.getElementById('toast').textContent === 'Undone');
+    assert.strictEqual(await left(), 3);
     // a food that isn't cooked food: no offer
     await page.fill('#ck-say-text', 'we ate an apple');
     await page.click('#ck-say-check');

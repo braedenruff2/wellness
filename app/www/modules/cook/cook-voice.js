@@ -283,7 +283,11 @@
         // 746: a dish that's in the fridge as cooked food: the card offers taking a serving of it (ticked, unless it's
         // also today's planned meal and he didn't say leftover: then he most likely made it fresh)
         var ck = cookedFor(foods, ctx.cooked, said);
-        if (ck) { act.cooked = ck; act.takeCooked = !pl; }
+        if (ck) {
+          act.cooked = ck; act.takeCooked = !pl;
+          // 752: "the last of the adobo", "finished the tinola", "the rest of it": all of it is gone
+          if (/\b(?:the\s+last\s+of|the\s+rest\s+of|all\s+(?:of\s+)?the|finished(?:\s+off)?)\b/.test(seg) || ck.servings <= 1) act.cookedAll = true;
+        }
         res.actions.push(act);
         lastHave = null;
         return;
@@ -340,7 +344,15 @@
         // 746: one serving of the cooked dish comes out of the fridge (only when something was logged)
         if (a.cooked && a.takeCooked && done.logs.length > n0) {
           var P = Pl(), c = P && (P.get(state).cooked || []).filter(function (x) { return x && x.key === a.cooked.key; })[0];
-          if (c && c.servings > 0) { var before = c.servings; P.eatCooked(state, c.key, 1); done.cooked.push({ key: c.key, before: before }); }
+          if (c && c.servings > 0) {
+            var cb = { key: c.key, before: c.servings };
+            if (a.cookedAll && P.goneCooked) {
+              // all of it: like the fridge list's "All gone" (Leftovers meals still ahead go back to what was planned)
+              cb.days = JSON.parse(JSON.stringify(state.plan && state.plan.days || {}));
+              var g = P.goneCooked(state, c.key, now); cb.back = g && g.back || [];
+            } else P.eatCooked(state, c.key, 1);
+            done.cooked.push(cb);
+          }
         }
         // 748: Made it, as Today's button does: the slot is made and the recipe comes out of the fridge
         if (slot && done.logs.length > n0) {
@@ -407,6 +419,7 @@
     (done.cooked || []).forEach(function (x) {
       var c = P && (P.get(state).cooked || []).filter(function (y) { return y && y.key === x.key; })[0];
       if (c && c.servings !== x.before) { c.servings = x.before; changed = true; }
+      if (x.days && state.plan) { state.plan.days = x.days; changed = true; }
     });
     return changed;
   }
@@ -421,7 +434,7 @@
         var who = a.who.map(function (w) { return w === 'child' ? child : me; }).join(' and ');
         lines.push('Food log (' + who + ', ' + a.meal + '): ' + a.text);
         if (a.made && a.markMade) lines.push('Today’s ' + a.made.meal + ': ' + a.made.title + ' marked made');
-        if (a.cooked && a.takeCooked) lines.push('Cooked food: 1 serving of ' + a.cooked.title + ' taken from the fridge');
+        if (a.cooked && a.takeCooked) lines.push(a.cookedAll ? 'Cooked food: ' + a.cooked.title + ' all eaten, off the fridge list' : 'Cooked food: 1 serving of ' + a.cooked.title + ' taken from the fridge');
       } else if (a.kind === 'out') {
         lines.push((a.low ? 'Running low on: ' : 'Out of: ') + a.items.map(function (it) { return it.name; }).join(', ') + ' (on the shopping list)');
       } else if (a.kind === 'have') {
@@ -481,8 +494,8 @@
           (a.date !== ctx.today ? '<span class="meta">' + esc(a.date) + '</span>' : '') + '</div>' +
           (a.made ? '<label class="ck-say-tick ck-say-cooked"><input type="checkbox" id="ck-say-' + i + '-made"' + (a.markMade ? ' checked' : '') + '> Mark today’s ' +
             esc(a.made.meal) + ' (' + esc(a.made.title) + ') made</label>' : '') +
-          (a.cooked ? '<label class="ck-say-tick ck-say-cooked"><input type="checkbox" id="ck-say-' + i + '-cooked"' + (a.takeCooked ? ' checked' : '') + '> Take a serving of ' +
-            esc(a.cooked.title) + ' from the fridge (' + a.cooked.servings + ' left)</label>' : '') +
+          (a.cooked ? '<label class="ck-say-tick ck-say-cooked"><input type="checkbox" id="ck-say-' + i + '-cooked"' + (a.takeCooked ? ' checked' : '') + '> ' + (a.cookedAll ? 'That was the last of ' + esc(a.cooked.title) + ': take it off the fridge list (' + a.cooked.servings + ' left)' : 'Take a serving of ' +
+            esc(a.cooked.title) + ' from the fridge (' + a.cooked.servings + ' left)') + '</label>' : '') +
           (unknown.length ? '<p class="meta" style="margin:6px 0 0">Not in the food list: ' + esc(unknown.join(', ')) + '. It’s saved as you said it; the food log can estimate it later.</p>' : '') +
           '</fieldset>';
       } else if (a.kind === 'out') {
