@@ -103,6 +103,40 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.setViewportSize({ width: 360, height: 760 });
   });
 
+  await t.step('745: a11y at 320 px, 1.3x text, light / dark / night: 44 px taps, no sideways scroll, text contrast', async () => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    for (const theme of ['light', 'dark', 'night']) {
+      await page.evaluate((th) => localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: th, textSize: 1.3, since: '2026-10-01T12:00:00.000Z' })), theme);
+      await page.goto(base + '#cook/say'); await page.reload();
+      await page.waitForSelector('#ck-say-text');
+      await page.fill('#ck-say-text', 'we ate pierogi for lunch and we have 2 bags of spinach and a radish that needs using up. what now');
+      await page.click('#ck-say-check');
+      await page.waitForSelector('#ck-say-1-1-soon');
+      const r = await page.evaluate(() => {
+        const parse = (c) => { const m = c && c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/); return m ? [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]] : null; };
+        const lum = (c) => c.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const bgOf = (el) => { const layers = []; for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) { layers.push(c); if (c[3] >= 0.99) break; } }
+          let out = [255, 255, 255]; for (let i = layers.length - 1; i >= 0; i--) { const a = layers[i][3]; out = [0, 1, 2].map((k) => layers[i][k] * a + out[k] * (1 - a)); } return out; };
+        const min = document.documentElement.dataset.theme === 'night' ? 3 : 4.5;
+        const small = [], low = [];
+        document.querySelectorAll('#ck-say-form button, #ck-say-form textarea, #ck-say-card button, #ck-say-card input[type="text"], #ck-say-card select, .ck-say-tick, #ck-say-open, a.link').forEach((el) => {
+          const b = el.getBoundingClientRect(); if (b.width && b.height < 43.5) small.push((el.id || el.textContent.trim()) + ' ' + Math.round(b.height));
+        });
+        document.querySelectorAll('#ck-say-form *, #ck-say-card *').forEach((el) => {
+          if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) return;
+          const fg = parse(getComputedStyle(el).color), bg = bgOf(el);
+          const la = lum(fg), lb = lum(bg), ratio = (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+          if (ratio < min) low.push(el.tagName + ' "' + el.textContent.trim().slice(0, 20) + '" ' + ratio.toFixed(2));
+        });
+        return { small, low, over: document.documentElement.scrollWidth - innerWidth };
+      });
+      assert.deepStrictEqual(r, { small: [], low: [], over: 0 }, theme);
+    }
+    await page.evaluate(() => localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1, since: '2026-10-01T12:00:00.000Z' })));
+    await page.setViewportSize({ width: 360, height: 760 });
+    await page.goto(base + '#cook/say'); await page.reload();
+  });
+
   // Android: the speech screen (faked) and the sentence from "Hey Google"
   await page.addInitScript(() => {
     window.__listens = [];

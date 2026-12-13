@@ -339,8 +339,8 @@
         h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>Food log</legend>' +
           '<label for="ck-say-' + i + '-text" class="meta">Ate</label><input id="ck-say-' + i + '-text" type="text" maxlength="300" value="' + esc(a.text) + '" style="width:100%">' +
           '<div class="row" style="gap:12px;flex-wrap:wrap;margin-top:6px">' +
-          '<label><input type="checkbox" id="ck-say-' + i + '-me"' + (a.who.indexOf('me') >= 0 ? ' checked' : '') + '> You</label>' +
-          '<label><input type="checkbox" id="ck-say-' + i + '-child"' + (a.who.indexOf('child') >= 0 ? ' checked' : '') + '> ' + esc(child) + '</label>' +
+          '<label class="ck-say-tick"><input type="checkbox" id="ck-say-' + i + '-me"' + (a.who.indexOf('me') >= 0 ? ' checked' : '') + '> You</label>' +
+          '<label class="ck-say-tick"><input type="checkbox" id="ck-say-' + i + '-child"' + (a.who.indexOf('child') >= 0 ? ' checked' : '') + '> ' + esc(child) + '</label>' +
           '<label for="ck-say-' + i + '-meal" class="meta">Meal</label><select id="ck-say-' + i + '-meal">' +
           MEAL_OPTS.map(function (m) { return '<option value="' + m[0] + '"' + (a.meal === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select>' +
           (a.date !== ctx.today ? '<span class="meta">' + esc(a.date) + '</span>' : '') + '</div>' +
@@ -350,11 +350,11 @@
         h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>Fridge</legend>';
         a.items.forEach(function (it, j) {
           var id = 'ck-say-' + i + '-' + j;
-          h += '<div class="row ck-say-item" style="gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px">' +
+          h += '<div class="ck-say-item">' +
+            '<input id="' + id + '-name" aria-label="Item" type="text" maxlength="80" value="' + esc(it.name) + '">' +
             '<input id="' + id + '-qty" aria-label="Amount" type="text" inputmode="decimal" size="3" value="' + (it.qty != null ? esc(it.qty) : '') + '" placeholder="amt">' +
             '<input id="' + id + '-unit" aria-label="Unit" type="text" size="5" maxlength="20" value="' + esc(it.unit || '') + '" placeholder="unit">' +
-            '<input id="' + id + '-name" aria-label="Item" type="text" maxlength="80" value="' + esc(it.name) + '" class="grow">' +
-            '<label><input type="checkbox" id="' + id + '-soon"' + (it.soon != null ? ' checked' : '') + '> Use soon</label></div>';
+            '<label class="ck-say-tick"><input type="checkbox" id="' + id + '-soon"' + (it.soon != null ? ' checked' : '') + '> Use soon</label></div>';
         });
         h += '</fieldset>';
       }
