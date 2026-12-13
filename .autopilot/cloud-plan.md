@@ -115,6 +115,7 @@ directly (claude -p) and the reply comes in about a minute; the scheduled task o
 767. (done 13 Dec, Claude: kind "gone" (threw/tossed/binned/got rid of; went bad/off/moldy/rotten/sour): fridge item removed, a cooked dish all gone (goneCooked); undo puts back at its place; "had to throw" isn't eating; segments split before "and the milk went bad"; unit-voice + e2e-voice) [any] Tell Cooking: "we threw out the spinach" / "the milk went bad" -> that fridge item removed (or Out), with Undo; nothing logged as eaten; unit-voice + e2e-voice.
 768. (done 13 Dec, Claude: a use-soon part with no have-verb -> have + soonOnly; an item in the fridge keeps amount/status, its date only moves closer; else added use soon; unit-voice) [any] Tell Cooking: "the bananas are going bad" / "the spinach is about to go off" (no have-verb) -> those fridge items flagged use soon (or added with use soon), not the chat; unit-voice.
 769. [any] Tell Cooking: "for tomorrow's lunch we'll have the adobo" / "make tinola tomorrow" -> offers to set that planner slot (K.swapSlot / a custom title) instead of the chat; unit-voice + e2e-voice.
+770. [any] Tell Cooking: the Frozen shelf on the Fridge page sorts and badges frozen items by "frozen on" date (not an eat-by countdown) and offers "Move to fridge to thaw" (2-day eat-by); e2e.
 750. [drive] Tell Cooking: once he has used it, look at the food log and fridge entries it made in the sync file
    (texts, meals, who, use-soon dates) and tune the parser; nothing personal in the repo.
 

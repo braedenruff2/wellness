@@ -642,3 +642,5 @@
 - Open for anyone: 738, 742, 759, 763, 764, 766, 768; 750 [drive], 652 [drive, PC].
 - 2026-12-13 11:50-12:00 AST: done 768 (use-soon part with no have-verb -> have + soonOnly; an item in the fridge keeps amount/status, its date only moves closer). Added 769. Full suite 165/165, none skipped, private words checked. APK 0.1.20261213.1540 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
 - Open for anyone: 738, 742, 759, 763, 764, 766, 769; 750 [drive], 652 [drive, PC].
+- 2026-12-13 12:00-12:10 AST: done 766 ("frozen X" / "X in the freezer" -> cat frozen, kept 90 days; list-level freezer only for meat/veg). Added 770. Full suite 165/165, none skipped, private words checked. APK 0.1.20261213.1548 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
+- Open for anyone: 738, 742, 759, 763, 764, 769, 770; 750 [drive], 652 [drive, PC].
