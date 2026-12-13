@@ -629,7 +629,7 @@
   function sayParse(text) {
     say.text = String(text || '').slice(0, 400); say.error = '';
     if (!say.text.trim()) { say.res = null; say.error = 'Say or type one sentence first.'; return; }
-    say.res = VO().parse(say.text, { now: sayNow(), people: P.get(S).people, childName: childName() });
+    say.res = VO().parse(say.text, { now: sayNow(), people: P.get(S).people, childName: childName(), cooked: P.cookedList ? P.cookedList(S, realNow()) : [] });
   }
   function sayArrive(how) {
     say.done = null; say.error = ''; say.listening = false;

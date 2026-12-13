@@ -192,6 +192,57 @@ test('saved through validate (a restore) unchanged', () => {
   assert.deepStrictEqual(v.pantry.map((x) => [x.name, x.expires]), s.pantry.map((x) => [x.name, x.expires]));
 });
 
+test('746: "we ate the leftover tinola" / "had some of the adobo" with that dish in the fridge: the card offers a serving of it; apply takes one, undo puts it back', () => {
+  const s = K.defaults();
+  P.setCooked(s, '2026-12-11', 'dinner', 'Chicken tinola', 3, at(19));
+  P.setCooked(s, '2026-12-10', 'dinner', 'Pork adobo', 2, at(19));
+  const cooked = P.cookedList(s, AFTERNOON);
+  let r = parse('we ate the leftover tinola', { cooked });
+  assert.strictEqual(r.actions.length, 1);
+  assert.deepStrictEqual([r.actions[0].cooked.key, r.actions[0].cooked.servings, r.actions[0].takeCooked], ['2026-12-11|dinner', 3, true]);
+  r = parse('I had some of the adobo for lunch', { cooked });
+  assert.deepStrictEqual([r.actions[0].cooked.title, r.actions[0].who, r.actions[0].meal], ['Pork adobo', ['me'], 'lunch']);
+  r = parse('she ate rice and the rest of the chicken tinola', { cooked });
+  assert.strictEqual(r.actions[0].cooked.title, 'Chicken tinola');
+  // a dish not in the fridge, or a food that only shares a word, is just the food log
+  for (const t of ['we ate sinigang', 'we ate chicken nuggets', 'we ate an apple']) assert.strictEqual(parse(t, { cooked }).actions[0].cooked, undefined, t);
+  assert.strictEqual(parse('we ate the leftover tinola').actions[0].cooked, undefined, 'no cooked list given');
+  // a staple alone only when he points at it ("the chicken"), any dish word ("tinola") always
+  P.setCooked(s, '2026-12-11', 'lunch', 'Garlic fried rice', 2, at(12));
+  const c2 = P.cookedList(s, AFTERNOON);
+  assert.strictEqual(parse('we ate rice and egg', { cooked: c2 }).actions[0].cooked, undefined);
+  assert.strictEqual(parse('we ate the fried rice', { cooked: c2 }).actions[0].cooked.title, 'Garlic fried rice');
+  assert.strictEqual(parse('I had tinola', { cooked: c2 }).actions[0].cooked.title, 'Chicken tinola');
+  assert.strictEqual(parse('we ate the leftover chicken', { cooked: c2 }).actions[0].cooked.title, 'Chicken tinola');
+  P.dropCooked(s, '2026-12-11|lunch');
+  // the newest of two matching dishes
+  P.setCooked(s, '2026-12-12', 'lunch', 'Tinola', 4, at(13));
+  assert.strictEqual(parse('we had tinola', { cooked: P.cookedList(s, AFTERNOON) }).actions[0].cooked.key, '2026-12-12|lunch');
+  // apply: the food log for both and one serving out of the fridge; undo: logs gone, servings back
+  r = parse('we ate the leftover tinola', { cooked });
+  assert.deepStrictEqual(V.describe(r, { child: '{child}' }), ['Food log (you and {child}, snack): leftover tinola', 'Cooked food: 1 serving of Chicken tinola taken from the fridge']);
+  const done = V.apply(s, r, AFTERNOON);
+  const tin = () => P.get(s).cooked.find((c) => c.key === '2026-12-11|dinner').servings;
+  assert.deepStrictEqual([s.logs.length, tin()], [2, 2]);
+  assert.strictEqual(V.undo(s, done), true);
+  assert.deepStrictEqual([s.logs.length, tin()], [0, 3]);
+  // unticked on the card: the food log only
+  r.actions[0].takeCooked = false;
+  V.apply(s, r, AFTERNOON);
+  assert.deepStrictEqual([s.logs.length, tin()], [2, 3]);
+  // nobody ticked: nothing logged, nothing taken
+  const s2 = K.defaults(); P.setCooked(s2, '2026-12-11', 'dinner', 'Chicken tinola', 1, at(19));
+  const r2 = parse('we ate the leftover tinola', { cooked: P.cookedList(s2, AFTERNOON) }); r2.actions[0].who = [];
+  V.apply(s2, r2, AFTERNOON);
+  assert.strictEqual(P.get(s2).cooked[0].servings, 1);
+  // the last serving: 0 left, gone from the fridge list
+  r2.actions[0].who = ['me'];
+  const d2 = V.apply(s2, r2, AFTERNOON);
+  assert.deepStrictEqual([P.get(s2).cooked[0].servings, P.cookedList(s2, AFTERNOON).length], [0, 0]);
+  V.undo(s2, d2);
+  assert.strictEqual(P.cookedList(s2, AFTERNOON).length, 1);
+});
+
 test('fuzz: odd input never throws, at most 12 items a part, names at most 80 characters', () => {
   const words = ['we', 'ate', 'have', 'and', 'a', 'half', 'bag', 'of', 'spinach', ',', '.', 'that', 'needs', 'using', 'up', 'she', 'I', 'had',
     'for', 'lunch', 'dipped', 'in', 'yogurt', '2', '1/2', 'dozen', 'they', 'today', '"', "'", '½', 'x'.repeat(120), 'bought', 'there', 'is'];
