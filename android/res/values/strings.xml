@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 744: say what you ate or have (Quick Settings tile, launcher shortcut, "Hey Google, open Tell Wellness") -->
+    <string name="tell_app">Tell Wellness</string>
+    <string name="tell_short">Tell Cooking</string>
+    <string name="tell_long">Tell Cooking what we ate or have</string>
+</resources>

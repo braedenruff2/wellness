@@ -12,7 +12,7 @@ try { execFileSync('javac', ['-version'], { stdio: 'ignore' }); } catch (e) { sk
 if (!fs.existsSync(jar)) skip('no android.jar at ' + jar);
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'fcj-'));
 const gen = path.join(out, 'gen', 'app', 'faithcompanion'); fs.mkdirSync(gen, { recursive: true });
-fs.writeFileSync(path.join(gen, 'R.java'), 'package app.faithcompanion; public final class R { public static final class drawable { public static final int ic_note = 1; } }');
+fs.writeFileSync(path.join(gen, 'R.java'), 'package app.faithcompanion; public final class R { public static final class drawable { public static final int ic_note = 1; public static final int ic_mic = 2; } }');
 const srcs = [];
 (function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (p.endsWith('.java')) srcs.push(p); } })(path.join(ROOT, 'android', 'src'));
 srcs.push(path.join(gen, 'R.java'), path.join(ROOT, 'tests', 'java', 'app', 'faithcompanion', 'ReminderTest.java'),

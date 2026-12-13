@@ -166,6 +166,19 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual((await page.evaluate(() => window.__listens)).length, 4, 'heard text: no speech screen');
   });
 
+  await t.step('a second "Tell Wellness" while that screen is open is handled in place (the hash would not change)', async () => {
+    await page.evaluate(() => { window.__heard = 'we have a bag of carrots'; window.FCSayOpen('heard'); });
+    await page.waitForFunction(() => (document.getElementById('ck-say-0-0-name') || {}).value === 'carrots');
+    assert.strictEqual(await page.evaluate(() => location.hash), '#cook/say/heard');
+    await page.evaluate(() => { window.__reply = ['I ate a yogurt', '']; window.FCSayOpen('listen'); });
+    await page.waitForFunction(() => location.hash === '#cook/say/listen');
+    await page.waitForFunction(() => (document.getElementById('ck-say-0-text') || {}).value === 'a yogurt');
+    const n = (await page.evaluate(() => window.__listens)).length;
+    await page.evaluate(() => { window.__reply = ['she ate a pear', '']; window.FCSayOpen('listen'); });
+    await page.waitForFunction(() => (document.getElementById('ck-say-0-text') || {}).value === 'a pear');
+    assert.strictEqual((await page.evaluate(() => window.__listens)).length, n + 1, 'listened again on the same screen');
+  });
+
   assert.deepStrictEqual(t.errors, []);
   await t.close('voice');
 })().catch((e) => { console.error(e); process.exit(1); });

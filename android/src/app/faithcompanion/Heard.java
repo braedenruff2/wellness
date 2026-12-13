@@ -38,6 +38,16 @@ final class Heard {
         return null;
     }
 
+    /** Where an incoming intent goes (null: not for Tell Cooking). Text shared from another app (or an "sayText" extra)
+     *  waits for the page and opens #cook/say/heard; the "Tell Wellness" launcher entry opens it listening. */
+    static String route(String action, String component, String shared, String sayText) {
+        String said = clean(sayText != null ? sayText : "android.intent.action.SEND".equals(action) ? shared : null);
+        if (said != null) { put(said); return HASH_HEARD; }
+        if ("android.intent.action.SEND".equals(action)) return null; // something shared that isn't text: nothing to do
+        if (component != null && component.endsWith(".TellWellness")) return HASH_LISTEN;
+        return null;
+    }
+
     static synchronized void put(String s) { String c = clean(s); if (c != null) pending = c; }
     /** Hands the waiting sentence over once (a second call gets ""). */
     static synchronized String take() { String p = pending; pending = null; return p == null ? "" : p; }

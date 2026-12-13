@@ -39,7 +39,37 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
+        <!-- 744 "Tell Wellness": its own launcher entry, so "Hey Google, open Tell Wellness" opens the capture screen
+             listening; also takes text shared from another app ("Share > Tell Wellness"). MainActivity tells it apart
+             by the component name (Heard.route). -->
+        <activity-alias
+            android:name=".TellWellness"
+            android:targetActivity=".MainActivity"
+            android:label="@string/tell_app"
+            android:icon="@mipmap/ic_launcher"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+        <service
+            android:name=".TellTile"
+            android:label="@string/tell_app"
+            android:icon="@drawable/ic_mic"
+            android:exported="true"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
         <provider
             android:name=".FridgePhotoProvider"
             android:authorities="app.faithcompanion.fridgephoto"
