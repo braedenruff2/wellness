@@ -648,3 +648,5 @@
 - Open for anyone: 738, 742, 759, 764, 769, 770, 771; 750 [drive], 652 [drive, PC].
 - 2026-12-13 12:20-12:35 AST: done 771 (named meal / day carried to later eaten parts; a carried meal isn't replaced by a planned-meal match). bug (test): cook unit-plan 660 failed in Manila time from Monday 00:00 there / cause: markDayOut called without its `on` argument, so `now` was missing and markSlot used the real clock / fixed: argument order / test: passes in Manila, Halifax, UTC. Added 772. Full suite 165/165, none skipped, private words checked. APK 0.1.20261213.1610 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
 - Open for anyone: 738, 742, 759, 764, 769, 770, 772; 750 [drive], 652 [drive, PC].
+- 2026-12-13 12:35-12:45 AST: done 772 (CookVoice.mealGroups: foods split where a meal is named, before or after its food; one line per meal). Added 773. Full suite 165/165, none skipped, private words checked. APK 0.1.20261213.1618 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
+- Open for anyone: 738, 742, 759, 764, 769, 770, 773; 750 [drive], 652 [drive, PC].
