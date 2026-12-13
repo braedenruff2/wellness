@@ -600,6 +600,27 @@ test('773: each line of a two-meal sentence gets the same offers as a one-line s
   assert.deepStrictEqual(b.map((a) => [a.who, a.text, a.meal, a.ate]), [[['child'], 'oatmeal', 'breakfast', 'A few bites'], [['child'], 'rice', 'lunch', undefined]]);
 });
 
+test('759: "we have 2 servings of adobo left" sets that dish\'s servings; "3 bowls of leftover tinola" after a tinola made today adds it; unknown dishes still go to the chat; undo', () => {
+  const s = K.defaults(); K.ensureWeekPlan(s, AFTERNOON);
+  P.setCooked(s, '2026-12-11', 'dinner', 'Pork adobo', 4, at(19));
+  const made = [{ date: '2026-12-12', meal: 'lunch', title: 'Tinolang manok' }];
+  const ctx = () => ({ cooked: P.cookedList(s, AFTERNOON), made });
+  let r = parse('we have 2 servings of adobo left', ctx());
+  assert.deepStrictEqual(r.actions, [{ kind: 'cooked', key: '2026-12-11|dinner', title: 'Pork adobo', servings: 2, before: 4 }]);
+  assert.deepStrictEqual(V.describe(r), ['Cooked food: Pork adobo, 2 servings left']);
+  const d1 = V.apply(s, r, AFTERNOON);
+  assert.strictEqual(P.get(s).cooked.find((c) => c.title === 'Pork adobo').servings, 2);
+  r = parse('we have 3 bowls of leftover tinola', ctx());
+  const d2 = V.apply(s, r, AFTERNOON);
+  const tin = P.get(s).cooked.find((c) => c.key === '2026-12-12|lunch');
+  assert.deepStrictEqual([tin.title, tin.servings], ['Tinolang manok', 3]);
+  V.undo(s, d2);
+  assert.strictEqual(P.get(s).cooked.find((c) => c.key === '2026-12-12|lunch'), undefined);
+  V.undo(s, d1);
+  assert.strictEqual(P.get(s).cooked.find((c) => c.title === 'Pork adobo').servings, 4);
+  for (const t of ['we have some leftover tinola', 'we have 2 servings of sinigang left', 'we have 2 servings left']) assert.deepStrictEqual(parse(t, ctx()).unplaced, [t], t);
+});
+
 test('fuzz: odd input never throws, at most 12 items a part, names at most 80 characters', () => {
   const words = ['we', 'ate', 'have', 'and', 'a', 'half', 'bag', 'of', 'spinach', ',', '.', 'that', 'needs', 'using', 'up', 'she', 'I', 'had',
     'for', 'lunch', 'dipped', 'in', 'yogurt', '2', '1/2', 'dozen', 'they', 'today', '"', "'", '½', 'x'.repeat(120), 'bought', 'there', 'is'];

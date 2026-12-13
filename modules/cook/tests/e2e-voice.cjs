@@ -483,6 +483,24 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual(await page.getAttribute('#ck-say-log', 'href'), '#cook/log');
   });
 
+  await t.step('759: "we have 2 servings of adobo left" with adobo in the fridge: a servings box (editable); Add sets it', async () => {
+    await page.goto(base + '#cook/say');
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      s.planner.cooked = [{ key: '2026-12-11|dinner', title: 'Pork adobo', servings: 4, made: '2026-12-11', left0: 4 }];
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+    });
+    await page.reload();
+    await page.fill('#ck-say-text', 'we have 2 servings of adobo left');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-0-servings');
+    assert.strictEqual(await page.inputValue('#ck-say-0-servings'), '2');
+    await page.fill('#ck-say-0-servings', '1');
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    assert.strictEqual((await cook()).planner.cooked[0].servings, 1);
+  });
+
   assert.deepStrictEqual(t.errors, []);
   await t.close('voice');
 })().catch((e) => { console.error(e); process.exit(1); });

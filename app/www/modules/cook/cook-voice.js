@@ -281,6 +281,28 @@
     return out.length > 1 ? out : null;
   }
 
+  /* 759: cooked food he says is left: the dish in planner.cooked (servings set), or a meal made today / yesterday (a new
+     entry). {kind: 'cooked', title, key, servings, before?, date, meal, isNew} or null (the chat answers instead). */
+  function cookedHave(after, ctx) {
+    var t = String(after || '').toLowerCase();
+    var nm = /\b(\d+(?:\.\d+)?|an?|one|two|three|four|five|six|seven|eight|nine|ten|a couple of|a couple|a few)\s+(?:more\s+)?(?:servings?|portions?|bowls?|plates?|containers?|tubs?)\b/.exec(t);
+    var n = nm ? numOf(nm[1]) : null;
+    if (n != null) n = Math.max(0, Math.min(20, Math.round(n)));
+    var dish = t.replace(/\b(\d+(?:\.\d+)?|an?|one|two|three|four|five|six|seven|eight|nine|ten|a couple of|a couple|a few|about|around|maybe|some|more|still)\b/g, ' ')
+      .replace(/\b(?:servings?|portions?|bowls?|plates?|containers?|tubs?|of|left ?over|leftovers?|left|in the fridge|the)\b/g, ' ').replace(/[\s,.]+/g, ' ').trim();
+    if (!dish) return null;
+    var f = [{ text: dish }];
+    var ck = cookedFor(f, (ctx.cooked || []).map(function (c) { return Object.assign({}, c, { servings: 1 }); }), 'the');
+    if (ck) {
+      var real = (ctx.cooked || []).filter(function (c) { return c.key === ck.key; })[0];
+      if (n == null || !real) return null;
+      return { kind: 'cooked', key: ck.key, title: ck.title, servings: n, before: real.servings };
+    }
+    var made = (ctx.made || []).filter(function (m) { return m && m.title && namesDish(f[0], m.title, true); })[0];
+    if (!made || n == null || !n) return null;
+    return { kind: 'cooked', isNew: true, date: made.date, meal: made.meal, key: made.date + '|' + made.meal, title: made.title, servings: n };
+  }
+
   /* Splits a sentence where a new "we/I ... ate/have" starts: "we ate X and we have Y left" -> two parts. */
   function segments(t) {
     var out = [];
@@ -434,7 +456,12 @@
         var tail = /,?\s*(?:and\s+)?(?:they|these|those|both|it all|all of (?:it|them))\b.*$/i.exec(after);
         if (tail && SOON_RE.test(tail[0])) { allSoon = soonDays(tail[0]); after = after.slice(0, tail.index); }
         // cooked food ("2 servings left", "leftover adobo") is the cooked-food list's, which the Cooking chat plans: ask
-        if (/\b(?:servings?|portions?|leftovers?|left ?over)\b/.test(after)) { res.unplaced.push(seg); return; }
+        if (/\b(?:servings?|portions?|leftovers?|left ?over)\b/.test(after)) {
+          // 759: "2 servings of adobo left", "leftover tinola, about 3 bowls": the cooked-food list, when the dish is known
+          var ca = cookedHave(after, ctx);
+          if (ca) { res.actions.push(ca); lastHave = null; lastAte = null; return; }
+          res.unplaced.push(seg); return;
+        }
         var items = splitList(after).slice(0, MAX_ITEMS).map(function (p) {
           var soon = SOON_RE.test(p) ? soonDays(p + ' ' + seg) : null;
           var an = amountName(stripSoon(p));
@@ -514,6 +541,12 @@
             .map(function (x) { return JSON.parse(pBefore[x.id]); });
           done.made.push({ date: a.date, meal: a.made.meal, slot: slotBefore, pantry: changedItems, updated: ded.updated });
         }
+      } else if (a.kind === 'cooked') {
+        var Pc = Pl(); if (!Pc) return;
+        var n = Math.max(0, Math.min(20, Math.round(+a.servings) || 0));
+        var c0 = (Pc.get(state).cooked || []).filter(function (x) { return x && x.key === a.key; })[0];
+        if (c0) { done.cooked.push({ key: c0.key, before: c0.servings }); c0.servings = n; }
+        else if (a.isNew && n > 0) { Pc.setCooked(state, a.date, a.meal, a.title, n, now); done.cookedNew = (done.cookedNew || []).concat([a.key]); }
       } else if (a.kind === 'gone') {
         (a.items || []).forEach(function (it) {
           var name = String(it && it.name || '').trim(); if (!name) return;
@@ -608,6 +641,7 @@
       changed = true;
     });
     var P = Pl();
+    (done.cookedNew || []).forEach(function (k) { if (P && P.dropCooked(state, k)) changed = true; });
     (done.cooked || []).forEach(function (x) {
       var c = P && (P.get(state).cooked || []).filter(function (y) { return y && y.key === x.key; })[0];
       if (c && c.servings !== x.before) { c.servings = x.before; changed = true; }
@@ -627,6 +661,8 @@
         lines.push('Food log (' + who + ', ' + a.meal + '): ' + a.text);
         if (a.made && a.markMade) lines.push('Today’s ' + a.made.meal + ': ' + a.made.title + ' marked made');
         if (a.cooked && a.takeCooked) lines.push(a.cookedAll ? 'Cooked food: ' + a.cooked.title + ' all eaten, off the fridge list' : 'Cooked food: 1 serving of ' + a.cooked.title + ' taken from the fridge');
+      } else if (a.kind === 'cooked') {
+        lines.push('Cooked food: ' + a.title + ', ' + a.servings + ' serving' + (a.servings === 1 ? '' : 's') + ' left');
       } else if (a.kind === 'gone') {
         lines.push('Thrown out: ' + a.items.map(function (it) { return it.name; }).join(', ') + ' (off the fridge list)');
       } else if (a.kind === 'out') {
@@ -697,6 +733,10 @@
             esc(a.cooked.title) + ' from the fridge (' + a.cooked.servings + ' left)') + '</label>' : '') +
           (unknown.length ? '<p class="meta" style="margin:6px 0 0">Not in the food list: ' + esc(unknown.join(', ')) + '. It’s saved as you said it; the food log can estimate it later.</p>' : '') +
           '</fieldset>';
+      } else if (a.kind === 'cooked') {
+        h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>Cooked food in the fridge</legend>' +
+          '<label for="ck-say-' + i + '-servings">' + esc(a.title) + ': servings left</label>' +
+          '<input id="ck-say-' + i + '-servings" type="number" inputmode="numeric" min="0" max="20" step="1" value="' + esc(a.servings) + '" style="width:6em"></fieldset>';
       } else if (a.kind === 'gone') {
         h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>Thrown out (comes off the fridge list)</legend>';
         a.items.forEach(function (it, j) {
@@ -753,6 +793,9 @@
         }
         if (a.made) o.markMade = on('ck-say-' + i + '-made');
         out.actions.push(o);
+      } else if (a.kind === 'cooked') {
+        var sv = Math.round(+v('ck-say-' + i + '-servings'));
+        out.actions.push(Object.assign({}, a, { servings: sv >= 0 && sv <= 20 ? sv : a.servings }));
       } else if (a.kind === 'gone') {
         out.actions.push({ kind: 'gone', items: a.items.map(function (it, j) { return { name: v('ck-say-' + i + '-' + j + '-name').trim() }; }).filter(function (it) { return it.name; }) });
       } else if (a.kind === 'out') {
