@@ -629,7 +629,13 @@
   function sayParse(text) {
     say.text = String(text || '').slice(0, 400); say.error = '';
     if (!say.text.trim()) { say.res = null; say.error = 'Say or type one sentence first.'; return; }
-    say.res = VO().parse(say.text, { now: sayNow(), people: P.get(S).people, childName: childName(), cooked: P.cookedList ? P.cookedList(S, realNow()) : [] });
+    say.res = VO().parse(say.text, { now: sayNow(), people: P.get(S).people, childName: childName(), cooked: P.cookedList ? P.cookedList(S, realNow()) : [],
+      planned: sayPlanned(K.iso(sayNow())) });
+  }
+  // 748: today's meals still only planned, for "we had the tinola" -> Mark dinner made
+  function sayPlanned(date) {
+    var day = S.plan && S.plan.days && S.plan.days[date];
+    return day ? ['breakfast', 'lunch', 'dinner'].map(function (m) { var x = day[m]; return x && x.status === 'planned' && x.title ? { meal: m, title: x.title } : null; }).filter(Boolean) : [];
   }
   function sayArrive(how) {
     say.done = null; say.error = ''; say.listening = false;

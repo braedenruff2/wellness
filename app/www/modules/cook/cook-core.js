@@ -1517,7 +1517,8 @@
     var f = slotFood(state, date, meal);
     if (!f) return false;
     var t = f.text.toLowerCase();
-    return (state.logs || []).some(function (x) { return x && x.who === 'me' && x.date === date && x.meal === meal && String(x.text || '').toLowerCase() === t; });
+    // 748: or logged in his own words with that recipe (Tell Cooking: "we had the tinola")
+    return (state.logs || []).some(function (x) { return x && x.who === 'me' && x.date === date && x.meal === meal && (String(x.text || '').toLowerCase() === t || (f.recipeId && x.recipeId === f.recipeId)); });
   }
   function logChild(state, data, now) {
     now = now || new Date();
