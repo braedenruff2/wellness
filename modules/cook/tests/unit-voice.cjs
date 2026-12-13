@@ -452,6 +452,35 @@ test('756: "we had leftovers for lunch": the one cooked dish in the fridge (name
   assert.deepStrictEqual(s.logs.map((x) => x.text), ['leftover Chicken tinola']);
 });
 
+test('762: how much {child} ate: "and she ate most of it", "but she barely touched it", "she refused it", "a few bites of rice" -> her log\'s "ate"', () => {
+  const EVE = at(18, 20);
+  const cases = {
+    'we had tinola and she ate most of it': [['me', 'child'], 'tinola', 'Most of it'],
+    'we had tinola but she barely touched it': [['me', 'child'], 'tinola', 'A few bites'],
+    'I had adobo and she ate all of it': [['me', 'child'], 'adobo', 'All + more'],
+    'we ate pancit, she refused it': [['me', 'child'], 'pancit', 'Refused / none'],
+    "we ate rice and she wouldn't touch hers": [['me', 'child'], 'rice', 'Refused / none'],
+    'she ate a few bites of rice': [['child'], 'rice', 'A few bites'],
+    'she had half of her banana': [['child'], 'banana', 'About half'],
+    'we just ate half a pear dipped in yogurt': [['me', 'child'], 'half a pear, 2 tbsp yogurt', undefined] };
+  for (const [t, want] of Object.entries(cases)) {
+    const r = V.parse(t, { now: EVE });
+    assert.deepStrictEqual([r.unplaced, r.actions.length, r.actions[0].who, r.actions[0].text, r.actions[0].ate], [[], 1, want[0], want[1], want[2]], t);
+  }
+  // nothing said before "she ate everything": which food is not known -> the chat
+  assert.deepStrictEqual(V.parse('she ate everything', { now: EVE }).unplaced, ['she ate everything']);
+  // apply: her line has it; his doesn't change
+  const s = K.defaults();
+  V.apply(s, V.parse('we had tinola but she barely touched it', { now: EVE }), EVE);
+  assert.deepStrictEqual(s.logs.map((x) => [x.who, x.ate || x.portion]).sort(), [['child', 'A few bites'], ['me', 'Regular']]);
+  // the card's choice is what's saved
+  const r = V.parse('we had tinola', { now: EVE });
+  const el = { querySelector: (sel) => ({ '#ck-say-0-text': { value: 'tinola' }, '#ck-say-0-me': { checked: false }, '#ck-say-0-child': { checked: true },
+    '#ck-say-0-meal': { value: 'dinner' }, '#ck-say-0-ate': { value: 'About half' } })[sel] || null };
+  assert.strictEqual(V.readCard(r, el).actions[0].ate, 'About half');
+  assert.ok(/<select id="ck-say-0-ate">/.test(V.sayHtml({ res: r, today: '2026-12-12' })));
+});
+
 test('fuzz: odd input never throws, at most 12 items a part, names at most 80 characters', () => {
   const words = ['we', 'ate', 'have', 'and', 'a', 'half', 'bag', 'of', 'spinach', ',', '.', 'that', 'needs', 'using', 'up', 'she', 'I', 'had',
     'for', 'lunch', 'dipped', 'in', 'yogurt', '2', '1/2', 'dozen', 'they', 'today', '"', "'", '½', 'x'.repeat(120), 'bought', 'there', 'is'];

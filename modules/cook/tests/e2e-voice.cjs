@@ -428,6 +428,22 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.ok(h >= 44, String(h));
   });
 
+  await t.step('762: "we had rice but she barely touched it" -> "your daughter ate: A few bites" on the card; the choice there is saved', async () => {
+    await page.goto(base + '#cook/say');
+    await page.fill('#ck-say-text', 'we had rice but she barely touched it');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-0-ate');
+    assert.strictEqual(await page.inputValue('#ck-say-0-ate'), 'A few bites');
+    assert.strictEqual(await page.inputValue('#ck-say-0-text'), 'rice');
+    await page.selectOption('#ck-say-0-ate', 'About half');
+    const n0 = (await cook()).logs.length;
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    const logs = (await cook()).logs;
+    assert.strictEqual(logs.length, n0 + 2);
+    assert.ok(logs.some((x) => x.who === 'child' && x.offered === 'rice' && x.ate === 'About half'));
+  });
+
   assert.deepStrictEqual(t.errors, []);
   await t.close('voice');
 })().catch((e) => { console.error(e); process.exit(1); });

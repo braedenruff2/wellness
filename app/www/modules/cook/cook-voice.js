@@ -31,6 +31,16 @@
   var SOON_RE = /\b(?:(?:that|which|it|they|these|those|both|all of (?:it|them))\s+)?(?:needs?|has|have|got)\s+(?:to\s+be\s+|to\s+get\s+|got\s+to\s+be\s+)?us(?:ed|ing)(?:\s+up)?\b|\buse\s+(?:(?:it|them|these|those|that)\s+)?up\b|\bus(?:e|ing)\s+(?:it|them)?\s*soon\b|\bgoing\s+(?:bad|off)\b|\babout\s+to\s+(?:go\s+bad|go\s+off|expire|turn)\b|\bexpir(?:e|es|ing)\s+soon\b|\bbefore\s+(?:it|they)\s+go(?:es)?\s+bad\b/;
   // 747: "we're out of milk", "we ran out of eggs", "we're all out of rice", "we've run out of oil", "no more bread"
   var OUT_RE = /\b(?:(?:we|i)(?:'re|'m| are| am)\s+(?:all\s+|completely\s+|totally\s+)?out\s+of|(?:(?:we|i)(?:'ve| have|'re| are|'m| am)?\s+)?(?:just\s+)?(?:ran|run|running)\s+(?:out\s+of|low\s+on)|(?:we|i)\s+used\s+up\s+(?:all\s+)?(?:the|our|my)|(?:there's|there is)\s+no\s+more|^(?:no\s+more|out\s+of))\b/;
+  /* 762: how much {child} ate, in the food log's own words (CookCore.CHILD_ATE) */
+  var ATE_WORDS = [
+    ['Refused / none', /\b(?:refused(?:\s+it)?|(?:did\s*n[o']t|didnt|would\s*n[o']t|wouldnt|won't)\s+(?:eat|touch|want)|none\s+of\s+it|spat\s+(?:it\s+)?out|nothing\s+at\s+all|not\s+a\s+(?:bite|thing))\b/],
+    ['A few bites', /\b(?:a\s+(?:few\s+)?bites?|barely(?:\s+(?:ate|touched|had))?|picked\s+at|only\s+(?:a\s+little|a\s+bit|tasted)|a\s+(?:little|tiny)\s+bit(?:\s+of\s+it)?|a\s+taste)\b/],
+    ['About half', /\b(?:(?:about|around|maybe)\s+half|half\s+of\s+(?:it|hers?|her\s+\w+|the\s+\w+))\b/],
+    ['All + more', /\b(?:all\s+of\s+it|ate\s+it\s+all|everything|the\s+whole\s+(?:thing|bowl|plate)|cleaned\s+(?:her|the)\s+(?:plate|bowl)|(?:asked\s+for|had|wanted)\s+(?:seconds|more))\b/],
+    ['Most of it', /\b(?:most\s+of\s+(?:it|hers?|her\s+\w+|the\s+\w+)|almost\s+all|nearly\s+all)\b/]
+  ];
+  function childAte(seg) { for (var i = 0; i < ATE_WORDS.length; i++) if (ATE_WORDS[i][1].test(seg)) return ATE_WORDS[i][0]; return null; }
+  var CHILD_SUBJ_RE = /^(?:(?:but|and|then|so)\s+)?(?:she|her|the baby|baby|the little one|my daughter|our daughter|bunso)\b/;
   var SUBJ_ALL_RE = /^(?:they|these|those|both|all of (?:it|them)|it all|all)\b/;
 
   function clean(text) {
@@ -223,7 +233,7 @@
   /* Splits a sentence where a new "we/I ... ate/have" starts: "we ate X and we have Y left" -> two parts. */
   function segments(t) {
     var out = [];
-    t.split(/[.;!?]+\s*|(?:\s*,?\s+(?:and|but|also|plus|then|while|whereas)\s+|\s*,\s+)(?=(?:we|i|she|he|they|the baby|baby|mama|there)\b(?:\s+\w+){0,2}\s+(?:ate|had|have|has|got|bought|picked|drank|finished|need|needs|is|are|'s|still)\b)|\s*,\s+(?=(?:they|both|these|those|it all)\s+(?:need|needs|have|has|are|is|should|must)\b)|\s*,?\s+(?:and|but|also|plus)\s+(?=(?:we|i)(?:'re|'m|'ve| are| am| have| just)?\s+(?:all\s+)?(?:out|ran|run|running)\s)/i)
+    t.split(/[.;!?]+\s*|(?:\s*,?\s+(?:and|but|also|plus|then|while|whereas)\s+|\s*,\s+)(?=(?:we|i|she|he|they|the baby|baby|mama|there)\b(?:\s+\w+){0,2}\s+(?:ate|had|have|has|got|bought|picked|drank|finished|need|needs|is|are|'s|still|refused|touched|tasted|cleaned|spat|asked|wanted|didn't|wouldn't|won't|barely|hardly)\b)|\s*,\s+(?=(?:they|both|these|those|it all)\s+(?:need|needs|have|has|are|is|should|must)\b)|\s*,?\s+(?:and|but|also|plus)\s+(?=(?:we|i)(?:'re|'m|'ve| are| am| have| just)?\s+(?:all\s+)?(?:out|ran|run|running)\s)/i)
       .forEach(function (s) {
         s = (s || '').trim(); if (!s) return;
         // "she and I had oatmeal": a part that is only a name or two joins the next ("she" + "I had oatmeal")
@@ -249,8 +259,19 @@
     var said = clean(text);
     var t = stripWake(said).toLowerCase();
     var res = { text: said, actions: [], unplaced: [], ok: false };
-    var lastHave = null;
+    var lastHave = null, lastAte = null;
     segments(t).forEach(function (seg) {
+      // 762: "...and she ate most of it", "but she barely touched it": how much she ate of what came just before
+      var amt = childAte(seg), childSubj = CHILD_SUBJ_RE.test(seg) || (c.childName && seg.indexOf(c.childName.toLowerCase()) === 0);
+      if (amt && childSubj && lastAte) {
+        var restFood = seg.replace(CHILD_SUBJ_RE, '').replace(ATE_WORDS.filter(function (w) { return w[0] === amt; })[0][1], ' ')
+          .replace(/\b(?:only|just|ate|had|eaten|touched|it|her|hers|any|some|of|the|them|that|those|food|dinner|lunch|breakfast|snack|plate|bowl|really|not|much|then|at all)\b/g, ' ').replace(/[\s,.!]+/g, '');
+        if (!restFood) {
+          if (lastAte.who.indexOf('child') < 0) lastAte.who.push('child');
+          lastAte.ate = amt;
+          return;
+        }
+      }
       var o = OUT_RE.exec(seg), e = EAT_RE.exec(seg), h = HAVE_RE.exec(seg);
       // 747: ran out of something -> the fridge item set to Out, and it goes on the shopping list
       if (o && (!e || o.index < e.index)) {
@@ -282,6 +303,15 @@
         if (pl) { act.made = pl; act.markMade = true; if (!namedMeal(seg)) act.meal = pl.meal; }
         // 746: a dish that's in the fridge as cooked food: the card offers taking a serving of it (ticked, unless it's
         // also today's planned meal and he didn't say leftover: then he most likely made it fresh)
+        if (amt && who.indexOf('child') >= 0) {
+          act.ate = amt;
+          // "she ate a few bites of rice": the food is the rice
+          act.foods = foods = foods.map(function (f) { return { text: f.text.replace(/^(?:a\s+(?:few\s+)?bites?|most|half|all|a\s+little(?:\s+bit)?|a\s+bit)\s+of\s+(?:the\s+|her\s+)?/i, ''), dip: f.dip, known: f.known }; });
+          act.text = foods.map(function (f) { return f.text; }).join(', ');
+          // "she ate everything" with nothing said before: which food isn't known: the chat, not a guess
+          if (/^(?:everything|it|all of it|most of it|half of it|seconds|more|nothing|none of it)$/.test(act.text.trim())) { res.unplaced.push(seg); return; }
+        }
+        lastAte = act;
         var ck = cookedFor(foods, ctx.cooked, said);
         // 756: just "leftovers": the one cooked dish in the fridge, or a choice of them (newest first)
         if (!ck && foods.length === 1 && /^(?:the\s+|some\s+|our\s+|a\s+few\s+)?left ?overs?$/i.test(foods[0].text) && Array.isArray(ctx.cooked)) {
@@ -319,6 +349,7 @@
           return { name: an.name, qty: an.qty, unit: an.unit, cat: /^(?:can|tin|jar)$/.test(an.unit) ? 'pantry' : guessCat(an.name), soon: soon };
         }).filter(Boolean);
         if (!items.length) { res.unplaced.push(seg); return; }
+        lastAte = null;
         lastHave = { kind: 'have', items: items };
         if (/^(?:bought|picked up|grabbed|stocked up on)$/.test(h[1])) lastHave.bought = true; // 757: may tick the shopping list
         res.actions.push(lastHave);
@@ -517,6 +548,9 @@
           '<label for="ck-say-' + i + '-meal" class="meta">Meal</label><select id="ck-say-' + i + '-meal">' +
           MEAL_OPTS.map(function (m) { return '<option value="' + m[0] + '"' + (a.meal === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select>' +
           (a.date !== ctx.today ? '<span class="meta">' + esc(a.date) + '</span>' : '') + '</div>' +
+          // 762: how much she ate (the food log's own choices)
+          '<div class="row" style="gap:12px;flex-wrap:wrap;margin-top:6px"><label for="ck-say-' + i + '-ate" class="meta">' + esc(child) + ' ate</label><select id="ck-say-' + i + '-ate">' +
+            ((K() && K().CHILD_ATE) || ['Most of it']).map(function (x) { return '<option' + ((a.ate || 'Most of it') === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></div>' +
           (a.made ? '<label class="ck-say-tick ck-say-cooked"><input type="checkbox" id="ck-say-' + i + '-made"' + (a.markMade ? ' checked' : '') + '> Mark today’s ' +
             esc(a.made.meal) + ' (' + esc(a.made.title) + ') made</label>' : '') +
           (a.cookedChoices ? '<label for="ck-say-' + i + '-dish" class="meta">Which dish</label><select id="ck-say-' + i + '-dish">' +
@@ -564,6 +598,8 @@
         var meal = v('ck-say-' + i + '-meal');
         var o = Object.assign({}, a, { text: v('ck-say-' + i + '-text').trim(), who: who, meal: /^(?:breakfast|lunch|dinner|snack)$/.test(meal) ? meal : a.meal });
         if (a.cooked) o.takeCooked = on('ck-say-' + i + '-cooked');
+        var ateV = v('ck-say-' + i + '-ate'), CA = (K() && K().CHILD_ATE) || [];
+        if (CA.indexOf(ateV) >= 0) o.ate = ateV;
         if (a.cookedChoices) {
           var pick = a.cookedChoices.filter(function (c) { return c.key === v('ck-say-' + i + '-dish'); })[0];
           if (pick && pick.key !== a.cooked.key) {
