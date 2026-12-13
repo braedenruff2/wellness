@@ -553,6 +553,17 @@ test('768: "the bananas are going bad" / "the spinach is about to go off" (no ha
   assert.deepStrictEqual(s.pantry, snap);
 });
 
+test('766: "chicken in the freezer" / "frozen peas": the Frozen shelf, kept 3 months (not 3 days); "in the freezer" after a list goes with the meat and veg, not the milk', () => {
+  const items = (t) => parse(t).actions[0].items.map((i) => [i.name, i.cat]);
+  assert.deepStrictEqual(items('we have chicken in the freezer'), [['chicken', 'frozen']]);
+  assert.deepStrictEqual(items('we bought frozen peas and milk'), [['peas', 'frozen'], ['milk', 'dairy']]);
+  assert.deepStrictEqual(items('we have milk, 2 bags of shrimp and some pork in the freezer'), [['milk', 'dairy'], ['shrimp', 'frozen'], ['pork', 'frozen']]);
+  assert.deepStrictEqual(items('we have chicken thighs'), [['chicken thighs', 'meat']]);
+  const s = K.defaults();
+  V.apply(s, parse('we have chicken in the freezer'), AFTERNOON);
+  assert.deepStrictEqual([s.pantry[0].cat, s.pantry[0].expires], ['frozen', '2027-03-12']);
+});
+
 test('fuzz: odd input never throws, at most 12 items a part, names at most 80 characters', () => {
   const words = ['we', 'ate', 'have', 'and', 'a', 'half', 'bag', 'of', 'spinach', ',', '.', 'that', 'needs', 'using', 'up', 'she', 'I', 'had',
     'for', 'lunch', 'dipped', 'in', 'yogurt', '2', '1/2', 'dozen', 'they', 'today', '"', "'", '½', 'x'.repeat(120), 'bought', 'there', 'is'];
