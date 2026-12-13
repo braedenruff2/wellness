@@ -130,6 +130,16 @@ test('an unknown food is kept as said and marked unknown (the log keeps it; nutr
   assert.deepStrictEqual(a.foods.map((f) => [f.text, f.known]), [['pierogi', false]]);
 });
 
+test('749: spellings speech gives for Filipino foods are in the food list (pansit, mungo, longanisa, camote, talong, pechay, moringa, galunggong, daikon)', () => {
+  const N = K.nutri;
+  for (const w of ['pansit', 'pansit canton', 'mungo', 'longanisa', 'camote', 'talong', 'pechay', 'moringa', 'galunggong', 'daikon radish', 'labanos']) {
+    assert.ok(N.estimateEntry({ who: 'me', text: w }).matched, w);
+  }
+  assert.ok(parse('we ate pansit and galunggong').actions[0].foods.every((f) => f.known));
+  // longest name first: the eggplant omelette stays itself, not "talong" alone
+  assert.ok(/Tortang talong/.test(N.estimateEntry({ who: 'me', text: 'tortang talong' }).summary));
+});
+
 test('apply: one food log entry per eater ({child} "Most of it"), fridge items with their dates; undo takes it all back', () => {
   const s = K.defaults();
   const r = parse('we just ate half a pear dipped in yogurt and we have 2 bags of spinach and a daikon radish that needs to be used up soon');
