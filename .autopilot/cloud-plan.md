@@ -96,6 +96,12 @@ directly (claude -p) and the reply comes in about a minute; the scheduled task o
    it" on the card (K.markSlot made, then the usual Any left over?); unit + e2e.
 749. (done 13 Dec, Claude: aliases in cook-nutri.js: pansit, mungo, longanisa, camote, talong, pechay/petsay, moringa, galunggong, daikon/labanos; unit-voice) [any] Tell Cooking: words speech recognition writes differently ("pansit", "munggo", "calamansi", "sinigang na
    baboy") match the food list / recipes; unit-voice.
+751. [any] Tell Cooking: "mungo" / "munggo" said for a planned "Ginisang monggo" (and the other 749 speech spellings) count as the dish in CookVoice.namesDish (use the cook-nutri aliases); unit-voice.
+752. [any] Tell Cooking: "we ate the last of the adobo" / "finished the tinola" with that dish in the fridge offers "That was the last of it" (P.goneCooked) instead of one serving; unit-voice + e2e-voice.
+753. [any] Store prices (cook-shop): "you ran out" lines (747, qty 0, no meals) go into the price request as plain items; unit-shop.
+754. [any] Fridge page: an Out item that is on the shopping list (rebuy) says so and has "Don't need it" (clears rebuy, Undo); e2e-shop.
+755. [any] Tell Cooking a11y: the Out-of fieldset, "Take a serving" / "Mark today's dinner made" ticks and "Any left over?" at 320 px / 1.3x in light, dark and night (extend e2e-voice 745's audit to those cards).
+756. [any] Tell Cooking: "we had leftovers for lunch" with exactly one cooked dish in the fridge offers that dish; with several, a select of them; unit-voice + e2e-voice.
 750. [drive] Tell Cooking: once he has used it, look at the food log and fridge entries it made in the sync file
    (texts, meals, who, use-soon dates) and tune the parser; nothing personal in the repo.
 
@@ -908,6 +914,6 @@ NOTE 8 Dec 16:00 AST (Claude): Claude's 558/559 (pushed late, after Gemini's 558
 738. [any] Code health: cook-core.js is ~1900 lines: move the shopping-list helpers into cook-shop.js where the shop code lives; no behaviour change; full suite.
 739. (dropped 12 Dec, Claude: that line sits in the reheat steps of the meal that eats the food, so on its last evening "best thrown out tomorrow" would read wrong there; the fridge lists are where 718's wording belongs) [any] Cooking: Today's "Cooked Wed, eat by Sat" line (707) on a leftovers meal uses the same CookViews.eatWhen wording on the dish's last evening (from 21:00); e2e-cooked.
 740. (checked 12 Dec, Claude: backIn counts any 10 reviews today whatever screen they came from; unit 723 pins it) [any] Tagalog: on a back-after-a-break day, "Review all instead" (a full round of 20) also counts as the day (10+ reviews); e2e-back.
-741. [any] Parenting: resume() after an app restart while he types in #co-real: the advice arrives without wiping his draft or jumping (openOrToast); e2e-auto with a saved pending job.
+741. (done 13 Dec, Claude: checked: #co-real is hidden while advice waits, so he can't type into it then; but a newer draft saved before the resume was wiped: bug fixed, clearSentDraft() clears the draft only if it is the question that was answered (askReal, resume, cloud); e2e-auto 741) [any] Parenting: resume() after an app restart while he types in #co-real: the advice arrives without wiping his draft or jumping (openOrToast); e2e-auto with a saved pending job.
 742. [any] Code health: the contrast/tap-size audit helper is repeated in e2e-a11y-new and e2e-cooked-a11y; move it to tests/lib/a11y.cjs and use it from both; no change in what is checked.
 743. (checked 12 Dec, Claude: ~1.7 ms in node for both calls; tagalog perf.cjs) [any] Perf: TagalogCore.awayDays / WLDates.daysSince over 1000 answers + 600 reviews + 120 done lessons stays under 5 ms in node (Home calls it twice per draw); tagalog perf.cjs.
