@@ -173,9 +173,13 @@
   var DISH_STOP = { leftover: 1, leftovers: 1, left: 1, over: 1, rest: 1, of: 1, the: 1, some: 1, a: 1, an: 1, and: 1, with: 1,
     our: 1, my: 1, that: 1, this: 1, bit: 1, little: 1, serving: 1, servings: 1, bowl: 1, plate: 1, last: 1, more: 1, from: 1,
     fridge: 1, yesterday: 1, night: 1, s: 1, half: 1, one: 1, two: 1 };
+  // 751: one word for the spellings speech writes and recipes use (749's food-list aliases, for dish titles)
+  var DISH_SAME = { munggo: 'monggo', mungo: 'monggo', pansit: 'pancit', longaniza: 'longganisa', longanisa: 'longganisa',
+    petsay: 'pechay', camote: 'kamote', labanos: 'daikon', sinigang: 'sinigang', adobong: 'adobo', tinolang: 'tinola', ginisang: 'ginisa' };
   function dishWords(s) {
     return String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(function (w) { return w && !DISH_STOP[w] && !/^\d+$/.test(w); })
-      .map(function (w) { return w.length > 3 ? w.replace(/(?:es|s)$/, function (x) { return /(?:ss|us|is)$/.test(w) ? x : ''; }) : w; });
+      .map(function (w) { return w.length > 3 ? w.replace(/(?:es|s)$/, function (x) { return /(?:ss|us|is)$/.test(w) ? x : ''; }) : w; })
+      .map(function (w) { return DISH_SAME[w] || w; });
   }
   // a staple alone ("we ate rice") names a dish only when he points at it: "the rice", "the leftover chicken"
   var STAPLE = { rice: 1, chicken: 1, pork: 1, beef: 1, fish: 1, egg: 1, bread: 1, noodle: 1, soup: 1, vegetable: 1, veggie: 1,

@@ -339,6 +339,14 @@ test('747: "we\'re out of milk" / "we ran out of eggs": fridge items set to Out 
   void snap; void done;
 });
 
+test('751: speech spellings name the planned dish: "mungo" / "munggo" -> Ginisang monggo, "pansit" -> Pancit canton', () => {
+  const planned = [{ meal: 'lunch', title: 'Ginisang monggo (mung bean stew)' }, { meal: 'dinner', title: 'Pancit canton with vegetables' }];
+  assert.strictEqual(parse('we had mungo for lunch', { planned }).actions[0].made.meal, 'lunch');
+  assert.strictEqual(parse('we had munggo', { planned }).actions[0].made.meal, 'lunch');
+  assert.strictEqual(parse('we ate the pansit', { planned }).actions[0].made.meal, 'dinner');
+  assert.strictEqual(parse('we ate rice', { planned }).actions[0].made, undefined);
+});
+
 test('fuzz: odd input never throws, at most 12 items a part, names at most 80 characters', () => {
   const words = ['we', 'ate', 'have', 'and', 'a', 'half', 'bag', 'of', 'spinach', ',', '.', 'that', 'needs', 'using', 'up', 'she', 'I', 'had',
     'for', 'lunch', 'dipped', 'in', 'yogurt', '2', '1/2', 'dozen', 'they', 'today', '"', "'", '½', 'x'.repeat(120), 'bought', 'there', 'is'];

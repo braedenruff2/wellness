@@ -96,7 +96,7 @@ directly (claude -p) and the reply comes in about a minute; the scheduled task o
    it" on the card (K.markSlot made, then the usual Any left over?); unit + e2e.
 749. (done 13 Dec, Claude: aliases in cook-nutri.js: pansit, mungo, longanisa, camote, talong, pechay/petsay, moringa, galunggong, daikon/labanos; unit-voice) [any] Tell Cooking: words speech recognition writes differently ("pansit", "munggo", "calamansi", "sinigang na
    baboy") match the food list / recipes; unit-voice.
-751. [any] Tell Cooking: "mungo" / "munggo" said for a planned "Ginisang monggo" (and the other 749 speech spellings) count as the dish in CookVoice.namesDish (use the cook-nutri aliases); unit-voice.
+751. (done 13 Dec, Claude: DISH_SAME in cook-voice dishWords: munggo/mungo, pansit, longaniza/longanisa, petsay, camote, labanos; unit-voice) [any] Tell Cooking: "mungo" / "munggo" said for a planned "Ginisang monggo" (and the other 749 speech spellings) count as the dish in CookVoice.namesDish (use the cook-nutri aliases); unit-voice.
 752. [any] Tell Cooking: "we ate the last of the adobo" / "finished the tinola" with that dish in the fridge offers "That was the last of it" (P.goneCooked) instead of one serving; unit-voice + e2e-voice.
 753. [any] Store prices (cook-shop): "you ran out" lines (747, qty 0, no meals) go into the price request as plain items; unit-shop.
 754. [any] Fridge page: an Out item that is on the shopping list (rebuy) says so and has "Don't need it" (clears rebuy, Undo); e2e-shop.
