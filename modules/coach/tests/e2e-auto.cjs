@@ -127,6 +127,37 @@ const CHILD = { child: { name: 'Mila', birth: '2025-11-24' }, history: [], curre
     await p2.close();
   });
 
+  await t.step('741: restart with advice on its way and a newer question saved in "Your situation" (the box is hidden while it waits): the advice lands without wiping the newer draft', async () => {
+    const p2 = await page.context().newPage();
+    await p2.clock.install({ time: new Date(2026, 10, 22, 9, 0) });
+    await p2.addInitScript(() => {
+      window.__t0 = Date.now();
+      window.FCAndroid = {
+        pcStatus: () => '{"paired":true,"host":"192.168.1.20","name":"PC"}',
+        pcRequest: (id, op, a) => {
+          let out = '{}';
+          if (op === 'get' && a.indexOf('job-adv') >= 0) out = JSON.stringify(Date.now() - window.__t0 < 30000 ? { state: 'running' } : { state: 'done', answer: { summary: 'Advice after restart', steps: ['a'], say: ['b'], why: 'c' } });
+          Promise.resolve().then(() => window.FCPcDone(id, true, out));
+        }
+      };
+    });
+    await p2.goto(base + '#home');
+    const sent = 'She cries every time I put her down in the crib.', next = 'She throws food on the floor at every dinner and laughs.';
+    await p2.evaluate(([s, sent, next]) => { s = JSON.parse(JSON.stringify(s)); s.autoTried = '2026-11-22'; s.pending = { job: 'job-adv', task: 'coach-advice', at: Date.now() - 60000, answer: sent }; s.realDraft = next; localStorage.setItem('wl.coach.v1', JSON.stringify(s)); }, [CHILD, sent, next]);
+    await p2.goto(base + '#coach'); await p2.reload();
+    await p2.waitForSelector('#co-wait');
+    assert.strictEqual(await p2.$('#co-real'), null, 'no situation box to type in while advice is on its way');
+    await p2.clock.runFor(40000);
+    await p2.waitForFunction(() => JSON.parse(localStorage.getItem('wl.coach.v1')).pending === null);
+    const s = await p2.evaluate(() => JSON.parse(localStorage.getItem('wl.coach.v1')));
+    assert.ok(s.history.some((h) => h.kind === 'real' && h.scenario === sent), 'the advice is saved for the question he sent');
+    assert.strictEqual(s.realDraft, next, 'the newer draft is kept on the phone');
+    await p2.goto(base + '#coach');
+    await p2.waitForSelector('#co-real');
+    assert.strictEqual(await p2.inputValue('#co-real'), next);
+    await p2.close();
+  });
+
   await t.step('one request at a time: Generate with text in the history search, then Get advice: only one goes out', async () => {
     const p2 = await page.context().newPage();
     await p2.clock.install({ time: new Date(2026, 10, 22, 9, 0) });

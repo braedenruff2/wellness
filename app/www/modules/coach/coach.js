@@ -383,13 +383,17 @@
       pc.sync().catch(function () {});
     });
   }
+  /* 741: the advice for `asked` came: the saved draft goes only if it is still that question (a newer one stays) */
+  function clearSentDraft(asked) {
+    if (String(S.realDraft || '').trim().slice(0, 3000) === String(asked || '').trim().slice(0, 3000)) S.realDraft = '';
+  }
   function askReal(text) {
     text = String(text || '').trim();
     if (text.length < 20) { WL.toast('Tell Claude a bit more: what happens, when, what you’ve tried'); return; }
     if (busy()) return;
     err = null; waiting = { kind: 'real', secs: 0 }; render([]);
     start('coach-advice', withNotes({ child: S.child.name, age: K.ageText(S.child.birth), can: K.canText(S), situation: text.slice(0, 3000) }), function (a) {
-      var h = K.addReal(S, text, a); S.realDraft = ''; save();
+      var h = K.addReal(S, text, a); clearSentDraft(text); save();
       openOrToast(h.id, 'Parenting advice is ready: it’s in your practice history');
       pc.sync().catch(function () {});
     });
@@ -491,7 +495,7 @@
       if (e) return cloudDone(e);
       if (!m || !m.answer) return cloudDone();
       try { K.addReal(S, m.answer, a); } catch (x) { return cloudDone(x.message); }
-      if (String(S.realDraft || '').trim().slice(0, 3000) === m.answer) S.realDraft = '';
+      clearSentDraft(m.answer);
       cloudDone(null, 'Parenting advice is ready');
     });
   }
@@ -512,7 +516,7 @@
     pc.poll(p.job, p.at, tick).then(function (a) {
       S.pending = null;
       if (p.task === 'coach-grade') { var h = K.grade(S, p.answer, a, null, p.scn || null); save(); if (h) openOrToast(h.id, 'Parenting feedback is ready: it’s in your practice history'); }
-      else if (p.task === 'coach-advice') { var r = K.addReal(S, p.answer, a); S.realDraft = ''; save(); openOrToast(r.id, 'Parenting advice is ready: it’s in your practice history'); }
+      else if (p.task === 'coach-advice') { var r = K.addReal(S, p.answer, a); clearSentDraft(p.answer); save(); openOrToast(r.id, 'Parenting advice is ready: it’s in your practice history'); }
       else { K.setScenario(S, a); save(); if (here() && typingHere()) WL.toast('New parenting scenario ready'); }
     }).then(function () { if (here() && typingHere()) quiet(); else finish(); },
       function (e) { S.pending = null; save(); err = e.message || String(e); if (here() && typingHere()) quiet(err); else finish(); });
