@@ -14,14 +14,24 @@ final class Heard {
     private Heard() {}
 
     /** One line, at most 400 characters, no control characters; null for nothing usable. */
+    static boolean bullet(String s, int i) {
+        char c = s.charAt(i);
+        if ("•·*>-–—".indexOf(c) >= 0) return true;
+        int j = i; while (j < s.length() && j - i < 2 && Character.isDigit(s.charAt(j))) j++;
+        return j > i && j < s.length() && (s.charAt(j) == '.' || s.charAt(j) == ')');
+    }
     static String clean(String s) {
         if (s == null) return null;
         StringBuilder b = new StringBuilder(Math.min(s.length(), MAX + 1));
-        boolean space = false;
+        boolean space = false, line = false;
         for (int i = 0; i < s.length() && b.length() < MAX; i++) {
             char c = s.charAt(i);
-            if (Character.isWhitespace(c) || Character.isISOControl(c)) { space = b.length() > 0; continue; }
-            if (space) { b.append(' '); space = false; if (b.length() >= MAX) break; }
+            if (Character.isWhitespace(c) || Character.isISOControl(c)) {
+                if (b.length() > 0) { space = true; if (c == '\n' || c == '\r') line = true; }
+                continue;
+            }
+            // 761: a shared list keeps its line breaks before a bullet or "2." (the page reads them as items)
+            if (space) { b.append(line && bullet(s, i) ? '\n' : ' '); space = false; line = false; if (b.length() >= MAX) break; }
             b.append(c);
         }
         String out = b.toString().trim();
