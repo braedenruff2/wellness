@@ -498,6 +498,17 @@ test('761: text shared from other apps: emoji, links, quotes, bullets and number
   }
 });
 
+test('765: amounts said as words past twelve and mixed: fifteen, thirty two, 1 and a half, a dozen and a half, half a dozen, 2 dozen, three quarters of a cup, ounces', () => {
+  const cases = { 'a dozen and a half eggs': [18, '', 'eggs'], 'fifteen eggs': [15, '', 'eggs'], '1 and a half cups of rice': [1.5, 'cup', 'rice'],
+    'twenty-one grapes': [21, '', 'grapes'], 'thirty two ounces of yogurt': [32, 'oz', 'yogurt'], 'a half dozen eggs': [6, '', 'eggs'],
+    '2 dozen eggs': [24, '', 'eggs'], 'three quarters of a cup of milk': [0.75, 'cup', 'milk'], 'half a pear': [0.5, '', 'pear'], 'a dozen eggs': [12, '', 'eggs'] };
+  for (const [t, want] of Object.entries(cases)) {
+    const a = V.amountName(t);
+    assert.deepStrictEqual([a.qty, a.unit, a.name], want, t);
+  }
+  assert.deepStrictEqual(V.describe(parse('we bought thirty two ounces of yogurt and fifteen eggs')), ['Fridge: 32 oz of yogurt, 15 eggs']);
+});
+
 test('fuzz: odd input never throws, at most 12 items a part, names at most 80 characters', () => {
   const words = ['we', 'ate', 'have', 'and', 'a', 'half', 'bag', 'of', 'spinach', ',', '.', 'that', 'needs', 'using', 'up', 'she', 'I', 'had',
     'for', 'lunch', 'dipped', 'in', 'yogurt', '2', '1/2', 'dozen', 'they', 'today', '"', "'", '½', 'x'.repeat(120), 'bought', 'there', 'is'];
