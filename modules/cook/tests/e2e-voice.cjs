@@ -352,6 +352,29 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual(await shopHas(), false);
   });
 
+  await t.step('757: "we bought oil" when oil is on the shopping list ticks it off as bought; Undo unticks it', async () => {
+    const say = async (txt) => {
+      await page.goto(base + '#cook/say');
+      await page.fill('#ck-say-text', txt);
+      await page.click('#ck-say-check');
+      await page.waitForSelector('#ck-say-add');
+      await page.click('#ck-say-add');
+      await page.waitForSelector('#ck-say-done');
+    };
+    const oilRow = () => page.evaluate(() => { const li = [...document.querySelectorAll('#ck-shop li')].find((x) => (x.querySelector('b') || {}).textContent === 'oil'); return li ? li.className : null; });
+    await say('we ran out of oil');
+    await say('we bought oil');
+    assert.ok(/Shopping list: oil ticked off as bought/.test(await page.textContent('#ck-say-done')));
+    await page.click('#ck-say-undo');
+    await page.waitForFunction(() => document.getElementById('toast').textContent === 'Undone');
+    await page.goto(base + '#cook/pantry'); await page.waitForSelector('#ck-shop');
+    const cls = await oilRow();
+    assert.ok(cls != null && !/is-done/.test(cls), String(cls));
+    await say('we bought oil');
+    await page.goto(base + '#cook/pantry'); await page.waitForSelector('#ck-shop');
+    assert.ok(/is-done/.test(await oilRow()), String(await oilRow()));
+  });
+
   assert.deepStrictEqual(t.errors, []);
   await t.close('voice');
 })().catch((e) => { console.error(e); process.exit(1); });
