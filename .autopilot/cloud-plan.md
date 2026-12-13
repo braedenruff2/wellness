@@ -83,7 +83,7 @@ directly (claude -p) and the reply comes in about a minute; the scheduled task o
    instead: a "Tell Wellness" launcher entry (activity-alias, so "Hey Google, open Tell Wellness" opens it listening;
    also Share > Tell Wellness for text), a long-press "Tell Cooking" shortcut, a Quick Settings tile. d: HeardTest,
    e2e-voice. Waiting on: him trying it on the phone (which ways in work with Gemini on the Pixel 10).)
-745. [any] Tell Cooking a11y: #cook/say and its card at 320 px / 1.3x text in light, dark and night: tap targets
+745. (done 13 Dec, Claude: ticks are 44 px rows, fridge rows stack; e2e-voice audits taps, overflow, contrast) [any] Tell Cooking a11y: #cook/say and its card at 320 px / 1.3x text in light, dark and night: tap targets
    (checkbox labels, the meal select, Use soon) at least 44 px, contrast; e2e-a11y-new or e2e-voice.
 746. [any] Tell Cooking: "we ate the leftover tinola" / "had some of the adobo" when that dish is in the cooked-food
    list (planner.cooked): the card offers "Take a serving from the fridge" (P.eatCooked) next to the food log line;
@@ -92,7 +92,7 @@ directly (claude -p) and the reply comes in about a minute; the scheduled task o
    list) instead of sending it to the chat; unit-voice.
 748. [any] Tell Cooking: an eaten line that names today's planned meal ("we had the tinola") offers "Mark <meal> Made
    it" on the card (K.markSlot made, then the usual Any left over?); unit + e2e.
-749. [any] Tell Cooking: words speech recognition writes differently ("pansit", "munggo", "calamansi", "sinigang na
+749. (done 13 Dec, Claude: aliases in cook-nutri.js: pansit, mungo, longanisa, camote, talong, pechay/petsay, moringa, galunggong, daikon/labanos; unit-voice) [any] Tell Cooking: words speech recognition writes differently ("pansit", "munggo", "calamansi", "sinigang na
    baboy") match the food list / recipes; unit-voice.
 750. [drive] Tell Cooking: once he has used it, look at the food log and fridge entries it made in the sync file
    (texts, meals, who, use-soon dates) and tune the parser; nothing personal in the repo.
