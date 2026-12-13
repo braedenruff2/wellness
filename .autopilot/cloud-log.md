@@ -635,3 +635,5 @@
 - Open for anyone: 738, 742, 759, 761, 763, 764; 750 [drive], 652 [drive, PC].
 - 2026-12-13 11:20-11:30 AST: done 761 (CookVoice.clean: links, emoji, quotes, "ate:" colons; bullet / "2." lines -> list items; Heard.clean keeps a line break before a bullet or number; HeardTest). Added 765. Full suite 165/165, none skipped, private words checked. APK 0.1.20261213.1516 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
 - Open for anyone: 738, 742, 759, 763, 764, 765; 750 [drive], 652 [drive, PC].
+- 2026-12-13 11:30-11:40 AST: done 765 (CookVoice digits(): 13-99 in words, "N and a half", dozens, "three quarters of a"; oz). Added 766, 767. Full suite 165/165, none skipped, private words checked. APK 0.1.20261213.1524 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
+- Open for anyone: 738, 742, 759, 763, 764, 766, 767; 750 [drive], 652 [drive, PC].
