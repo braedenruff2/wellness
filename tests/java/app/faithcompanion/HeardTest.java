@@ -23,6 +23,14 @@ public class HeardTest {
         check("put: a blank one doesn't wipe the waiting sentence", "we ate rice".equals(Heard.take()), "");
         check("hashes are ones CalmAlarm allows", Heard.HASH_HEARD.equals(CalmAlarm.allowedHash(Heard.HASH_HEARD)) && Heard.HASH_LISTEN.equals(CalmAlarm.allowedHash(Heard.HASH_LISTEN)),
             CalmAlarm.allowedHash(Heard.HASH_HEARD));
+        Heard.take();
+        check("route: Share text > Tell Wellness waits and opens #cook/say/heard",
+            Heard.HASH_HEARD.equals(Heard.route("android.intent.action.SEND", "app.faithcompanion.TellWellness", " we ate rice\n", null)) && "we ate rice".equals(Heard.take()), "");
+        check("route: the Tell Wellness launcher entry opens it listening", Heard.HASH_LISTEN.equals(Heard.route("android.intent.action.MAIN", "app.faithcompanion.TellWellness", null, null)) && !Heard.waiting(), "");
+        check("route: the normal Wellness icon is not for it", Heard.route("android.intent.action.MAIN", "app.faithcompanion.MainActivity", null, null) == null, "");
+        check("route: a share with no text does nothing", Heard.route("android.intent.action.SEND", "app.faithcompanion.TellWellness", "  ", null) == null && !Heard.waiting(), "");
+        check("route: a sayText extra (any intent) waits as heard", Heard.HASH_HEARD.equals(Heard.route("android.intent.action.VIEW", "app.faithcompanion.MainActivity", null, "that she ate a banana")) && "she ate a banana".equals(Heard.take()), "");
+        check("route: null intent parts", Heard.route(null, null, null, null) == null, "");
         if (fails > 0) { System.out.println(fails + " failed"); System.exit(1); }
         System.out.println("HeardTest: all passed");
     }

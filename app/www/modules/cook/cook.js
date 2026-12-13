@@ -655,6 +655,14 @@
     else say.error = err === 'unavailable' ? 'Speech isn’t available on this phone: type it instead.' : err === 'cancel' ? '' : 'I didn’t catch that. Tap Speak to try again, or type it.';
     if (onCook() && curTab === 'say') { render(); var f = $('#ck-say-add', view) || $('#ck-say-chat', view) || $('#ck-say-text', view); if (f) try { f.focus(); } catch (e) {} }
   };
+  // Android (744): "Tell Wellness" / the tile / Share while the app is open. On that same screen already, the hash
+  // wouldn't change, so it is handled in place.
+  window.FCSayOpen = function (how) {
+    how = how === 'heard' ? 'heard' : 'listen';
+    var target = '#cook/say/' + how;
+    if (location.hash !== target || !view || curTab !== 'say') { location.hash = target; return; }
+    sayArrive(how); render();
+  };
   function wireSay() {
     var form = $('#ck-say-form', view), ta = $('#ck-say-text', view);
     if (ta) ta.oninput = function () { say.text = ta.value; };

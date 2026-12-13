@@ -188,7 +188,17 @@ public class MainActivity extends Activity {
             web.loadUrl("file:///android_asset/www/index.html" + startHash(getIntent()));
     }
 
+    /** 744: "Tell Wellness" (launcher entry, Share > Tell Wellness): the capture screen, listening or with the sentence. */
+    private static String sayHash(Intent i) {
+        if (i == null) return null;
+        String shared = null, say = null;
+        try { CharSequence cs = i.getCharSequenceExtra(Intent.EXTRA_TEXT); shared = cs == null ? null : cs.toString(); say = i.getStringExtra("sayText"); } catch (Exception ignored) {}
+        return Heard.route(i.getAction(), i.getComponent() == null ? null : i.getComponent().getClassName(), shared, say);
+    }
+
     private String startHash(Intent i) {
+        String s = sayHash(i);
+        if (s != null) return s;
         String h = openHash(i);
         if (h != null) return h;
         return i != null && i.getBooleanExtra("fromReminder", false) ? "#faith/today" : "";
@@ -198,6 +208,14 @@ public class MainActivity extends Activity {
         super.onNewIntent(i);
         if (web == null) return;
         if (i != null && i.getBooleanExtra("fromReminder", false)) web.evaluateJavascript("location.hash='#faith/today'", null);
+        String s = sayHash(i);
+        if (s == null && (Heard.HASH_LISTEN.equals(openHash(i)))) s = Heard.HASH_LISTEN; // the tile / long-press shortcut
+        if (s != null) {
+            // already on that screen the hash wouldn't change: FCSayOpen handles it in place
+            String how = Heard.HASH_HEARD.equals(s) ? "heard" : "listen";
+            web.evaluateJavascript("window.FCSayOpen?FCSayOpen('" + how + "'):(location.hash='" + s + "')", null);
+            return;
+        }
         String h = openHash(i);
         if (h != null) web.evaluateJavascript("location.hash='" + h + "'", null);
     }
