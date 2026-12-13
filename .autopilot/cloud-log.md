@@ -633,3 +633,5 @@
 - 2026-12-13 11:10-11:20 AST: done 762 (how much {child} ate -> her log's "ate" via CookCore.CHILD_ATE words; "<child> ate" select on the card; segments split before refused/touched/barely/didn't). Added 764. Full suite 165/165, none skipped, private words checked. APK 0.1.20261213.1507 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
 - Check on the phone: "we had tinola but she barely touched it" -> card shows "<her name> ate: A few bites".
 - Open for anyone: 738, 742, 759, 761, 763, 764; 750 [drive], 652 [drive, PC].
+- 2026-12-13 11:20-11:30 AST: done 761 (CookVoice.clean: links, emoji, quotes, "ate:" colons; bullet / "2." lines -> list items; Heard.clean keeps a line break before a bullet or number; HeardTest). Added 765. Full suite 165/165, none skipped, private words checked. APK 0.1.20261213.1516 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
+- Open for anyone: 738, 742, 759, 763, 764, 765; 750 [drive], 652 [drive, PC].
