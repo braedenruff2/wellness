@@ -405,6 +405,29 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.setViewportSize({ width: 360, height: 760 });
   });
 
+  await t.step('756: "we had leftovers" with two dishes in the fridge: a "Which dish" choice; the picked one loses a serving', async () => {
+    await page.goto(base + '#cook/say');
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      s.planner.cooked = [{ key: '2026-12-11|dinner', title: 'Chicken tinola', servings: 2, made: '2026-12-11', left0: 2 }, { key: '2026-12-12|lunch', title: 'Pork adobo', servings: 3, made: '2026-12-12', left0: 3 }];
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+    });
+    await page.reload();
+    await page.fill('#ck-say-text', 'we had leftovers');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-0-dish');
+    assert.strictEqual(await page.inputValue('#ck-say-0-dish'), '2026-12-12|lunch', 'newest first');
+    await page.selectOption('#ck-say-0-dish', '2026-12-11|dinner');
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    const c = (await cook()).planner.cooked;
+    assert.deepStrictEqual(c.map((x) => [x.title, x.servings]).sort(), [['Chicken tinola', 1], ['Pork adobo', 3]]);
+    assert.ok((await cook()).logs.some((x) => (x.text || x.offered) === 'leftover Chicken tinola'));
+    await page.fill('#ck-say-text', 'we had leftovers'); await page.click('#ck-say-check'); await page.waitForSelector('#ck-say-0-dish');
+    const h = await page.evaluate(() => document.querySelector('#ck-say-0-dish').getBoundingClientRect().height);
+    assert.ok(h >= 44, String(h));
+  });
+
   assert.deepStrictEqual(t.errors, []);
   await t.close('voice');
 })().catch((e) => { console.error(e); process.exit(1); });

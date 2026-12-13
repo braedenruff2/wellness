@@ -223,7 +223,7 @@
   /* Splits a sentence where a new "we/I ... ate/have" starts: "we ate X and we have Y left" -> two parts. */
   function segments(t) {
     var out = [];
-    t.split(/[.;!?]+\s*|\s*,?\s+(?:and|but|also|plus|then)\s+(?=(?:we|i|she|he|they|the baby|baby|mama|there)\b(?:\s+\w+){0,2}\s+(?:ate|had|have|has|got|bought|picked|drank|finished|need|needs|is|are|'s|still)\b)|\s*,\s+(?=(?:they|both|these|those|it all)\s+(?:need|needs|have|has|are|is|should|must)\b)|\s*,?\s+(?:and|but|also|plus)\s+(?=(?:we|i)(?:'re|'m|'ve| are| am| have| just)?\s+(?:all\s+)?(?:out|ran|run|running)\s)/i)
+    t.split(/[.;!?]+\s*|(?:\s*,?\s+(?:and|but|also|plus|then|while|whereas)\s+|\s*,\s+)(?=(?:we|i|she|he|they|the baby|baby|mama|there)\b(?:\s+\w+){0,2}\s+(?:ate|had|have|has|got|bought|picked|drank|finished|need|needs|is|are|'s|still)\b)|\s*,\s+(?=(?:they|both|these|those|it all)\s+(?:need|needs|have|has|are|is|should|must)\b)|\s*,?\s+(?:and|but|also|plus)\s+(?=(?:we|i)(?:'re|'m|'ve| are| am| have| just)?\s+(?:all\s+)?(?:out|ran|run|running)\s)/i)
       .forEach(function (s) {
         s = (s || '').trim(); if (!s) return;
         // "she and I had oatmeal": a part that is only a name or two joins the next ("she" + "I had oatmeal")
@@ -283,6 +283,17 @@
         // 746: a dish that's in the fridge as cooked food: the card offers taking a serving of it (ticked, unless it's
         // also today's planned meal and he didn't say leftover: then he most likely made it fresh)
         var ck = cookedFor(foods, ctx.cooked, said);
+        // 756: just "leftovers": the one cooked dish in the fridge, or a choice of them (newest first)
+        if (!ck && foods.length === 1 && /^(?:the\s+|some\s+|our\s+|a\s+few\s+)?left ?overs?$/i.test(foods[0].text) && Array.isArray(ctx.cooked)) {
+          var lefts = ctx.cooked.filter(function (c) { return c && c.servings > 0 && typeof c.key === 'string'; })
+            .sort(function (x, y) { return String(y.made || '') > String(x.made || '') ? 1 : -1; })
+            .map(function (c) { return { key: c.key, title: String(c.title || ''), servings: c.servings, made: c.made }; });
+          if (lefts.length) {
+            ck = lefts[0];
+            if (lefts.length > 1) act.cookedChoices = lefts.slice(0, 8);
+            act.text = 'leftover ' + ck.title; act.foods = [{ text: act.text, dip: false, known: foods[0].known }];
+          }
+        }
         if (ck) {
           act.cooked = ck; act.takeCooked = !pl;
           // 752: "the last of the adobo", "finished the tinola", "the rest of it": all of it is gone
@@ -508,6 +519,8 @@
           (a.date !== ctx.today ? '<span class="meta">' + esc(a.date) + '</span>' : '') + '</div>' +
           (a.made ? '<label class="ck-say-tick ck-say-cooked"><input type="checkbox" id="ck-say-' + i + '-made"' + (a.markMade ? ' checked' : '') + '> Mark today’s ' +
             esc(a.made.meal) + ' (' + esc(a.made.title) + ') made</label>' : '') +
+          (a.cookedChoices ? '<label for="ck-say-' + i + '-dish" class="meta">Which dish</label><select id="ck-say-' + i + '-dish">' +
+            a.cookedChoices.map(function (c) { return '<option value="' + esc(c.key) + '"' + (c.key === a.cooked.key ? ' selected' : '') + '>' + esc(c.title) + ' (' + c.servings + ' left)</option>'; }).join('') + '</select>' : '') +
           (a.cooked ? '<label class="ck-say-tick ck-say-cooked"><input type="checkbox" id="ck-say-' + i + '-cooked"' + (a.takeCooked ? ' checked' : '') + '> ' + (a.cookedAll ? 'That was the last of ' + esc(a.cooked.title) + ': take it off the fridge list (' + a.cooked.servings + ' left)' : 'Take a serving of ' +
             esc(a.cooked.title) + ' from the fridge (' + a.cooked.servings + ' left)') + '</label>' : '') +
           (unknown.length ? '<p class="meta" style="margin:6px 0 0">Not in the food list: ' + esc(unknown.join(', ')) + '. It’s saved as you said it; the food log can estimate it later.</p>' : '') +
@@ -551,6 +564,13 @@
         var meal = v('ck-say-' + i + '-meal');
         var o = Object.assign({}, a, { text: v('ck-say-' + i + '-text').trim(), who: who, meal: /^(?:breakfast|lunch|dinner|snack)$/.test(meal) ? meal : a.meal });
         if (a.cooked) o.takeCooked = on('ck-say-' + i + '-cooked');
+        if (a.cookedChoices) {
+          var pick = a.cookedChoices.filter(function (c) { return c.key === v('ck-say-' + i + '-dish'); })[0];
+          if (pick && pick.key !== a.cooked.key) {
+            o.cooked = pick;
+            if (o.text === 'leftover ' + a.cooked.title) o.text = 'leftover ' + pick.title; // the log names the dish he picked
+          }
+        }
         if (a.made) o.markMade = on('ck-say-' + i + '-made');
         out.actions.push(o);
       } else if (a.kind === 'out') {
