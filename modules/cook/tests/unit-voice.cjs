@@ -390,6 +390,31 @@ test('754: setRebuy puts an Out/Low item on the shopping list or takes it off; P
   assert.strictEqual(K.setRebuy(s, 'nope', true, AFTERNOON), null);
 });
 
+test('757: "we bought milk and 2 bags of spinach": lines on this week\'s shopping list are ticked bought (his amount goes in the fridge); others are a plain fridge add; undo unticks', () => {
+  const s = K.defaults(); K.ensureWeekPlan(s, AFTERNOON);
+  const milk = K.addPantryItem(s, { name: 'milk', cat: 'dairy', status: 'out', expires: null }, at(9)); milk.rebuy = true;
+  const list0 = K.shoppingList(s, AFTERNOON);
+  const onList = (n) => K.shoppingList(s, AFTERNOON).find((x) => K.sameFood(x.name, n));
+  assert.ok(list0.some((x) => x.name === 'spinach'), 'spinach is needed this week');
+  const r = parse('we bought milk, 2 bags of spinach and a pineapple');
+  assert.strictEqual(r.actions[0].bought, true);
+  assert.strictEqual(parse('we have milk').actions[0].bought, undefined);
+  const done = V.apply(s, r, AFTERNOON);
+  assert.deepStrictEqual(done.bought.map((b) => b.name), ['milk', 'spinach']);
+  assert.deepStrictEqual([onList('milk').bought, onList('spinach').bought], [true, true]);
+  const sp = s.pantry.find((x) => x.name === 'spinach');
+  assert.deepStrictEqual([sp.qty, sp.unit, sp.status], [2, 'bag', 'plenty']);
+  assert.ok(s.pantry.some((x) => x.name === 'pineapple'), 'not on the list: a plain fridge add');
+  assert.deepStrictEqual([milk.status, milk.rebuy], ['plenty', undefined]);
+  assert.strictEqual(V.undo(s, done), true);
+  assert.deepStrictEqual([onList('milk').bought, onList('spinach').bought], [false, false]);
+  assert.deepStrictEqual([milk.status, milk.rebuy, s.pantry.some((x) => x.name === 'spinach' || x.name === 'pineapple')], ['out', true, false]);
+  // "we have milk" (not bought) stays a plain fridge add, as before
+  const s2 = K.defaults(); const m2 = K.addPantryItem(s2, { name: 'milk', cat: 'dairy', status: 'out', expires: null }, at(9)); m2.rebuy = true;
+  const d2 = V.apply(s2, parse('we have milk'), AFTERNOON);
+  assert.deepStrictEqual([d2.bought.length, m2.status], [0, 'plenty']);
+});
+
 test('fuzz: odd input never throws, at most 12 items a part, names at most 80 characters', () => {
   const words = ['we', 'ate', 'have', 'and', 'a', 'half', 'bag', 'of', 'spinach', ',', '.', 'that', 'needs', 'using', 'up', 'she', 'I', 'had',
     'for', 'lunch', 'dipped', 'in', 'yogurt', '2', '1/2', 'dozen', 'they', 'today', '"', "'", '½', 'x'.repeat(120), 'bought', 'there', 'is'];

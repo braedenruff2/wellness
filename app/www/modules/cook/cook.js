@@ -682,7 +682,8 @@
       var res = VO().readCard(say.res, view), d = realNow();
       var lines = VO().describe(res, { me: 'you', child: childLabel() });
       var done = VO().apply(S, res, d);
-      if (!done.logs.length && !done.pantry.length) { WL.toast('Nothing to add: tick who ate it or name the food'); return; }
+      if (done.bought.length) lines.push('Shopping list: ' + done.bought.map(function (b) { return b.name; }).join(', ') + ' ticked off as bought');
+      if (!done.logs.length && !done.pantry.length && !done.bought.length) { WL.toast('Nothing to add: tick who ate it or name the food'); return; }
       save();
       say.done = { undo: done, lines: lines }; say.res = null; say.text = '';
       if (WL.refreshToday) WL.refreshToday();

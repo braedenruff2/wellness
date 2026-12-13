@@ -309,6 +309,7 @@
         }).filter(Boolean);
         if (!items.length) { res.unplaced.push(seg); return; }
         lastHave = { kind: 'have', items: items };
+        if (/^(?:bought|picked up|grabbed|stocked up on)$/.test(h[1])) lastHave.bought = true; // 757: may tick the shopping list
         res.actions.push(lastHave);
         return;
       }
@@ -327,7 +328,7 @@
   /* Writes the parsed actions (as edited on the confirm card) into wl.cook.v1. Returns what undo() needs. */
   function apply(state, res, now) {
     var Kc = K(); now = now || new Date();
-    var done = { logs: [], pantry: [], cooked: [], made: [], at: now.toISOString() };
+    var done = { logs: [], pantry: [], cooked: [], made: [], bought: [], at: now.toISOString() };
     (res && res.actions || []).forEach(function (a) {
       if (a.kind === 'ate') {
         var txt = String(a.text || '').trim(); if (!txt) return;
@@ -377,8 +378,19 @@
           done.pantry.push({ id: rec.id, before: before });
         });
       } else if (a.kind === 'have') {
+        // 757: "we bought milk": a line on this week's shopping list is ticked bought (as on the list, so it unticks)
+        var shop = a.bought && Kc.shoppingList && Kc.toggleBought ? Kc.shoppingList(state, now).filter(function (x) { return !x.bought; }) : [];
         (a.items || []).forEach(function (it) {
           if (!it || !String(it.name || '').trim()) return;
+          var line = shop.filter(function (x) { return Kc.sameFood(x.name, it.name); })[0];
+          if (line && it.soon == null) {
+            // what he said he bought ("2 bags of spinach") goes in the fridge, not the list's recipe amount
+            var b = { name: line.name, names: line.names, qty: it.qty != null ? it.qty : line.qty, unit: it.qty != null ? it.unit : line.unit, cat: line.cat, shelfDays: line.shelfDays };
+            Kc.toggleBought(state, b, now);
+            shop.splice(shop.indexOf(line), 1);
+            done.bought.push(b);
+            return;
+          }
           var old = (state.pantry || []).filter(function (x) { return x && normName(x.name) === normName(it.name); })[0];
           var before = old ? JSON.parse(JSON.stringify(old)) : null;
           var rec = Kc.addPantryItem(state, {
@@ -398,6 +410,8 @@
   function undo(state, done) {
     if (!done || !state) return false;
     var Kc = K(), changed = false, P0 = Pl();
+    // 757: untick what it ticked on the shopping list (that also takes back what the tick put in the fridge)
+    (done.bought || []).slice().reverse().forEach(function (b) { if (Kc.toggleBought(state, b, new Date(done.at)) === false) changed = true; });
     (done.made || []).slice().reverse().forEach(function (m) {
       var day = state.plan && state.plan.days && state.plan.days[m.date];
       if (day) { day[m.meal] = m.slot; changed = true; }
@@ -545,7 +559,7 @@
           return { name: nm, cat: guessCat(nm) === 'produce' ? it.cat : guessCat(nm) };
         }).filter(function (it) { return it.name; }) });
       } else {
-        out.actions.push({ kind: 'have', items: a.items.map(function (it, j) {
+        out.actions.push({ kind: 'have', bought: a.bought || undefined, items: a.items.map(function (it, j) {
           var id = 'ck-say-' + i + '-' + j, q = numOf(v(id + '-qty'));
           return { name: v(id + '-name').trim(), qty: q, unit: v(id + '-unit').trim(), cat: guessCat(v(id + '-name')) === 'produce' ? it.cat : guessCat(v(id + '-name')),
             soon: on(id + '-soon') ? (it.soon != null ? it.soon : 2) : null };
