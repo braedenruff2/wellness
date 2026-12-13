@@ -107,6 +107,8 @@ directly (claude -p) and the reply comes in about a minute; the scheduled task o
 759. [any] Tell Cooking: "we have 2 servings of adobo left" / "there's leftover tinola" -> the cooked-food list (P.setCooked on the meal that made it today/yesterday, or a new entry) instead of the Cooking chat; unit-voice + e2e-voice.
 760. (done 13 Dec, Claude: CookVoice.segments also splits at ", " / "while" / "whereas" before a new eater + verb; unit-voice) [any] Tell Cooking: two eaters, two foods in one breath ("I had rice and she had a banana") -> two food log lines, one each; unit-voice.
 761. [any] Tell Cooking: text shared from other apps (Share > Tell Wellness) with emoji, bullets, several lines or a URL parses cleanly (Heard.clean + CookVoice.clean); unit-voice + HeardTest.
+762. [any] Tell Cooking: how much {child} ate ("she ate all of it", "she barely touched her rice", "she only had a bite") sets her log's "ate" (the food log's own choices) instead of always "Most of it"; unit-voice.
+763. [any] Tell Cooking: the done card's "Food log" link opens the day the lines went in ("yesterday" -> yesterday's log); e2e-voice.
 750. [drive] Tell Cooking: once he has used it, look at the food log and fridge entries it made in the sync file
    (texts, meals, who, use-soon dates) and tune the parser; nothing personal in the repo.
 
