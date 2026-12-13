@@ -29,6 +29,8 @@
   var EAT_RE = /\b(?:just\s+)?(ate|eaten|eating|had|have had|'ve had|drank|drunk|finished|snacked on|fed (?:her|him|the baby))\b/;
   var HAVE_RE = /\b(?:still\s+)?(have got|'ve got|have|got|bought|picked up|grabbed|there(?:'s| is| are)|we're out of|stocked up on)\b/;
   var SOON_RE = /\b(?:(?:that|which|it|they|these|those|both|all of (?:it|them))\s+)?(?:needs?|has|have|got)\s+(?:to\s+be\s+|to\s+get\s+|got\s+to\s+be\s+)?us(?:ed|ing)(?:\s+up)?\b|\buse\s+(?:(?:it|them|these|those|that)\s+)?up\b|\bus(?:e|ing)\s+(?:it|them)?\s*soon\b|\bgoing\s+(?:bad|off)\b|\babout\s+to\s+(?:go\s+bad|go\s+off|expire|turn)\b|\bexpir(?:e|es|ing)\s+soon\b|\bbefore\s+(?:it|they)\s+go(?:es)?\s+bad\b/;
+  // 747: "we're out of milk", "we ran out of eggs", "we're all out of rice", "we've run out of oil", "no more bread"
+  var OUT_RE = /\b(?:(?:we|i)(?:'re|'m| are| am)\s+(?:all\s+|completely\s+|totally\s+)?out\s+of|(?:(?:we|i)(?:'ve| have|'re| are|'m| am)?\s+)?(?:just\s+)?(?:ran|run|running)\s+(?:out\s+of|low\s+on)|(?:we|i)\s+used\s+up\s+(?:all\s+)?(?:the|our|my)|(?:there's|there is)\s+no\s+more|^(?:no\s+more|out\s+of))\b/;
   var SUBJ_ALL_RE = /^(?:they|these|those|both|all of (?:it|them)|it all|all)\b/;
 
   function clean(text) {
@@ -217,7 +219,7 @@
   /* Splits a sentence where a new "we/I ... ate/have" starts: "we ate X and we have Y left" -> two parts. */
   function segments(t) {
     var out = [];
-    t.split(/[.;!?]+\s*|\s*,?\s+(?:and|but|also|plus|then)\s+(?=(?:we|i|she|he|they|the baby|baby|mama|there)\b(?:\s+\w+){0,2}\s+(?:ate|had|have|has|got|bought|picked|drank|finished|need|needs|is|are|'s|still)\b)|\s*,\s+(?=(?:they|both|these|those|it all)\s+(?:need|needs|have|has|are|is|should|must)\b)/i)
+    t.split(/[.;!?]+\s*|\s*,?\s+(?:and|but|also|plus|then)\s+(?=(?:we|i|she|he|they|the baby|baby|mama|there)\b(?:\s+\w+){0,2}\s+(?:ate|had|have|has|got|bought|picked|drank|finished|need|needs|is|are|'s|still)\b)|\s*,\s+(?=(?:they|both|these|those|it all)\s+(?:need|needs|have|has|are|is|should|must)\b)|\s*,?\s+(?:and|but|also|plus)\s+(?=(?:we|i)(?:'re|'m|'ve| are| am| have| just)?\s+(?:all\s+)?(?:out|ran|run|running)\s)/i)
       .forEach(function (s) {
         s = (s || '').trim(); if (!s) return;
         // "she and I had oatmeal": a part that is only a name or two joins the next ("she" + "I had oatmeal")
@@ -245,7 +247,21 @@
     var res = { text: said, actions: [], unplaced: [], ok: false };
     var lastHave = null;
     segments(t).forEach(function (seg) {
-      var e = EAT_RE.exec(seg), h = HAVE_RE.exec(seg);
+      var o = OUT_RE.exec(seg), e = EAT_RE.exec(seg), h = HAVE_RE.exec(seg);
+      // 747: ran out of something -> the fridge item set to Out, and it goes on the shopping list
+      if (o && (!e || o.index < e.index)) {
+        var outItems = splitList(seg.slice(o.index + o[0].length).replace(/\b(?:now|today|again|already|too)\b/g, '')).slice(0, MAX_ITEMS).map(function (p) {
+          var an = amountName(p);
+          if (!an.name || /^(?:it|them|that|this|some|any|everything|stuff|food)$/.test(an.name)) return null;
+          return { name: an.name, cat: guessCat(an.name) };
+        }).filter(Boolean);
+        if (!outItems.length) { res.unplaced.push(seg); return; }
+        var outAct = { kind: 'out', items: outItems };
+        if (/\brunning\b|\blow\s+on\b/.test(o[0])) outAct.low = true; // "running out of" / "low on": low, still to buy
+        res.actions.push(outAct);
+        lastHave = null;
+        return;
+      }
       // "we have had", "we had" -> eating; "we have" / "we got" -> fridge (whichever verb comes first wins)
       if (e && (!h || e.index <= h.index || /^have had|'ve had$/.test(e[1]))) {
         var subject = seg.slice(0, e.index).trim();
@@ -269,7 +285,6 @@
         return;
       }
       if (h) {
-        if (/^we're out of$/.test(h[1])) { res.unplaced.push(seg); return; } // running out is the shopping list's job: ask
         var after = seg.slice(h.index + h[0].length);
         var allSoon = false;
         // "..., they all need using up" in the same part
@@ -333,6 +348,18 @@
             .map(function (x) { return JSON.parse(pBefore[x.id]); });
           done.made.push({ date: a.date, meal: a.made.meal, slot: slotBefore, pantry: changedItems, updated: ded.updated });
         }
+      } else if (a.kind === 'out') {
+        (a.items || []).forEach(function (it) {
+          var name = String(it && it.name || '').trim().slice(0, 80); if (!name) return;
+          var old = (state.pantry || []).filter(function (x) { return x && normName(x.name) === normName(name); })[0] ||
+            (state.pantry || []).filter(function (x) { return x && Kc.sameFood && Kc.sameFood(x.name, name); })[0];
+          var before = old ? JSON.parse(JSON.stringify(old)) : null;
+          var rec = old || Kc.addPantryItem(state, { name: name, cat: it.cat, status: a.low ? 'low' : 'out', expires: null }, now);
+          if (!rec) return;
+          if (a.low) { if (rec.status !== 'out') rec.status = 'low'; } else { rec.status = 'out'; if (rec.qty != null) rec.qty = 0; rec.expires = null; }
+          rec.rebuy = true; rec.updated = now.toISOString();
+          done.pantry.push({ id: rec.id, before: before });
+        });
       } else if (a.kind === 'have') {
         (a.items || []).forEach(function (it) {
           if (!it || !String(it.name || '').trim()) return;
@@ -391,6 +418,8 @@
         lines.push('Food log (' + who + ', ' + a.meal + '): ' + a.text);
         if (a.made && a.markMade) lines.push('Today’s ' + a.made.meal + ': ' + a.made.title + ' marked made');
         if (a.cooked && a.takeCooked) lines.push('Cooked food: 1 serving of ' + a.cooked.title + ' taken from the fridge');
+      } else if (a.kind === 'out') {
+        lines.push((a.low ? 'Running low on: ' : 'Out of: ') + a.items.map(function (it) { return it.name; }).join(', ') + ' (on the shopping list)');
       } else if (a.kind === 'have') {
         lines.push('Fridge: ' + a.items.map(function (it) {
           var amt = it.qty != null ? (Kc_fmt(it.qty) + ' ' + (it.unit ? unitWord(it.unit, it.qty) + ' of ' : '')) : '';
@@ -452,6 +481,12 @@
             esc(a.cooked.title) + ' from the fridge (' + a.cooked.servings + ' left)</label>' : '') +
           (unknown.length ? '<p class="meta" style="margin:6px 0 0">Not in the food list: ' + esc(unknown.join(', ')) + '. It’s saved as you said it; the food log can estimate it later.</p>' : '') +
           '</fieldset>';
+      } else if (a.kind === 'out') {
+        h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>' + (a.low ? 'Running low on' : 'Out of') + ' (goes on the shopping list)</legend>';
+        a.items.forEach(function (it, j) {
+          h += '<div class="ck-say-item"><input id="ck-say-' + i + '-' + j + '-name" aria-label="Item you ran out of" type="text" maxlength="80" value="' + esc(it.name) + '"></div>';
+        });
+        h += '</fieldset>';
       } else {
         h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>Fridge</legend>';
         a.items.forEach(function (it, j) {
@@ -487,6 +522,11 @@
         if (a.cooked) o.takeCooked = on('ck-say-' + i + '-cooked');
         if (a.made) o.markMade = on('ck-say-' + i + '-made');
         out.actions.push(o);
+      } else if (a.kind === 'out') {
+        out.actions.push({ kind: 'out', low: !!a.low, items: a.items.map(function (it, j) {
+          var nm = v('ck-say-' + i + '-' + j + '-name').trim();
+          return { name: nm, cat: guessCat(nm) === 'produce' ? it.cat : guessCat(nm) };
+        }).filter(function (it) { return it.name; }) });
       } else {
         out.actions.push({ kind: 'have', items: a.items.map(function (it, j) {
           var id = 'ck-say-' + i + '-' + j, q = numOf(v(id + '-qty'));

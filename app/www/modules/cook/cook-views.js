@@ -385,7 +385,7 @@
     // Shopping list card
     var unbought = list.some(function (x) { return !x.bought; });
     h += '<div class="card ui" id="ck-shop"><h3>Needed for this week’s plan</h3>' +
-      '<p class="meta">Auto-calculated from remaining planned meals minus what’s plenty in your fridge. Tapping “Bought” adds it straight to your fridge with a default shelf life.</p>' +
+      '<p class="meta">Auto-calculated from remaining planned meals minus what’s plenty in your fridge, plus what you ran out of. Tapping “Bought” adds it straight to your fridge with a default shelf life.</p>' +
       (unbought ? '<div class="row" style="margin:6px 0"><button type="button" id="ck-shop-copy">Copy list</button></div>' : '');
     if (list.length) {
       h += '<ul class="list">' + list.map(function (x, i) {
@@ -393,7 +393,7 @@
         return '<li class="row' + (x.bought ? ' is-done' : '') + '">' +
           '<button class="tick-box" type="button" data-buy="' + i + '" aria-label="' + esc((x.bought ? 'Unmark ' : 'Mark bought: ') + x.name) + '">' + (x.bought ? '✓' : '') + '</button>' +
           '<div class="grow"><span class="task-text"><b>' + esc(qtyTxt) + '</b></span>' +
-          '<div class="meta">' + esc(K.CAT_LABEL[x.cat] || x.cat) + (!x.bought && x.haveStatus === 'low' ? ' · running low' : '') + ' · for ' + esc(x.meals.slice(0, 2).join(', ') + (x.meals.length > 2 ? ' and ' + (x.meals.length - 2) + ' more' : '')) + '</div></div></li>';
+          '<div class="meta">' + esc(K.CAT_LABEL[x.cat] || x.cat) + (!x.bought && x.haveStatus === 'low' ? ' · running low' : '') + (x.onlyOut ? ' · you ran out' : ' · for ' + esc(x.meals.slice(0, 2).join(', ') + (x.meals.length > 2 ? ' and ' + (x.meals.length - 2) + ' more' : ''))) + '</div></div></li>';
       }).join('') + '</ul>';
     } else {
       h += '<p class="meta">You already have everything for this week’s planned meals (or all slots are marked done / Mama cooked / skipped).</p>';

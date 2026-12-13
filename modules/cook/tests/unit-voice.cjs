@@ -114,8 +114,8 @@ test('two things in one breath: "we ate X and we have Y" -> a food log line and 
   assert.deepStrictEqual(r.actions[1].items.map((i) => i.name), ['spinach']);
 });
 
-test('what it cannot place goes to the chat, not a guess: questions, cooked leftovers, "we are out of"', () => {
-  for (const t of ['what should I make tonight', 'we have 2 servings of adobo left', 'we have some leftover tinola', "we're out of milk", 'hmm', '']) {
+test('what it cannot place goes to the chat, not a guess: questions, cooked leftovers, "we ran out of it"', () => {
+  for (const t of ['what should I make tonight', 'we have 2 servings of adobo left', 'we have some leftover tinola', 'we ran out of it', 'hmm', '']) {
     const r = parse(t);
     assert.strictEqual(r.actions.length, 0, t);
     assert.strictEqual(r.ok, false, t);
@@ -284,6 +284,59 @@ test('748: "we had the tinola" when tinola is today\'s planned dinner: Mark dinn
   const r3 = V.parse('we had the tinola', { now: EVE, planned }); r3.actions[0].who = [];
   V.apply(s3, r3, EVE);
   assert.strictEqual(s3.plan.days['2026-12-12'].dinner.status, 'planned');
+});
+
+test('747: "we\'re out of milk" / "we ran out of eggs": fridge items set to Out (or Low for "running out of") and onto the shopping list; buying ticks it, unticking puts it back; undo restores', () => {
+  const said = {
+    "we're out of milk": [['milk']], 'we ran out of eggs': [['eggs']], "we're all out of rice and soy sauce": [['rice', 'soy sauce']],
+    "I've run out of oil": [['oil']], 'no more bread': [['bread']], 'we used up all the eggs': [['eggs']], 'there is no more milk': [['milk']] };
+  for (const [t, want] of Object.entries(said)) {
+    const r = parse(t);
+    assert.deepStrictEqual([r.unplaced, r.actions.map((a) => [a.kind, a.items.map((i) => i.name)])], [[], [['out', want[0]]]], t);
+  }
+  assert.deepStrictEqual(parse("we ate an apple and we're out of milk").actions.map((a) => a.kind), ['ate', 'out']);
+  assert.deepStrictEqual(parse('we have spinach but we ran out of eggs').actions.map((a) => a.kind), ['have', 'out']);
+  const low = parse("we're running out of milk").actions[0];
+  assert.deepStrictEqual([low.kind, low.low, low.items[0].name], ['out', true, 'milk']);
+  assert.deepStrictEqual(V.describe(parse("we're out of milk and eggs")), ['Out of: milk, eggs (on the shopping list)']);
+
+  const s = K.defaults();
+  const eggs = K.addPantryItem(s, { name: 'Eggs', qty: 12, unit: '', cat: 'dairy', status: 'plenty' }, at(9));
+  const snap = JSON.parse(JSON.stringify(s.pantry));
+  const done = V.apply(s, parse("we're out of milk and we ran out of eggs"), AFTERNOON);
+  const milk = s.pantry.find((x) => x.name === 'milk');
+  assert.deepStrictEqual([milk.status, milk.rebuy, milk.cat, eggs.status, eggs.qty, eggs.rebuy], ['out', true, 'dairy', 'out', 0, true]);
+  let list = K.shoppingList(s, AFTERNOON);
+  const line = (n) => list.find((x) => K.sameFood(x.name, n));
+  assert.ok(line('milk') && line('milk').onlyOut && !line('milk').bought, 'milk is on the list though no recipe needs it');
+  assert.ok(line('eggs'), 'eggs too');
+  assert.ok(/- milk \(ran out\)/.test(K.shoppingListText(list)));
+  // bought: back to plenty, still on the list ticked (so the tick can be undone); untick: Out and to buy again
+  assert.strictEqual(K.toggleBought(s, line('milk'), AFTERNOON), true);
+  list = K.shoppingList(s, AFTERNOON);
+  assert.deepStrictEqual([line('milk').bought, s.pantry.find((x) => x.name === 'milk').status, !!s.pantry.find((x) => x.name === 'milk').rebuy], [true, 'plenty', false]);
+  assert.strictEqual(K.toggleBought(s, line('milk'), AFTERNOON), false);
+  list = K.shoppingList(s, AFTERNOON);
+  assert.deepStrictEqual([line('milk').bought, s.pantry.find((x) => x.name === 'milk').status], [false, 'out']);
+  // kept through a restore
+  assert.ok(K.validate(JSON.parse(JSON.stringify(s))).pantry.find((x) => x.name === 'milk').rebuy);
+  // "we have milk" (Tell Cooking or the fridge form) takes it off the list
+  V.apply(s, parse('we have milk'), AFTERNOON);
+  list = K.shoppingList(s, AFTERNOON);
+  assert.strictEqual(line('milk'), undefined);
+  // undo of the first sentence: eggs back exactly, the new milk row gone
+  const s2 = K.defaults(); K.addPantryItem(s2, { name: 'Eggs', qty: 12, unit: '', cat: 'dairy', status: 'plenty' }, at(9));
+  const snap2 = JSON.parse(JSON.stringify(s2.pantry));
+  const d2 = V.apply(s2, parse("we're out of milk and we ran out of eggs"), AFTERNOON);
+  assert.strictEqual(V.undo(s2, d2), true);
+  assert.deepStrictEqual(s2.pantry.map((x) => [x.name, x.status, x.qty, !!x.rebuy]), snap2.map((x) => [x.name, x.status, x.qty, false]));
+  assert.strictEqual(K.shoppingList(s2, AFTERNOON).find((x) => /milk/i.test(x.name)), undefined);
+  // running low: Low, on the list as running low
+  const s3 = K.defaults();
+  V.apply(s3, parse("we're running low on rice"), AFTERNOON);
+  const r3 = K.shoppingList(s3, AFTERNOON).find((x) => x.name === 'rice');
+  assert.deepStrictEqual([s3.pantry[0].status, r3 && r3.haveStatus], ['low', 'low']);
+  void snap; void done;
 });
 
 test('fuzz: odd input never throws, at most 12 items a part, names at most 80 characters', () => {

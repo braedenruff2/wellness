@@ -742,6 +742,7 @@
       if (qty != null) existing.qty = qty;
       if (unit) existing.unit = unit;
       existing.status = status;
+      if (status !== 'out') delete existing.rebuy; // 747: back in stock
       if (expires !== null) existing.expires = expires;
       existing.cat = cat;
       existing.updated = ts;
@@ -1359,6 +1360,19 @@
       // 647: the day's snacks Claude planned with their own shopping (for {child}: as given, not scaled for the adults)
       if (sn && Array.isArray(sn.ingredients)) sn.ingredients.forEach(function (ing) { add(ing, 1, snackLabel(d)); });
     });
+    // 747: what he said he ran out of ("we're out of milk") is bought again, planned for or not (it stays, ticked,
+    // once bought this week so the tick can be undone)
+    (state.pantry || []).forEach(function (p) {
+      if (!p || !p.name) return;
+      var bf = p.boughtFor, boughtNow = bf && bf.wk === wk && bf.before && bf.before.rebuy;
+      if (!(p.rebuy && (p.status === 'out' || p.status === 'low')) && !boughtNow) return;
+      var lines = Object.keys(need).map(function (k) { return need[k]; });
+      var hit = lines.filter(function (x) { return sameFood(x.name, p.name); })[0];
+      if (hit) { hit.out = true; return; }
+      var nm = foodNames(p.name).main.map(function (n) { return nameWords(n).w.join(' '); }).filter(Boolean);
+      need['out|' + norm(p.name)] = { key: norm(p.name), name: p.name, qty: 0, unit: '', cat: CATS.indexOf(p.cat) >= 0 ? p.cat : 'pantry',
+        shelfDays: guessShelfDays(p.name, p.cat), meals: [], names: nm.slice(0, 1), out: true };
+    });
     function snackLabel(d) { return 'snacks ' + DAY_SHORT[new Date(d + 'T12:00:00').getDay()]; }
     function add(ing, mult, forWhat) {
           var base = norm(ing.name); if (!base) return;
@@ -1383,6 +1397,7 @@
       k = x.key;
       var have = (state.pantry || []).filter(function (p) { return p && sameFood(p.name, x.name); })[0];
       x.haveStatus = have ? have.status : 'none';
+      if (x.out && !x.meals.length) x.onlyOut = true;
       x.bought = !!boughtMap[k] || x.names.some(function (n) { return !!boughtMap['=' + n]; });
       return x;
     }).filter(function (x) {
@@ -1403,7 +1418,7 @@
       var c = x.cat && Object.prototype.hasOwnProperty.call(groups, x.cat) ? x.cat : (x.cat || 'pantry');
       if (!groups[c]) { groups[c] = []; order.push(c); }
       var qtyTxt = shopText(x);
-      groups[c].push('- ' + qtyTxt + (x.haveStatus === 'low' ? ' (running low)' : ''));
+      groups[c].push('- ' + qtyTxt + (x.haveStatus === 'low' ? ' (running low)' : x.onlyOut ? ' (ran out)' : ''));
     });
     return CATS.concat(order).filter(function (c) { return groups[c] && groups[c].length; }).map(function (c) {
       return (CAT_LABEL[c] || c) + '\n' + groups[c].join('\n');
@@ -1434,13 +1449,14 @@
       if (p) {
         var b = p.boughtFor.before;
         if (!b) state.pantry.splice(state.pantry.indexOf(p), 1);
-        else { p.status = b.status; p.qty = b.qty; p.unit = b.unit; p.expires = b.expires; delete p.boughtFor; }
+        else { p.status = b.status; p.qty = b.qty; p.unit = b.unit; p.expires = b.expires; if (b.rebuy) p.rebuy = true; delete p.boughtFor; }
       }
       return false;
     }
     var was = (state.pantry || []).filter(function (x) { return x && norm(x.name) === key; })[0]
       || (state.pantry || []).filter(function (x) { return x && sameFood(x.name, item.name); })[0];
     var before = was ? { status: was.status, qty: was.qty, unit: was.unit, expires: was.expires } : null;
+    if (before && was.rebuy) before.rebuy = true;
     if (names.length) names.forEach(function (n) { m['=' + n] = true; }); else m[key] = true;
     var wks = Object.keys(state.bought).sort();
     while (wks.length > 4) delete state.bought[wks.shift()];
@@ -1702,6 +1718,7 @@
         added: typeof x.added === 'string' && !isNaN(Date.parse(x.added)) ? x.added : new Date().toISOString(),
         updated: typeof x.updated === 'string' && !isNaN(Date.parse(x.updated)) ? x.updated : new Date().toISOString()
       });
+      if (x.rebuy === true) d.pantry[d.pantry.length - 1].rebuy = true; // 747: ran out, on the shopping list
       // 613/627: what a shopping-list tick changed, so unticking can put it back
       var bf = x.boughtFor;
       if (bf && typeof bf === 'object' && isDate(bf.wk)) {
@@ -1709,6 +1726,7 @@
         var bfo = { wk: bf.wk, at: typeof bf.at === 'string' ? bf.at.slice(0, 30) : null, before: bb ? { status: STATUS.indexOf(bb.status) >= 0 ? bb.status : 'plenty',
           qty: typeof bb.qty === 'number' && isFinite(bb.qty) && bb.qty >= 0 ? bb.qty : null, unit: typeof bb.unit === 'string' ? bb.unit.slice(0, 20) : '',
           expires: isDate(bb.expires) ? bb.expires : null } : null };
+        if (bfo.before && bb.rebuy === true) bfo.before.rebuy = true;
         if (typeof bf.name === 'string' && bf.name.trim()) bfo.name = bf.name.trim().slice(0, 80);
         if (Array.isArray(bf.names)) {
           var bns = bf.names.filter(function (n) { return typeof n === 'string' && n.trim(); }).map(function (n) { return n.trim().slice(0, 60); }).slice(0, 6);
