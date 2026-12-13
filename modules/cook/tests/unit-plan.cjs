@@ -693,9 +693,9 @@ test('660: Leftovers slot takes 1 cooked serving once and restores it on untoggl
   }
   Kc.markSlot(s, '2026-12-10', 'lunch', 'leftovers', undefined, now);
   assert.strictEqual(servings(), 1);
-  P.markDayOut(s, '2026-12-10', 'trip', now);
+  P.markDayOut(s, '2026-12-10', true, 'trip', now); // (was ('trip', now): no now, so the real clock, which failed once the real week was a later one)
   assert.strictEqual(servings(), 2, 'markDayOut restores taken serving');
-  P.markDayOut(s, '2026-12-10', '', now); // clear day out
+  P.markDayOut(s, '2026-12-10', false, '', now); // clear day out
   Kc.markSlot(s, '2026-12-10', 'lunch', 'leftovers', undefined, now);
   assert.strictEqual(servings(), 1);
   Kc.swapSlot(s, '2026-12-10', 'lunch', Kc.RECIPES[0].id, now);
