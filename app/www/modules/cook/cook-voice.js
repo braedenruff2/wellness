@@ -256,6 +256,31 @@
     return pick ? { meal: pick.meal, title: String(pick.title) } : null;
   }
 
+  /* 772: the foods after the verb split where a meal is named: "oatmeal for breakfast and rice for lunch" (the meal after
+     its food) or "oatmeal, then for lunch rice and adobo" (before it). [{text, meal}] or null when fewer than two meals. */
+  var MEAL_MARK = /(?:\s*,\s*|\s+)(?:(?:and\s+)?then\s+|and\s+)?(?:for|at|during)\s+(breakfast|brunch|lunch|dinner|supper|a snack|snack)\b\s*,?\s*/gi;
+  function mealGroups(rest, first) {
+    var pieces = [], marks = [], last = 0, m;
+    MEAL_MARK.lastIndex = 0;
+    while ((m = MEAL_MARK.exec(rest))) { pieces.push(rest.slice(last, m.index)); marks.push(MEAL_WORDS[m[1].toLowerCase()]); last = m.index + m[0].length; }
+    pieces.push(rest.slice(last));
+    if (marks.length < 1) return null;
+    var tidy = function (x) { return String(x || '').replace(/^\s*(?:,|and|then|also)\s+/i, '').replace(/[\s,]+$/, '').trim(); };
+    pieces = pieces.map(tidy);
+    var meal = pieces.map(function () { return null; });
+    if (first) meal[0] = first;
+    marks.forEach(function (mk, i) {
+      if (pieces[i] && !meal[i]) meal[i] = mk; else meal[i + 1] = mk;
+    });
+    var out = [];
+    pieces.forEach(function (t, i) {
+      if (!t) return;
+      var mm = meal[i] || (out.length ? out[out.length - 1].meal : null);
+      if (out.length && out[out.length - 1].meal === mm) out[out.length - 1].text += ', ' + t; else out.push({ text: t, meal: mm });
+    });
+    return out.length > 1 ? out : null;
+  }
+
   /* Splits a sentence where a new "we/I ... ate/have" starts: "we ate X and we have Y left" -> two parts. */
   function segments(t) {
     var out = [];
@@ -335,6 +360,19 @@
       // "we have had", "we had" -> eating; "we have" / "we got" -> fridge (whichever verb comes first wins)
       if (e && (!h || e.index <= h.index || /^have had|'ve had$/.test(e[1]))) {
         var subject = seg.slice(0, e.index).trim();
+        // 772: two meals in one breath: "oatmeal for breakfast and rice for lunch", "oatmeal, then for lunch rice and adobo"
+        var groups = mealGroups(seg.slice(e.index + e[0].length), namedMeal(subject));
+        if (groups && groups.length > 1) {
+          var whoG = whoFrom(subject, c);
+          if (!whoG.length) { res.unplaced.push(seg); return; }
+          var dG = dateFor(seg, now);
+          groups.forEach(function (g) {
+            var fg = eatFoods(g.text); if (!fg.length) return;
+            res.actions.push({ kind: 'ate', who: whoG.slice(), meal: g.meal || timeMeal(now), date: dG, foods: fg, text: fg.map(function (f) { return f.text; }).join(', ') });
+          });
+          lastHave = null; lastAte = res.actions[res.actions.length - 1] || null;
+          return;
+        }
         var foods = eatFoods(seg.slice(e.index + e[0].length));
         if (!foods.length) { res.unplaced.push(seg); return; }
         var who = whoFrom(subject, c);

@@ -576,6 +576,20 @@ test('771: the meal or day said once goes with every part: "for breakfast she ha
   assert.deepStrictEqual([a.meal, a.made.meal], ['lunch', 'dinner']);
 });
 
+test('772: two meals in one breath -> a line for each: "oatmeal for breakfast and rice for lunch", "this morning we had oatmeal, then for lunch rice and adobo"', () => {
+  const rows = (t) => parse(t).actions.map((a) => [a.who, a.text, a.meal]);
+  const want = [[['me', 'child'], 'oatmeal', 'breakfast'], [['me', 'child'], 'rice, adobo', 'lunch']];
+  assert.deepStrictEqual(rows('this morning we had oatmeal, then for lunch rice and adobo'), want);
+  assert.deepStrictEqual(rows('for breakfast we had oatmeal, for lunch rice and adobo'), want);
+  assert.deepStrictEqual(rows('we had oatmeal for breakfast and rice and adobo for lunch'), want);
+  // one meal stays one line
+  assert.deepStrictEqual(rows('we ate rice for lunch'), [[['me', 'child'], 'rice', 'lunch']]);
+  assert.deepStrictEqual(rows('we had lunch: rice and adobo'), [[['me', 'child'], 'rice, adobo', 'lunch']]);
+  const s = K.defaults();
+  V.apply(s, parse('I had oatmeal for breakfast and rice for lunch'), AFTERNOON);
+  assert.deepStrictEqual(s.logs.map((x) => [x.meal, x.text]).sort(), [['breakfast', 'oatmeal'], ['lunch', 'rice']]);
+});
+
 test('fuzz: odd input never throws, at most 12 items a part, names at most 80 characters', () => {
   const words = ['we', 'ate', 'have', 'and', 'a', 'half', 'bag', 'of', 'spinach', ',', '.', 'that', 'needs', 'using', 'up', 'she', 'I', 'had',
     'for', 'lunch', 'dipped', 'in', 'yogurt', '2', '1/2', 'dozen', 'they', 'today', '"', "'", '½', 'x'.repeat(120), 'bought', 'there', 'is'];
