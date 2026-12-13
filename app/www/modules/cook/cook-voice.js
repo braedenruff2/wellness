@@ -115,6 +115,9 @@
   function mealFor(seg, now) {
     var m = /\b(?:for|at|with|during)\s+(breakfast|brunch|lunch|dinner|supper|a snack|snack)\b|\b(breakfast|brunch|lunch|dinner|supper)\s+(?:was|is)\b/.exec(seg);
     if (m) return MEAL_WORDS[m[1] || m[2]];
+    // "we had lunch: rice and adobo", "I ate breakfast, oatmeal"
+    var m2 = /\b(?:had|ate|eaten|finished)\s+(breakfast|brunch|lunch|dinner|supper|a snack)\b/.exec(seg);
+    if (m2) return MEAL_WORDS[m2[1]];
     if (/\bas a snack\b|\bsnack(?:ed)?\b/.test(seg)) return 'snack';
     if (/\bthis morning\b/.test(seg)) return 'breakfast';
     if (/\blast night\b|\btonight\b/.test(seg)) return 'dinner';
@@ -139,7 +142,8 @@
     return { text: t, dip: false, name: amountName(t).name };
   }
   function eatFoods(rest) {
-    rest = rest.replace(/\b(?:for|at|with|during)\s+(?:breakfast|brunch|lunch|dinner|supper|a snack|snack)\b.*$/i, '')
+    rest = rest.replace(/^\s*(?:breakfast|brunch|lunch|dinner|supper|a snack)\s*(?:[:,\-–]|of\b|was\b|which was\b)?\s*/i, '')
+      .replace(/\b(?:for|at|with|during)\s+(?:breakfast|brunch|lunch|dinner|supper|a snack|snack)\b.*$/i, '')
       .replace(/\b(?:as a snack|this morning|last night|tonight|today|yesterday|just now|earlier|together|for (?:her|him|us|me))\b/gi, '')
       .replace(/^\s*(?:just|some of the|some)\s+/i, function (x) { return /some/.test(x) ? '' : ''; }).replace(/[\s,.;:!?]+$/, '').trim();
     // "half a pear dipped in yogurt" / "a pear with yogurt" -> two foods

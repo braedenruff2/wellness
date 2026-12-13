@@ -98,6 +98,15 @@ test('meal: named words win, else the time of day; yesterday and last night move
   assert.strictEqual(a.date, '2026-12-12'); // said before midnight, it's tonight
 });
 
+test('the meal right after the verb: "we had lunch: rice and adobo", "breakfast, oatmeal", "dinner of tinola"', () => {
+  const r = (t) => { const a = parse(t).actions[0]; return [a.meal, a.text]; };
+  assert.deepStrictEqual(r('we just had lunch: rice and adobo'), ['lunch', 'rice, adobo']);
+  assert.deepStrictEqual(r('I had breakfast, oatmeal and a banana'), ['breakfast', 'oatmeal, a banana']);
+  assert.deepStrictEqual(r('we had dinner of tinola'), ['dinner', 'tinola']);
+  assert.deepStrictEqual(r('For breakfast we had oatmeal'), ['breakfast', 'oatmeal']);
+  assert.strictEqual(parse('we had lunch').actions.length, 0, 'no food named: nothing to log');
+});
+
 test('two things in one breath: "we ate X and we have Y" -> a food log line and fridge items', () => {
   const r = parse('we ate rice and egg for lunch and we have 2 bags of spinach');
   assert.deepStrictEqual(r.actions.map((a) => a.kind), ['ate', 'have']);
