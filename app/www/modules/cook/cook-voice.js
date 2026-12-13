@@ -299,7 +299,9 @@
       return { kind: 'cooked', key: ck.key, title: ck.title, servings: n, before: real.servings };
     }
     var made = (ctx.made || []).filter(function (m) { return m && m.title && namesDish(f[0], m.title, true); })[0];
-    if (!made || n == null || !n) return null;
+    if (!made || n === 0) return null;
+    // 775: "some leftover tinola": the entry with the servings left for him to fill in on the card
+    if (n == null) return { kind: 'cooked', isNew: true, date: made.date, meal: made.meal, key: made.date + '|' + made.meal, title: made.title, servings: null };
     return { kind: 'cooked', isNew: true, date: made.date, meal: made.meal, key: made.date + '|' + made.meal, title: made.title, servings: n };
   }
 
@@ -662,7 +664,7 @@
         if (a.made && a.markMade) lines.push('Today’s ' + a.made.meal + ': ' + a.made.title + ' marked made');
         if (a.cooked && a.takeCooked) lines.push(a.cookedAll ? 'Cooked food: ' + a.cooked.title + ' all eaten, off the fridge list' : 'Cooked food: 1 serving of ' + a.cooked.title + ' taken from the fridge');
       } else if (a.kind === 'cooked') {
-        lines.push('Cooked food: ' + a.title + ', ' + a.servings + ' serving' + (a.servings === 1 ? '' : 's') + ' left');
+        lines.push('Cooked food: ' + a.title + (a.servings == null ? ' (how many servings?)' : ', ' + a.servings + ' serving' + (a.servings === 1 ? '' : 's') + ' left'));
       } else if (a.kind === 'gone') {
         lines.push('Thrown out: ' + a.items.map(function (it) { return it.name; }).join(', ') + ' (off the fridge list)');
       } else if (a.kind === 'out') {
@@ -736,7 +738,7 @@
       } else if (a.kind === 'cooked') {
         h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>Cooked food in the fridge</legend>' +
           '<label for="ck-say-' + i + '-servings">' + esc(a.title) + ': servings left</label>' +
-          '<input id="ck-say-' + i + '-servings" type="number" inputmode="numeric" min="0" max="20" step="1" value="' + esc(a.servings) + '" style="width:6em"></fieldset>';
+          '<input id="ck-say-' + i + '-servings" type="number" inputmode="numeric" min="0" max="20" step="1" value="' + (a.servings != null ? esc(a.servings) : '') + '"' + (a.servings == null ? ' placeholder="how many?"' : '') + ' style="width:7em"></fieldset>';
       } else if (a.kind === 'gone') {
         h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>Thrown out (comes off the fridge list)</legend>';
         a.items.forEach(function (it, j) {
@@ -794,8 +796,8 @@
         if (a.made) o.markMade = on('ck-say-' + i + '-made');
         out.actions.push(o);
       } else if (a.kind === 'cooked') {
-        var sv = Math.round(+v('ck-say-' + i + '-servings'));
-        out.actions.push(Object.assign({}, a, { servings: sv >= 0 && sv <= 20 ? sv : a.servings }));
+        var raw = String(v('ck-say-' + i + '-servings') || '').trim(), sv = Math.round(+raw);
+        out.actions.push(Object.assign({}, a, { servings: raw !== '' && sv >= 0 && sv <= 20 ? sv : a.servings }));
       } else if (a.kind === 'gone') {
         out.actions.push({ kind: 'gone', items: a.items.map(function (it, j) { return { name: v('ck-say-' + i + '-' + j + '-name').trim() }; }).filter(function (it) { return it.name; }) });
       } else if (a.kind === 'out') {

@@ -618,7 +618,17 @@ test('759: "we have 2 servings of adobo left" sets that dish\'s servings; "3 bow
   assert.strictEqual(P.get(s).cooked.find((c) => c.key === '2026-12-12|lunch'), undefined);
   V.undo(s, d1);
   assert.strictEqual(P.get(s).cooked.find((c) => c.title === 'Pork adobo').servings, 4);
-  for (const t of ['we have some leftover tinola', 'we have 2 servings of sinigang left', 'we have 2 servings left']) assert.deepStrictEqual(parse(t, ctx()).unplaced, [t], t);
+  for (const t of ['we have 2 servings of sinigang left', 'we have 2 servings left', 'we have some leftover sinigang']) assert.deepStrictEqual(parse(t, ctx()).unplaced, [t], t);
+  // 775: no number said: the entry comes with an empty servings box; nothing is added until he fills it in
+  r = parse('we have some leftover tinola', ctx());
+  assert.deepStrictEqual([r.unplaced, r.actions[0].kind, r.actions[0].title, r.actions[0].servings], [[], 'cooked', 'Tinolang manok', null]);
+  assert.deepStrictEqual(V.describe(r), ['Cooked food: Tinolang manok (how many servings?)']);
+  assert.ok(/placeholder="how many\?"/.test(V.sayHtml({ res: r, today: '2026-12-12' })));
+  V.apply(s, r, AFTERNOON);
+  assert.strictEqual(P.get(s).cooked.find((c) => c.key === '2026-12-12|lunch'), undefined);
+  const el = { querySelector: (sel) => (sel === '#ck-say-0-servings' ? { value: '2' } : null) };
+  V.apply(s, V.readCard(r, el), AFTERNOON);
+  assert.strictEqual(P.get(s).cooked.find((c) => c.key === '2026-12-12|lunch').servings, 2);
 });
 
 test('fuzz: odd input never throws, at most 12 items a part, names at most 80 characters', () => {
