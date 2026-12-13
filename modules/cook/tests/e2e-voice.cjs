@@ -10,6 +10,26 @@ const Wb = require('../../../tests/lib/web.cjs');
   const { page, base } = t;
   const cook = () => page.evaluate(() => JSON.parse(localStorage.getItem('wl.cook.v1') || '{}'));
   const focused = () => page.evaluate(() => document.activeElement && document.activeElement.id);
+  // 745/755: 44 px taps, text contrast (3:1 at night, else 4.5:1) and no sideways scroll on the Tell Cooking screen
+  const audit = (taps, texts) => page.evaluate(([taps, texts]) => {
+    const parse = (c) => { const m = c && c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/); return m ? [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]] : null; };
+    const lum = (c) => c.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const bgOf = (el) => { const layers = []; for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) { layers.push(c); if (c[3] >= 0.99) break; } }
+      let out = [255, 255, 255]; for (let i = layers.length - 1; i >= 0; i--) { const a = layers[i][3]; out = [0, 1, 2].map((k) => layers[i][k] * a + out[k] * (1 - a)); } return out; };
+    const min = document.documentElement.dataset.theme === 'night' ? 3 : 4.5;
+    const small = [], low = [];
+    document.querySelectorAll(taps).forEach((el) => {
+      const b = el.getBoundingClientRect(); if (b.width && b.height < 43.5) small.push((el.id || el.textContent.trim()) + ' ' + Math.round(b.height));
+    });
+    document.querySelectorAll(texts).forEach((el) => {
+      if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) return;
+      const fg = parse(getComputedStyle(el).color), bg = bgOf(el);
+      const la = lum(fg), lb = lum(bg), ratio = (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+      if (ratio < min) low.push(el.tagName + ' "' + el.textContent.trim().slice(0, 20) + '" ' + ratio.toFixed(2));
+    });
+    return { small, low, over: document.documentElement.scrollWidth - innerWidth };
+  }, [taps || '#ck-say-form button, #ck-say-form textarea, #ck-say-card button, #ck-say-card input[type="text"], #ck-say-card select, .ck-say-tick, #ck-say-open, a.link',
+    texts || '#ck-say-form *, #ck-say-card *']);
 
   await t.step('Home and Cooking each have "Tell Cooking"; without the Android mic it is a text box (no Speak)', async () => {
     await page.goto(base + '#home');
@@ -112,24 +132,7 @@ const Wb = require('../../../tests/lib/web.cjs');
       await page.fill('#ck-say-text', 'we ate pierogi for lunch and we have 2 bags of spinach and a radish that needs using up. what now');
       await page.click('#ck-say-check');
       await page.waitForSelector('#ck-say-1-1-soon');
-      const r = await page.evaluate(() => {
-        const parse = (c) => { const m = c && c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/); return m ? [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]] : null; };
-        const lum = (c) => c.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
-        const bgOf = (el) => { const layers = []; for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) { layers.push(c); if (c[3] >= 0.99) break; } }
-          let out = [255, 255, 255]; for (let i = layers.length - 1; i >= 0; i--) { const a = layers[i][3]; out = [0, 1, 2].map((k) => layers[i][k] * a + out[k] * (1 - a)); } return out; };
-        const min = document.documentElement.dataset.theme === 'night' ? 3 : 4.5;
-        const small = [], low = [];
-        document.querySelectorAll('#ck-say-form button, #ck-say-form textarea, #ck-say-card button, #ck-say-card input[type="text"], #ck-say-card select, .ck-say-tick, #ck-say-open, a.link').forEach((el) => {
-          const b = el.getBoundingClientRect(); if (b.width && b.height < 43.5) small.push((el.id || el.textContent.trim()) + ' ' + Math.round(b.height));
-        });
-        document.querySelectorAll('#ck-say-form *, #ck-say-card *').forEach((el) => {
-          if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) return;
-          const fg = parse(getComputedStyle(el).color), bg = bgOf(el);
-          const la = lum(fg), lb = lum(bg), ratio = (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
-          if (ratio < min) low.push(el.tagName + ' "' + el.textContent.trim().slice(0, 20) + '" ' + ratio.toFixed(2));
-        });
-        return { small, low, over: document.documentElement.scrollWidth - innerWidth };
-      });
+      const r = await audit();
       assert.deepStrictEqual(r, { small: [], low: [], over: 0 }, theme);
     }
     await page.evaluate(() => localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1, since: '2026-10-01T12:00:00.000Z' })));
@@ -373,6 +376,33 @@ const Wb = require('../../../tests/lib/web.cjs');
     await say('we bought oil');
     await page.goto(base + '#cook/pantry'); await page.waitForSelector('#ck-shop');
     assert.ok(/is-done/.test(await oilRow()), String(await oilRow()));
+  });
+
+  await t.step('755: the new Tell Cooking cards (Mark made, Take a serving, Out of, Any left over?) at 320 px, 1.3x text, light / dark / night', async () => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    for (const theme of ['light', 'dark', 'night']) {
+      await page.evaluate((th) => {
+        localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: th, textSize: 1.3, since: '2026-10-01T12:00:00.000Z' }));
+        const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+        s.planner.cooked = [{ key: '2026-12-11|dinner', title: 'Chicken tinola with a very long name for wrapping', servings: 3, made: '2026-12-11', left0: 3 }];
+        s.plan.days['2026-12-12'].dinner = { recipeId: 'tinola', title: 'Tinolang manok (chicken & ginger soup)', status: 'planned', note: '' };
+        localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      }, theme);
+      await page.goto(base + '#cook/say'); await page.reload();
+      await page.waitForSelector('#ck-say-text');
+      await page.fill('#ck-say-text', 'we had the tinola and we are out of milk and eggs');
+      await page.click('#ck-say-check');
+      await page.waitForSelector('#ck-say-0-made');
+      assert.ok(await page.$('#ck-say-0-cooked') && await page.$('#ck-say-1-1-name'), 'all three new parts on the card');
+      assert.deepStrictEqual(await audit(), { small: [], low: [], over: 0 }, theme + ' card');
+      await page.click('#ck-say-add');
+      await page.waitForSelector('#ck-say-left');
+      assert.deepStrictEqual(await audit('#ck-say-done .btn, #ck-say-done button', '#ck-say-done *'), { small: [], low: [], over: 0 }, theme + ' done');
+      await page.click('#ck-say-undo');
+      await page.waitForFunction(() => document.getElementById('toast').textContent === 'Undone');
+    }
+    await page.evaluate(() => localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1, since: '2026-10-01T12:00:00.000Z' })));
+    await page.setViewportSize({ width: 360, height: 760 });
   });
 
   assert.deepStrictEqual(t.errors, []);
