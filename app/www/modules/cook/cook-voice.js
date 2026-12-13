@@ -406,6 +406,16 @@
         lastHave.items.forEach(function (it) { if (it.soon == null) it.soon = sd; });
         return;
       }
+      // 768: "the bananas are going bad", "the spinach is about to go off": use those soon (no have-verb needed)
+      if (SOON_RE.test(seg) && !SUBJ_ALL_RE.test(seg)) {
+        var subj = stripSoon(seg).replace(/\s+(?:is|are|'s|'re|was|were)\s*$/i, '').replace(/^(?:and|but|so|also)\s+/, '');
+        var soonItems = splitList(subj).slice(0, MAX_ITEMS).map(function (p) {
+          var an = amountName(p);
+          if (!an.name || /^(?:it|them|that|this|they|we|i|some|everything|stuff|food)$/.test(an.name)) return null;
+          return { name: an.name, qty: an.qty, unit: an.unit, cat: guessCat(an.name), soon: soonDays(seg) };
+        }).filter(Boolean);
+        if (soonItems.length) { lastHave = { kind: 'have', soonOnly: true, items: soonItems }; res.actions.push(lastHave); return; }
+      }
       res.unplaced.push(seg);
     });
     res.ok = res.actions.length > 0;
@@ -493,7 +503,16 @@
             return;
           }
           var old = (state.pantry || []).filter(function (x) { return x && normName(x.name) === normName(it.name); })[0];
+          if (!old && a.soonOnly) old = (state.pantry || []).filter(function (x) { return x && Kc.sameFood && Kc.sameFood(x.name, it.name); })[0];
           var before = old ? JSON.parse(JSON.stringify(old)) : null;
+          // 768: only "use soon" said: an item already in the fridge keeps its amount and status, just the date moves
+          if (old && a.soonOnly && it.soon != null) {
+            var by = Kc.iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + it.soon));
+            if (!old.expires || old.expires > by) old.expires = by; // never later than it already was
+            old.updated = now.toISOString();
+            done.pantry.push({ id: old.id, before: before });
+            return;
+          }
           var rec = Kc.addPantryItem(state, {
             name: it.name, qty: it.qty, unit: it.unit, cat: it.cat, status: 'plenty',
             expiresInDays: it.soon != null ? it.soon : undefined
@@ -690,7 +709,7 @@
           return { name: nm, cat: guessCat(nm) === 'produce' ? it.cat : guessCat(nm) };
         }).filter(function (it) { return it.name; }) });
       } else {
-        out.actions.push({ kind: 'have', bought: a.bought || undefined, items: a.items.map(function (it, j) {
+        out.actions.push({ kind: 'have', bought: a.bought || undefined, soonOnly: a.soonOnly || undefined, items: a.items.map(function (it, j) {
           var id = 'ck-say-' + i + '-' + j, q = numOf(v(id + '-qty'));
           return { name: v(id + '-name').trim(), qty: q, unit: v(id + '-unit').trim(), cat: guessCat(v(id + '-name')) === 'produce' ? it.cat : guessCat(v(id + '-name')),
             soon: on(id + '-soon') ? (it.soon != null ? it.soon : 2) : null };

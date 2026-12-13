@@ -534,6 +534,25 @@ test('767: "we threw out the spinach" / "the milk went bad": off the fridge list
   assert.deepStrictEqual([d2.removed.length, s.pantry.length], [0, 3]);
 });
 
+test('768: "the bananas are going bad" / "the spinach is about to go off" (no have-verb): use soon; an item in the fridge keeps its amount, only its date comes closer', () => {
+  for (const [t, name, soon] of [['the bananas are going bad', 'bananas', 2], ['the spinach is about to go off', 'spinach', 2], ['the bananas need using up today', 'bananas', 0]]) {
+    const r = parse(t);
+    assert.deepStrictEqual([r.unplaced, r.actions[0].kind, r.actions[0].soonOnly, r.actions[0].items.map((i) => [i.name, i.soon])], [[], 'have', true, [[name, soon]]], t);
+  }
+  const s = K.defaults();
+  const sp = K.addPantryItem(s, { name: 'Spinach', qty: 1, unit: 'bag', cat: 'produce', status: 'low', expiresInDays: 4 }, at(9));
+  const mk = K.addPantryItem(s, { name: 'Milk', qty: 1, unit: 'L', cat: 'dairy', expiresInDays: 0 }, at(9));
+  const snap = JSON.parse(JSON.stringify(s.pantry));
+  const done = V.apply(s, parse('the spinach is about to go off and the milk is going bad'), AFTERNOON);
+  assert.deepStrictEqual([sp.qty, sp.unit, sp.status, sp.expires], [1, 'bag', 'low', '2026-12-14']);
+  assert.strictEqual(mk.expires, '2026-12-12', 'never later than it was');
+  V.apply(s, parse('the mangoes are going bad'), AFTERNOON);
+  assert.ok(s.pantry.some((x) => x.name === 'mangoes' && x.expires === '2026-12-14'), 'not in the fridge: added, use soon');
+  s.pantry = s.pantry.filter((x) => x.name !== 'mangoes');
+  V.undo(s, done);
+  assert.deepStrictEqual(s.pantry, snap);
+});
+
 test('fuzz: odd input never throws, at most 12 items a part, names at most 80 characters', () => {
   const words = ['we', 'ate', 'have', 'and', 'a', 'half', 'bag', 'of', 'spinach', ',', '.', 'that', 'needs', 'using', 'up', 'she', 'I', 'had',
     'for', 'lunch', 'dipped', 'in', 'yogurt', '2', '1/2', 'dozen', 'they', 'today', '"', "'", '½', 'x'.repeat(120), 'bought', 'there', 'is'];
