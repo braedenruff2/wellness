@@ -75,6 +75,27 @@ directly (claude -p) and the reply comes in about a minute; the scheduled task o
       open the capture screen listening, which also works from "Hey Google, open Tell Wellness". Gemini on newer
       Pixels may not route App Actions: log what to ask him to try, and keep the tile/shortcut path working.
    d. Java unit tests for the intent/deep-link handling (like the others in tests/java.cjs); e2e for the full path.
+   (13 Dec 00:00-01:00 AST, Claude: a-d built, APK below. a: #cook/say "Tell Cooking" (Home's Cooking card + Cooking:
+   "🎤 Tell Cooking what we ate or have"), Google's speech screen through FCAndroid.listen (RecognizerIntent, prefer
+   offline; no RECORD_AUDIO needed), confirm card (who / meal / words; fridge amount, unit, name, Use soon), Add, Undo.
+   b: cook-voice.js CookVoice.parse/apply/undo, unit-voice. c: App Actions NOT built: Assistant only reads App Actions
+   capabilities from apps published on Google Play (this APK is sideloaded) and Gemini doesn't route them. Built
+   instead: a "Tell Wellness" launcher entry (activity-alias, so "Hey Google, open Tell Wellness" opens it listening;
+   also Share > Tell Wellness for text), a long-press "Tell Cooking" shortcut, a Quick Settings tile. d: HeardTest,
+   e2e-voice. Waiting on: him trying it on the phone (which ways in work with Gemini on the Pixel 10).)
+745. [any] Tell Cooking a11y: #cook/say and its card at 320 px / 1.3x text in light, dark and night: tap targets
+   (checkbox labels, the meal select, Use soon) at least 44 px, contrast; e2e-a11y-new or e2e-voice.
+746. [any] Tell Cooking: "we ate the leftover tinola" / "had some of the adobo" when that dish is in the cooked-food
+   list (planner.cooked): the card offers "Take a serving from the fridge" (P.eatCooked) next to the food log line;
+   unit-voice + e2e-voice.
+747. [any] Tell Cooking: "we're out of milk" / "we ran out of eggs": a fridge row set to Out (so it lands on the shopping
+   list) instead of sending it to the chat; unit-voice.
+748. [any] Tell Cooking: an eaten line that names today's planned meal ("we had the tinola") offers "Mark <meal> Made
+   it" on the card (K.markSlot made, then the usual Any left over?); unit + e2e.
+749. [any] Tell Cooking: words speech recognition writes differently ("pansit", "munggo", "calamansi", "sinigang na
+   baboy") match the food list / recipes; unit-voice.
+750. [drive] Tell Cooking: once he has used it, look at the food log and fridge entries it made in the sync file
+   (texts, meals, who, use-soon dates) and tune the parser; nothing personal in the repo.
 
 ## Tasks (cloud-first move, 21 Nov; do these first, in order)
 (done 11 Dec 13:40 AST, Claude: merged and shipped in APK 0.1.20261211.1737) MULTI-PC (11 Dec, branch claude-work): the phone can pair several PCs in order (main PC first, home lab as a
