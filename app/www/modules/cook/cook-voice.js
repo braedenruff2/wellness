@@ -614,7 +614,7 @@
         ctx.done.lines.map(function (l) { return '<p class="meta" style="margin:0 0 4px">' + esc(l) + '</p>'; }).join('') +
         '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn" id="ck-say-undo">Undo</button>' +
         (ctx.done.undo && ctx.done.undo.made && ctx.done.undo.made.length ? '<a class="btn" href="#cook" id="ck-say-left">Any left over?</a>' : '') +
-        '<a class="btn" href="#cook/log">Food log</a><a class="btn" href="#cook/pantry">Fridge</a></div></div>';
+        '<a class="btn" id="ck-say-log" href="#cook/log' + (ctx.done.date && ctx.done.date !== ctx.today ? '/' + esc(ctx.done.date) : '') + '">Food log</a><a class="btn" href="#cook/pantry">Fridge</a></div></div>';
     }
     h += '<form id="ck-say-form" class="card ui" autocomplete="off"><label for="ck-say-text" class="meta">What happened</label>' +
       '<textarea id="ck-say-text" rows="2" maxlength="400" style="width:100%">' + esc(ctx.text || '') + '</textarea>' +

@@ -685,7 +685,9 @@
       if (done.bought.length) lines.push('Shopping list: ' + done.bought.map(function (b) { return b.name; }).join(', ') + ' ticked off as bought');
       if (!done.logs.length && !done.pantry.length && !done.bought.length && !done.removed.length && !done.cooked.length) { WL.toast('Nothing to add: tick who ate it or name the food'); return; }
       save();
-      say.done = { undo: done, lines: lines }; say.res = null; say.text = '';
+      // 763: the Food log button opens the day the lines went in ("yesterday")
+      var ateDay = (res.actions.filter(function (a) { return a.kind === 'ate' && a.who.length; })[0] || {}).date;
+      say.done = { undo: done, lines: lines, date: ateDay || null }; say.res = null; say.text = '';
       if (WL.refreshToday) WL.refreshToday();
       render(); WL.toast('Added'); var u = $('#ck-say-undo', view); if (u) try { u.focus(); } catch (e) {}
     };
