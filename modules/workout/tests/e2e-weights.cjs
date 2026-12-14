@@ -82,6 +82,34 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.ok(/10 @ 13\.2 lb/.test(bss), bss);
     assert.ok(!/ kg/.test(await page.textContent('main')));
   });
+  await t.step('780: Progress > Fix a past set adds 10 lb to a finished Dead Bug set without reopening the workout', async () => {
+    const dayB = { id: 'b1', date: '2026-12-13', day: 'B', start: at(13, 17), end: at(13, 18), sets: [
+      { i: 4, ex: 'Dead Bug', n: 1, val: 8, w: null, at: at(13, 17) }, { i: 4, ex: 'Dead Bug', n: 2, val: 3, w: null, at: at(13, 17) }] };
+    await setState({ equipment: 'adjustable', weights: {}, sessions: [dayA, dayB], history: [], next: {} });
+    await page.goto(base + '#workout/history'); await page.reload();
+    await page.click('#wo-pastfix summary');
+    const box = '#wo-pastfix .wo-pf[data-ses="b1"]';
+    assert.strictEqual(await page.locator(box + ' [data-pfix]').count(), 2);
+    await page.click(box + ' [data-pfix="1"]');
+    assert.strictEqual(await page.inputValue(box + ' .pf-val'), '3');
+    await page.fill(box + ' .pf-wt', '10'); await page.click(box + ' .pf-save');
+    assert.ok((await page.textContent('#toast')).includes('Set fixed: 3 @ 10 lb'));
+    assert.ok(await page.getAttribute('#wo-pastfix', 'open') !== null, 'stays open after a fix');
+    assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.dataset.pfix), '1', 'focus back on the set');
+    const w = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.workout.v1')));
+    const b = w.sessions.filter((x) => x.id === 'b1')[0];
+    assert.strictEqual(b.sets[1].w, 10); assert.ok(b.end, 'still finished'); assert.strictEqual(w.weights['Dead Bug'], 10);
+    assert.ok(/8\/3 @ 10 lb/.test(await page.locator('.wo-ex', { hasText: 'Dead Bug' }).textContent()));
+    // Escape cancels; Remove takes a set out
+    await page.click(box + ' [data-pfix="0"]'); await page.keyboard.press('Escape');
+    assert.ok(await page.isHidden(box + ' .pf-edit'));
+    await page.click(box + ' [data-pfix="0"]'); await page.click(box + ' .pf-del');
+    assert.strictEqual(await page.locator(box + ' [data-pfix]').count(), 1);
+    for (const sel of [box + ' [data-pfix="0"]', '#wo-pastfix summary']) {
+      const bb = await page.locator(sel).boundingBox();
+      assert.ok(bb.height >= 44 && bb.width >= 44, sel + ' 44 px: ' + JSON.stringify(bb));
+    }
+  });
   await t.step('no overflow, no errors', async () => {
     await t.noOverflow(['#workout', '#workout/history', '#workout/settings']);
     assert.deepStrictEqual(t.errors, []);
