@@ -4,7 +4,7 @@
    - Supersets with a short transition and one real rest per round (as in the sheet); target ranges per exercise.
    - Progression: with the 10 lb pair, hitting the top of the range on every set means "make it harder" (tempo,
      pauses, a harder variation); with adjustable dumbbells it means "add weight" (double progression).
-   Storage key 'wl.workout.v1': { equipment, weights:{name:lb}, sessions:[{id, date, day, start, end, sets:[{ex, n, val, w, at}]}],
+   Storage key 'wl.workout.v1': { equipment, unit ('kg' = show and type kg; stored in lb anyway), weightStepKg, weights:{name:lb}, sessions:[{id, date, day, start, end, sets:[{ex, n, val, w, at}]}],
                                   history:[...imported rows], next: {name: variation note he switched to},
                                   rest: {date: {why, at}} days he chose not to train and why, restRemoved: [{date, at}] (undone; the PC drops them) }. */
 (function (root) {
@@ -428,6 +428,29 @@
     return lvl;
   }
 
+  /* 778: weights are always stored in lb (history, charts and the PC's weekly plan keep one unit); state.unit 'kg' only
+     changes what he sees and types. A kg entry is stored to 0.001 lb so it shows back exactly (5 kg -> 11.023 lb -> 5 kg). */
+  var LB_PER_KG = 2.20462262;
+  function wUnit(state) { return state && state.unit === 'kg' ? 'kg' : 'lb'; }
+  /* A stored lb weight in his unit, to 0.1 (a kg entry seen in lb: 13.228 -> 13.2 lb); '' / null pass through. */
+  function showW(state, lb) {
+    if (lb == null || lb === '' || !isFinite(+lb)) return lb;
+    return Math.round((wUnit(state) === 'kg' ? +lb / LB_PER_KG : +lb) * 10) / 10;
+  }
+  /* What he typed (in his unit) as lb for storing; '' / null pass through (cleanWeight makes them null). */
+  function toLb(state, v) {
+    if (v == null || v === '' || !isFinite(+v)) return v;
+    return wUnit(state) === 'kg' ? Math.round(+v * LB_PER_KG * 1000) / 1000 : +v;
+  }
+  function wText(state, lb) { return showW(state, lb) + ' ' + wUnit(state); }
+  /* kg jump per dumbbell: his choice (1, 2 or 2.5 kg), else 2 kg (1 kg for small muscles, the lb default 2.5). */
+  function stepKg(state, name) {
+    var e = EX[name];
+    if (!e || !e.load) return 0;
+    if (state && (state.weightStepKg === 1 || state.weightStepKg === 2 || state.weightStepKg === 2.5)) return state.weightStepKg;
+    return e.load >= 5 ? 2 : 1;
+  }
+
   /* Weight jump (lb per dumbbell) when on adjustable dumbbells: user's chosen step (2.5 or 5), else the exercise's default. */
   function stepFor(state, name) {
     var e = EX[name];
@@ -435,10 +458,17 @@
     if (state && (state.weightStep === 2.5 || state.weightStep === 5)) return state.weightStep;
     return e.load;
   }
-  /* Recommended next weight in lb when on adjustable dumbbells and ready to move up, else null. */
+  /* Recommended next weight in his unit (lb, or kg with state.unit 'kg') when on adjustable dumbbells and ready to move
+     up, else null. In kg it goes to the next whole step (6.8 kg + 2 kg steps -> 8 kg). */
   function nextWeight(state, item, lastPerf) {
     var e = item && EX[item.ex];
     if (!state || state.equipment !== 'adjustable' || !e || !e.load || !ready(item, lastPerf)) return null;
+    if (wUnit(state) === 'kg') {
+      var sk = stepKg(state, item.ex);
+      var ck = lastPerf && lastPerf.w > 0 ? showW(state, lastPerf.w) : (e.bodyweightFirst ? 0 : showW(state, 10));
+      if (ck === 0) return Math.max(4, sk);
+      return Math.round((Math.floor(ck / sk + 1e-6) * sk + sk) * 10) / 10;
+    }
     var step = stepFor(state, item.ex);
     var cur = lastPerf && lastPerf.w > 0 ? +lastPerf.w : (e.bodyweightFirst ? 0 : 10);
     return Math.round((cur + (cur === 0 && e.bodyweightFirst ? Math.max(10, step) : step)) * 10) / 10;
@@ -451,11 +481,11 @@
     if (e.track === 'min') return 'Optional: ' + e.range[0] + '–' + e.range[1] + ' min.';
     var target = item.sets + ' × ' + e.range[0] + '–' + e.range[1] + ' ' + unit + (e.side ? ' each side' : '');
     if (!lastPerf) return target + '. Start comfortably; stop with 1–2 good reps left in the tank.';
-    var lastTxt = 'Last: ' + lastPerf.sets.join('/') + (lastPerf.w ? ' @ ' + lastPerf.w + ' lb' : '');
+    var lastTxt = 'Last: ' + lastPerf.sets.join('/') + (lastPerf.w ? ' @ ' + wText(state, lastPerf.w) : '');
     if (ready(item, lastPerf)) {
       var nw = nextWeight(state, item, lastPerf);
       if (nw != null) {
-        return target + '. ' + lastTxt + '. ⬆ You hit the top on every set: go up to ' + nw + ' lb and aim for the bottom of the range again.';
+        return target + '. ' + lastTxt + '. ⬆ You hit the top on every set: go up to ' + nw + ' ' + wUnit(state) + ' and aim for the bottom of the range again.';
       }
       var nh = nextHard(state, item.ex);
       if (nh) return target + '. ' + lastTxt + '. ⬆ Ready for harder: ' + nh + '.';
@@ -745,6 +775,8 @@
     var d = defaults(), isDate = WLD.isDate;
     d.equipment = s.equipment === 'adjustable' ? 'adjustable' : 'fixed10';
     if (s.weightStep === 2.5 || s.weightStep === 5) d.weightStep = s.weightStep;
+    if (s.unit === 'kg') d.unit = 'kg';
+    if (s.weightStepKg === 1 || s.weightStepKg === 2 || s.weightStepKg === 2.5) d.weightStepKg = s.weightStepKg;
     if (isDate(s.dbAsked)) d.dbAsked = s.dbAsked;
     if (s.target === 2) d.target = 2;
     if (isDate(s.twoAsked)) d.twoAsked = s.twoAsked;
@@ -806,7 +838,7 @@
 
   var api = { fourWeeks: fourWeeks, SORE_LEVELS: SORE_LEVELS, askSore: askSore, setSore: setSore, soreOn: soreOn, targetOf: targetOf, offerTwo: offerTwo, REST_REASONS: REST_REASONS, restOn: restOn, logRest: logRest, clearRest: clearRest, restThisWeek: restThisWeek, askDumbbells: askDumbbells, today: today, EX: EX, PROGRAM: PROGRAM, ORDER: ORDER, WEEK_TARGET: WEEK_TARGET, ARCHIVE_DAYS: ARCHIVE_DAYS, defaults: defaults, nextDay: nextDay, openSession: openSession, activeTime: activeTime, finishedToday: finishedToday, reopen: reopen, editSet: editSet,
     startSession: startSession, endSession: endSession, compact: compact, restInfo: restInfo, logSet: logSet, undoSet: undoSet, performances: performances,
-    last: last, bestSet: bestSet, ready: ready, hardSteps: hardSteps, hardLevel: hardLevel, nextHard: nextHard, setHard: setHard, doingText: doingText, stepFor: stepFor, nextWeight: nextWeight, advice: advice, weekStats: weekStats, weekVolume: weekVolume, volumeAdvice: volumeAdvice, AREA: AREA, AREAS: AREAS, coach: coach, parseCsv: parseCsv, importSheetCsv: importSheetCsv,
+    last: last, bestSet: bestSet, ready: ready, hardSteps: hardSteps, hardLevel: hardLevel, nextHard: nextHard, setHard: setHard, doingText: doingText, stepFor: stepFor, LB_PER_KG: LB_PER_KG, wUnit: wUnit, showW: showW, toLb: toLb, wText: wText, stepKg: stepKg, nextWeight: nextWeight, advice: advice, weekStats: weekStats, weekVolume: weekVolume, volumeAdvice: volumeAdvice, AREA: AREA, AREAS: AREAS, coach: coach, parseCsv: parseCsv, importSheetCsv: importSheetCsv,
     AGE_NORMS: AGE_NORMS, cleanAge: cleanAge, ageBracket: ageBracket, benchmark: benchmark, weeklyTrend: weeklyTrend, exerciseSeries: exerciseSeries,
     validate: validate, iso: iso };
   root.WorkoutCore = api;

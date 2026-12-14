@@ -38,6 +38,45 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.goto(base + '#workout'); await page.reload(); await page.waitForSelector('#ex-4');
     assert.strictEqual(await page.locator('#ex-4 .wt').count(), 0);
   });
+  await t.step('778: Setup "Weights in kg": Day A shows 6.8 kg from 15 lb, a set typed as 5 kg is kept and shown as 5 kg', async () => {
+    await setState({ equipment: 'adjustable', weights: {}, sessions: [dayA], history: [], next: {} });
+    await page.goto(base + '#workout/settings'); await page.reload();
+    await page.click('[data-wunit="kg"]');
+    assert.strictEqual(await page.getAttribute('[data-wunit="kg"]', 'aria-pressed'), 'true');
+    assert.ok(await page.isVisible('[data-wstepkg="auto"]'), 'kg jump chips');
+    assert.strictEqual(await page.$('[data-wstep="5"]'), null, 'no lb jump chips in kg');
+    await page.click('[data-wstepkg="2"]');
+    assert.strictEqual(await page.getAttribute('[data-wstepkg="2"]', 'aria-pressed'), 'true');
+    // Day B is next (A done on the 11th): the RDL has no weight yet -> 4.5 kg (10 lb) default
+    await page.goto(base + '#workout'); await page.waitForSelector('#ex-0 .wt');
+    assert.strictEqual(await page.inputValue('#ex-0 .wt'), '4.5');
+    assert.ok((await page.textContent('#ex-0 .logrow')).includes('kg'));
+    await page.click('[data-day="A"]'); await page.waitForSelector('#ex-0 .wt');
+    assert.strictEqual(await page.inputValue('#ex-0 .wt'), '6.8', '15 lb last time');
+    assert.ok(/@ 6\.8 kg/.test(await page.textContent('#ex-0 .adv')));
+    await page.fill('#ex-0 .val', '10'); await page.fill('#ex-0 .wt', '5'); await page.click('#ex-0 .logbtn');
+    const w = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.workout.v1')));
+    assert.strictEqual(w.sessions[w.sessions.length - 1].sets[0].w, 11.023, 'kept in lb');
+    assert.strictEqual(await page.inputValue('#ex-0 .wt'), '5');
+    await page.click('#ex-0 [data-edit="0"]');
+    assert.strictEqual(await page.inputValue('#ex-0 .ed-wt'), '5');
+    await page.fill('#ex-0 .ed-wt', '6'); await page.click('#ex-0 .ed-save');
+    const w2 = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.workout.v1')));
+    assert.strictEqual(w2.sessions[w2.sessions.length - 1].sets[0].w, 13.228, 'edited in kg, kept in lb');
+    await page.goto(base + '#workout/history');
+    const bss = await page.locator('.wo-ex', { hasText: 'Bulgarian Split Squats' }).textContent();
+    assert.ok(/10 @ 6 kg/.test(bss), bss);
+    assert.ok(/reps × kg/.test(await page.textContent('#wo-chart-card')) || !(await page.$('[data-wo-metric="volume"]')));
+  });
+  await t.step('778: back to lb shows the same set as 13.2 lb (stored 13.228) and lb everywhere', async () => {
+    await page.goto(base + '#workout/settings');
+    await page.click('[data-wunit="lb"]');
+    assert.ok(await page.isVisible('[data-wstep="auto"]'));
+    await page.goto(base + '#workout/history');
+    const bss = await page.locator('.wo-ex', { hasText: 'Bulgarian Split Squats' }).textContent();
+    assert.ok(/10 @ 13\.2 lb/.test(bss), bss);
+    assert.ok(!/ kg/.test(await page.textContent('main')));
+  });
   await t.step('no overflow, no errors', async () => {
     await t.noOverflow(['#workout', '#workout/history', '#workout/settings']);
     assert.deepStrictEqual(t.errors, []);
