@@ -460,6 +460,11 @@ req("POST", "/v1/activity", {"events": [
 summ = W.summarize(7)
 wline = [l for l in summ.splitlines() if l.startswith("- workout:")][0]
 check("summary: the last weekly target sent is named; it isn't a workout kind", "he aims for 2 workouts a week (his setting)" in wline and "target" not in wline, summ)
+# 778: a set typed in kg is stored as lb to 0.001 (5 kg -> 11.023 lb); the summary shows it to 0.1 lb
+req("POST", "/v1/activity", {"events": [
+    {"id": "workout/kg1/" + today + "T13:00:00.000Z/0", "at": today + "T13:00:00-04:00", "part": "workout", "kind": "set", "data": {"day": "A", "ex": "Hammer Curls", "n": 1, "val": 12, "w": 11.023}}]}, token=token)
+wline = [l for l in W.summarize(7).splitlines() if l.startswith("- workout:")][0]
+check("summary: kg-entered weights shown to 0.1 lb", "Hammer Curls: 12@11lb" in wline and "11.023" not in wline, wline)
 check("prompts: plan around his weekly target", all("workouts a week" in open(os.path.join(os.path.dirname(os.path.abspath(W.__file__)), "prompts", f), encoding="utf-8").read() for f in ("weekly-plan.md", "advice.md")))
 check("prompts: the weekly plan uses his Calm 'helped' answers", "never put one at 0 of 2 or more in calm.prefer" in open(os.path.join(os.path.dirname(os.path.abspath(W.__file__)), "prompts", "weekly-plan.md"), encoding="utf-8").read())
 check("prompts: rest days are never 'inconsistent'", all("never call him inconsistent" in open(os.path.join(os.path.dirname(os.path.abspath(W.__file__)), "prompts", f), encoding="utf-8").read() for f in ("weekly-plan.md", "advice.md")))

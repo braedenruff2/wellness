@@ -612,7 +612,7 @@ def summarize(days=7, today=None):
             for s in sets:
                 dd = s.get("data") or {}
                 ex.setdefault(dd.get("ex", "?"), []).append(dd)
-            extra = "; " + "; ".join(f"{name}: " + ", ".join(str(x.get("val")) + (f"@{x.get('w')}lb" if x.get("w") else "") for x in v[-6:])
+            extra = "; " + "; ".join(f"{name}: " + ", ".join(str(x.get("val")) + (f"@{round(float(x.get('w')), 1):g}lb" if x.get("w") else "") for x in v[-6:])
                                      for name, v in list(ex.items())[:10]) if ex else ""
             sore = [e for e in es if e["kind"] == "sore" and (e.get("data") or {}).get("level") in ("A bit", "Very")]
             if sore:

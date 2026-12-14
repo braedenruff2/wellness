@@ -44,6 +44,11 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.click('[data-wunit="kg"]');
     assert.strictEqual(await page.getAttribute('[data-wunit="kg"]', 'aria-pressed'), 'true');
     assert.ok(await page.isVisible('[data-wstepkg="auto"]'), 'kg jump chips');
+    assert.ok(/usually 2 kg, or 1 kg/.test(await page.textContent('main')), '779: Why this plan in kg');
+    for (const sel of ['[data-wunit="kg"]', '[data-wunit="lb"]', '[data-wstepkg="2.5"]']) {
+      const b = await page.locator(sel).boundingBox();
+      assert.ok(b.height >= 44 && b.width >= 44, sel + ' is a 44 px target: ' + JSON.stringify(b));
+    }
     assert.strictEqual(await page.$('[data-wstep="5"]'), null, 'no lb jump chips in kg');
     await page.click('[data-wstepkg="2"]');
     assert.strictEqual(await page.getAttribute('[data-wstepkg="2"]', 'aria-pressed'), 'true');
