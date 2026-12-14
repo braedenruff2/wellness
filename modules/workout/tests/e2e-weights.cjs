@@ -104,7 +104,13 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.click(box + ' [data-pfix="0"]'); await page.keyboard.press('Escape');
     assert.ok(await page.isHidden(box + ' .pf-edit'));
     await page.click(box + ' [data-pfix="0"]'); await page.click(box + ' .pf-del');
+    assert.strictEqual(await page.textContent(box + ' .pf-del'), 'Tap again to remove', '782: first tap only arms');
+    assert.strictEqual(await page.locator(box + ' [data-pfix]').count(), 2);
+    await page.clock.runFor(4100);
+    assert.strictEqual(await page.textContent(box + ' .pf-del'), 'Remove', '782: disarms after 4 s');
+    await page.click(box + ' .pf-del'); await page.click(box + ' .pf-del');
     assert.strictEqual(await page.locator(box + ' [data-pfix]').count(), 1);
+    assert.ok((await page.textContent('#toast')).includes('Set removed'));
     for (const sel of [box + ' [data-pfix="0"]', '#wo-pastfix summary']) {
       const bb = await page.locator(sel).boundingBox();
       assert.ok(bb.height >= 44 && bb.width >= 44, sel + ' 44 px: ' + JSON.stringify(bb));
