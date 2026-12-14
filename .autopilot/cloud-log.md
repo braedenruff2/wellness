@@ -669,3 +669,6 @@
 - 00:05-00:12 AST: done 779 (Why this plan says 2 kg / 1 kg in kg mode; bug: the "lb" chip was 43 px wide / cause: short label / fixed: min-width 44px on #wo-unit chips / test: e2e-weights checks 44 px; PC weekly summary showed kg-entered weights as 11.023lb, now 11lb; test_pc). Full suite 166/166, none skipped, private words checked. APK 0.1.20261214.0411 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
 - Phone note answered (notes-ack row with a reply written to the answers sheet; the phone still can't read the Sheet, so the reply shows once that channel or the PC drop works).
 - Open for anyone: 738, 742, 764, 769, 770, 774, 780; 750 [drive], 652 [drive, PC].
+- 00:12-00:21 AST: done 780 (Progress "Fix a past set": last 3 finished workouts, tap a set to change number/weight or remove it, workout stays finished; the weight becomes current only for the newest workout's last set; edited sets carry `edited` so the PC log updates). Full suite 166/166, none skipped, private words checked. APK 0.1.20261214.0420 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
+- Check on the phone: Move > Progress > Fix a past set > 13 Dec Dead Bug > tap 8 > weight 10 > Save.
+- Added 781, 782. Open for anyone: 738, 742, 764, 769, 770, 774, 781, 782; 750 [drive], 652 [drive, PC].
