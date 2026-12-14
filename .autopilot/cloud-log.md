@@ -674,3 +674,5 @@
 - Added 781, 782. Open for anyone: 738, 742, 764, 769, 770, 774, 781, 782; 750 [drive], 652 [drive, PC].
 - 00:21-00:31 AST: done 781 (a11y for #wo-unit, kg jump chips, #wo-pastfix in light 1.0/1.3, dark, night at 320 px). bug: the Fix-a-past-set edit row overflowed 82 px at 1.3x/320 px / cause: number inputs at browser default width / fixed: .pf-edit inputs 4.5em like .editrow, row wraps / test: e2e-a11y-new 781. Full suite 166/166, none skipped, private words checked. APK 0.1.20261214.0430 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
 - Open for anyone: 738, 742, 764, 769, 770, 774, 782; 750 [drive], 652 [drive, PC].
+- 00:31-00:39 AST: done 782 (Fix a past set: Remove arms first, "Tap again to remove", disarms after 4 s; chosen over an Undo because the PC may already have the removal). Full suite 166/166, none skipped, private words checked. APK 0.1.20261214.0438 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
+- Open for anyone: 738, 742, 764, 769, 770, 774; 750 [drive], 652 [drive, PC].
