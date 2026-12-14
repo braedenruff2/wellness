@@ -75,6 +75,15 @@ directly (claude -p) and the reply comes in about a minute; the scheduled task o
       open the capture screen listening, which also works from "Hey Google, open Tell Wellness". Gemini on newer
       Pixels may not route App Actions: log what to ask him to try, and keep the tile/shortcut path working.
    d. Java unit tests for the intent/deep-link handling (like the others in tests/java.cjs); e2e for the full path.
+   Seen 14 Dec: asked by voice, Gemini (with his Google Workspace) appended a row to the wellness-answers Sheet:
+   id "food-log-<yyyymmddhhmmss>", task "food-log", answer-json {"task":"food-log","date":"YYYY-MM-DD","items":[...],
+   "note":"..."}. The app never sees it: it can't read that Sheet on the phone (Drive offers only application/pdf) and
+   has no "food-log" row handler. So: (1) the voice path in a-c stays the main one (no Sheet, no network); "Hey Google,
+   open Tell Wellness" (an extra launcher entry / activity-alias labelled "Tell Wellness" that opens the capture screen
+   listening) is the Gemini-proof way in; (2) as a fallback, accept unsolicited "food-log" (and "pantry-add") rows
+   wherever the app reads answers (Sheet when it works, the PC link's /v1/answers at home): show them on a confirm
+   card ("From Google Assistant: pan de sal, cheese, 14 Dec: Add to food log?"), never add silently; cloud-answer.cjs
+   keeps such rows (doesn't prune them as unknown ids); unit + e2e-cloud.
    (13 Dec 00:00-01:00 AST, Claude: a-d built, APK below. a: #cook/say "Tell Cooking" (Home's Cooking card + Cooking:
    "🎤 Tell Cooking what we ate or have"), Google's speech screen through FCAndroid.listen (RecognizerIntent, prefer
    offline; no RECORD_AUDIO needed), confirm card (who / meal / words; fridge amount, unit, name, Use soon), Add, Undo.
