@@ -465,7 +465,17 @@
           W.editPastSet(S, id, j, v.value, wt ? W.toLb(S, wt.value) : undefined, new Date()); save();
           redraw('Set fixed: ' + (+v.value) + (wt && wt.value !== '' ? ' @ ' + wt.value + ' ' + U : ''));
         };
-        row.querySelector('.pf-del').onclick = function () { W.editPastSet(S, id, j, 0, undefined, new Date()); save(); redraw('Set removed'); };
+        // 782: a finished workout has no Undo, so Remove asks for a second tap within 4 s (the PC log drops a removed set)
+        var del = row.querySelector('.pf-del'), armT = null;
+        del.onclick = function () {
+          if (!del.dataset.armed) {
+            del.dataset.armed = '1'; del.textContent = 'Tap again to remove';
+            clearTimeout(armT); armT = setTimeout(function () { if (del.isConnected) { delete del.dataset.armed; del.textContent = 'Remove'; } }, 4000);
+            return;
+          }
+          clearTimeout(armT);
+          W.editPastSet(S, id, j, 0, undefined, new Date()); save(); redraw('Set removed');
+        };
         row.querySelector('.pf-cancel').onclick = function () { row.hidden = true; row.innerHTML = ''; try { b.focus(); } catch (er) {} };
         row.onkeydown = function (ev) { if (ev.key === 'Escape') { ev.stopPropagation(); row.querySelector('.pf-cancel').click(); } else if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') row.querySelector('.pf-save').click(); };
       };
