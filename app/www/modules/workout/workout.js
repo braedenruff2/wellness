@@ -89,7 +89,7 @@
     if (!open) h += '<div class="chips ui" style="margin-bottom:10px">' + W.ORDER.map(function (d) {
       return '<button class="chip" data-day="' + d + '" aria-pressed="' + (d === day) + '">' + W.PROGRAM[d].title.replace('Full body ', 'Day ') + '</button>';
     }).join('') + '</div>';
-    if (W.askDumbbells(S, new Date())) h += '<div class="card ui" id="wo-db"><p><b>Got the adjustable dumbbells?</b> Switch to adding weight: when you hit the top of the range on every set, go up 5 lb (2.5 lb for small muscles) and start again at the bottom.</p>' +
+    if (W.askDumbbells(S, new Date())) h += '<div class="card ui" id="wo-db"><p><b>Got the adjustable dumbbells?</b> Switch to adding weight: when you hit the top of the range on every set, go up ' + (W.wUnit(S) === 'kg' ? '2 kg (1 kg' : '5 lb (2.5 lb') + ' for small muscles) and start again at the bottom.</p>' +
       '<div class="row"><button class="primary" id="wo-db-yes">Yes, switch</button><button id="wo-db-no">Not yet</button></div></div>';
     if (!open && W.offerTwo(S, now())) h += '<div class="card ui" id="wo-two"><p><b>Busy weeks lately.</b> Would 2 workouts a week fit better right now? Full-body days still work every muscle twice a week. You can change it back in Setup.</p>' +
       '<div class="row"><button class="primary" id="wo-two-yes">Yes, 2 a week</button><button id="wo-two-no">Not now</button></div></div>';
@@ -99,7 +99,8 @@
       var e = W.EX[it.ex], lp = W.last(S, it.ex, open && open.id);
       var done = open ? open.sets.filter(function (x) { return x.i === idx; }) : [];
       var full = done.length >= it.sets;
-      var w = S.weights[it.ex] != null ? S.weights[it.ex] : lp && lp.w != null ? lp.w : (e.track === 'reps' && e.load && !e.bodyweightFirst ? 10 : '');
+      var w = W.showW(S, S.weights[it.ex] != null ? S.weights[it.ex] : lp && lp.w != null ? lp.w : (e.track === 'reps' && e.load && !e.bodyweightFirst ? 10 : ''));
+      var U = W.wUnit(S);
       var showWtIn = e.track === 'reps' && ((e.load && (!e.bodyweightFirst || S.equipment === 'adjustable')) || w !== '');
       var nw = !done.length && W.nextWeight ? W.nextWeight(S, it, lp) : null;
       var suggest = done.length ? done[done.length - 1].val : lp && lp.sets[Math.min(done.length, lp.sets.length - 1)] != null ? lp.sets[Math.min(done.length, lp.sets.length - 1)] : e.range[0];
@@ -111,10 +112,10 @@
           return done[k] ? '<button class="sc on" data-edit="' + k + '" aria-label="Set ' + (k + 1) + ': ' + done[k].val + '. Tap to fix">' + done[k].val + '</button>' : '<span class="sc"></span>';
         }).join('') + '</span></div><div class="editrow ui" hidden></div>' +
         '<p class="meta ui adv">' + esc(W.advice(S, it, lp)) + (done.length ? ' <span class="meta">Tap a set’s number to fix it.</span>' : '') + '</p>' +
-        (nw != null && !full ? '<div class="chips ui" style="margin:4px 0 6px"><button class="chip primary" type="button" data-stepup="' + idx + '" data-w="' + esc(nw) + '" data-reps="' + esc(e.range[0]) + '">Use ' + esc(nw) + ' lb (aim for ' + esc(e.range[0]) + ')</button></div>' : '') +
+        (nw != null && !full ? '<div class="chips ui" style="margin:4px 0 6px"><button class="chip primary" type="button" data-stepup="' + idx + '" data-w="' + esc(nw) + '" data-reps="' + esc(e.range[0]) + '">Use ' + esc(nw) + ' ' + U + ' (aim for ' + esc(e.range[0]) + ')</button></div>' : '') +
         '<details class="ui"><summary class="meta">How</summary><p class="meta">' + esc(e.cue || '') + (W.doingText(S, it.ex) ? ' Now doing: ' + esc(W.doingText(S, it.ex)) + '.' : '') + (window.WLMe ? ' ' + WLMe.fitLink('workout', 'ex:' + it.ex, it.ex + ': ' + (e.cue || '')) : '') + '</p></details>' +
         (full ? '' : '<div class="row ui logrow"><button class="step" data-d="-1" aria-label="One less">−</button><input type="number" inputmode="numeric" class="val" value="' + esc(suggest) + '" aria-label="' + esc(unit(e)) + '"><button class="step" data-d="1" aria-label="One more">+</button><span class="meta">' + unit(e) + '</span>' +
-          (showWtIn ? '<input type="number" inputmode="decimal" class="wt" value="' + esc(w) + '" aria-label="Weight in lb"><span class="meta">lb</span>' : '') +
+          (showWtIn ? '<input type="number" inputmode="decimal" class="wt" value="' + esc(w) + '" aria-label="Weight in ' + U + '"><span class="meta">' + U + '</span>' : '') +
           '<button class="primary logbtn">Log set ' + (done.length + 1) + '</button></div>') + '</div>';
     });
     var fin = !open && W.finishedToday(S, now());
@@ -181,7 +182,7 @@
         var wt = card.querySelector('.wt');
         if (wt) wt.value = su.dataset.w;
         if (val) val.value = su.dataset.reps;
-        WL.toast('Set to ' + su.dataset.w + ' lb · aim for ' + su.dataset.reps + ' reps');
+        WL.toast('Set to ' + su.dataset.w + ' ' + W.wUnit(S) + ' · aim for ' + su.dataset.reps + ' reps');
         var lb0 = card.querySelector('.logbtn');
         if (lb0 && lb0.focus) try { lb0.focus(); } catch (e) {}
       };
@@ -191,7 +192,7 @@
         var v = +val.value; if (!(v > 0)) { val.focus(); return; }
         var day = W.openSession(S, now()) ? W.openSession(S, now()).day : (dayChoice || W.nextDay(S, now()));
         var wt = card.querySelector('.wt');
-        var r = W.logSet(S, day, idx, v, wt ? wt.value : null, now());
+        var r = W.logSet(S, day, idx, v, wt ? W.toLb(S, wt.value) : null, now());
         save();
         rest = r.rest.secs ? { end: Date.now() + r.rest.secs * 1000, label: r.rest.label, next: r.rest.next } : null;
         alarm();
@@ -210,7 +211,7 @@
         var exDef = W.EX[set.ex], showWt = set.w != null || (exDef && exDef.track === 'reps' && exDef.load);
         row.hidden = false;
         row.innerHTML = '<div class="row"><span class="meta">Set ' + (k + 1) + '</span><input type="number" inputmode="numeric" class="ed-val" value="' + esc(set.val) + '" aria-label="Fixed number">' +
-          (showWt ? '<input type="number" inputmode="decimal" class="ed-wt" value="' + esc(set.w != null ? set.w : '') + '" aria-label="Weight in lb"><span class="meta">lb</span>' : '') +
+          (showWt ? '<input type="number" inputmode="decimal" class="ed-wt" value="' + esc(set.w != null ? W.showW(S, set.w) : '') + '" aria-label="Weight in ' + W.wUnit(S) + '"><span class="meta">' + W.wUnit(S) + '</span>' : '') +
           '<button class="primary ed-save">Save</button><button class="ed-del">Remove</button><button class="link ed-cancel">Cancel</button></div>';
         var v = row.querySelector('.ed-val'); v.focus(); v.select();
         var wt = row.querySelector('.ed-wt');
@@ -220,7 +221,7 @@
         };
         var doSave = function () {
           if (!(+v.value > 0)) { v.focus(); return; }
-          W.editSet(S, idx, k, v.value, wt ? wt.value : undefined, now()); save();
+          W.editSet(S, idx, k, v.value, wt ? W.toLb(S, wt.value) : undefined, now()); save();
           y(function () {
             var ed = document.querySelector('#ex-' + idx + ' [data-edit="' + k + '"]');
             if (ed && ed.focus) try { ed.focus(); } catch (e) {}
@@ -355,7 +356,9 @@
     var hasWeight = series.some(function (p) { return p.w > 0; });
     var metric = hasWeight && chartMetric === 'volume' ? 'volume' : 'best';
     var bm = metric === 'best' ? W.benchmark(ex, S.age) : null;
-    var vals = series.map(function (p) { return metric === 'volume' ? p.volume : p.bestVal; });
+    var WU = W.wUnit(S);
+    // 778: volume in his unit (stored lb); bodyweight sessions count reps × 1 as before
+    var vals = series.map(function (p) { return metric === 'volume' ? (p.w > 0 ? Math.round(p.totalReps * W.showW(S, p.w) * 10) / 10 : p.volume) : p.bestVal; });
     var rawMax = Math.max.apply(null, vals.concat(bm ? [bm.high || bm.avg, bm.avg] : [1]));
     var yMax = Math.max(4, Math.ceil(rawMax * 1.15));
     var left = 36, right = 308, top = 18, bottom = 134, plotW = right - left, plotH = bottom - top;
@@ -385,7 +388,7 @@
     }
     vals.forEach(function (v, i) {
       var cx = xAt(i).toFixed(1), cy = yAt(v).toFixed(1), last = i === vals.length - 1;
-      svg += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (last ? 5 : 3.5) + '" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"><title>' + esc(shortDate(series[i].date) + ': ' + v + (metric === 'volume' ? ' lb·reps' : ' ' + u)) + '</title></circle>';
+      svg += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (last ? 5 : 3.5) + '" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"><title>' + esc(shortDate(series[i].date) + ': ' + v + (metric === 'volume' ? ' ' + WU + '·reps' : ' ' + u)) + '</title></circle>';
       if (last) {
         var anchor = series.length === 1 ? 'middle' : 'end';
         svg += '<text class="wo-val" x="' + cx + '" y="' + Math.max(12, +cy - 8).toFixed(1) + '" text-anchor="' + anchor + '">' + esc(v + (metric === 'volume' ? '' : ' ' + u)) + '</text>';
@@ -403,7 +406,7 @@
     }
     svg += '</svg>';
     var latest = series[series.length - 1], best = W.bestSet(S, ex);
-    var summary = '<p class="meta" style="margin:.45em 0 0">Best set: <b>' + best.val + ' ' + u + (best.w ? ' @ ' + best.w + ' lb' : '') + '</b> · Latest (' + esc(shortDate(latest.date)) + '): ' + latest.sets.join('/') + (latest.w ? ' @ ' + latest.w + ' lb' : '') + '.</p>';
+    var summary = '<p class="meta" style="margin:.45em 0 0">Best set: <b>' + best.val + ' ' + u + (best.w ? ' @ ' + W.wText(S, best.w) : '') + '</b> · Latest (' + esc(shortDate(latest.date)) + '): ' + latest.sets.join('/') + (latest.w ? ' @ ' + W.wText(S, latest.w) : '') + '.</p>';
     var note = '';
     if (bm && bm.kind === 'age') {
       note = '<p class="meta" id="wo-bench-note" style="margin:.25em 0 0">Typical ' + esc(bm.bracket) + ' average: ' + bm.low + '–' + bm.high + ' ' + esc(bm.unit) + ' (midpoint ' + bm.avg + ', strong ' + bm.good + '+) · ' + esc(bm.source) + '. General guidance, not medical advice.</p>';
@@ -416,7 +419,7 @@
       '<label class="sr" for="wo-chart-ex">Choose exercise to graph</label><select id="wo-chart-ex">' +
       rows.map(function (r) { return '<option value="' + esc(r.n) + '"' + (r.n === ex ? ' selected' : '') + '>' + esc(r.n) + ' (' + r.p.length + ')</option>'; }).join('') +
       '</select>' +
-      (hasWeight ? '<div class="chips" style="margin-top:8px"><button class="chip" data-wo-metric="best" aria-pressed="' + (metric === 'best') + '">Best set (' + esc(u) + ')</button><button class="chip" data-wo-metric="volume" aria-pressed="' + (metric === 'volume') + '">Total volume (reps × lb)</button></div>' : '') +
+      (hasWeight ? '<div class="chips" style="margin-top:8px"><button class="chip" data-wo-metric="best" aria-pressed="' + (metric === 'best') + '">Best set (' + esc(u) + ')</button><button class="chip" data-wo-metric="volume" aria-pressed="' + (metric === 'volume') + '">Total volume (reps × ' + WU + ')</button></div>' : '') +
       svg + summary + note + '</div>';
   }
 
@@ -445,12 +448,12 @@
         var tot = x.p.map(function (p) { return p.sets.reduce(function (a, b) { return a + +b; }, 0) * (p.w || 1); });
         var lp = x.p[x.p.length - 1];
         h += '<div class="card wo-ex' + (x.n === chartEx ? ' wo-selected' : '') + '" data-area="' + esc(x.area) + '" data-ex="' + esc(x.n) + '"><div class="row"><h3 class="grow" style="margin:0">' + esc(x.n) + '</h3>' + sparkline(tot.slice(-12)) + '</div>' +
-          '<p class="meta ui" style="margin:.3em 0 0">Last ' + esc(lp.date) + ': ' + lp.sets.join('/') + (lp.w ? ' @ ' + lp.w + ' lb' : '') + ' ' + unit(e) +
-          (best ? ' · best set ' + best.val + (best.w ? ' @ ' + best.w + ' lb' : '') : '') + ' · ' + x.p.length + ' times</p>' +
+          '<p class="meta ui" style="margin:.3em 0 0">Last ' + esc(lp.date) + ': ' + lp.sets.join('/') + (lp.w ? ' @ ' + W.wText(S, lp.w) : '') + ' ' + unit(e) +
+          (best ? ' · best set ' + best.val + (best.w ? ' @ ' + W.wText(S, best.w) : '') : '') + ' · ' + x.p.length + ' times</p>' +
           '<div class="row ui" style="margin-top:2px"><button class="link" data-pick-ex="' + esc(x.n) + '">Show on graph</button></div></div>';
       } else if (best) {
         h += '<div class="card wo-ex wo-ex-archived" data-area="' + esc(x.area) + '" data-ex="' + esc(x.n) + '"><div class="row"><h3 class="grow" style="margin:0">' + esc(x.n) + '</h3></div>' +
-          '<p class="meta ui" style="margin:.3em 0 0">All-time best set: ' + best.val + (best.w ? ' @ ' + best.w + ' lb' : '') + ' ' + unit(e) +
+          '<p class="meta ui" style="margin:.3em 0 0">All-time best set: ' + best.val + (best.w ? ' @ ' + W.wText(S, best.w) : '') + ' ' + unit(e) +
           (best.date ? ' (' + esc(best.date) + ')' : '') + ' · archived</p></div>';
       }
     });
@@ -499,11 +502,18 @@
 
   function settings() {
     var h = subnav('settings') + '<h1>Setup</h1><div class="card ui"><h3>Dumbbells</h3><div class="chips">' +
-      [['fixed10', 'One pair of 10 lb'], ['adjustable', 'Adjustable']].map(function (o) { return '<button class="chip" data-eq="' + o[0] + '" aria-pressed="' + (S.equipment === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
-      (S.equipment === 'adjustable' ? '<div class="meta" style="margin:8px 0 4px">Weight jump per dumbbell</div><div class="chips">' +
+      [['fixed10', 'One pair of 10 lb' + (W.wUnit(S) === 'kg' ? ' (4.5 kg)' : '')], ['adjustable', 'Adjustable']].map(function (o) { return '<button class="chip" data-eq="' + o[0] + '" aria-pressed="' + (S.equipment === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="meta" style="margin:8px 0 4px">Weights in</div><div class="chips" id="wo-unit">' +
+        [['lb', 'lb'], ['kg', 'kg']].map(function (o) { return '<button class="chip" data-wunit="' + o[0] + '" aria-pressed="' + (W.wUnit(S) === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
+      (S.equipment === 'adjustable' && W.wUnit(S) === 'lb' ? '<div class="meta" style="margin:8px 0 4px">Weight jump per dumbbell</div><div class="chips">' +
         [['auto', 'Auto (2.5 / 5 lb)'], ['2.5', '2.5 lb'], ['5', '5 lb']].map(function (o) {
           var cur = S.weightStep === 2.5 ? '2.5' : S.weightStep === 5 ? '5' : 'auto';
           return '<button class="chip" data-wstep="' + o[0] + '" aria-pressed="' + (cur === o[0]) + '">' + o[1] + '</button>';
+        }).join('') + '</div>' : '') +
+      (S.equipment === 'adjustable' && W.wUnit(S) === 'kg' ? '<div class="meta" style="margin:8px 0 4px">Weight jump per dumbbell</div><div class="chips">' +
+        [['auto', 'Auto (1 / 2 kg)'], ['1', '1 kg'], ['2', '2 kg'], ['2.5', '2.5 kg']].map(function (o) {
+          var cur = S.weightStepKg === 1 ? '1' : S.weightStepKg === 2 ? '2' : S.weightStepKg === 2.5 ? '2.5' : 'auto';
+          return '<button class="chip" data-wstepkg="' + o[0] + '" aria-pressed="' + (cur === o[0]) + '">' + o[1] + '</button>';
         }).join('') + '</div>' : '') +
       '<p class="meta">With the 10 lb pair, progress uses harder variations (like elevating your feet). With adjustable dumbbells, the app tells you when to add weight and lets you step up in one tap.</p>' +
       '<p class="meta" id="wo-wt-how">Weights are for one dumbbell, plates only (the handle isn’t counted), even on moves that use two. Log it the same way every time and the app compares like with like.</p></div>';
@@ -535,6 +545,8 @@
   function wireSettings() {
     $$('[data-target]').forEach(function (b) { b.onclick = function () { if (+b.dataset.target === 2) S.target = 2; else delete S.target; save(); route(['settings']); }; });
     $$('[data-eq]').forEach(function (b) { b.onclick = function () { S.equipment = b.dataset.eq; save(); route(['settings']); }; });
+    $$('[data-wunit]').forEach(function (b) { b.onclick = function () { if (b.dataset.wunit === 'kg') S.unit = 'kg'; else delete S.unit; save(); route(['settings']); WL.toast('Weights in ' + W.wUnit(S)); }; });
+    $$('[data-wstepkg]').forEach(function (b) { b.onclick = function () { var v = +b.dataset.wstepkg; if (v === 1 || v === 2 || v === 2.5) S.weightStepKg = v; else delete S.weightStepKg; save(); route(['settings']); }; });
     $$('[data-wstep]').forEach(function (b) { b.onclick = function () { var v = +b.dataset.wstep; if (v === 2.5 || v === 5) S.weightStep = v; else delete S.weightStep; save(); route(['settings']); }; });
     var ageBtn = $('#wo-age-save');
     if (ageBtn) ageBtn.onclick = function () {

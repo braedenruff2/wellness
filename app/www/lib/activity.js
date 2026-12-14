@@ -322,7 +322,7 @@
       case 'calm/session': return 'Calm: ' + (e.text || 'session') + ' ' + (d.mins || 0) + ' min' + (d.before && d.after ? ', stress ' + d.before + '→' + d.after : '') +
         (d.focus ? ', attention ' + ['', 'mostly lost in thought', 'some steady stretches', 'mostly steady'][d.focus] : '') + (d.hind ? ' (' + d.hind.join(', ') + ')' : '');
       case 'calm/target': return d.aim === 'train' ? 'Calm: training the mind (meditation path, stage ' + (d.stage || 'count') + ')' : 'Calm: mainly for feeling calmer';
-      case 'workout/set': return 'Move: ' + d.ex + ' set ' + d.n + ': ' + d.val + (d.w ? ' @ ' + d.w + ' lb' : '');
+      case 'workout/set': return 'Move: ' + d.ex + ' set ' + d.n + ': ' + d.val + (d.w ? ' @ ' + Math.round(d.w * 10) / 10 + ' lb' : '');
       case 'workout/target': return 'Move: aiming for ' + d.perWeek + ' workouts a week';
       case 'workout/sore': return 'Move: sore from last time: ' + (d.level || e.text || '');
       case 'workout/rest-day': return 'Move: rest day (' + (d.why || e.text || '') + ')';

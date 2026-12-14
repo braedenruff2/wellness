@@ -156,6 +156,39 @@ t('advice: progression with the 10 lb pair vs adjustable dumbbells (no tempo/hol
   assert.ok(!W.ready(it, { sets: [15, 15], w: 10 }), 'missing a set is not ready');
 });
 
+t('778: kg option: stored in lb, shown and typed in kg, kg step-up', () => {
+  const s = W.defaults(); s.equipment = 'adjustable';
+  assert.strictEqual(W.wUnit(s), 'lb');
+  assert.strictEqual(W.showW(s, 15), 15); assert.strictEqual(W.showW(s, 12.5), 12.5); assert.strictEqual(W.showW(s, 13.228), 13.2); assert.strictEqual(W.toLb(s, '12.5'), 12.5);
+  s.unit = 'kg';
+  assert.strictEqual(W.wUnit(s), 'kg');
+  assert.strictEqual(W.showW(s, 15), 6.8, '15 lb -> 6.8 kg');
+  assert.strictEqual(W.showW(s, 10), 4.5);
+  [1, 2, 2.5, 4, 5, 7.5, 12, 22.5].forEach((kg) => assert.strictEqual(W.showW(s, W.toLb(s, kg)), kg, kg + ' kg round trip'));
+  assert.strictEqual(W.toLb(s, 5), 11.023);
+  assert.strictEqual(W.toLb(s, ''), ''); assert.strictEqual(W.showW(s, ''), ''); assert.strictEqual(W.showW(s, null), null);
+  assert.strictEqual(W.wText(s, W.toLb(s, 5)), '5 kg');
+  // a set typed in kg is stored in lb and shows back the same
+  W.logSet(s, 'A', 0, 10, W.toLb(s, '5'), new Date(2026, 11, 14, 9, 0));
+  assert.strictEqual(s.sessions[0].sets[0].w, 11.023);
+  assert.strictEqual(W.showW(s, s.weights['Bulgarian Split Squats']), 5);
+  // step-up in kg: auto 2 kg (1 kg small muscles), to the next whole step
+  const it = W.PROGRAM.A.items[0], fly = W.PROGRAM.B.items[3], bug = W.PROGRAM.B.items[4];
+  assert.strictEqual(W.stepKg(s, it.ex), 2); assert.strictEqual(W.stepKg(s, fly.ex), 1);
+  assert.strictEqual(W.nextWeight(s, it, { sets: [15, 15, 15], w: 15 }), 8, '6.8 kg -> 8 kg');
+  assert.strictEqual(W.nextWeight(s, it, { sets: [15, 15, 15], w: W.toLb(s, 8) }), 10, '8 kg -> 10 kg');
+  assert.strictEqual(W.nextWeight(s, fly, { sets: [25, 25, 25], w: 10 }), 5, '4.5 kg -> 5 kg');
+  assert.strictEqual(W.nextWeight(s, bug, { sets: [16, 16], w: null }), 4, 'bodyweight first -> 4 kg');
+  s.weightStepKg = 2.5;
+  assert.strictEqual(W.nextWeight(s, it, { sets: [15, 15, 15], w: 15 }), 7.5, '2.5 kg steps: 6.8 -> 7.5');
+  assert.ok(/go up to 7\.5 kg/.test(W.advice(s, it, { sets: [15, 15, 15], w: 15 })));
+  assert.ok(/@ 6\.8 kg/.test(W.advice(s, it, { sets: [10, 10, 10], w: 15 })));
+  const v = W.validate(JSON.parse(JSON.stringify(s)));
+  assert.strictEqual(v.unit, 'kg'); assert.strictEqual(v.weightStepKg, 2.5);
+  assert.strictEqual(W.validate({ sessions: [], unit: 'stone', weightStepKg: 3 }).unit, undefined, 'only kg is kept');
+  assert.strictEqual(W.validate({ sessions: [], weightStepKg: 3 }).weightStepKg, undefined);
+});
+
 t('week stats and coaching', () => {
   const s = W.defaults();
   assert.ok(/30 minutes/.test(W.coach(s, at(18, 9))));
