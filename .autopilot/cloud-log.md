@@ -677,3 +677,7 @@
 - 00:31-00:39 AST: done 782 (Fix a past set: Remove arms first, "Tap again to remove", disarms after 4 s; chosen over an Undo because the PC may already have the removal). Full suite 166/166, none skipped, private words checked. APK 0.1.20261214.0438 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
 - Open for anyone: 738, 742, 764, 769, 770, 774; 750 [drive], 652 [drive, PC].
 - Added 783. Stopped with pace still RUN (weekly 45% vs 42.3%) to leave headroom; open for anyone: 738, 742, 764, 769, 770, 774, 783; 750 [drive], 652 [drive, PC].
+
+## 2026-12-14 19:42 AST (cloud)
+- Pace RUN (weekly 42% left vs 37.2% needed, 5-hour 96%). Drive: no queued requests, no new phone notes (13 Dec note already answered: 777-779). No new [gemini] commits; gemini-work has nothing new for main. Tell Cooking not used yet (750 waits).
+- 19:45-20:05 AST: done 783 (e2e-a11y-new small() checks width as well as height). bug: tap targets under 44 px wide / cause: only min-height set / fixed: min-width 44px on .tabs2 button (journal "All" was 40 px), button.link (✕ close buttons 22 px: Calm all practices, Coach teach, food modal, note sheet), .chip (Calm 1-5 stress chips 39 px) / test: e2e-a11y-new. Added 784. Full suite 166/166, none skipped, private words checked. APK at the end of the run.
