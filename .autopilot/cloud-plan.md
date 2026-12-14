@@ -82,7 +82,7 @@ directly (claude -p) and the reply comes in about a minute; the scheduled task o
    open Tell Wellness" (an extra launcher entry / activity-alias labelled "Tell Wellness" that opens the capture screen
    listening) is the Gemini-proof way in; (2) as a fallback, accept unsolicited "food-log" (and "pantry-add") rows
    wherever the app reads answers (Sheet when it works, the PC link's /v1/answers at home): show them on a confirm
-   card ("From Google Assistant: pan de sal, cheese, 14 Dec: Add to food log?"), never add silently; cloud-answer.cjs
+   card ("From Google Assistant: <items>, <date>: Add to food log?"), never add silently; cloud-answer.cjs
    keeps such rows (doesn't prune them as unknown ids); unit + e2e-cloud.
    (13 Dec 00:00-01:00 AST, Claude: a-d built, APK below. a: #cook/say "Tell Cooking" (Home's Cooking card + Cooking:
    "🎤 Tell Cooking what we ate or have"), Google's speech screen through FCAndroid.listen (RecognizerIntent, prefer
