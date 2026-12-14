@@ -504,7 +504,7 @@
     var h = subnav('settings') + '<h1>Setup</h1><div class="card ui"><h3>Dumbbells</h3><div class="chips">' +
       [['fixed10', 'One pair of 10 lb' + (W.wUnit(S) === 'kg' ? ' (4.5 kg)' : '')], ['adjustable', 'Adjustable']].map(function (o) { return '<button class="chip" data-eq="' + o[0] + '" aria-pressed="' + (S.equipment === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
       '<div class="meta" style="margin:8px 0 4px">Weights in</div><div class="chips" id="wo-unit">' +
-        [['lb', 'lb'], ['kg', 'kg']].map(function (o) { return '<button class="chip" data-wunit="' + o[0] + '" aria-pressed="' + (W.wUnit(S) === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
+        [['lb', 'lb'], ['kg', 'kg']].map(function (o) { return '<button class="chip" style="min-width:44px" data-wunit="' + o[0] + '" aria-pressed="' + (W.wUnit(S) === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
       (S.equipment === 'adjustable' && W.wUnit(S) === 'lb' ? '<div class="meta" style="margin:8px 0 4px">Weight jump per dumbbell</div><div class="chips">' +
         [['auto', 'Auto (2.5 / 5 lb)'], ['2.5', '2.5 lb'], ['5', '5 lb']].map(function (o) {
           var cur = S.weightStep === 2.5 ? '2.5' : S.weightStep === 5 ? '5' : 'auto';
@@ -538,7 +538,7 @@
       (S.history.length ? '<p class="meta">' + S.history.length + ' exercises imported from the sheet.</p>' : '') + '</div>';
     h += '<div class="card"><h2>Why this plan</h2><p>Your sheet trained each muscle once a week (push Monday, legs Tuesday...). For beginners, working each muscle two or three times a week builds strength and muscle faster for the same total work, and a missed day doesn’t leave a gap of two weeks.</p>' +
       '<p>So there are three full-body days, A, B and C, about 25–30 minutes each. Do them in order on any three days; the app always shows the next one. Supersets and rests are like your sheet. Stop each set with one or two good reps left: that is enough to grow, and kinder on sleep-deprived joints.</p>' +
-      '<p>Weight progression: once you hit the top of the rep range on every set with adjustable dumbbells, add weight (usually 5 lb, or 2.5 lb on smaller moves) and start again at the bottom of the range. For bodyweight moves, harder variations (like feet on a chair) keep things progressing without slow tempo counting.</p></div>';
+      '<p>Weight progression: once you hit the top of the rep range on every set with adjustable dumbbells, add weight (usually ' + (W.wUnit(S) === 'kg' ? '2 kg, or 1 kg' : '5 lb, or 2.5 lb') + ' on smaller moves) and start again at the bottom of the range. For bodyweight moves, harder variations (like feet on a chair) keep things progressing without slow tempo counting.</p></div>';
     return h;
   }
 
