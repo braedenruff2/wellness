@@ -1259,6 +1259,36 @@ const W = require('./lib/web.cjs');
       assert.ok((await ov()) <= 2, '#workout/settings [data-wstep] 553 overflow ' + (await ov()));
     });
   }
+  // Task 781: Move kg setting (#wo-unit, [data-wstepkg]) and Progress "Fix a past set" (#wo-pastfix, open edit row)
+  for (const [ts, theme, vw] of [[1, 'light', 360], [1.3, 'light', 320], [1.3, 'dark', 320], [1.3, 'night', 320]]) {
+    const min = theme === 'night' ? 3 : 4.5;
+    await t.step('781 Move kg + Fix a past set at ' + ts + 'x ' + theme + ' (' + vw + 'px)', async () => {
+      await page.setViewportSize({ width: vw, height: 760 });
+      await look(ts, theme);
+      const bad = async (sel) => (await contrast(sel)).filter((x) => x.r < min);
+      const ov = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      await page.clock.setSystemTime(new Date(2026, 11, 14, 10, 0));
+      await page.evaluate(() => {
+        const wk = WorkoutCore.defaults();
+        wk.equipment = 'adjustable'; wk.unit = 'kg';
+        wk.sessions = [{ id: 's-kg', date: '2026-12-13', day: 'B', start: '2026-12-13T22:00:00.000Z', end: '2026-12-13T23:00:00.000Z',
+          sets: [{ i: 0, ex: 'Single Leg RDL', n: 1, val: 12, w: 15, at: '2026-12-13T22:05:00.000Z' }, { i: 4, ex: 'Dead Bug', n: 1, val: 8, w: null, at: '2026-12-13T22:50:00.000Z' }] }];
+        localStorage.setItem('wl.workout.v1', JSON.stringify(wk));
+        if (window.WL && WL.modules && WL.modules.workout) WL.modules.workout.reload();
+      });
+      await page.goto(base + '#workout/settings'); await page.reload(); await page.waitForSelector('#wo-unit');
+      assert.deepStrictEqual(await small('[data-wunit], [data-wstepkg]'), [], theme + ' ' + ts + 'x #wo-unit / kg jump targets');
+      assert.deepStrictEqual(await bad('#view'), [], theme + ' #workout/settings kg');
+      assert.ok((await ov()) <= 2, '#workout/settings kg overflow ' + (await ov()));
+      await page.goto(base + '#workout/history'); await page.waitForSelector('#wo-pastfix');
+      await page.click('#wo-pastfix summary');
+      await page.click('#wo-pastfix [data-pfix="1"]'); await page.waitForSelector('#wo-pastfix .pf-wt');
+      assert.deepStrictEqual(await small('#wo-pastfix summary, #wo-pastfix [data-pfix], #wo-pastfix .pf-edit input, #wo-pastfix .pf-edit button'), [], theme + ' ' + ts + 'x #wo-pastfix targets');
+      assert.deepStrictEqual(await bad('#wo-pastfix'), [], theme + ' #wo-pastfix');
+      assert.ok((await ov()) <= 2, '#workout/history #wo-pastfix overflow ' + (await ov()));
+      await page.click('#wo-pastfix .pf-cancel');
+    });
+  }
   // Task 600: Tagalog review round-end #tl-live and focused "Another N" at 320 px / 1.3x / night (and light/dark): no overflow, visible focus ring, >= 44 px target
   for (const [ts, theme] of [[1.3, 'night'], [1.3, 'light'], [1.3, 'dark']]) {
     const min = theme === 'night' ? 3 : 4.5;

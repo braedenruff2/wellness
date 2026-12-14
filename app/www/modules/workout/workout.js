@@ -449,7 +449,7 @@
         var ses = S.sessions.filter(function (x) { return x.id === id; })[0], set = ses && ses.sets[j]; if (!set) return;
         var e = W.EX[set.ex], U = W.wUnit(S), showWt = set.w != null || (e && e.track === 'reps' && e.load);
         row.hidden = false;
-        row.innerHTML = '<div class="row"><span class="meta">' + esc(set.ex + ' set ' + set.n) + '</span><input type="number" inputmode="numeric" class="pf-val" value="' + esc(set.val) + '" aria-label="Fixed number">' +
+        row.innerHTML = '<div class="row" style="flex-wrap:wrap"><span class="meta">' + esc(set.ex + ' set ' + set.n) + '</span><input type="number" inputmode="numeric" class="pf-val" value="' + esc(set.val) + '" aria-label="Fixed number">' +
           (showWt ? '<input type="number" inputmode="decimal" class="pf-wt" value="' + esc(set.w != null ? W.showW(S, set.w) : '') + '" aria-label="Weight in ' + U + '"><span class="meta">' + U + '</span>' : '') +
           '<button class="primary pf-save">Save</button><button class="pf-del">Remove</button><button class="link pf-cancel">Cancel</button></div>';
         var v = row.querySelector('.pf-val'), wt = row.querySelector('.pf-wt');
