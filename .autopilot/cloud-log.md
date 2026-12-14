@@ -658,3 +658,11 @@
 - Open for anyone: 738, 742, 764, 769, 770, 774, 776; 750 [drive], 652 [drive, PC].
 - 2026-12-13 13:15-13:25 AST: done 776 (e2e-voice a11y audit also covers the Which dish select and the servings box: 320 px 1.3x light/dark/night pass). Tests only, no APK. Full suite 165/165, none skipped.
 - Open for anyone: 738, 742, 764, 769, 770, 774; 750 [drive], 652 [drive, PC].
+
+## 2026-12-13 23:42 AST - 14 Dec 00:05 AST (cloud)
+- Pace RUN (weekly 47-48% left vs 42.7-42.9% needed, 5-hour 93-99%). Drive: no queued requests; one new phone note (Move). No new [gemini] commits; gemini-work has nothing new for main.
+- Done 777 (Dead Bug: load 2.5 + bodyweightFirst, so adjustable dumbbells show its weight box, empty until typed; edit-set too; Setup #wo-wt-how: weights are one dumbbell, plates only). unit + new modules/workout/tests/e2e-weights.cjs.
+- Done 778 (kg option: Setup "Weights in lb / kg"; weights still stored in lb, kg typed is stored to 0.001 lb and shows back exactly; kg jump chips Auto 1/2 kg, 1, 2, 2.5; kg step-up goes to the next whole step; lb display rounded to 0.1; activity lines round to 0.1 lb). unit + e2e-weights.
+- Full suite 166/166, none skipped, private words checked. APK 0.1.20261214.0403 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
+- Check on the phone: Move > Setup > Weights in: kg; Day A shows 6.8 kg where it said 15 lb; Dead Bug on Day B has a weight box.
+- Added 779, 780. Open for anyone: 738, 742, 764, 769, 770, 774, 779, 780; 750 [drive], 652 [drive, PC].
