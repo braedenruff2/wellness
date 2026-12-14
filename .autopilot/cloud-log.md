@@ -666,3 +666,6 @@
 - Full suite 166/166, none skipped, private words checked. APK 0.1.20261214.0403 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
 - Check on the phone: Move > Setup > Weights in: kg; Day A shows 6.8 kg where it said 15 lb; Dead Bug on Day B has a weight box.
 - Added 779, 780. Open for anyone: 738, 742, 764, 769, 770, 774, 779, 780; 750 [drive], 652 [drive, PC].
+- 00:05-00:12 AST: done 779 (Why this plan says 2 kg / 1 kg in kg mode; bug: the "lb" chip was 43 px wide / cause: short label / fixed: min-width 44px on #wo-unit chips / test: e2e-weights checks 44 px; PC weekly summary showed kg-entered weights as 11.023lb, now 11lb; test_pc). Full suite 166/166, none skipped, private words checked. APK 0.1.20261214.0411 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
+- Phone note answered (notes-ack row with a reply written to the answers sheet; the phone still can't read the Sheet, so the reply shows once that channel or the PC drop works).
+- Open for anyone: 738, 742, 764, 769, 770, 774, 780; 750 [drive], 652 [drive, PC].
