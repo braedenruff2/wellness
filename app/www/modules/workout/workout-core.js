@@ -343,6 +343,35 @@
     return set;
   }
 
+  /* 780: fix a set of a finished workout without reopening it (Progress > Fix a past set). j = index in session.sets.
+     val <= 0 removes it (kept in session.removed so the PC's log drops it). The weight becomes his current one for that
+     exercise only when this is the newest workout with it and the set is its last there. */
+  function editPastSet(state, sesId, j, val, weight, now) {
+    var s = state.sessions.filter(function (x) { return x.id === sesId; })[0]; if (!s) return null;
+    var set = s.sets[+j]; if (!set) return null;
+    now = now || new Date();
+    if (!(+val > 0)) {
+      s.sets.splice(+j, 1);
+      (s.removed = s.removed || []).push({ at: set.at, i: set.i });
+      s.sets.filter(function (x) { return x.i === set.i; }).forEach(function (x, k) { x.n = k + 1; });
+      return set;
+    }
+    set.val = +val;
+    if (weight !== undefined) {
+      set.w = cleanWeight(weight);
+      var mine = s.sets.filter(function (x) { return x.ex === set.ex; });
+      var newer = state.sessions.some(function (o) { return o !== s && o.date > s.date && o.sets.some(function (x) { return x.ex === set.ex; }); });
+      if (set.w != null && !newer && mine[mine.length - 1] === set) state.weights[set.ex] = set.w;
+    }
+    set.edited = now.toISOString();
+    return set;
+  }
+  /* The newest finished workouts with sets, newest first (for Fix a past set). */
+  function recentFinished(state, n) {
+    return state.sessions.filter(function (s) { return s.end && s.sets.length; })
+      .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : String(b.start).localeCompare(String(a.start)); }).slice(0, n || 3);
+  }
+
   /* Every performance of an exercise, newest last: [{date, sets:[vals], w}] from the app's sessions and the imported sheet. */
   /* "date|exercise" of every exercise done in the app: an imported sheet row for the same day and exercise is the same
      workout written twice (he kept the sheet going for a while), so the app's own sets win. */
@@ -837,7 +866,7 @@
   }
 
   var api = { fourWeeks: fourWeeks, SORE_LEVELS: SORE_LEVELS, askSore: askSore, setSore: setSore, soreOn: soreOn, targetOf: targetOf, offerTwo: offerTwo, REST_REASONS: REST_REASONS, restOn: restOn, logRest: logRest, clearRest: clearRest, restThisWeek: restThisWeek, askDumbbells: askDumbbells, today: today, EX: EX, PROGRAM: PROGRAM, ORDER: ORDER, WEEK_TARGET: WEEK_TARGET, ARCHIVE_DAYS: ARCHIVE_DAYS, defaults: defaults, nextDay: nextDay, openSession: openSession, activeTime: activeTime, finishedToday: finishedToday, reopen: reopen, editSet: editSet,
-    startSession: startSession, endSession: endSession, compact: compact, restInfo: restInfo, logSet: logSet, undoSet: undoSet, performances: performances,
+    editPastSet: editPastSet, recentFinished: recentFinished, startSession: startSession, endSession: endSession, compact: compact, restInfo: restInfo, logSet: logSet, undoSet: undoSet, performances: performances,
     last: last, bestSet: bestSet, ready: ready, hardSteps: hardSteps, hardLevel: hardLevel, nextHard: nextHard, setHard: setHard, doingText: doingText, stepFor: stepFor, LB_PER_KG: LB_PER_KG, wUnit: wUnit, showW: showW, toLb: toLb, wText: wText, stepKg: stepKg, nextWeight: nextWeight, advice: advice, weekStats: weekStats, weekVolume: weekVolume, volumeAdvice: volumeAdvice, AREA: AREA, AREAS: AREAS, coach: coach, parseCsv: parseCsv, importSheetCsv: importSheetCsv,
     AGE_NORMS: AGE_NORMS, cleanAge: cleanAge, ageBracket: ageBracket, benchmark: benchmark, weeklyTrend: weeklyTrend, exerciseSeries: exerciseSeries,
     validate: validate, iso: iso };

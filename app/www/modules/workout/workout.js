@@ -3,7 +3,7 @@
   'use strict';
   var W = window.WorkoutCore, esc = WL.esc, $ = WL.$, $$ = WL.$$;
   var store = WL.store('wl.workout.v1', W.defaults);
-  var S = store.load(), view = null, dayChoice = null, forceAhead = false, chartEx = '', chartMetric = 'best';
+  var S = store.load(), view = null, dayChoice = null, forceAhead = false, chartEx = '', chartMetric = 'best', pastOpen = false;
   var rest = null, restTimer = null, restHideTimer = null, clockTimer = null; // rest = {end, label, next, set}
   function save() { store.save(S); }
 
@@ -423,6 +423,55 @@
       svg + summary + note + '</div>';
   }
 
+  /* 780: Fix a past set: the last 3 finished workouts, each set a button; tap one to change its number or weight. */
+  function pastFixHtml() {
+    var ses = W.recentFinished(S, 3); if (!ses.length) return '';
+    return '<details class="card ui" id="wo-pastfix"' + (pastOpen ? ' open' : '') + '><summary><b>Fix a past set</b> <span class="meta">(a wrong number, or a weight you forgot)</span></summary>' +
+      ses.map(function (s) {
+        var byEx = [];
+        s.sets.forEach(function (x, j) { var g = byEx.filter(function (b) { return b.ex === x.ex; })[0]; if (!g) byEx.push(g = { ex: x.ex, js: [] }); g.js.push(j); });
+        return '<div class="wo-pf" data-ses="' + esc(s.id) + '"><p class="meta" style="margin:.6em 0 .2em"><b>' + esc(shortDate(s.date)) + '</b> · ' + esc(W.PROGRAM[s.day].title) + '</p>' +
+          byEx.map(function (g) {
+            return '<div class="row" style="flex-wrap:wrap;gap:4px;align-items:center"><span class="grow">' + esc(g.ex) + '</span>' + g.js.map(function (j) {
+              var x = s.sets[j];
+              return '<button class="chip" style="min-width:44px" data-pfix="' + j + '" aria-label="' + esc(g.ex + ' set ' + x.n + ': ' + x.val + (x.w ? ' at ' + W.wText(S, x.w) : '') + '. Tap to fix') + '">' + esc(x.val + (x.w ? ' @' + W.showW(S, x.w) : '')) + '</button>';
+            }).join('') + '</div>';
+          }).join('') + '<div class="pf-edit" hidden></div></div>';
+      }).join('') + '<p class="meta" style="margin:.5em 0 0">Weights in ' + W.wUnit(S) + '. Changes go to your Progress and the weekly plan.</p></details>';
+  }
+
+  function wirePastFix() {
+    var det = $('#wo-pastfix'); if (!det) return;
+    det.addEventListener('toggle', function () { pastOpen = det.open; });
+    $$('[data-pfix]', det).forEach(function (b) {
+      b.onclick = function () {
+        var box = b.closest('.wo-pf'), id = box.dataset.ses, j = +b.dataset.pfix, row = box.querySelector('.pf-edit');
+        var ses = S.sessions.filter(function (x) { return x.id === id; })[0], set = ses && ses.sets[j]; if (!set) return;
+        var e = W.EX[set.ex], U = W.wUnit(S), showWt = set.w != null || (e && e.track === 'reps' && e.load);
+        row.hidden = false;
+        row.innerHTML = '<div class="row"><span class="meta">' + esc(set.ex + ' set ' + set.n) + '</span><input type="number" inputmode="numeric" class="pf-val" value="' + esc(set.val) + '" aria-label="Fixed number">' +
+          (showWt ? '<input type="number" inputmode="decimal" class="pf-wt" value="' + esc(set.w != null ? W.showW(S, set.w) : '') + '" aria-label="Weight in ' + U + '"><span class="meta">' + U + '</span>' : '') +
+          '<button class="primary pf-save">Save</button><button class="pf-del">Remove</button><button class="link pf-cancel">Cancel</button></div>';
+        var v = row.querySelector('.pf-val'), wt = row.querySelector('.pf-wt');
+        v.focus(); v.select();
+        var redraw = function (toast) {
+          var y = window.scrollY; pastOpen = true; view.innerHTML = history(); wireHistory(); window.scrollTo(0, y);
+          var again = document.querySelector('#wo-pastfix .wo-pf[data-ses="' + id + '"] [data-pfix="' + Math.min(j, Math.max(0, ses.sets.length - 1)) + '"]');
+          if (again && again.focus) try { again.focus(); } catch (er) {}
+          WL.toast(toast);
+        };
+        row.querySelector('.pf-save').onclick = function () {
+          if (!(+v.value > 0)) { v.focus(); return; }
+          W.editPastSet(S, id, j, v.value, wt ? W.toLb(S, wt.value) : undefined, new Date()); save();
+          redraw('Set fixed: ' + (+v.value) + (wt && wt.value !== '' ? ' @ ' + wt.value + ' ' + U : ''));
+        };
+        row.querySelector('.pf-del').onclick = function () { W.editPastSet(S, id, j, 0, undefined, new Date()); save(); redraw('Set removed'); };
+        row.querySelector('.pf-cancel').onclick = function () { row.hidden = true; row.innerHTML = ''; try { b.focus(); } catch (er) {} };
+        row.onkeydown = function (ev) { if (ev.key === 'Escape') { ev.stopPropagation(); row.querySelector('.pf-cancel').click(); } else if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') row.querySelector('.pf-save').click(); };
+      };
+    });
+  }
+
   function history() {
     var st = W.weekStats(S);
     var h = subnav('history') + '<h1>Progress</h1><div class="card ui"><div class="row"><div class="grow"><b>' + st.thisWeek + '</b> of ' + st.target + ' this week</div>' + weekDots() + '</div>' +
@@ -435,6 +484,7 @@
     if (!rows.length) return h + '<p class="meta ui">Log a workout, or import your sheet under Setup, and your progress shows here.</p>';
     var chartRows = rows.filter(function (x) { return x.p.length; });
     if (chartRows.length) h += '<div id="wo-chart-wrap">' + exerciseChartHtml(chartRows) + '</div>';
+    h += pastFixHtml();
     var areas = W.AREAS.concat('other').filter(function (a) { return rows.some(function (x) { return x.area === a; }); });
     if (areas.length >= 2) {
       var label = function (a) { return a === 'other' ? 'Walk' : a.charAt(0).toUpperCase() + a.slice(1); };
@@ -461,6 +511,7 @@
   }
 
   function wireHistory() {
+    wirePastFix();
     var rows = Object.keys(W.EX).map(function (n) { return { n: n, p: W.performances(S, n), area: W.AREA[n] || 'other' }; }).filter(function (x) { return x.p.length; });
     function redrawChart(focusSel) {
       var wrap = $('#wo-chart-wrap'); if (!wrap) return;

@@ -189,6 +189,30 @@ t('778: kg option: stored in lb, shown and typed in kg, kg step-up', () => {
   assert.strictEqual(W.validate({ sessions: [], weightStepKg: 3 }).weightStepKg, undefined);
 });
 
+t('780: fix a set of a finished workout without reopening it', () => {
+  const s = W.defaults(); s.equipment = 'adjustable';
+  const d1 = new Date(2026, 11, 11, 18, 0), d2 = new Date(2026, 11, 13, 18, 0);
+  W.logSet(s, 'B', 4, 8, null, d1); W.endSession(s, new Date(2026, 11, 11, 18, 30));
+  W.logSet(s, 'B', 4, 8, null, d2); W.logSet(s, 'B', 4, 3, null, new Date(2026, 11, 13, 18, 2)); W.endSession(s, new Date(2026, 11, 13, 18, 30));
+  const [newest, older] = W.recentFinished(s, 3);
+  assert.strictEqual(newest.date, '2026-12-13'); assert.strictEqual(older.date, '2026-12-11');
+  assert.strictEqual(W.editPastSet(s, older.id, 0, 9, 5, d2).val, 9);
+  assert.strictEqual(s.weights['Dead Bug'], undefined, 'an older workout does not set the current weight');
+  W.editPastSet(s, newest.id, 0, 8, 10, d2);
+  assert.strictEqual(s.weights['Dead Bug'], undefined, 'not the last set there');
+  W.editPastSet(s, newest.id, 1, 4, 10, d2);
+  assert.strictEqual(s.weights['Dead Bug'], 10, 'newest workout, last set: current weight');
+  assert.ok(newest.sets[1].edited, 'marked edited (the PC log updates)');
+  assert.strictEqual(newest.end != null, true, 'stays finished');
+  assert.deepStrictEqual(W.last(s, 'Dead Bug').sets, [8, 4]);
+  assert.strictEqual(W.last(s, 'Dead Bug').w, 10);
+  W.editPastSet(s, newest.id, 0, 0, undefined, d2);
+  assert.strictEqual(newest.sets.length, 1); assert.strictEqual(newest.sets[0].n, 1, 'renumbered');
+  assert.strictEqual(newest.removed.length, 1);
+  assert.strictEqual(W.editPastSet(s, 'nope', 0, 5), null); assert.strictEqual(W.editPastSet(s, newest.id, 9, 5), null);
+  assert.strictEqual(W.validate(JSON.parse(JSON.stringify(s))).sessions[1].sets[0].w, 10);
+});
+
 t('week stats and coaching', () => {
   const s = W.defaults();
   assert.ok(/30 minutes/.test(W.coach(s, at(18, 9))));
