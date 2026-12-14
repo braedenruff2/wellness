@@ -140,6 +140,17 @@ t('advice: progression with the 10 lb pair vs adjustable dumbbells (no tempo/hol
   const glute = W.PROGRAM.C.items[4];
   assert.strictEqual(W.nextWeight(s, glute, { sets: [20, 20], w: null }), 10);
   assert.strictEqual(W.nextWeight(s, glute, { sets: [20, 20], w: 10 }), 15);
+  // 777: Dead Bug holds a dumbbell overhead: a weight like the glute bridge (bodyweight first, small-muscle step)
+  const bug = W.PROGRAM.B.items[4];
+  assert.strictEqual(bug.ex, 'Dead Bug');
+  assert.strictEqual(W.EX['Dead Bug'].bodyweightFirst, true);
+  assert.strictEqual(W.stepFor(s, 'Dead Bug'), 2.5, 'auto step 2.5 lb');
+  assert.strictEqual(W.nextWeight(s, bug, { sets: [16, 16], w: null }), 10, 'first weight 10 lb');
+  assert.strictEqual(W.nextWeight(s, bug, { sets: [16, 16], w: 10 }), 12.5);
+  assert.strictEqual(W.nextWeight(s, bug, { sets: [12, 16], w: 10 }), null, 'not ready');
+  const sb = W.defaults(); W.logSet(sb, 'B', 4, 8, '10', new Date(2026, 11, 13, 18, 0));
+  assert.strictEqual(sb.sessions[0].sets[0].w, 10, 'a Dead Bug set keeps its weight');
+  assert.ok(/@ 10 lb/.test(W.advice(s, bug, { sets: [8, 3], w: 10 })));
   assert.ok(/beat it by one rep/.test(W.advice(s, it, { sets: [12, 12, 10], w: 10 })));
   assert.ok(/Below the range/.test(W.advice(s, it, { sets: [6, 5, 5], w: 10 })));
   assert.ok(!W.ready(it, { sets: [15, 15], w: 10 }), 'missing a set is not ready');

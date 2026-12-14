@@ -505,7 +505,8 @@
           var cur = S.weightStep === 2.5 ? '2.5' : S.weightStep === 5 ? '5' : 'auto';
           return '<button class="chip" data-wstep="' + o[0] + '" aria-pressed="' + (cur === o[0]) + '">' + o[1] + '</button>';
         }).join('') + '</div>' : '') +
-      '<p class="meta">With the 10 lb pair, progress uses harder variations (like elevating your feet). With adjustable dumbbells, the app tells you when to add weight and lets you step up in one tap.</p></div>';
+      '<p class="meta">With the 10 lb pair, progress uses harder variations (like elevating your feet). With adjustable dumbbells, the app tells you when to add weight and lets you step up in one tap.</p>' +
+      '<p class="meta" id="wo-wt-how">Weights are for one dumbbell, plates only (the handle isn’t counted), even on moves that use two. Log it the same way every time and the app compares like with like.</p></div>';
     h += '<div class="card ui"><h3>Workouts a week</h3><div class="chips">' + [3, 2].map(function (n) {
       return '<button class="chip" data-target="' + n + '" aria-pressed="' + (W.targetOf(S) === n) + '">' + n + ' a week</button>'; }).join('') + '</div>' +
       '<p class="meta">3 is the plan. 2 still trains every muscle twice a week (full-body days) and fits busy stretches.</p></div>';

@@ -23,7 +23,7 @@
     'Pike Pushups': { track: 'reps', range: [6, 15], hard: 'feet on a chair', cue: 'Hips high, head goes forward of your hands, elbows back.' },
     'Rear Delt Flys': { track: 'reps', range: [12, 25], hard: 'chest supported on an inclined chair back', load: 2.5, cue: 'Bent over, slight bend in the elbows, lead with the elbows.' },
     'Reverse Lunges': { track: 'reps', range: [10, 20], side: true, hard: 'front foot on a low step or sturdy book', load: 5, cue: 'Step back, drop straight down, push through the front heel.' },
-    'Dead Bug': { track: 'reps', range: [8, 16], side: true, hard: 'hold a dumbbell in your hands overhead', cue: 'Low back pressed to the floor the whole time; move with control.' },
+    'Dead Bug': { track: 'reps', range: [8, 16], side: true, hard: 'hold a dumbbell in your hands overhead', load: 2.5, bodyweightFirst: true, cue: 'Low back pressed to the floor the whole time; move with control.' },
     'Split Squats': { track: 'reps', range: [10, 20], side: true, hard: 'front foot on a step or book', load: 5, cue: 'Both feet on the floor, long stance, straight down and up.' },
     'Dumbbell Pullovers': { track: 'reps', range: [12, 25], hard: 'hold both dumbbells together', load: 5, cue: 'Lying on the floor, arms nearly straight, lower behind your head only as far as is comfortable.' },
     'Hammer Curls': { track: 'reps', range: [10, 20], hard: 'cross-body hammer curls', load: 2.5, cue: 'Elbows still at your sides, palms facing each other.' },
