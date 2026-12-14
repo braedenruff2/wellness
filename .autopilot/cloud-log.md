@@ -676,3 +676,4 @@
 - Open for anyone: 738, 742, 764, 769, 770, 774, 782; 750 [drive], 652 [drive, PC].
 - 00:31-00:39 AST: done 782 (Fix a past set: Remove arms first, "Tap again to remove", disarms after 4 s; chosen over an Undo because the PC may already have the removal). Full suite 166/166, none skipped, private words checked. APK 0.1.20261214.0438 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
 - Open for anyone: 738, 742, 764, 769, 770, 774; 750 [drive], 652 [drive, PC].
+- Added 783. Stopped with pace still RUN (weekly 45% vs 42.3%) to leave headroom; open for anyone: 738, 742, 764, 769, 770, 774, 783; 750 [drive], 652 [drive, PC].
