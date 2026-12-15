@@ -31,4 +31,29 @@ for (let r = 0; r < 3; r++) {
 }
 console.log('shoppingList median ' + med.toFixed(2) + ' ms (' + list.length + ' lines)');
 assert.ok(med < 10, 'shoppingList took ' + med.toFixed(2) + ' ms');
-console.log('1 cook perf test passed');
+
+// 816: Tell Cooking parses one sentence of up to 400 characters (the box's max) on every Check: with the cooked list,
+// today's plan, the week and the freezer as context, CookVoice.parse stays under 20 ms (best median of 3 x 9)
+global.WL = global.WL || { esc: String };
+const P = require('../../../app/www/modules/cook/cook-plan.js');
+const V = require('../../../app/www/modules/cook/cook-voice.js');
+P.setCooked(s, '2026-12-14', 'dinner', 'Chicken adobo (adobong manok)', 3, NOW);
+const said = ("we had tinola and rice for dinner, she ate most of it, and there's 2 servings left. we're out of milk and low on eggs. " +
+  "we bought spinach, 2 bags of bok choy and a daikon radish, we need to use them by friday. mama is cooking tomorrow night. " +
+  "make adobo on wednesday and pancit for lunch on thursday. we threw out the yogurt. we're having 4 guests for dinner on saturday. the bananas are going bad").slice(0, 400);
+assert.ok(said.length >= 380 && said.length <= 400, String(said.length));
+const vctx = () => ({ now: NOW, people: P.get(s).people, cooked: P.cookedList(s, NOW), plan: s.plan.days, frozen: ['Beef stew'],
+  planned: [{ meal: 'dinner', title: s.plan.days['2026-12-14'].dinner.title }], made: [] });
+const vr = V.parse(said, vctx());
+assert.ok(vr.actions.length >= 6, 'it understood most of it: ' + vr.actions.map((a) => a.kind).join(','));
+for (let i = 0; i < 5; i++) V.parse(said, vctx());
+let vmed = Infinity;
+for (let r = 0; r < 3; r++) {
+  const times = [];
+  for (let i = 0; i < 9; i++) { const c = vctx(); const t0 = process.hrtime.bigint(); V.parse(said, c); times.push(Number(process.hrtime.bigint() - t0) / 1e6); }
+  times.sort((a, b) => a - b);
+  vmed = Math.min(vmed, times[4]);
+}
+console.log('CookVoice.parse (400 chars, ' + vr.actions.length + ' actions) median ' + vmed.toFixed(2) + ' ms');
+assert.ok(vmed < 20, 'CookVoice.parse took ' + vmed.toFixed(2) + ' ms');
+console.log('2 cook perf tests passed');
