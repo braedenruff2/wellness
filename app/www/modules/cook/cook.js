@@ -914,6 +914,15 @@
       };
       var ap = $('#ck-ai-plan', view);
       if (ap) ap.onclick = function () { askAiPlan(''); };
+      // 792: thaw a "From the freezer" meal's dish from the Week page (as Today's 790 button)
+      $$('[data-wk-thaw]', view).forEach(function (b) {
+        b.onclick = function () {
+          var tc = P.thawCooked(S, b.dataset.wkThaw, d), key = b.dataset.wkThawslot;
+          if (!tc) return;
+          save(); rerenderWeek('[data-wk-swap="' + key + '"]');
+          WL.toast(tc.title + ': ' + tc.servings + ' serving' + (tc.servings === 1 ? '' : 's') + ' thawing in the fridge');
+        };
+      });
       $$('[data-wk-swap]', view).forEach(function (b) {
         b.onclick = function () {
           var key = b.dataset.wkSwap, p = key.split('|');

@@ -142,6 +142,18 @@
         : '') + '</div>';
     h += peopleHtml(S, ctx);
     h += nutritionHtml(S, ctx);
+    // 792: a "From the freezer: <dish>" meal still on the Frozen shelf: thaw it in the fridge the day before
+    // (the button the day before and on the day, as Today's 790 card)
+    var tmrIso = root.WLDates.addDays(tIso, 1);
+    function freezerNote(m, iso, key) {
+      if (m.status !== 'planned' || iso < tIso || !P.freezerItemFor) return '';
+      var fi = P.freezerItemFor(S, m.title);
+      if (!fi) return '';
+      var soon = iso === tIso || iso === tmrIso;
+      return '<div class="row ck-wk-thaw" style="margin-top:6px;flex-wrap:wrap"><span class="meta grow">' +
+        (iso === tIso ? 'From the freezer: thaw it in the fridge now' : iso === tmrIso ? 'From the freezer: move it to the fridge today' : 'From the freezer: thaw it in the fridge the day before') + '</span>' +
+        (soon ? '<button type="button" data-wk-thaw="' + esc(fi.id) + '" data-wk-thawslot="' + key + '">Move to fridge to thaw</button>' : '') + '</div>';
+    }
     days.forEach(function (iso) {
       var slot = (S.plan && S.plan.days && S.plan.days[iso]) || {}, dd = p.days[iso] || {}, past = iso < tIso;
       h += '<div class="card ui ck-day' + (dd.out ? ' ck-day-out' : '') + '" data-wk-day="' + iso + '"><div class="row"><h3 class="grow" style="margin:0">' + esc(V().dayHeading(iso, d)) + '</h3>' +
@@ -164,6 +176,7 @@
             return '<button class="chip" type="button" data-' + c[2] + '="' + key + '" aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(c[3]) + '"' + (m.status === 'made' && c[0] !== 'planned' && past ? ' disabled' : '') + '>' + esc(c[1]) + '</button>';
           }).join('') + '</div>' +
           (m.status === 'mama' || m.status === 'out' ? '<form class="row ck-slot-note" data-wk-noteform="' + key + '" style="gap:8px;margin-top:6px"><input class="grow" type="text" maxlength="120" value="' + esc(m.note || '') + '" placeholder="' + (m.status === 'mama' ? 'What she’s making (optional)' : 'Where / what (optional)') + '" aria-label="Note" data-wk-note="' + key + '"><button type="submit">Save</button></form>' : '') +
+          freezerNote(m, iso, key) +
           V().recipeDetailsHtml(r, ctx, m, key) + '</div>';
       });
       if (dd.snack && !dd.out) h += '<div class="ck-slot"><span class="meta">Snacks & milk</span><br><b>' + esc(ctx.pers(dd.snack.title)) + '</b></div>';
