@@ -736,3 +736,4 @@
 - 06:28 AST: APK 0.1.20261215.1027 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 805, 806.
 - 06:38 AST: done 808 (Tell Cooking "she had lunch at daycare" / "she ate at daycare" / "I had lunch at work" -> a food log line "Lunch at daycare" (food unknown; lunch unless a meal was said) instead of the chat). unit-voice 808.
 - 06:45 AST: done 807 (Tell Cooking "we're having 4 guests for dinner tomorrow" / "my parents are coming for lunch on Sunday" / "we're having people over Saturday" -> a "Guests for a meal" card (how many, day, meal); Add sets that meal's guests so the shopping list adds enough; Undo). bug: "we have guests" added a fridge item called "guests" / fixed: people words aren't fridge items. unit-voice + e2e-voice (night 320 px 1.3x audit).
+- 06:47 AST: APK 0.1.20261215.1046 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 807, 808.
