@@ -49,6 +49,9 @@
   var THAW_OUT_RE = /\b(?:took|take|taking|got|get|getting|pulled|pull|pulling|moved|move|moving|put)\s+(.+?)\s+(?:out\s+of|from)\s+the\s+freezer\b/;
   var THAW_RE = /\b(?:thaw(?:ing|ed)?|defrost(?:ing|ed)?)\s+(?:out\s+)?(.+)$/;
   var THAWING_RE = /^(?:(?:and|but|so|also)\s+)?(.+?)\s+(?:is|are|'s|'re)\s+(?:thawing|defrosting)\b/;
+  // 787: into the freezer: "I put the leftover adobo in the freezer", "froze the rest of the tinola", "froze 2 servings of adobo"
+  var FREEZE_IN_RE = /\b(?:put|putting|stuck|stick|popped|pop|moved|move|threw|tossed)\s+(.+?)\s+in(?:to)?\s+the\s+freezer\b/;
+  var FREEZE_RE = /\b(?:froze|freeze|freezing)\s+(.+)$/;
   var SUBJ_ALL_RE = /^(?:they|these|those|both|all of (?:it|them)|it all|all)\b/;
 
   /* 761: text shared from other apps (Share > Tell Wellness): links, emoji, bullets, quotes and several lines */
@@ -313,7 +316,7 @@
   /* Splits a sentence where a new "we/I ... ate/have" starts: "we ate X and we have Y left" -> two parts. */
   function segments(t) {
     var out = [];
-    t.split(/[.;!?]+\s*|(?:\s*,?\s+(?:and|but|also|plus|then|while|whereas)\s+|\s*,\s+)(?=(?:we|i|she|he|they|the baby|baby|mama|there)\b(?:\s+\w+){0,2}\s+(?:ate|had|have|has|got|bought|picked|drank|finished|need|needs|is|are|'s|still|refused|touched|tasted|cleaned|spat|asked|wanted|didn't|wouldn't|won't|barely|hardly|threw|tossed|binned|chucked|dumped|took|pulled|moved|thawed|defrosted)\b)|\s*,?\s+(?:and|but|so|also)\s+(?=(?:the|our|my|all\s+the)\s+[a-z' ]{1,40}?\s+(?:went|has\s+gone|is|are|was|were|got|turned)\s+(?:bad|off|moldy|mouldy|rotten|sour|slimy)\b)|\s*,\s+(?=(?:they|both|these|those|it all)\s+(?:need|needs|have|has|are|is|should|must)\b)|\s*,?\s+(?:and|but|also|plus)\s+(?=(?:we|i)(?:'re|'m|'ve| are| am| have| just)?\s+(?:all\s+)?(?:out|ran|run|running)\s)/i)
+    t.split(/[.;!?]+\s*|\s*,?\s+(?:and|then|so|but)\s+(?=(?:(?:we|i)\s+)?(?:froze\b|(?:put|popped|stuck)\s+[a-z' ]{1,40}?\s+in(?:to)?\s+the\s+freezer\b))|(?:\s*,?\s+(?:and|but|also|plus|then|while|whereas)\s+|\s*,\s+)(?=(?:we|i|she|he|they|the baby|baby|mama|there)\b(?:\s+\w+){0,2}\s+(?:ate|had|have|has|got|bought|picked|drank|finished|need|needs|is|are|'s|still|refused|touched|tasted|cleaned|spat|asked|wanted|didn't|wouldn't|won't|barely|hardly|threw|tossed|binned|chucked|dumped|took|pulled|moved|thawed|defrosted)\b)|\s*,?\s+(?:and|but|so|also)\s+(?=(?:the|our|my|all\s+the)\s+[a-z' ]{1,40}?\s+(?:went|has\s+gone|is|are|was|were|got|turned)\s+(?:bad|off|moldy|mouldy|rotten|sour|slimy)\b)|\s*,\s+(?=(?:they|both|these|those|it all)\s+(?:need|needs|have|has|are|is|should|must)\b)|\s*,?\s+(?:and|but|also|plus)\s+(?=(?:we|i)(?:'re|'m|'ve| are| am| have| just)?\s+(?:all\s+)?(?:out|ran|run|running)\s)/i)
       .forEach(function (s) {
         s = (s || '').trim(); if (!s) return;
         // "she and I had oatmeal": a part that is only a name or two joins the next ("she" + "I had oatmeal")
@@ -400,6 +403,35 @@
         }
       }
       var o = OUT_RE.exec(seg), e = EAT_RE.exec(seg), h = HAVE_RE.exec(seg);
+      // 787: into the freezer (cooked food from the fridge list, or a fridge item)
+      var fzm = FREEZE_IN_RE.exec(seg) || FREEZE_RE.exec(seg);
+      if (fzm && !(e && e.index < fzm.index)) {
+        var frzPart = fzm[1].replace(/\b(?:for|so|because|since|before|until|to\s+(?:keep|save|have))\b.*$/, '').replace(/\s+(?:in(?:to)?\s+the\s+freezer|now|today|tonight)$/, '');
+        var frzItems = splitList(frzPart).slice(0, MAX_ITEMS).map(function (p) {
+          var n = null, q = p.trim(), m;
+          if ((m = /^(?:the\s+)?(?:rest|remainder|last)\s+of\s+(?:the\s+|it|them)?/.exec(q))) q = q.slice(m[0].length);
+          if ((m = /^(\d+|a|an|one|two|three|four|five|six)\s+(?:servings?|portions?|bowls?|containers?|tubs?|boxes?)\s+of\s+(?:the\s+)?/.exec(q))) {
+            n = /^\d+$/.test(m[1]) ? +m[1] : { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 }[m[1]]; q = q.slice(m[0].length);
+          }
+          q = q.replace(/^(?:the\s+|some\s+(?:of\s+the\s+)?|our\s+|all\s+(?:of\s+)?the\s+)?/, '').replace(/^left ?overs?\s+(?:of\s+(?:the\s+)?)?/, '').replace(/^leftover\s+/, '').trim();
+          // "froze the rest", "put the leftovers in the freezer": the dish just eaten, or the only one in the fridge
+          if (!q || /^(?:it|them|that|those|these|rest|left ?overs?)$/.test(q)) {
+            var lc = lastAte && lastAte.cooked ? lastAte.cooked : null;
+            var only = (ctx.cooked || []).filter(function (c) { return c && c.servings > 0; });
+            if (!lc && only.length === 1) lc = only[0];
+            return lc ? { name: lc.title, cooked: { key: lc.key, title: lc.title, servings: lc.servings, made: lc.made }, servings: n, rest: !!(lastAte && lastAte.cooked) } : null;
+          }
+          var ck = cookedFor([{ text: q }], ctx.cooked, 'the');
+          if (ck) return { name: ck.title, cooked: ck, servings: n };
+          var an = amountName(q);
+          if (!an.name || /^(?:it|them|that|this|some|stuff|food|we|i|something|everything)$/.test(an.name)) return null;
+          return { name: an.name.replace(/^frozen\s+/, ''), cooked: null, servings: null };
+        }).filter(Boolean);
+        if (!frzItems.length) { res.unplaced.push(seg); return; }
+        res.actions.push({ kind: 'freeze', items: frzItems });
+        lastHave = null; lastAte = null;
+        return;
+      }
       // 786: out of the freezer to thaw (not "we ate the chicken I thawed")
       var tw = THAW_OUT_RE.exec(seg) || THAW_RE.exec(seg) || THAWING_RE.exec(seg);
       if (tw && !(e && e.index < tw.index)) {
@@ -583,6 +615,38 @@
             P.goneCooked(state, ck.key, now); done.cooked.push(cb);
           }
         });
+      } else if (a.kind === 'freeze') {
+        // 787: cooked food -> CookPlan.freezeCooked (a Frozen shelf "<dish> (cooked)"); anything else onto the Frozen shelf
+        (a.items || []).forEach(function (it) {
+          var name = String(it && it.name || '').trim().slice(0, 80); if (!name) return;
+          var P = Pl(), list = state.pantry || [];
+          if (it.cooked && P && P.freezeCooked) {
+            var c0 = (P.get(state).cooked || []).filter(function (x) { return x && x.key === it.cooked.key; })[0];
+            if (!c0 || !(c0.servings > 0)) return;
+            var fname = normName((String(c0.title || 'Cooked food').trim() + ' (cooked)').slice(0, 80));
+            var prev = list.filter(function (x) { return x && normName(x.name) === fname; })[0];
+            var cb = { key: c0.key, before: c0.servings, days: JSON.parse(JSON.stringify(state.plan && state.plan.days || {})) };
+            var pb = prev ? JSON.parse(JSON.stringify(prev)) : null;
+            var f = P.freezeCooked(state, c0.key, it.servings, now);
+            if (!f) return;
+            done.cooked.push(cb);
+            done.pantry.push({ id: f.item.id, before: pb && pb.id === f.item.id ? pb : null });
+            return;
+          }
+          var old = list.filter(function (x) { return x && x.cat !== 'frozen' && normName(x.name) === normName(name); })[0] ||
+            list.filter(function (x) { return x && x.cat !== 'frozen' && Kc.sameFood && Kc.sameFood(x.name, name); })[0];
+          if (old) {
+            done.pantry.push({ id: old.id, before: JSON.parse(JSON.stringify(old)) });
+            old.cat = 'frozen'; old.frozenOn = Kc.iso(now); old.expires = Kc.iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 90));
+            if (old.status === 'out') old.status = 'plenty';
+            delete old.thawed; old.updated = now.toISOString();
+            return;
+          }
+          var had = list.filter(function (x) { return x && x.cat === 'frozen' && normName(x.name) === normName(name); })[0];
+          var hb = had ? JSON.parse(JSON.stringify(had)) : null;
+          var rec = Kc.addPantryItem(state, { name: name, cat: 'frozen', expiresInDays: 90 }, now);
+          if (rec) done.pantry.push({ id: rec.id, before: hb });
+        });
       } else if (a.kind === 'thaw') {
         // 786: the frozen item goes to its fridge shelf with a 2-day eat-by (770); one not on the Frozen shelf is added
         // (or its date moves closer) as thawing
@@ -685,7 +749,8 @@
     });
     var P = Pl();
     (done.cookedNew || []).forEach(function (k) { if (P && P.dropCooked(state, k)) changed = true; });
-    (done.cooked || []).forEach(function (x) {
+    // 787: newest change first, so two changes to one dish (a serving eaten, then the rest frozen) end where it started
+    (done.cooked || []).slice().reverse().forEach(function (x) {
       var c = P && (P.get(state).cooked || []).filter(function (y) { return y && y.key === x.key; })[0];
       if (c && c.servings !== x.before) { c.servings = x.before; changed = true; }
       if (x.days && state.plan) { state.plan.days = x.days; changed = true; }
@@ -706,6 +771,12 @@
         if (a.cooked && a.takeCooked) lines.push(a.cookedAll ? 'Cooked food: ' + a.cooked.title + ' all eaten, off the fridge list' : 'Cooked food: 1 serving of ' + a.cooked.title + ' taken from the fridge');
       } else if (a.kind === 'cooked') {
         lines.push('Cooked food: ' + a.title + (a.servings == null ? ' (how many servings?)' : ', ' + a.servings + ' serving' + (a.servings === 1 ? '' : 's') + ' left'));
+      } else if (a.kind === 'freeze') {
+        lines.push('Freezer: ' + a.items.map(function (it) {
+          if (!it.cooked) return it.name;
+          var n = it.servings != null && it.servings < it.cooked.servings ? it.servings : null;
+          return n ? n + ' serving' + (n === 1 ? '' : 's') + ' of ' + it.cooked.title : 'the rest of the ' + it.cooked.title + ' (off the cooked food list)';
+        }).join(', '));
       } else if (a.kind === 'thaw') {
         lines.push('Thawing in the fridge: ' + a.items.map(function (it) { return it.name; }).join(', ') + ' (use within 2 days)');
       } else if (a.kind === 'gone') {
@@ -782,6 +853,18 @@
         h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>Cooked food in the fridge</legend>' +
           '<label for="ck-say-' + i + '-servings">' + esc(a.title) + ': servings left</label>' +
           '<input id="ck-say-' + i + '-servings" type="number" inputmode="numeric" min="0" max="20" step="1" value="' + (a.servings != null ? esc(a.servings) : '') + '"' + (a.servings == null ? ' placeholder="how many?"' : '') + ' style="width:7em"></fieldset>';
+      } else if (a.kind === 'freeze') {
+        h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>Into the freezer</legend>';
+        a.items.forEach(function (it, j) {
+          var id = 'ck-say-' + i + '-' + j;
+          if (it.cooked) {
+            h += '<div class="ck-say-item"><label for="' + id + '-servings">' + esc(it.cooked.title) + ' (cooked): servings to freeze, of ' + it.cooked.servings + '</label>' +
+              '<input id="' + id + '-servings" type="number" inputmode="numeric" min="1" max="' + it.cooked.servings + '" step="1" value="' + (it.servings != null ? Math.min(it.servings, it.cooked.servings) : it.cooked.servings) + '"></div>';
+          } else {
+            h += '<div class="ck-say-item"><input id="' + id + '-name" aria-label="Item to freeze" type="text" maxlength="80" value="' + esc(it.name) + '"></div>';
+          }
+        });
+        h += '</fieldset>';
       } else if (a.kind === 'thaw') {
         h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>Out of the freezer to thaw (use within 2 days)</legend>';
         a.items.forEach(function (it, j) {
@@ -847,6 +930,17 @@
       } else if (a.kind === 'cooked') {
         var raw = String(v('ck-say-' + i + '-servings') || '').trim(), sv = Math.round(+raw);
         out.actions.push(Object.assign({}, a, { servings: raw !== '' && sv >= 0 && sv <= 20 ? sv : a.servings }));
+      } else if (a.kind === 'freeze') {
+        out.actions.push({ kind: 'freeze', items: a.items.map(function (it, j) {
+          var id = 'ck-say-' + i + '-' + j;
+          if (it.cooked) {
+            var raw = String(v(id + '-servings') || '').trim(), sv = Math.round(+raw);
+            if (raw !== '' && !(sv >= 1)) return null; // 0 servings: nothing to freeze
+            return Object.assign({}, it, { servings: raw !== '' && sv >= 1 ? Math.min(sv, it.cooked.servings) : it.servings });
+          }
+          var nm = v(id + '-name').trim();
+          return nm ? { name: nm, cooked: null, servings: null } : null;
+        }).filter(Boolean) });
       } else if (a.kind === 'thaw') {
         out.actions.push({ kind: 'thaw', items: a.items.map(function (it, j) { var nm = v('ck-say-' + i + '-' + j + '-name').trim(); return { name: nm, cat: guessCat(nm) }; }).filter(function (it) { return it.name; }) });
       } else if (a.kind === 'gone') {

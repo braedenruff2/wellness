@@ -367,6 +367,29 @@
     return out;
   }
   // opts.withSaved (703): also a dish with every serving saved for a planned Leftovers meal (servings 0), for the lists
+  /* 787: cooked food into the freezer: n servings (all of it when n is missing or covers what's left) become a Frozen
+     shelf item "<dish> (cooked)" (added to one already there), frozen today, kept 90 days; all of it: the dish leaves the
+     cooked list like "Gone" (Leftovers meals ahead go back to what was planned). Returns {item, servings, all, back}. */
+  function freezeCooked(state, key, n, now) {
+    now = now || new Date();
+    var c = get(state).cooked.filter(function (x) { return x && x.key === key; })[0];
+    if (!c || !(c.servings > 0)) return null;
+    var want = n == null || !isFinite(+n) || +n <= 0 ? c.servings : Math.min(c.servings, Math.round(+n));
+    var all = want >= c.servings, Kc = K(), name = (String(c.title || 'Cooked food').trim() + ' (cooked)').slice(0, 80);
+    var norm = function (x) { return String(x || '').toLowerCase().replace(/\s+/g, ' ').trim(); };
+    var item = (state.pantry || []).filter(function (x) { return x && x.cat === 'frozen' && x.status !== 'out' && norm(x.name) === norm(name); })[0];
+    if (item) {
+      item.qty = Math.round(((+item.qty || 0) + want) * 100) / 100; item.unit = 'serving';
+      item.updated = now.toISOString();
+    } else {
+      item = Kc.addPantryItem(state, { name: name, qty: want, unit: 'serving', cat: 'frozen', expiresInDays: 90 }, now);
+      if (!item) return null;
+      item.frozenOn = iso(now);
+    }
+    var back = [];
+    if (all) { var g = goneCooked(state, key, now); back = g && g.back || []; } else eatCooked(state, key, want);
+    return { item: item, servings: want, all: all, back: back };
+  }
   function cookedList(state, now, opts) {
     var today = iso(now), ws = opts && opts.withSaved;
     return get(state).cooked.filter(function (c) { return c.made <= today && (c.servings > 0 || ws); }).map(function (c) {
@@ -748,7 +771,7 @@
     setPerson: setPerson, removePerson: removePerson, setGuests: setGuests, eaters: eaters, markDayOut: markDayOut,
     slotEstimate: slotEstimate, targetsFor: targetsFor, pastSlotConfirmed: pastSlotConfirmed, weekNutrition: weekNutrition, gaps: gaps,
     addMessage: addMessage, chatInput: chatInput, applyChat: applyChat, prune: prune,
-    COOKED_DAYS: COOKED_DAYS, setCooked: setCooked, cookedAsked: cookedAsked, eatCooked: eatCooked, cookedList: cookedList,
+    COOKED_DAYS: COOKED_DAYS, setCooked: setCooked, freezeCooked: freezeCooked, cookedAsked: cookedAsked, eatCooked: eatCooked, cookedList: cookedList,
     clearTakenFrom: clearTakenFrom, dropCooked: dropCooked, planCookedFirst: planCookedFirst, suggestSmaller: suggestSmaller, hideSmaller: hideSmaller, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot, fromFridge: fromFridge, goneCooked: goneCooked
   };
   root.CookPlan = api;

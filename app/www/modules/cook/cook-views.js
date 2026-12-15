@@ -228,6 +228,8 @@
         return '<li class="row" data-ck-cooked="' + esc(c.key) + '"><div class="grow"><span>' + esc(c.title) + '</span><div class="meta' + (c.old || c.daysLeft === 0 ? ' ck-soon' : '') + '">' +
           (c.servings ? c.servings + ' serving' + (c.servings === 1 ? '' : 's') + ' · ' : '') + esc(when) + esc(savedText(c, d)) + '</div></div>' +
           (c.old || !c.servings ? '' : '<button type="button" data-ck-cooked-eat="' + esc(c.key) + '" aria-label="Had one serving of ' + esc(c.title) + '">Had some</button>') +
+          // 787: too much cooked: the rest goes in the freezer (not once it's past its fridge days)
+          (c.old || !c.servings ? '' : '<button class="link" type="button" data-ck-cooked-freeze="' + esc(c.key) + '" aria-label="' + esc('Freeze the rest of ' + c.title) + '">Freeze</button>') +
           '<button class="link" type="button" data-ck-cooked-gone="' + esc(c.key) + '" aria-label="' + esc(c.title) + ' is gone">Gone</button></li>';
       }).join('') + '</ul><p class="meta" style="margin:.3em 0 0">Cooked food keeps about 3 days in the fridge. The Cooking chat plans these first.</p></div>';
     }

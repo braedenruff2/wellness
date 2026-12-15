@@ -692,4 +692,46 @@ test('786: "I took the chicken out of the freezer" / "thawing the pork for tomor
   assert.strictEqual(V.undo(s, done), true);
   assert.deepStrictEqual(s.pantry, before.pantry);
 });
+test('787: "put the leftover adobo in the freezer" / "froze 2 servings of tinola" / "we had tinola and froze the rest" / "I put the chicken in the freezer"; undo', () => {
+  const s = K.defaults();
+  P.setCooked(s, '2026-12-11', 'dinner', 'Chicken tinola', 4, at(19));
+  P.setCooked(s, '2026-12-10', 'dinner', 'Pork adobo', 3, at(19));
+  const ctx = () => ({ cooked: P.cookedList(s, AFTERNOON) });
+  const k = (r) => r.actions.map((a) => a.kind);
+  let r = parse('I put the leftover adobo in the freezer', ctx());
+  assert.deepStrictEqual(k(r), ['freeze']);
+  assert.strictEqual(r.actions[0].items[0].cooked.key, '2026-12-10|dinner');
+  assert.strictEqual(r.actions[0].items[0].servings, null);
+  assert.deepStrictEqual(V.describe(r), ['Freezer: the rest of the Pork adobo (off the cooked food list)']);
+  r = parse('froze 2 servings of the tinola', ctx());
+  assert.strictEqual(r.actions[0].items[0].servings, 2);
+  assert.deepStrictEqual(V.describe(r), ['Freezer: 2 servings of Chicken tinola']);
+  r = parse('we had tinola for lunch and froze the rest', ctx());
+  assert.deepStrictEqual(k(r), ['ate', 'freeze'], JSON.stringify(r.actions));
+  assert.strictEqual(r.actions[1].items[0].cooked.key, '2026-12-11|dinner');
+  assert.strictEqual(parse('I froze the chicken thighs', ctx()).actions[0].items[0].cooked, null);
+  assert.deepStrictEqual(k(parse('we have frozen peas', ctx())), ['have'], 'frozen as a word is not freezing');
+  assert.deepStrictEqual(k(parse('we have chicken in the freezer', ctx())), ['have']);
+
+  // apply: eat one tinola, freeze the rest (3) -> Frozen "Chicken tinola (cooked)" 3 servings, off the cooked list
+  s.pantry.push(Object.assign(K.addPantryItem(K.defaults(), { name: 'chicken thighs', cat: 'meat', expiresInDays: 2 }, at(9)), {}));
+  const before = JSON.parse(JSON.stringify(s));
+  const done = V.apply(s, parse('we had tinola for lunch and froze the rest. I put the chicken thighs in the freezer', ctx()), AFTERNOON);
+  const ft = s.pantry.find((x) => x.name === 'Chicken tinola (cooked)');
+  assert.ok(ft, JSON.stringify(s.pantry.map((x) => x.name)));
+  assert.strictEqual(ft.cat, 'frozen'); assert.strictEqual(ft.qty, 3); assert.strictEqual(ft.unit, 'serving');
+  assert.strictEqual(K.frozenOn(ft), '2026-12-12');
+  assert.strictEqual(P.cookedList(s, AFTERNOON).some((c) => c.title === 'Chicken tinola'), false);
+  const th = s.pantry.find((x) => x.name === 'chicken thighs');
+  assert.strictEqual(th.cat, 'frozen'); assert.strictEqual(th.expires, '2027-03-12'); assert.strictEqual(th.frozenOn, '2026-12-12');
+  assert.strictEqual(V.undo(s, done), true);
+  assert.deepStrictEqual(s.pantry, before.pantry);
+  assert.deepStrictEqual(P.get(s).cooked.map((c) => [c.key, c.servings]), P.get(before).cooked.map((c) => [c.key, c.servings]));
+  // freezing more of the same dish adds to the frozen servings
+  P.freezeCooked(s, '2026-12-10|dinner', 1, AFTERNOON);
+  const f2 = P.freezeCooked(s, '2026-12-10|dinner', null, AFTERNOON);
+  assert.strictEqual(f2.item.qty, 3); assert.strictEqual(f2.all, true);
+  assert.strictEqual(s.pantry.filter((x) => x.name === 'Pork adobo (cooked)').length, 1);
+  assert.strictEqual(P.freezeCooked(s, '2026-12-10|dinner', null, AFTERNOON), null, 'nothing left to freeze');
+});
 console.log(n + ' tests passed');
