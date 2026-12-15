@@ -849,6 +849,28 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.waitForSelector('#ck-say-text');
   });
 
+  await t.step('807: "my parents are coming for dinner tomorrow" -> a Guests card (2, editable); Add sets the meal\'s guests; Undo', async () => {
+    await page.goto(base + '#cook/log'); await page.goto(base + '#cook/say');
+    await page.fill('#ck-say-text', 'my parents are coming for dinner tomorrow');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-0-guests');
+    assert.strictEqual(await page.textContent('#ck-say-card fieldset legend'), 'Guests for a meal');
+    assert.strictEqual(await page.inputValue('#ck-say-0-guests'), '2');
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'night', textSize: 1.3 })); WL.applyLook(); });
+    const a = await audit('#ck-say-card button, #ck-say-card input, #ck-say-card select', '#ck-say-card *');
+    assert.deepStrictEqual([a.small, a.low, a.over], [[], [], 0]);
+    await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1 })); WL.applyLook(); });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.fill('#ck-say-0-guests', '3');
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    assert.strictEqual((await cook()).planner.guests['2026-12-13|dinner'], 3);
+    await page.click('#ck-say-undo');
+    await page.waitForFunction(() => !document.getElementById('ck-say-done'));
+    assert.strictEqual((await cook()).planner.guests['2026-12-13|dinner'], undefined);
+  });
+
   await t.step('764: Recent under Tell Cooking: the sentences added (what each did); tap one to check it again; Undo takes it off', async () => {
     await page.goto(base + '#cook/say');
     await page.waitForSelector('#ck-say-recent');
