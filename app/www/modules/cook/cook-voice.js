@@ -429,6 +429,12 @@
     var g = GUESTS_RE.exec(seg);
     if (!g) return null;
     var w = planWhen(seg, now);
+    // 819: no day said ("we're having people over"): today's next lunch or dinner (dinner from 1 pm on)
+    if (!w && !/\b(?:yesterday|last\s+night|ago|last\s+week|next\s+week)\b/.test(seg)) {
+      var Kn = K();
+      w = { today: Kn.iso(now), wk: Kn.weekDays(now), date: Kn.iso(now), meal: now.getHours() < 13 ? 'lunch' : 'dinner' };
+      if (now.getHours() >= 21) return null; // too late for a meal today: the chat
+    }
     if (!w) return null;
     var word = (g[1] || g[3] || '').replace(/\s+/g, ' '), who = (g[5] || '').replace(/\s+/g, ' ').replace(/^inlaws$/, 'in-laws');
     var n = null;
@@ -685,7 +691,7 @@
             if (!namedMeal(seg) && !forced && !(carry && carry.meal)) act.meal = now.getHours() < 10 ? 'breakfast' : 'lunch'; // daycare / school / work: lunch unless he said
             act.text = act.meal.charAt(0).toUpperCase() + act.meal.slice(1) + ' at ' + away[1].replace(/^day\s*care$/, 'daycare');
             act.foods = foods = [{ text: act.text, dip: false, known: false }];
-          } else if (/^(?:out|outside|out\s+(?:at|with)\b.*|at\s+.+|nothing|none|anything|not\s+much)$/.test(act.text.trim())) { res.unplaced.push(seg); return false; }
+          } else if (/^(?:out|outside|out\s+(?:at|with)\b.*|at\s+.+|nothing|none|anything|not\s+much|(?:some\s+)?(?:guests?|people|friends|visitors|company)(?:\s+over)?)$/.test(act.text.trim())) { res.unplaced.push(seg); return false; }
           lastAte = act;
           var ck = cookedFor(foods, ctx.cooked, said);
           // 756: just "leftovers": the one cooked dish in the fridge, or a choice of them (newest first)

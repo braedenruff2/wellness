@@ -1160,7 +1160,7 @@ test('807: "we\'re having 4 guests for dinner tomorrow" / "my parents are coming
     assert.deepStrictEqual(r.actions.map((a) => [a.kind, a.status, a.date, a.meal, a.guests, a.note]), [['plan', 'guests'].concat(want)], t);
   }
   assert.strictEqual(V.parse("we're having tinola tomorrow", ctx()).actions[0].recipeId, 'tinola', 'a dish, not guests');
-  assert.deepStrictEqual(parse('we have guests').actions, [], 'not a fridge item');
+  assert.ok(!parse('we have guests').actions.some((a) => a.kind === 'have'), 'not a fridge item (819: guests for today)');
   const title = s.plan.days['2026-12-13'].dinner.title;
   const qty = () => K.shoppingList(s, NOONISH).reduce((n, l) => n + ((l.meals || []).indexOf(title) >= 0 ? (+l.qty || 0) : 0), 0);
   const q0 = qty();
@@ -1249,5 +1249,14 @@ test('813: "move tomorrow\'s dinner to Sunday" / "swap the adobo with tomorrow\'
   assert.deepStrictEqual(s.plan.days, before);
   K.markSlot(s, '2026-12-13', 'dinner', 'mama', '', NOONISH);
   assert.ok(!V.parse('move dinner to tomorrow', ctx()).actions.some((a) => a.status === 'move'), "Mama's meal stays");
+});
+test('819: "we have guests" / "we\'re having people over" with no day: today\'s next lunch or dinner (the number box when none said); not late at night', () => {
+  const s = K.defaults(); K.ensureWeekPlan(s, at(11));
+  const g = (t, h) => V.parse(t, { now: at(h), plan: s.plan.days }).actions.map((a) => [a.status, a.date, a.meal, a.guests]);
+  assert.deepStrictEqual(g('we have guests', 11), [['guests', '2026-12-12', 'lunch', null]]);
+  assert.deepStrictEqual(g("we're having people over", 16), [['guests', '2026-12-12', 'dinner', null]]);
+  assert.deepStrictEqual(g('my parents are coming', 9), [['guests', '2026-12-12', 'lunch', 2]]);
+  assert.deepStrictEqual(g('we have guests', 22), []);
+  assert.deepStrictEqual(g('we had guests yesterday', 11), []);
 });
 console.log(n + ' tests passed');
