@@ -697,3 +697,8 @@
 - APK 0.1.20261215.0108 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 790.
 - Check on the phone: Cooking > Today > In the fridge, cooked > Freeze; Fridge > Frozen shows "<dish> (cooked)" with "Frozen <day>"; Move to fridge to thaw puts it back on Today's cooked food. Tell Cooking: "froze the rest of the tinola", "I took the chicken out of the freezer".
 - Stopped with pace still RUN (weekly 38% vs 31.6%) to leave headroom. Open for anyone: 738, 742, 764, 769, 774, 785; 750 [drive], 652 [drive, PC].
+
+## 2026-12-14 23:42 AST (cloud)
+- Pace RUN (weekly 37% left vs 35% start / 30% continue, 5-hour 72%). Drive: sync file and notes unchanged since the 19:42 run (no queued requests, no new notes). No new [gemini] commits; gemini-work has nothing new for main.
+- 23:58-00:20 AST: done 791 (Made it on a "From the freezer: <dish>" meal takes the dish: a 790-thawed entry off the cooked list, else the Frozen shelf item; Back to plan / Mama cooked / voice undo put it back as it was (servings, frozen-on, eat-by); "Any left over?" says "N came out of the freezer" and the leftover is listed under the dish's name, not "From the freezer: ..."). unit-plan (3), unit-voice (voice Made it + undo), e2e-voice (Today Made it, left over 1, Back to plan). Added 793. Full suite 166/166, none skipped, private words checked.
+- Check on the phone: plan a meal "From the freezer: <dish>" with the dish on the Frozen shelf, tap Made it ✓ -> the shelf no longer lists it; Back to plan -> it's back.

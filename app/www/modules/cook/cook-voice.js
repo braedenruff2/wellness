@@ -738,6 +738,8 @@
     (done.bought || []).slice().reverse().forEach(function (b) { if (Kc.toggleBought(state, b, new Date(done.at)) === false) changed = true; });
     (done.made || []).slice().reverse().forEach(function (m) {
       var day = state.plan && state.plan.days && state.plan.days[m.date];
+      // 791: a "From the freezer" meal: the dish goes back on the Frozen shelf / thawing list
+      if (day && day[m.meal] && day[m.meal].thawed && P0 && P0.unmadeFromFreezer) P0.unmadeFromFreezer(state, m.date, m.meal, new Date(done.at));
       if (day) { day[m.meal] = m.slot; changed = true; }
       (m.pantry || []).forEach(function (old) {
         var i = (state.pantry || []).findIndex(function (x) { return x && x.id === old.id; });

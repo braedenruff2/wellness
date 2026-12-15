@@ -230,6 +230,9 @@
     var p = get(state), key = date + '|' + meal, n = Math.max(0, Math.min(20, Math.round(+servings) || 0));
     clearTakenFrom(state, key);
     p.cooked = p.cooked.filter(function (c) { return c.key !== key; });
+    // 791: a "From the freezer" meal: the dish's own name (as it was on the shelf), not 'From the freezer: ...'
+    var sl = state.plan && state.plan.days && state.plan.days[date] && state.plan.days[date][meal];
+    if (freezerDish(title)) title = sl && sl.thawed && sl.thawed.title || freezerDish(title);
     var rec = { key: key, title: cleanText(title, 120) || 'Cooked food', servings: n, made: date, left0: n };
     p.cooked.unshift(rec);
     capCooked(p.cooked);
@@ -417,6 +420,60 @@
     capCooked(p.cooked);
     list.splice(i, 1);
     return { key: key, title: title, servings: n, item: it, index: i };
+  }
+  /* 791: "Made it" on a "From the freezer: <dish>" meal eats that dish: a serving list thawed with 790's button
+     (a '|thaw' entry made in the last 3 days) leaves the cooked list, or else the Frozen shelf item goes. What it took is
+     kept on the slot (thawed: {from, n, title, made | frozenOn, expires}) so Back to plan / Mama cooked / an undo puts it
+     back (unmadeFromFreezer). Any left over is asked as for any made meal. Returns slot.thawed, or null. */
+  function freezerDish(title) {
+    var m = /^from the freezer:\s*(.+)$/i.exec(String(title || '').trim());
+    return m ? m[1].replace(/\s*\(cooked\)$/i, '').replace(/\s+/g, ' ').trim() : '';
+  }
+  function madeFromFreezer(state, date, meal, now) {
+    var day = state && state.plan && state.plan.days && state.plan.days[date], slot = day && day[meal];
+    var dish = slot && !slot.thawed ? freezerDish(slot.title) : '';
+    if (!dish) return null;
+    var p = get(state), want = dish.toLowerCase(), since = addDays(date, -COOKED_DAYS);
+    var c = p.cooked.filter(function (x) {
+      return x && THAW_KEY.test(String(x.key).split('|')[1] || '') && x.servings > 0 && x.made >= since && x.made <= date &&
+        String(x.title).toLowerCase().replace(/\s+/g, ' ').trim() === want;
+    })[0];
+    if (c) {
+      dropCooked(state, c.key);
+      slot.thawed = { from: 'fridge', n: c.servings, title: c.title, made: c.made };
+      return slot.thawed;
+    }
+    var it = freezerItemFor(state, slot.title);
+    if (!it) return null;
+    var list = state.pantry, i = list.indexOf(it);
+    list.splice(i, 1);
+    slot.thawed = { from: 'freezer', n: Math.max(1, Math.min(20, Math.round(+it.qty) || 1)), title: String(it.name).replace(/ \(cooked\)$/, '') };
+    if (isDate(it.frozenOn)) slot.thawed.frozenOn = it.frozenOn;
+    if (isDate(it.expires)) slot.thawed.expires = it.expires;
+    return slot.thawed;
+  }
+  function unmadeFromFreezer(state, date, meal, now) {
+    now = now || new Date();
+    var day = state && state.plan && state.plan.days && state.plan.days[date], slot = day && day[meal], t = slot && slot.thawed;
+    if (!t) return null;
+    delete slot.thawed;
+    var n = Math.max(1, Math.min(20, Math.round(+t.n) || 1)), title = cleanText(t.title, 80) || 'Cooked food';
+    if (t.from === 'fridge') {
+      var p = get(state), made = isDate(t.made) ? t.made : iso(now), key = made + '|thaw', k = 2;
+      while (p.cooked.some(function (x) { return x.key === key; }) && k < 99) key = made + '|thaw' + (k++);
+      p.cooked.unshift({ key: key, title: title, servings: n, made: made });
+      capCooked(p.cooked);
+      return { from: 'fridge', key: key };
+    }
+    var name = title + ' (cooked)', norm = function (x) { return String(x || '').toLowerCase().replace(/\s+/g, ' ').trim(); };
+    var it = (state.pantry || []).filter(function (x) { return x && x.cat === 'frozen' && x.status !== 'out' && norm(x.name) === norm(name); })[0];
+    if (it) { it.qty = Math.round(((+it.qty || 0) + n) * 100) / 100; it.updated = now.toISOString(); }
+    else {
+      it = K().addPantryItem(state, { name: name, qty: n, unit: 'serving', cat: 'frozen', expires: isDate(t.expires) ? t.expires : undefined, expiresInDays: isDate(t.expires) ? undefined : 90 }, now);
+      if (!it) return null;
+      it.frozenOn = isDate(t.frozenOn) ? t.frozenOn : iso(now);
+    }
+    return { from: 'freezer', item: it };
   }
   function cookedList(state, now, opts) {
     var today = iso(now), ws = opts && opts.withSaved;
@@ -804,7 +861,7 @@
     setPerson: setPerson, removePerson: removePerson, setGuests: setGuests, eaters: eaters, markDayOut: markDayOut,
     slotEstimate: slotEstimate, targetsFor: targetsFor, pastSlotConfirmed: pastSlotConfirmed, weekNutrition: weekNutrition, gaps: gaps,
     addMessage: addMessage, chatInput: chatInput, applyChat: applyChat, prune: prune,
-    COOKED_DAYS: COOKED_DAYS, setCooked: setCooked, freezeCooked: freezeCooked, thawCooked: thawCooked, isCookedFrozen: isCookedFrozen, freezerItemFor: freezerItemFor, cookedAsked: cookedAsked, eatCooked: eatCooked, cookedList: cookedList,
+    COOKED_DAYS: COOKED_DAYS, setCooked: setCooked, freezeCooked: freezeCooked, thawCooked: thawCooked, madeFromFreezer: madeFromFreezer, unmadeFromFreezer: unmadeFromFreezer, freezerDish: freezerDish, isCookedFrozen: isCookedFrozen, freezerItemFor: freezerItemFor, cookedAsked: cookedAsked, eatCooked: eatCooked, cookedList: cookedList,
     clearTakenFrom: clearTakenFrom, dropCooked: dropCooked, planCookedFirst: planCookedFirst, suggestSmaller: suggestSmaller, hideSmaller: hideSmaller, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot, fromFridge: fromFridge, goneCooked: goneCooked
   };
   root.CookPlan = api;
