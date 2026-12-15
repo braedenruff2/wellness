@@ -1210,6 +1210,16 @@
       }).join('') + '</ul></div>';
   }
 
+  /* 810: the Day and meal selects of a plan card (#ck-say-<i>-day / -slot); withAll: an "All day" choice (797) */
+  function daySlotHtml(i, a, mealLabel, withAll, gap) {
+    return '<div class="row" style="gap:12px;flex-wrap:wrap' + (gap ? ';margin-top:6px' : '') + '">' +
+      '<label for="ck-say-' + i + '-day" class="meta">Day</label><select id="ck-say-' + i + '-day">' +
+      (a.days || []).map(function (x) { return '<option value="' + esc(x.date) + '"' + (x.date === a.date ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</select>' +
+      '<label for="ck-say-' + i + '-slot" class="meta">' + mealLabel + '</label><select id="ck-say-' + i + '-slot">' +
+      MEAL_OPTS.slice(0, 3).map(function (m) { return '<option value="' + m[0] + '"' + (!(withAll && a.allDay) && a.meal === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') +
+      (withAll ? '<option value="all"' + (a.allDay ? ' selected' : '') + '>All day</option>' : '') + '</select></div>';
+  }
+
   /* ---- the capture screen (#cook/say): sentence in, confirm card out ---- */
   function esc(s) { return root.WL && root.WL.esc ? root.WL.esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   var MEAL_OPTS = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snack', 'Snack']];
@@ -1262,21 +1272,13 @@
         h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>Guests for a meal</legend>' +
           '<label for="ck-say-' + i + '-guests">Guests' + (a.note ? ' (' + esc(a.note) + ')' : '') + '</label>' +
           '<input id="ck-say-' + i + '-guests" type="number" inputmode="numeric" min="1" max="30" step="1" value="' + (a.guests != null ? esc(a.guests) : '') + '"' + (a.guests == null ? ' placeholder="how many?"' : '') + ' style="width:7em">' +
-          '<div class="row" style="gap:12px;flex-wrap:wrap;margin-top:6px">' +
-          '<label for="ck-say-' + i + '-day" class="meta">Day</label><select id="ck-say-' + i + '-day">' +
-          (a.days || []).map(function (x) { return '<option value="' + esc(x.date) + '"' + (x.date === a.date ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</select>' +
-          '<label for="ck-say-' + i + '-slot" class="meta">Meal</label><select id="ck-say-' + i + '-slot">' +
-          MEAL_OPTS.slice(0, 3).map(function (m) { return '<option value="' + m[0] + '"' + (a.meal === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select></div>' +
+          daySlotHtml(i, a, 'Meal', false, true) +
           (a.slotTitle ? '<p class="meta" style="margin:6px 0 0">' + esc(a.slotTitle) + ': the shopping list adds enough for them</p>' : '') +
           '</fieldset>';
       } else if (a.kind === 'plan' && a.status === 'skipped') {
         // 804: not making that meal: the day and the meal
         h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>Not making it</legend>' +
-          '<div class="row" style="gap:12px;flex-wrap:wrap">' +
-          '<label for="ck-say-' + i + '-day" class="meta">Day</label><select id="ck-say-' + i + '-day">' +
-          (a.days || []).map(function (x) { return '<option value="' + esc(x.date) + '"' + (x.date === a.date ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</select>' +
-          '<label for="ck-say-' + i + '-slot" class="meta">Meal</label><select id="ck-say-' + i + '-slot">' +
-          MEAL_OPTS.slice(0, 3).map(function (m) { return '<option value="' + m[0] + '"' + (a.meal === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select></div>' +
+          daySlotHtml(i, a, 'Meal', false, false) +
           (a.prev ? '<p class="meta" style="margin:6px 0 0">' + esc(a.prev) + ' comes off the plan and the shopping list</p>' : '') +
           '</fieldset>';
       } else if (a.kind === 'plan' && (a.status === 'mama' || a.status === 'out')) {
@@ -1284,22 +1286,13 @@
         var isMama = a.status === 'mama';
         h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>' + (isMama ? 'Mama cooks' : 'Out or a party') + '</legend>' +
           '<label for="ck-say-' + i + '-note" class="meta">' + (isMama ? 'What she’s making (optional)' : 'Where / what (optional)') + '</label><input id="ck-say-' + i + '-note" type="text" maxlength="120" value="' + esc(a.note || '') + '" style="width:100%">' +
-          '<div class="row" style="gap:12px;flex-wrap:wrap;margin-top:6px">' +
-          '<label for="ck-say-' + i + '-day" class="meta">Day</label><select id="ck-say-' + i + '-day">' +
-          (a.days || []).map(function (x) { return '<option value="' + esc(x.date) + '"' + (x.date === a.date ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</select>' +
-          '<label for="ck-say-' + i + '-slot" class="meta">For</label><select id="ck-say-' + i + '-slot">' +
-          MEAL_OPTS.slice(0, 3).map(function (m) { return '<option value="' + m[0] + '"' + (!a.allDay && a.meal === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') +
-          (isMama ? '' : '<option value="all"' + (a.allDay ? ' selected' : '') + '>All day</option>') + '</select></div>' +
+          daySlotHtml(i, a, 'For', !isMama, true) +
           (a.prev ? '<p class="meta" style="margin:6px 0 0">Instead of ' + esc(a.prev) + ' (it comes off the shopping list)</p>' : '') +
           '</fieldset>';
       } else if (a.kind === 'plan') {
         h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>Plan a meal</legend>' +
           '<label for="ck-say-' + i + '-title" class="meta">Meal</label><input id="ck-say-' + i + '-title" type="text" maxlength="120" value="' + esc(a.title) + '" style="width:100%">' +
-          '<div class="row" style="gap:12px;flex-wrap:wrap;margin-top:6px">' +
-          '<label for="ck-say-' + i + '-day" class="meta">Day</label><select id="ck-say-' + i + '-day">' +
-          (a.days || []).map(function (x) { return '<option value="' + esc(x.date) + '"' + (x.date === a.date ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</select>' +
-          '<label for="ck-say-' + i + '-slot" class="meta">For</label><select id="ck-say-' + i + '-slot">' +
-          MEAL_OPTS.slice(0, 3).map(function (m) { return '<option value="' + m[0] + '"' + (a.meal === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select></div>' +
+          daySlotHtml(i, a, 'For', false, true) +
           (a.prev && a.prev !== a.title ? '<p class="meta" style="margin:6px 0 0">Instead of ' + esc(a.prev) + '</p>' : '') +
           (/^From the freezer: /.test(a.title) ? '<p class="meta" style="margin:6px 0 0">From your freezer: Cooking reminds you to thaw it the day before.</p>' : '') +
           (a.leftover ? '<p class="meta" style="margin:6px 0 0">Takes 1 of the ' + a.leftover.servings + ' serving' + (a.leftover.servings === 1 ? '' : 's') + ' in the fridge.</p>' : '') +
