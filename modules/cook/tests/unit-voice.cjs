@@ -1141,4 +1141,33 @@ test('808: "she had lunch at daycare" / "she ate at daycare" / "I had lunch at w
   assert.deepStrictEqual(V.parse("we ate at mama's house", { now: EVE }).actions, [], 'what she cooked is known to him: the chat');
   assert.strictEqual(V.parse('she ate at daycare', { now: EVE }).actions[0].foods[0].known, false);
 });
+test('807: "we\'re having 4 guests for dinner tomorrow" / "my parents are coming for lunch on Sunday" -> that meal\'s guests (the shopping list scales); undo; "we have guests" isn\'t a fridge item', () => {
+  const NOONISH = at(11, 0); // Saturday 12 Dec
+  const s = K.defaults(); K.ensureWeekPlan(s, NOONISH);
+  const ctx = () => ({ now: NOONISH, plan: s.plan.days });
+  for (const [t, want] of [["we're having 4 guests for dinner tomorrow", ['2026-12-13', 'dinner', 4, '']],
+    ['my parents are coming for lunch on sunday', ['2026-12-13', 'lunch', 2, 'my parents']],
+    ['2 friends are coming over for dinner tonight', ['2026-12-12', 'dinner', 2, '']],
+    ["we're having a couple of friends over tomorrow", ['2026-12-13', 'dinner', 2, '']],
+    ['my sister is coming for dinner tomorrow', ['2026-12-13', 'dinner', 1, 'my sister']],
+    ["we're having people over on sunday", ['2026-12-13', 'dinner', null, '']]]) {
+    const r = V.parse(t, ctx());
+    assert.deepStrictEqual(r.actions.map((a) => [a.kind, a.status, a.date, a.meal, a.guests, a.note]), [['plan', 'guests'].concat(want)], t);
+  }
+  assert.strictEqual(V.parse("we're having tinola tomorrow", ctx()).actions[0].recipeId, 'tinola', 'a dish, not guests');
+  assert.deepStrictEqual(parse('we have guests').actions, [], 'not a fridge item');
+  const title = s.plan.days['2026-12-13'].dinner.title;
+  const qty = () => K.shoppingList(s, NOONISH).reduce((n, l) => n + ((l.meals || []).indexOf(title) >= 0 ? (+l.qty || 0) : 0), 0);
+  const q0 = qty();
+  const done = V.apply(s, V.parse("we're having 4 guests for dinner tomorrow", ctx()), NOONISH);
+  assert.strictEqual(P.get(s).guests['2026-12-13|dinner'], 4);
+  assert.ok(qty() > q0, 'more on the shopping list');
+  assert.strictEqual(V.undo(s, done), true);
+  assert.strictEqual(P.get(s).guests['2026-12-13|dinner'], undefined);
+  // no number said and none typed: nothing to add
+  assert.strictEqual(V.added(V.apply(s, V.parse("we're having people over on sunday", ctx()), NOONISH)), false);
+  // a meal Mama cooks or eaten out: not guests for us to cook for (the chat)
+  K.markSlot(s, '2026-12-13', 'dinner', 'out', '', NOONISH);
+  assert.ok(!V.parse("we're having 4 guests for dinner tomorrow", ctx()).actions.some((a) => a.status === 'guests'));
+});
 console.log(n + ' tests passed');
