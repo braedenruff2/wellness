@@ -709,3 +709,4 @@
 - Check on the phone: Tell Cooking "make tinola tomorrow" -> Plan a meal card -> Add -> Week shows it.
 - 00:36 AST: APK 0.1.20261215.0436 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 769.
 - 00:45 AST: done 795 (Tell Cooking "we'll have the leftover adobo for lunch tomorrow" -> a Leftovers meal of the cooked dish in the fridge: takes a serving, shows as saved for that meal; Undo gives it back; card says "Takes 1 of the N servings"). unit-voice + e2e-voice. Full suite 166/166, none skipped, private words checked.
+- 00:54 AST: done 764 (Tell Cooking "Recent": the last 8 sentences added, what each did; tap one to check it again; Undo takes it off; kept in wl.cook.v1 sayRecent, validated). unit-voice + e2e-voice. Full suite 166/166, none skipped, private words checked.

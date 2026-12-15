@@ -928,6 +928,31 @@
     return String(Math.round(q * 100) / 100);
   }
 
+  /* 764: the last 8 sentences added (newest first) with what each did; Undo takes its one off */
+  function addRecent(state, text, lines, now) {
+    var t = clean(text).replace(/\s+/g, ' ').trim().slice(0, 400);
+    if (!state || !t) return null;
+    var at = (now || new Date()).toISOString(), list = Array.isArray(state.sayRecent) ? state.sayRecent : [];
+    list = list.filter(function (x) { return x && String(x.text).toLowerCase() !== t.toLowerCase(); });
+    list.unshift({ text: t, at: at, did: (lines || []).slice(0, 4).map(function (l) { return String(l).slice(0, 160); }) });
+    state.sayRecent = list.slice(0, 8);
+    return at;
+  }
+  function dropRecent(state, at) {
+    if (!state || !Array.isArray(state.sayRecent) || !at) return false;
+    var n = state.sayRecent.length;
+    state.sayRecent = state.sayRecent.filter(function (x) { return x && x.at !== at; });
+    return state.sayRecent.length !== n;
+  }
+  function recentHtml(list) {
+    if (!Array.isArray(list) || !list.length) return '';
+    return '<div class="card ui" id="ck-say-recent"><h2 class="meta" style="margin:0 0 6px;font-size:1em">Recent (tap one to say it again)</h2><ul class="plain" style="list-style:none;margin:0;padding:0">' +
+      list.slice(0, 8).map(function (x, i) {
+        return '<li style="margin:0 0 8px"><button type="button" class="link" data-say-again="' + i + '" style="text-align:left">“' + esc(x.text) + '”</button>' +
+          (x.did && x.did.length ? '<div class="meta">' + esc(x.did.join(' · ')) + '</div>' : '') + '</li>';
+      }).join('') + '</ul></div>';
+  }
+
   /* ---- the capture screen (#cook/say): sentence in, confirm card out ---- */
   function esc(s) { return root.WL && root.WL.esc ? root.WL.esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   var MEAL_OPTS = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snack', 'Snack']];
@@ -950,7 +975,7 @@
       '<button type="submit" class="btn' + (ctx.mic ? '' : ' primary') + '" id="ck-say-check">Check</button></div>' +
       (ctx.error ? '<p class="meta" id="ck-say-err" role="alert" style="margin:6px 0 0">' + esc(ctx.error) + '</p>' : '') + '</form>';
     var res = ctx.res;
-    if (!res) return h;
+    if (!res) return h + recentHtml(ctx.recent);
     var child = ctx.childLabel ? ctx.childLabel() : 'your daughter';
     h += '<div class="card ui" id="ck-say-card" aria-labelledby="ck-say-card-h"><h2 id="ck-say-card-h" style="margin-top:0">Check before saving</h2>';
     res.actions.forEach(function (a, i) {
@@ -1110,7 +1135,7 @@
   }
 
   var api = { parse: parse, apply: apply, undo: undo, describe: describe, amountName: amountName, guessCat: guessCat, segments: segments,
-    sayHtml: sayHtml, readCard: readCard };
+    sayHtml: sayHtml, readCard: readCard, addRecent: addRecent, dropRecent: dropRecent };
   root.CookVoice = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : this);
