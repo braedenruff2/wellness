@@ -198,6 +198,7 @@
       .replace(/\b(?:for|at|with|during)\s+(?:breakfast|brunch|lunch|dinner|supper|a snack|snack)\b.*$/i, '')
       .replace(/\b(?:as a snack|this morning|last night|tonight|today|yesterday|just now|earlier|together|for (?:her|him|us|me))\b/gi, '')
       .replace(/\s+(?:at|over\s+at)\s+(?:a|an|the|my|our|his|her|their|[a-z]+'s|home|work|school|daycare|church)\b.*$/i, '') // "pizza at a party": where, not what
+      .replace(/\s+(?:before|after)\s+(?:bed(?:time)?|(?:her|his|my|the|a)\s+nap|nap(?:time)?|school|daycare|work|church|(?:my|his|the|a)\s+(?:workout|run|walk|gym\s+session)|the\s+gym)\b.*$/i, '') // "a bottle of milk before bed"
       .replace(/^\s*(?:just|some of the|some)\s+/i, function (x) { return /some/.test(x) ? '' : ''; }).replace(/[\s,.;:!?]+$/, '').trim();
     // "half a pear dipped in yogurt" / "a pear with yogurt" -> two foods
     var parts = [];
@@ -317,7 +318,7 @@
   /* Splits a sentence where a new "we/I ... ate/have" starts: "we ate X and we have Y left" -> two parts. */
   function segments(t) {
     var out = [];
-    t.split(/[.;!?]+\s*|\s*,?\s+(?:and|then|so|but)\s+(?=(?:(?:we|i)\s+)?(?:froze\b|(?:put|popped|stuck)\s+[a-z' ]{1,40}?\s+in(?:to)?\s+the\s+freezer\b))|(?:\s*,?\s+(?:and|but|also|plus|then|while|whereas)\s+|\s*,\s+)(?=(?:we|i|she|he|they|the baby|baby|mama|there)\b(?:\s+\w+){0,2}\s+(?:ate|had|have|has|got|bought|picked|drank|finished|need|needs|is|are|'s|still|refused|touched|tasted|cleaned|spat|asked|wanted|didn't|wouldn't|won't|barely|hardly|threw|tossed|binned|chucked|dumped|took|pulled|moved|thawed|defrosted)\b)|\s*,?\s+(?:and|but|so|also)\s+(?=(?:the|our|my|all\s+the)\s+[a-z' ]{1,40}?\s+(?:went|has\s+gone|is|are|was|were|got|turned)\s+(?:bad|off|moldy|mouldy|rotten|sour|slimy)\b)|\s*,\s+(?=(?:they|both|these|those|it all)\s+(?:need|needs|have|has|are|is|should|must)\b)|\s*,?\s+(?:and|but|also|plus)\s+(?=(?:we|i)(?:'re|'m|'ve| are| am| have| just)?\s+(?:all\s+)?(?:out|ran|run|running)\s)/i)
+    t.split(/[.;!?]+\s*|\s*,?\s+(?:and|then|so|but)\s+(?=(?:(?:we|i)\s+)?(?:froze\b|(?:put|popped|stuck)\s+[a-z' ]{1,40}?\s+in(?:to)?\s+the\s+freezer\b))|(?:\s*,?\s+(?:and|but|also|plus|then|while|whereas)\s+|\s*,\s+)(?=(?:we|i|she|he|they|the baby|baby|mama|there)\b(?:\s+\w+){0,2}\s+(?:ate|had|have|has|got|bought|picked|drank|finished|need|needs|is|are|'s|still|refused|touched|tasted|cleaned|spat|asked|wanted|didn't|wouldn't|won't|barely|hardly|threw|tossed|binned|chucked|dumped|took|pulled|moved|thawed|defrosted)\b)|\s*,?\s+(?:and|but|so|also)\s+(?=(?:the|our|my|all\s+the)\s+[a-z' ]{1,40}?\s+(?:went|has\s+gone|is|are|was|were|got|turned)\s+(?:bad|off|moldy|mouldy|rotten|sour|slimy)\b)|\s*,\s+(?=(?:they|both|these|those|it all)\s+(?:need|needs|have|has|are|is|should|must)\b)|\s*,?\s+(?:and|but|so|also|plus)\s+(?=there(?:'s|\s+is|\s+are|\s+was|\s+were)\s)|\s*,?\s+(?:and|but|also|plus)\s+(?=(?:we|i)(?:'re|'m|'ve| are| am| have| just)?\s+(?:all\s+)?(?:out|ran|run|running)\s)/i)
       .forEach(function (s) {
         s = (s || '').trim(); if (!s) return;
         // "she and I had oatmeal": a part that is only a name or two joins the next ("she" + "I had oatmeal")
@@ -658,11 +659,21 @@
         var tail = /,?\s*(?:and\s+)?(?:they|these|those|both|it all|all of (?:it|them))\b.*$/i.exec(after);
         if (tail && SOON_RE.test(tail[0])) { allSoon = soonDays(tail[0]); after = after.slice(0, tail.index); }
         // cooked food ("2 servings left", "leftover adobo") is the cooked-food list's, which the Cooking chat plans: ask
-        if (/\b(?:servings?|portions?|leftovers?|left ?over)\b/.test(after)) {
+        if (/\b(?:servings?|portions?|leftovers?|left ?over)\b|\b(?:bowls?|plates?|containers?|tubs?)\s+(?:of\s+[a-z' ]{2,40}?\s+)?left\b/.test(after)) {
           // 759: "2 servings of adobo left", "leftover tinola, about 3 bowls": the cooked-food list, when the dish is known
           var ca = cookedHave(after, ctx);
+          // "we had sinigang for dinner and there's 3 servings left": no dish named: the one just eaten
+          var justAte = !ca && lastAte && lastAte.foods.length === 1 && !/[a-z]{3,}/.test(after.replace(/\b(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|couple|few|about|around|maybe|some|more|still|servings?|portions?|bowls?|plates?|containers?|tubs?|of|it|left ?over|leftovers?|left|in|the|fridge)\b/g, ' '))
+            ? lastAte.foods[0].text.replace(/^(?:the|some|our|leftover)\s+/, '') : '';
+          if (justAte) {
+            ca = cookedHave(after + ' ' + justAte, ctx);
+            if (!ca && !lastAte.cooked && /^(?:lunch|dinner)$/.test(lastAte.meal) && lastAte.date >= K().iso(new Date(now.getTime() - 864e5))) {
+              var nj = cookedHave(after + ' ' + justAte, { cooked: [], made: [{ date: lastAte.date, meal: lastAte.meal, title: justAte.charAt(0).toUpperCase() + justAte.slice(1) }] });
+              if (nj) ca = nj;
+            }
+          }
           if (ca) { res.actions.push(ca); lastHave = null; lastAte = null; return; }
-          res.unplaced.push(seg); return;
+          res.unplaced.push(justAte ? seg + ' (the ' + justAte + ')' : seg); return;
         }
         var items = splitList(after).slice(0, MAX_ITEMS).map(function (p) {
           var soon = SOON_RE.test(p) ? soonDays(p + ' ' + seg) : null;
