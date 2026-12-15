@@ -96,6 +96,10 @@ test('meal: named words win, else the time of day; yesterday and last night move
   assert.deepStrictEqual([a.date, a.meal], ['2026-12-11', 'dinner']);
   a = parse('we had tinola last night', { now: at(23, 30) }).actions[0];
   assert.strictEqual(a.date, '2026-12-12'); // said before midnight, it's tonight
+  // 818: in the afternoon and evening "last night" is still yesterday (it was today's from noon on)
+  for (const h of [12, 15, 18, 20]) assert.strictEqual(parse('we had tinola last night', { now: at(h, 30) }).actions[0].date, '2026-12-11', h + ':30');
+  assert.strictEqual(parse('we had tinola last night', { now: at(21, 15) }).actions[0].date, '2026-12-12', '9 pm on: tonight');
+  assert.strictEqual(parse('mama made sinigang last night', { now: at(15, 0) }).actions[0].date, '2026-12-11', '811 too');
 });
 
 test('the meal right after the verb: "we had lunch: rice and adobo", "breakfast, oatmeal", "dinner of tinola"', () => {
