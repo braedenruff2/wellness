@@ -286,10 +286,10 @@ test('769: "for tomorrow\'s lunch we\'ll have the adobo" / "make tinola tomorrow
   assert.strictEqual(V.parse('we will have chicken soup for dinner tomorrow', ctx()).actions[0].title, 'Chicken soup', 'his words, not a chicken recipe');
   // after 3 pm "for lunch" is tomorrow's
   assert.strictEqual(V.parse("let's have pancit for lunch", { now: at(16), plan: s.plan.days }).actions[0].date, '2026-12-13');
-  // not plans: past, chores, eating out, next week (no plan yet), today's dinner already made, no dish
+  // not a dish to plan: past, chores, eating out (797: that's Out / party), next week (no plan yet), today's dinner already made, no dish
   s.plan.days['2026-12-12'].dinner.status = 'made';
   for (const t of ['we had tinola for dinner', "we'll have to use the spinach by tomorrow", "we'll eat out tomorrow", 'make tinola on Monday', "let's cook sinigang tonight", "let's make something for dinner", "we're going to go shopping tomorrow"]) {
-    assert.ok(!V.parse(t, ctx()).actions.some((a) => a.kind === 'plan'), t);
+    assert.ok(!V.parse(t, ctx()).actions.some((a) => a.kind === 'plan' && a.status !== 'out'), t);
   }
   s.plan.days['2026-12-12'].dinner.status = 'planned';
   // apply / undo
@@ -928,5 +928,56 @@ test('796: "Mama is cooking tomorrow night" / "Mama will cook lunch on Sunday" /
   assert.deepStrictEqual([s.plan.days['2026-12-13'].lunch.status, P.get(s).cooked[0].servings], ['mama', 3]);
   V.undo(s, d2);
   assert.deepStrictEqual([s.plan.days['2026-12-13'].lunch.status, s.plan.days['2026-12-13'].lunch.cookedTaken, P.get(s).cooked[0].servings], ['leftovers', true, 2]);
+});
+test('797: "we\'re eating out on Sunday" / "no dinner tomorrow, we are at a party" / "a birthday party all day Sunday" -> Out / party (where as note); all day marks the day out; undo', () => {
+  const NOONISH = at(11, 0); // Saturday 12 Dec
+  const s = K.defaults(); K.ensureWeekPlan(s, NOONISH);
+  const sun0 = JSON.parse(JSON.stringify(s.plan.days['2026-12-13']));
+  const ctx = () => ({ now: NOONISH, plan: s.plan.days });
+  for (const [t, want] of [
+    ["we're eating out on Sunday", ['2026-12-13', 'dinner', undefined, '']],
+    ["we'll eat out tomorrow", ['2026-12-13', 'dinner', undefined, '']],
+    ['no dinner tomorrow, we are at a party', ['2026-12-13', 'dinner', undefined, '']],
+    ["no dinner tomorrow, we're at a party", ['2026-12-13', 'dinner', undefined, '']],
+    ["we're going out for lunch tomorrow", ['2026-12-13', 'lunch', undefined, '']],
+    ["we're eating out at jollibee tonight", ['2026-12-12', 'dinner', undefined, 'Jollibee']],
+    ["we're going to my cousin's wedding tomorrow", ['2026-12-13', 'dinner', undefined, "My cousin's wedding"]],
+    ["we'll be at a birthday party all day Sunday", ['2026-12-13', 'dinner', true, 'Birthday party']]
+  ]) {
+    const r = V.parse(t, ctx());
+    assert.deepStrictEqual(r.actions.map((a) => [a.kind, a.status, a.date, a.meal, a.allDay, a.note]), [['plan', 'out'].concat(want)], t);
+    assert.deepStrictEqual(r.unplaced, [], t);
+  }
+  assert.deepStrictEqual(V.describe(V.parse("we're eating out at jollibee tonight", ctx())), ['Today’s dinner: out / party (Jollibee), instead of ' + s.plan.days['2026-12-12'].dinner.title]);
+  assert.deepStrictEqual(V.describe(V.parse("we'll be at a birthday party all day Sunday", ctx())), ['Tomorrow: out all day (Birthday party)']);
+  // the past: not a plan, and not a food called "out" either (the chat)
+  for (const t of ['we ate out yesterday', 'we had dinner out last night', 'we were at a party', 'we ate at jollibee']) {
+    const r = V.parse(t, ctx());
+    assert.deepStrictEqual([r.actions.length, r.unplaced.length], [0, 1], t);
+  }
+  // one meal: apply / undo
+  const r = V.parse('no dinner tomorrow, we are at a party', ctx());
+  const done = V.apply(s, r, NOONISH);
+  assert.deepStrictEqual([s.plan.days['2026-12-13'].dinner.status, s.plan.days['2026-12-13'].dinner.note], ['out', '']);
+  assert.strictEqual(V.undo(s, done), true);
+  assert.deepStrictEqual(s.plan.days['2026-12-13'], sun0);
+  // all day: every meal not made / Mama's is out, the planner day is out with the note; a made breakfast stays made
+  K.markSlot(s, '2026-12-13', 'breakfast', 'made', undefined, NOONISH);
+  const made = JSON.parse(JSON.stringify(s.plan.days['2026-12-13'].breakfast));
+  const ra = V.parse("we'll be at a birthday party all day Sunday", ctx());
+  const da = V.apply(s, ra, NOONISH);
+  assert.deepStrictEqual(['breakfast', 'lunch', 'dinner'].map((m) => s.plan.days['2026-12-13'][m].status), ['made', 'out', 'out']);
+  assert.deepStrictEqual([P.get(s).days['2026-12-13'].out, P.get(s).days['2026-12-13'].note], [true, 'Birthday party']);
+  assert.strictEqual(K.validate(JSON.parse(JSON.stringify(s))).plan.days['2026-12-13'].lunch.status, 'out', 'kept on save');
+  V.undo(s, da);
+  assert.deepStrictEqual(s.plan.days['2026-12-13'].breakfast, made);
+  assert.deepStrictEqual([s.plan.days['2026-12-13'].lunch, s.plan.days['2026-12-13'].dinner], [sun0.lunch, sun0.dinner]);
+  assert.ok(!P.get(s).days['2026-12-13'] || !P.get(s).days['2026-12-13'].out, 'day not out any more');
+  // Mama cooking a meal of a day marked out all day: that day isn't all out any more; undo puts it back
+  P.markDayOut(s, '2026-12-13', true, 'Trip', NOONISH);
+  const dm = V.apply(s, V.parse('mama will cook dinner tomorrow', ctx()), NOONISH);
+  assert.deepStrictEqual([s.plan.days['2026-12-13'].dinner.status, !!P.get(s).days['2026-12-13'].out], ['mama', false]);
+  V.undo(s, dm);
+  assert.deepStrictEqual([s.plan.days['2026-12-13'].dinner.status, P.get(s).days['2026-12-13'].out, P.get(s).days['2026-12-13'].note], ['out', true, 'Trip']);
 });
 console.log(n + ' tests passed');
