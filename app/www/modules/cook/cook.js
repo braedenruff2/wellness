@@ -1225,6 +1225,27 @@
           WL.toast(on ? it.name + ' is on the shopping list' : it.name + ' is off the shopping list');
         };
       });
+      // 770: frozen -> fridge to thaw, and back the same day
+      $$('[data-pthaw]', view).forEach(function (b) {
+        b.onclick = function () {
+          var it0 = (S.pantry || []).filter(function (x) { return x.id === b.dataset.pthaw; })[0];
+          var cat = it0 && window.CookVoice && CookVoice.guessCat ? CookVoice.guessCat(it0.name) : 'produce';
+          var it = K.thawPantryItem(S, b.dataset.pthaw, cat, d);
+          if (!it) return;
+          save(); render();
+          var nb = view.querySelector('[data-prefreeze="' + (window.CSS && CSS.escape ? CSS.escape(it.id) : it.id) + '"]'); if (nb) try { nb.focus(); } catch (e) {}
+          WL.toast(it.name + ' is thawing in the fridge: use it within 2 days');
+        };
+      });
+      $$('[data-prefreeze]', view).forEach(function (b) {
+        b.onclick = function () {
+          var it = K.refreezePantryItem(S, b.dataset.prefreeze, d);
+          if (!it) return;
+          save(); render();
+          var nb = view.querySelector('[data-pthaw="' + (window.CSS && CSS.escape ? CSS.escape(it.id) : it.id) + '"]'); if (nb) try { nb.focus(); } catch (e) {}
+          WL.toast(it.name + ' is back in the freezer');
+        };
+      });
       $$('[data-pdel]', view).forEach(function (b) {
         b.onclick = function () { var back = WL.keepRowFocus(b, '[data-pdel]', 'h2, h3'); K.removePantryItem(S, b.dataset.pdel); save(); render(); back(); };
       });

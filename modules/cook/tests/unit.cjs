@@ -1248,4 +1248,43 @@ t('679: CookNutri 7-day average works without opts.addDays, child entries with m
   const found = CN.searchFoods('oatmeal', 'all', [null, {}, { name: 'Valid custom', nutri: { kcal: 50 } }]);
   assert.ok(found.some((f) => f.id === 'oatmeal'));
 });
+t('770: Frozen shelf: frozen items after the fridge, oldest frozen first; thaw to the fridge (2 days) and back the same day', () => {
+  const s = K.defaults();
+  const day = (iso, h) => { const a = iso.split('-'); return new Date(+a[0], +a[1] - 1, +a[2], h || 12, 0); };
+  K.addPantryItem(s, { name: 'chicken thighs', qty: 1, unit: 'kg', cat: 'frozen', expiresInDays: 90 }, day('2026-12-01'));
+  K.addPantryItem(s, { name: 'peas', cat: 'frozen', expiresInDays: 90 }, day('2026-11-20'));
+  K.addPantryItem(s, { name: 'spinach', cat: 'produce', expiresInDays: 9 }, day('2026-12-10'));
+  K.addPantryItem(s, { name: 'rice', cat: 'pantry', expires: null }, day('2026-12-10'));
+  const at = day('2026-12-14');
+  assert.deepStrictEqual(K.sortedPantry(s, at).map((x) => x.name), ['spinach', 'rice', 'peas', 'chicken thighs']);
+  const ch = s.pantry.find((x) => x.name === 'chicken thighs');
+  assert.strictEqual(K.frozenOn(ch), '2026-12-01');
+  // thaw: to the meat shelf, eat within 2 days; frozen-on kept for the undo
+  assert.strictEqual(K.thawPantryItem(s, s.pantry.find((x) => x.name === 'spinach').id, 'produce', at), null, 'only frozen items thaw');
+  const th = K.thawPantryItem(s, ch.id, 'meat', at);
+  assert.strictEqual(th.cat, 'meat');
+  assert.strictEqual(th.expires, '2026-12-16');
+  assert.deepStrictEqual(th.thawed, { on: '2026-12-14', exp: '2027-03-01', fo: '2026-12-01' });
+  assert.ok(K.expiringSoon(s, at, 2).some((x) => x.item.id === ch.id), 'a thawing item is on Use soon');
+  // survives validate (backup / sync round trip)
+  const v = K.validate(JSON.parse(JSON.stringify(s)));
+  assert.deepStrictEqual(v.pantry.find((x) => x.id === ch.id).thawed, th.thawed);
+  // back in the freezer: as it was
+  const rf = K.refreezePantryItem(s, ch.id, at);
+  assert.strictEqual(rf.cat, 'frozen');
+  assert.strictEqual(rf.expires, '2027-03-01');
+  assert.strictEqual(rf.thawed, undefined);
+  assert.strictEqual(K.frozenOn(rf), '2026-12-01');
+  assert.strictEqual(K.validate(JSON.parse(JSON.stringify(s))).pantry.find((x) => x.id === ch.id).frozenOn, '2026-12-01');
+  assert.strictEqual(K.refreezePantryItem(s, ch.id, at), null, 'nothing to undo twice');
+  // a thaw with no fridge shelf named goes to produce; adding the same food as frozen again puts it back in today
+  const pe = s.pantry.find((x) => x.name === 'peas');
+  assert.strictEqual(K.thawPantryItem(s, pe.id, 'frozen', at).cat, 'produce');
+  K.addPantryItem(s, { name: 'Peas', cat: 'frozen', expiresInDays: 90 }, day('2026-12-15'));
+  assert.strictEqual(K.frozenOn(pe), '2026-12-15');
+  assert.strictEqual(pe.thawed, undefined);
+  // Out frozen items still go last
+  K.updatePantryStatus(s, pe.id, 'out', at);
+  assert.strictEqual(K.sortedPantry(s, at).slice(-1)[0].name, 'peas');
+});
 console.log(n + ' cook unit tests passed');
