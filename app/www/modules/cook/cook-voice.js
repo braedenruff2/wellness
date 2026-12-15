@@ -330,6 +330,61 @@
   /* parse(text, {now, people: the planner's people, childName}) -> {text, actions: [...], unplaced: [...], ok}
      action: {kind: 'ate', who: ['me','child'], meal, date, foods: [{text, dip, known}], text}
              {kind: 'have', items: [{name, qty, unit, cat, soon: days|null}]} */
+  /* 769: "for tomorrow's lunch we'll have the adobo", "make tinola tomorrow", "let's cook sinigang on Friday":
+     plan that meal (this week only, never over a meal already made). {kind: 'plan', date, meal, title, recipeId,
+     dish, days: [{date, label}], prev} or null. A frozen cooked dish (ctx.frozen) said "from the freezer", or with no
+     recipe of that name, is planned as "From the freezer: <dish>" (790-792 remind to thaw it). */
+  var PLAN_VERB_RE = /(?:^|\b)(?:(?:we|i)(?:'ll|'d| will| would|'re going to| are going to|'re gonna| are gonna|'m going to| am going to|'m gonna| want to| wanna)\s+(?!(?:have|need)\s+to\b|eat\s+out\b|go\b)(?:(?:have|make|cook|eat|do)\s+)?|(?:we|i)(?:'re| are|'m| am)\s+(?:having|making|cooking|doing)\s+|let'?s\s+(?:(?:have|make|cook|eat|do)\s+)?|(?:we|i)\s+plan\s+to\s+(?:have|make|cook|eat|do)\s+|^(?:please\s+)?(?:plan|make|cook)\s+)(?!to\b|out\b|some\s+shopping\b|groceries\b)/;
+  var PLAN_WHEN_RE = /\b(?:tomorrow|tonight|today|this\s+(?:morning|evening)|(?:mon|tues|wednes|thurs|fri|satur|sun)day|breakfast|lunch|dinner|supper)\b/;
+  var WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+  function planFor(seg, now, ctx) {
+    var v = PLAN_VERB_RE.exec(seg);
+    if (!v || !PLAN_WHEN_RE.test(seg) || /\b(?:yesterday|last\s+night|ago)\b/.test(seg)) return null;
+    var Kc = K(), D = root.WLDates || (typeof require === 'function' ? require('../../lib/dates.js') : null);
+    var today = Kc.iso(now), wk = Kc.weekDays(now), date = today, h = now.getHours();
+    var meal = /\bbreakfast\b|\bthis\s+morning\b/.test(seg) ? 'breakfast' : /\blunch\b/.test(seg) && !/\b(?:dinner|supper|night)\b/.test(seg) ? 'lunch' : 'dinner';
+    var wd = new RegExp('\\b(' + WEEKDAYS.join('|') + ')\\b').exec(seg);
+    if (/\btomorrow\b/.test(seg)) date = D.addDays(today, 1);
+    else if (wd) date = D.addDays(today, (WEEKDAYS.indexOf(wd[1]) - now.getDay() + 7) % 7);
+    else if (!/\b(?:today|tonight|this\s+(?:morning|evening))\b/.test(seg) && (meal === 'breakfast' ? h >= 11 : meal === 'lunch' ? h >= 15 : h >= 21)) date = D.addDays(today, 1);
+    if (date > wk[6]) return null; // next week's plan isn't made yet: the chat
+    // the dish: what follows the verb, without the when-words (or before it: "adobo for dinner tomorrow, let's do that")
+    var dish = seg.slice(v.index + v[0].length);
+    var frozen = /\b(?:from|out of)\s+the\s+freezer\b|\bfrozen\b/.test(seg);
+    dish = dish.replace(/\b(?:from|out of)\s+the\s+freezer\b|\bfrozen\b/g, ' ')
+      .replace(/\b(?:for|on|at)\s+(?=(?:tomorrow|tonight|today|this|(?:mon|tues|wednes|thurs|fri|satur|sun)day|breakfast|lunch|dinner|supper)\b)/g, ' ')
+      .replace(/\b(?:tomorrow|tonight|today)(?:'s)?\b|\bthis\s+(?:morning|evening)\b|\b(?:mon|tues|wednes|thurs|fri|satur|sun)day(?:'s)?\b|\b(?:breakfast|lunch|dinner|supper)\b/g, ' ')
+      .replace(/\b(?:again|instead|then|please|night|for\s+us|for\s+everyone)\b/g, ' ')
+      .replace(/\s+/g, ' ').replace(/^(?:the|some|our|a|an)\s+/, '').replace(/[\s,.;:!?]+$/, '').trim();
+    dish = dish.replace(/\s+(?:for|on|at|and|with)$/, '').trim();
+    if (!dish || dish.length < 3 || /^(?:it|that|this|something|food|whatever|leftovers?|out|shopping)$/.test(dish) || dish.split(' ').length > 6) return null;
+    var want = dish.toLowerCase(), rec = null, fz = null;
+    (ctx.frozen || []).forEach(function (n) {
+      var x = String(n || '').toLowerCase().replace(/\s+/g, ' ').trim();
+      if (!fz && x && (x === want || x.indexOf(want) >= 0 || want.indexOf(x) >= 0)) fz = n;
+    });
+    if (!frozen || !fz) {
+      // a dish's name ("adobo", "tinola"), not one ingredient ("chicken", "salmon": his own words)
+      var generic = /^(?:chicken|beef|pork|fish|salmon|tuna|tofu|turkey|shrimp|rice|pasta|noodles|soup|stew|eggs?|veggies|vegetables|spinach|potatoes?|broccoli)$/.test(want);
+      var pool = generic ? [] : (Kc.RECIPES || []).filter(function (r) { return r && r.title && (r.id === want.replace(/\s+/g, '-') || r.title.toLowerCase().indexOf(want) >= 0); });
+      rec = pool.filter(function (r) { return r.meal === meal; })[0] || pool[0] || null;
+    }
+    var title = fz && (frozen || !rec) ? 'From the freezer: ' + fz : rec ? rec.title : dish.charAt(0).toUpperCase() + dish.slice(1);
+    var prevSlot = ctx.plan && ctx.plan[date] && ctx.plan[date][meal];
+    if (prevSlot && prevSlot.status === 'made') return null; // already made: nothing to plan
+    var days = [];
+    for (var d = today; d <= wk[6]; d = D.addDays(d, 1)) days.push({ date: d, label: dayLabel(d, today) });
+    return { kind: 'plan', date: date, meal: meal, title: title, recipeId: fz && (frozen || !rec) ? null : rec ? rec.id : null, dish: dish, days: days,
+      prev: prevSlot && prevSlot.title && prevSlot.status !== 'skipped' ? prevSlot.title : '' };
+  }
+  function dayLabel(date, today) {
+    var D = root.WLDates || require('../../lib/dates.js');
+    if (date === today) return 'Today';
+    if (date === D.addDays(today, 1)) return 'Tomorrow';
+    var p = date.split('-');
+    return WEEKDAYS[new Date(+p[0], +p[1] - 1, +p[2]).getDay()].replace(/^./, function (c) { return c.toUpperCase(); });
+  }
+
   function parse(text, ctx) {
     ctx = ctx || {};
     var now = ctx.now instanceof Date ? ctx.now : new Date();
@@ -402,6 +457,9 @@
           return;
         }
       }
+      // 769: a meal to plan ("make tinola tomorrow")
+      var pl = planFor(seg, now, ctx);
+      if (pl) { res.actions.push(pl); lastHave = null; lastAte = null; return; }
       var o = OUT_RE.exec(seg), e = EAT_RE.exec(seg), h = HAVE_RE.exec(seg);
       // 787: into the freezer (cooked food from the fridge list, or a fridge item)
       var fzm = FREEZE_IN_RE.exec(seg) || FREEZE_RE.exec(seg);
@@ -595,6 +653,18 @@
             .map(function (x) { return JSON.parse(pBefore[x.id]); });
           done.made.push({ date: a.date, meal: a.made.meal, slot: slotBefore, pantry: changedItems, updated: ded.updated });
         }
+      } else if (a.kind === 'plan') {
+        // 769: the planner slot: a recipe by swapSlot, else the dish as he said it (or "From the freezer: <dish>")
+        var ptitle = String(a.title || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+        if (!ptitle || !/^\d{4}-\d\d-\d\d$/.test(a.date) || ['breakfast', 'lunch', 'dinner'].indexOf(a.meal) < 0) return;
+        Kc.ensureWeekPlan(state, now);
+        var pday = state.plan.days[a.date] = state.plan.days[a.date] || {}, pcur = pday[a.meal];
+        if (pcur && pcur.status === 'made') return;
+        var pbefore = pcur ? JSON.parse(JSON.stringify(pcur)) : null;
+        if (pcur && pcur.status === 'leftovers') Kc.markSlot(state, a.date, a.meal, 'planned', '', now); // gives back a serving it took
+        if (a.recipeId && Kc.recipeById(state, a.recipeId) && Kc.swapSlot(state, a.date, a.meal, a.recipeId, now)) { /* swapped */ }
+        else pday[a.meal] = { recipeId: null, title: ptitle, status: 'planned', note: '', marked: true };
+        done.plans = (done.plans || []).concat([{ date: a.date, meal: a.meal, before: pbefore }]);
       } else if (a.kind === 'cooked') {
         var Pc = Pl(); if (!Pc) return;
         var n = Math.max(0, Math.min(20, Math.round(+a.servings) || 0));
@@ -736,6 +806,18 @@
     var Kc = K(), changed = false, P0 = Pl();
     // 757: untick what it ticked on the shopping list (that also takes back what the tick put in the fridge)
     (done.bought || []).slice().reverse().forEach(function (b) { if (Kc.toggleBought(state, b, new Date(done.at)) === false) changed = true; });
+    // 769: planned meals go back to what they were (a leftovers meal takes its serving again)
+    (done.plans || []).slice().reverse().forEach(function (pp) {
+      var day = state.plan && state.plan.days && state.plan.days[pp.date];
+      if (!day) return;
+      if (!pp.before) delete day[pp.meal];
+      else {
+        var b = JSON.parse(JSON.stringify(pp.before)), took = b.cookedTaken; delete b.cookedTaken;
+        day[pp.meal] = b;
+        if (took && P0 && P0.takeCookedForSlot) P0.takeCookedForSlot(state, b);
+      }
+      changed = true;
+    });
     (done.made || []).slice().reverse().forEach(function (m) {
       var day = state.plan && state.plan.days && state.plan.days[m.date];
       // 791: a "From the freezer" meal: the dish goes back on the Frozen shelf / thawing list
@@ -783,6 +865,9 @@
         lines.push('Food log (' + who + ', ' + a.meal + '): ' + a.text);
         if (a.made && a.markMade) lines.push('Today’s ' + a.made.meal + ': ' + a.made.title + ' marked made');
         if (a.cooked && a.takeCooked) lines.push(a.cookedAll ? 'Cooked food: ' + a.cooked.title + ' all eaten, off the fridge list' : 'Cooked food: 1 serving of ' + a.cooked.title + ' taken from the fridge');
+      } else if (a.kind === 'plan') {
+        var dl = (a.days || []).filter(function (x) { return x.date === a.date; })[0];
+        lines.push((dl ? dl.label : a.date) + '’s ' + a.meal + ': ' + a.title + (a.prev && a.prev !== a.title ? ' (instead of ' + a.prev + ')' : ''));
       } else if (a.kind === 'cooked') {
         lines.push('Cooked food: ' + a.title + (a.servings == null ? ' (how many servings?)' : ', ' + a.servings + ' serving' + (a.servings === 1 ? '' : 's') + ' left'));
       } else if (a.kind === 'freeze') {
@@ -863,6 +948,17 @@
             esc(a.cooked.title) + ' from the fridge (' + a.cooked.servings + ' left)') + '</label>' : '') +
           (unknown.length ? '<p class="meta" style="margin:6px 0 0">Not in the food list: ' + esc(unknown.join(', ')) + '. It’s saved as you said it; the food log can estimate it later.</p>' : '') +
           '</fieldset>';
+      } else if (a.kind === 'plan') {
+        h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>Plan a meal</legend>' +
+          '<label for="ck-say-' + i + '-title" class="meta">Meal</label><input id="ck-say-' + i + '-title" type="text" maxlength="120" value="' + esc(a.title) + '" style="width:100%">' +
+          '<div class="row" style="gap:12px;flex-wrap:wrap;margin-top:6px">' +
+          '<label for="ck-say-' + i + '-day" class="meta">Day</label><select id="ck-say-' + i + '-day">' +
+          (a.days || []).map(function (x) { return '<option value="' + esc(x.date) + '"' + (x.date === a.date ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</select>' +
+          '<label for="ck-say-' + i + '-slot" class="meta">For</label><select id="ck-say-' + i + '-slot">' +
+          MEAL_OPTS.slice(0, 3).map(function (m) { return '<option value="' + m[0] + '"' + (a.meal === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select></div>' +
+          (a.prev && a.prev !== a.title ? '<p class="meta" style="margin:6px 0 0">Instead of ' + esc(a.prev) + '</p>' : '') +
+          (/^From the freezer: /.test(a.title) ? '<p class="meta" style="margin:6px 0 0">From your freezer: Cooking reminds you to thaw it the day before.</p>' : '') +
+          '</fieldset>';
       } else if (a.kind === 'cooked') {
         h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>Cooked food in the fridge</legend>' +
           '<label for="ck-say-' + i + '-servings">' + esc(a.title) + ': servings left</label>' +
@@ -941,6 +1037,15 @@
         }
         if (a.made) o.markMade = on('ck-say-' + i + '-made');
         out.actions.push(o);
+      } else if (a.kind === 'plan') {
+        var pt = v('ck-say-' + i + '-title').replace(/\s+/g, ' ').trim(), pd = v('ck-say-' + i + '-day'), pm = v('ck-say-' + i + '-slot');
+        if (!pt) return;
+        var po = Object.assign({}, a, { title: pt.slice(0, 120),
+          date: (a.days || []).some(function (x) { return x.date === pd; }) ? pd : a.date,
+          meal: /^(?:breakfast|lunch|dinner)$/.test(pm) ? pm : a.meal });
+        if (pt !== a.title) po.recipeId = null; // his own words: a custom meal
+        if (po.date !== a.date || po.meal !== a.meal) po.prev = '';
+        out.actions.push(po);
       } else if (a.kind === 'cooked') {
         var raw = String(v('ck-say-' + i + '-servings') || '').trim(), sv = Math.round(+raw);
         out.actions.push(Object.assign({}, a, { servings: raw !== '' && sv >= 0 && sv <= 20 ? sv : a.servings }));

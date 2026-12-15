@@ -261,6 +261,63 @@ test('791: "we had the adobo" when dinner is "From the freezer: Pork adobo": app
   assert.ok(back && back.qty === 2 && back.frozenOn === '2026-12-01' && back.cat === 'frozen', JSON.stringify(s.pantry));
   assert.deepStrictEqual([s.plan.days['2026-12-12'].dinner.status, s.plan.days['2026-12-12'].dinner.thawed, P.get(s).cooked.length], ['planned', undefined, 0]);
 });
+test('769: "for tomorrow\'s lunch we\'ll have the adobo" / "make tinola tomorrow" / "let\'s cook sinigang tonight" plan that meal; apply sets the slot; undo puts it back', () => {
+  const NOONISH = at(11, 0); // Saturday 12 Dec; the plan week ends Sunday 13
+  const s = K.defaults(); K.ensureWeekPlan(s, NOONISH);
+  const sun0 = JSON.parse(JSON.stringify(s.plan.days['2026-12-13']));
+  const ctx = () => ({ now: NOONISH, plan: s.plan.days, frozen: ['Beef stew'] });
+  let r = V.parse("for tomorrow's lunch we'll have the adobo", ctx());
+  assert.deepStrictEqual(r.actions.map((a) => [a.kind, a.date, a.meal, a.recipeId]), [['plan', '2026-12-13', 'lunch', 'adobo']]);
+  assert.deepStrictEqual(r.actions[0].days.map((d) => d.label), ['Today', 'Tomorrow']);
+  assert.strictEqual(r.actions[0].prev, sun0.lunch.title);
+  assert.deepStrictEqual(V.describe(r), ['Tomorrow’s lunch: Chicken adobo (adobong manok) (instead of ' + sun0.lunch.title + ')']);
+  for (const [t, want] of [
+    ['make tinola tomorrow', ['2026-12-13', 'dinner', 'tinola']],
+    ["let's cook sinigang tonight", ['2026-12-12', 'dinner', 'sinigang']],
+    ['tomorrow we\'re having pancit for lunch', ['2026-12-13', 'lunch', 'pancit']],
+    ['I\'m going to make chicken soup for dinner on Sunday', ['2026-12-13', 'dinner', null]],
+    ['we\'ll have the beef stew from the freezer tomorrow night', ['2026-12-13', 'dinner', null]],
+    ['Hey Google, we will have salmon for lunch', ['2026-12-12', 'lunch', null]]
+  ]) {
+    const a = V.parse(t, ctx()).actions[0];
+    assert.deepStrictEqual(a && [a.kind, a.date, a.meal, a.recipeId], ['plan'].concat(want), t);
+  }
+  assert.strictEqual(V.parse("we'll have the beef stew from the freezer tomorrow night", ctx()).actions[0].title, 'From the freezer: Beef stew');
+  assert.strictEqual(V.parse('we will have chicken soup for dinner tomorrow', ctx()).actions[0].title, 'Chicken soup', 'his words, not a chicken recipe');
+  // after 3 pm "for lunch" is tomorrow's
+  assert.strictEqual(V.parse("let's have pancit for lunch", { now: at(16), plan: s.plan.days }).actions[0].date, '2026-12-13');
+  // not plans: past, chores, eating out, next week (no plan yet), today's dinner already made, no dish
+  s.plan.days['2026-12-12'].dinner.status = 'made';
+  for (const t of ['we had tinola for dinner', "we'll have to use the spinach by tomorrow", "we'll eat out tomorrow", 'make tinola on Monday', "let's cook sinigang tonight", "let's make something for dinner", "we're going to go shopping tomorrow"]) {
+    assert.ok(!V.parse(t, ctx()).actions.some((a) => a.kind === 'plan'), t);
+  }
+  s.plan.days['2026-12-12'].dinner.status = 'planned';
+  // apply / undo
+  const done = V.apply(s, r, NOONISH);
+  assert.deepStrictEqual([s.plan.days['2026-12-13'].lunch.recipeId, s.plan.days['2026-12-13'].lunch.status], ['adobo', 'planned']);
+  const r2 = V.parse('we will have chicken soup for dinner tomorrow', ctx());
+  const done2 = V.apply(s, r2, NOONISH);
+  assert.deepStrictEqual([s.plan.days['2026-12-13'].dinner.title, s.plan.days['2026-12-13'].dinner.recipeId], ['Chicken soup', null]);
+  assert.strictEqual(K.validate(JSON.parse(JSON.stringify(s))).plan.days['2026-12-13'].dinner.title, 'Chicken soup', 'kept on save');
+  V.undo(s, done2); V.undo(s, done);
+  assert.deepStrictEqual(s.plan.days['2026-12-13'].lunch, sun0.lunch);
+  assert.deepStrictEqual(s.plan.days['2026-12-13'].dinner, sun0.dinner);
+});
+test('769: planning over a Leftovers meal gives its fridge serving back; undo takes it again', () => {
+  const NOONISH = at(11, 0);
+  const s = K.defaults(); K.ensureWeekPlan(s, NOONISH);
+  K.markSlot(s, '2026-12-12', 'dinner', 'made', undefined, NOONISH);
+  P.setCooked(s, '2026-12-12', 'dinner', s.plan.days['2026-12-12'].dinner.title, 3, NOONISH);
+  const l = K.markSlot(s, '2026-12-13', 'lunch', 'leftovers', undefined, NOONISH);
+  assert.ok(l && l.cookedTaken, 'took a serving');
+  assert.strictEqual(P.get(s).cooked[0].servings, 2);
+  const r = V.parse("for tomorrow's lunch we'll have the adobo", { now: NOONISH, plan: s.plan.days });
+  const done = V.apply(s, r, NOONISH);
+  assert.strictEqual(P.get(s).cooked[0].servings, 3, 'serving back');
+  assert.strictEqual(s.plan.days['2026-12-13'].lunch.recipeId, 'adobo');
+  V.undo(s, done);
+  assert.deepStrictEqual([s.plan.days['2026-12-13'].lunch.status, s.plan.days['2026-12-13'].lunch.cookedTaken, P.get(s).cooked[0].servings], ['leftovers', true, 2]);
+});
 test('748: "we had the tinola" when tinola is today\'s planned dinner: Mark dinner made (ticked), the log line goes under dinner; apply marks it made and takes the recipe out of the fridge; undo puts both back', () => {
   const EVE = at(18, 40);
   const s = K.defaults(); K.ensureWeekPlan(s, EVE);
