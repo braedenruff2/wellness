@@ -752,3 +752,4 @@
 - 07:57 AST: APK 0.1.20261215.1157 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 818.
 - 07:58 AST: done 819 (Tell Cooking "we have guests" / "we're having people over" with no day -> a Guests card for today's lunch or dinner). bug: "we had guests yesterday" logged a food called "guests" / fixed: the chat / test: unit-voice 819.
 - 08:07 AST: APK 0.1.20261215.1207 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 819.
+- 08:08 AST: checked 817 (Recent for every new card kind + Undo for each): already worked; e2e-voice 817 pins it. No app change.
