@@ -318,6 +318,34 @@ test('769: planning over a Leftovers meal gives its fridge serving back; undo ta
   V.undo(s, done);
   assert.deepStrictEqual([s.plan.days['2026-12-13'].lunch.status, s.plan.days['2026-12-13'].lunch.cookedTaken, P.get(s).cooked[0].servings], ['leftovers', true, 2]);
 });
+test('795: "we\'ll have the leftover adobo for lunch tomorrow" plans a Leftovers meal of the cooked adobo (takes a serving); undo gives it back', () => {
+  const NOONISH = at(11, 0);
+  const s = K.defaults(); K.ensureWeekPlan(s, NOONISH);
+  s.plan.days['2026-12-11'].dinner = { recipeId: 'adobo', title: 'Chicken adobo (adobong manok)', status: 'made', note: '', marked: true };
+  P.setCooked(s, '2026-12-11', 'dinner', 'Chicken adobo (adobong manok)', 2, NOONISH);
+  const lunch0 = JSON.parse(JSON.stringify(s.plan.days['2026-12-13'].lunch));
+  const ctx = { now: NOONISH, plan: s.plan.days, cooked: P.cookedList(s, NOONISH) };
+  const r = V.parse("we'll have the leftover adobo for lunch tomorrow", ctx);
+  const a = r.actions[0];
+  assert.deepStrictEqual([a.kind, a.date, a.meal, a.title, a.leftover.key], ['plan', '2026-12-13', 'lunch', 'Leftovers: Chicken adobo (adobong manok)', '2026-12-11|dinner']);
+  assert.strictEqual(V.parse('we will have adobo leftovers for lunch tomorrow', ctx).actions[0].leftover.key, '2026-12-11|dinner');
+  // nothing cooked of it: his words
+  assert.strictEqual(V.parse("we'll have the leftover tinola tomorrow", ctx).actions[0].leftover, undefined);
+  const done = V.apply(s, r, NOONISH);
+  const l = s.plan.days['2026-12-13'].lunch;
+  assert.deepStrictEqual([l.status, l.from, l.cookedTaken, l.recipeId, l.was.title], ['leftovers', '2026-12-11|dinner', true, 'adobo', lunch0.title]);
+  assert.strictEqual(P.get(s).cooked[0].servings, 1, 'one serving taken');
+  assert.strictEqual(P.cookedList(s, NOONISH)[0].saved.length, 1, 'shown as saved for Sunday lunch');
+  // survives a save/load
+  assert.strictEqual(K.validate(JSON.parse(JSON.stringify(s))).plan.days['2026-12-13'].lunch.from, '2026-12-11|dinner');
+  V.undo(s, done);
+  assert.deepStrictEqual(s.plan.days['2026-12-13'].lunch, lunch0);
+  assert.strictEqual(P.get(s).cooked[0].servings, 2, 'serving back');
+  // edited on the card to his own words: a plain meal, nothing taken
+  const r2 = JSON.parse(JSON.stringify(r)); r2.actions[0].title = 'Adobo fried rice'; r2.actions[0].recipeId = null; delete r2.actions[0].leftover;
+  V.apply(s, r2, NOONISH);
+  assert.deepStrictEqual([s.plan.days['2026-12-13'].lunch.status, s.plan.days['2026-12-13'].lunch.title, P.get(s).cooked[0].servings], ['planned', 'Adobo fried rice', 2]);
+});
 test('748: "we had the tinola" when tinola is today\'s planned dinner: Mark dinner made (ticked), the log line goes under dinner; apply marks it made and takes the recipe out of the fridge; undo puts both back', () => {
   const EVE = at(18, 40);
   const s = K.defaults(); K.ensureWeekPlan(s, EVE);

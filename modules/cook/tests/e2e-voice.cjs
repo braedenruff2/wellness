@@ -648,6 +648,32 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.deepStrictEqual((await cook()).plan.days['2026-12-13'].dinner, before.dinner);
   });
 
+  await t.step('795: "we\'ll have the leftover pinakbet for lunch tomorrow" -> a Leftovers meal of the cooked dish (card says it takes a serving); Add takes it, Undo gives it back', async () => {
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      s.planner.cooked = (s.planner.cooked || []).filter((c) => c.key !== '2026-12-11|lunch');
+      s.planner.cooked.unshift({ key: '2026-12-11|lunch', title: 'Pinakbet', servings: 2, made: '2026-12-11' });
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      WL.modules.cook.reload();
+    });
+    const lunch0 = (await cook()).plan.days['2026-12-13'].lunch;
+    await page.goto(base + '#cook/log'); await page.goto(base + '#cook/say');
+    await page.fill('#ck-say-text', "we'll have the leftover pinakbet for lunch tomorrow");
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-0-title');
+    assert.strictEqual(await page.inputValue('#ck-say-0-title'), 'Leftovers: Pinakbet');
+    assert.ok(/Takes 1 of the 2 servings in the fridge/.test(await page.textContent('#ck-say-card')));
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    let st = await cook();
+    assert.deepStrictEqual([st.plan.days['2026-12-13'].lunch.status, st.plan.days['2026-12-13'].lunch.from, st.planner.cooked.find((c) => c.key === '2026-12-11|lunch').servings], ['leftovers', '2026-12-11|lunch', 1]);
+    await page.click('#ck-say-undo');
+    await page.waitForFunction(() => !document.getElementById('ck-say-done'));
+    st = await cook();
+    assert.deepStrictEqual(st.plan.days['2026-12-13'].lunch, lunch0);
+    assert.strictEqual(st.planner.cooked.find((c) => c.key === '2026-12-11|lunch').servings, 2);
+  });
+
   await t.step('763: the done card\'s Food log button opens the day the lines went in ("yesterday" -> yesterday\'s log; today -> the log)', async () => {
     await page.goto(base + '#cook/say');
     await page.fill('#ck-say-text', 'yesterday we had pancit for dinner');
