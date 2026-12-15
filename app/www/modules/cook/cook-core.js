@@ -1006,13 +1006,20 @@
   /* The lunch or dinner before date|meal (back to a week) that was cooked at home (planned or made, with a title): what leftovers are. */
   /* 569: leftovers come from a lunch or dinner at most 3 days earlier (cooked food keeps 3-4 days in the fridge):
      with the days before marked Mama / out / skipped it used to reach back a whole week. */
+  // 793: a "From the freezer: <dish>" meal is that dish (as it was on the Frozen shelf when made) in the food log and
+  // in leftovers of it; any other meal: its title
+  function dishTitle(slot) {
+    var t = String(slot && slot.title || ''), m = /^from the freezer:\s*(.+)$/i.exec(t.trim());
+    if (!m) return t;
+    return slot.thawed && slot.thawed.title || m[1].replace(/\s*\(cooked\)$/i, '').trim();
+  }
   function leftoversFrom(state, date, meal) {
     var days = (state.plan && state.plan.days) || {}, d = date, mi = MEALS.indexOf(meal), found = [];
     var pm = state.planner && state.planner.meals || {};
     for (var guard = 0; guard < 4; guard++) {
       for (var i = mi - 1; i >= 1; i--) {   // a lunch or dinner before it (breakfast isn't leftovers)
         var m = days[d] && days[d][MEALS[i]];
-        if (m && (m.status === 'planned' || m.status === 'made') && m.title) found.push({ recipeId: m.recipeId || null, title: m.title.replace(/^Leftovers:\s*/i, ''), date: d, meal: MEALS[i],
+        if (m && (m.status === 'planned' || m.status === 'made') && m.title) found.push({ recipeId: m.recipeId || null, title: dishTitle(m).replace(/^Leftovers:\s*/i, ''), date: d, meal: MEALS[i],
           // 574: a meal he marked made, or one Claude planned with him, really happened more likely than an offline-plan
           // meal from before he started planning the week
           sure: m.status === 'made' || /^ai-/.test(m.recipeId || '') || !!pm[d + '|' + MEALS[i]] });
@@ -1581,7 +1588,7 @@
     if (slot.status === 'out') return { text: slot.note || 'Ate out', tags: [] };
     if (!slot.title) return null;
     // 697: a Leftovers meal is the earlier dish again: logged as that dish (its recipe gives the numbers)
-    return { text: slot.title, recipeId: (slot.status === 'made' || slot.status === 'leftovers') && slot.recipeId ? slot.recipeId : undefined, tags: [] };
+    return { text: dishTitle(slot), recipeId: (slot.status === 'made' || slot.status === 'leftovers') && slot.recipeId ? slot.recipeId : undefined, tags: [] };
   }
   /* His food log already has this slot's meal (same day, meal and text): "Log to food log" adds it once. */
   function slotLogged(state, date, meal) {
@@ -1980,7 +1987,7 @@
     shoppingList: shoppingList, shoppingListText: shoppingListText, toggleBought: toggleBought, guestsFor: guestsFor, GUEST_SHARE: GUEST_SHARE, shopText: shopText, dishSplit: dishSplit,
     logMe: logMe, logChild: logChild, updateLogNutri: updateLogNutri, removeLog: removeLog, dayLogs: dayLogs, childSummary: childSummary,
     addCustomFood: addCustomFood, removeCustomFood: removeCustomFood, setTargets: setTargets, resetTargets: resetTargets,
-    dailyNutrition: dailyNutrition, nutri: CN, slotFood: slotFood, slotLogged: slotLogged,
+    dailyNutrition: dailyNutrition, nutri: CN, slotFood: slotFood, dishTitle: dishTitle, slotLogged: slotLogged,
     sameFood: sameFood, fmtQty: fmtQty, cleanPhotoItems: cleanPhotoItems, validate: validate
   };
   root.CookCore = api;

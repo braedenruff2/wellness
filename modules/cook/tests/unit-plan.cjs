@@ -1280,4 +1280,26 @@ test('791: bad `thawed` on a saved slot is dropped or cleaned; only on made meal
   assert.strictEqual(v.plan.days[d].lunch.thawed, undefined);
   assert.deepStrictEqual(v.plan.days[d].breakfast.thawed, { from: 'freezer', n: 1, title: 'Lugaw', expires: '2027-01-01' });
 });
+test('793: a made "From the freezer: <dish>" meal goes in the food log as the dish, and leftovers of it are "Leftovers: <dish>"', () => {
+  const s = fresh(), d = K.weekDays(NOW)[2], d2 = K.weekDays(NOW)[3];
+  K.addPantryItem(s, { name: 'Pork Adobo (cooked)', qty: 2, unit: 'serving', cat: 'frozen', expiresInDays: 90 }, NOW);
+  s.plan.days[d].dinner = { recipeId: null, title: 'From the freezer: pork adobo', status: 'planned', note: '' };
+  assert.strictEqual(K.slotFood(s, d, 'dinner').text, 'pork adobo', 'planned: the dish as planned');
+  const at = new Date(d + 'T19:00:00');
+  K.markSlot(s, d, 'dinner', 'made', undefined, at);
+  assert.strictEqual(K.slotFood(s, d, 'dinner').text, 'Pork Adobo', 'made: as it was on the shelf');
+  assert.strictEqual(K.slotLogged(s, d, 'dinner'), false);
+  K.logMe(s, { date: d, meal: 'dinner', text: K.slotFood(s, d, 'dinner').text, portion: 'Regular', tags: [] }, at);
+  assert.strictEqual(K.slotLogged(s, d, 'dinner'), true, 'logged once');
+  assert.strictEqual(P.chatInput(s, at, {}).recentMeals.some((x) => /From the freezer/.test(x)), false);
+  // the next day's lunch as leftovers of it
+  s.plan.days[d2].lunch = { recipeId: null, title: 'Something', status: 'planned', note: '' };
+  s.plan.days[d2].breakfast = { recipeId: null, title: 'Oats', status: 'planned', note: '' };
+  const l = K.markSlot(s, d2, 'lunch', 'leftovers', undefined, at);
+  assert.strictEqual(l.title, 'Pork Adobo');
+  assert.strictEqual(K.slotFood(s, d2, 'lunch').text, 'Pork Adobo');
+  // any other meal: its own title
+  assert.strictEqual(K.dishTitle({ title: 'Tinola' }), 'Tinola');
+  assert.strictEqual(K.dishTitle({ title: 'From the freezer: Beef stew (cooked)' }), 'Beef stew');
+});
 console.log(n + ' planner unit tests passed');
