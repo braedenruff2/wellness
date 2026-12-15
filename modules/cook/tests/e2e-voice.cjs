@@ -871,6 +871,31 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual((await cook()).planner.guests['2026-12-13|dinner'], undefined);
   });
 
+  await t.step('809: a day out all day from Tell Cooking: the Week page shows "Out all day ✓" and the note under the day; Today\'s card on that day says Out / party with the note', async () => {
+    await page.goto(base + '#cook/log'); await page.goto(base + '#cook/say');
+    await page.fill('#ck-say-text', "we'll be at a birthday party all day today");
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-0-slot');
+    assert.strictEqual(await page.inputValue('#ck-say-0-slot'), 'all');
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    await page.goto(base + '#cook/week');
+    await page.waitForSelector('[data-wk-day="2026-12-12"]');
+    const day = await page.textContent('[data-wk-day="2026-12-12"]');
+    assert.ok(day.includes('Out all day ✓') && day.includes('Birthday party'), day.slice(0, 200));
+    await page.goto(base + '#cook');
+    await page.waitForSelector('#ck-say-open');
+    assert.ok((await page.textContent('#view')).includes('Out / party: Birthday party'), 'Today');
+    // back as it was: the Week page's own Out all day toggle
+    await page.goto(base + '#cook/week');
+    await page.click('[data-wk-dayout="2026-12-12"]');
+    await page.waitForFunction(() => document.querySelector('[data-wk-dayout="2026-12-12"]').getAttribute('aria-pressed') === 'false');
+    const st = await cook();
+    assert.ok(!(st.planner.days['2026-12-12'] || {}).out);
+    await page.goto(base + '#cook/say');
+    await page.waitForSelector('#ck-say-text');
+  });
+
   await t.step('764: Recent under Tell Cooking: the sentences added (what each did); tap one to check it again; Undo takes it off', async () => {
     await page.goto(base + '#cook/say');
     await page.waitForSelector('#ck-say-recent');
