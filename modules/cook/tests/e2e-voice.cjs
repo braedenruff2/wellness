@@ -534,6 +534,14 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.goto(base + '#cook/pantry');
     await page.waitForSelector('#ck-pantry-list');
     assert.ok(/Chicken tinola \(cooked\)[^]*Frozen 12 Dec/.test(await page.textContent('#ck-pantry-list')));
+    // 788: thawing it puts it back on Today's cooked food (3 servings), off the Frozen shelf
+    await page.click('[data-pthaw][aria-label*="Chicken tinola"]');
+    await page.waitForFunction(() => /Chicken tinola: 3 servings thawing/.test(document.getElementById('toast').textContent));
+    assert.strictEqual(await frozen('Chicken tinola'), undefined);
+    assert.ok(await page.evaluate(() => document.activeElement && document.activeElement.matches('#ck-pantry-list h3')), 'focus on the list heading');
+    await page.goto(base + '#cook');
+    await page.waitForSelector('[data-ck-cooked="2026-12-12|thaw"]');
+    assert.ok(/Chicken tinola[^]*3 servings/.test(await page.textContent('[data-ck-cooked="2026-12-12|thaw"]')));
   });
 
   await t.step('763: the done card\'s Food log button opens the day the lines went in ("yesterday" -> yesterday\'s log; today -> the log)', async () => {

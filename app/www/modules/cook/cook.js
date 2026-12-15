@@ -1239,6 +1239,15 @@
       $$('[data-pthaw]', view).forEach(function (b) {
         b.onclick = function () {
           var it0 = (S.pantry || []).filter(function (x) { return x.id === b.dataset.pthaw; })[0];
+          // 788: a cooked dish from the freezer goes back on the cooked-food list (Freeze there puts it back)
+          if (P.isCookedFrozen && P.isCookedFrozen(it0)) {
+            var tc = P.thawCooked(S, it0.id, d);
+            if (!tc) return;
+            save(); render();
+            var hh = $('#ck-pantry-list h3', view); if (hh) { hh.setAttribute('tabindex', '-1'); try { hh.focus(); } catch (e) {} }
+            WL.toast(tc.title + ': ' + tc.servings + ' serving' + (tc.servings === 1 ? '' : 's') + ' thawing, on Today’s cooked food (eat within 3 days)');
+            return;
+          }
           var cat = it0 && window.CookVoice && CookVoice.guessCat ? CookVoice.guessCat(it0.name) : 'produce';
           var it = K.thawPantryItem(S, b.dataset.pthaw, cat, d);
           if (!it) return;
