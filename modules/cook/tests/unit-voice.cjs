@@ -1037,4 +1037,17 @@ test('800: "we\'re low on rice" / "low on rice" / "we\'re almost out of bread" -
   const r = parse('we had rice and she ate nothing');
   assert.deepStrictEqual(r.actions.map((a) => [a.text, a.who, a.ate]), [['rice', ['me', 'child'], 'Refused / none']]);
 });
+test('801: "we need to use the chicken by friday" / "use the spinach soon" / "the yogurt expires tomorrow" / "3 avocados that are ripe" -> use soon (by that day)', () => {
+  const soon = (t) => { const r = parse(t); return r.actions.map((a) => [a.kind, a.items.map((i) => [i.name, i.soon])]); };
+  assert.deepStrictEqual(soon('we need to use the chicken by friday'), [['have', [['chicken', 6]]]]); // Saturday -> Friday
+  assert.deepStrictEqual(soon('we need to use the chicken by monday'), [['have', [['chicken', 2]]]]);
+  assert.deepStrictEqual(soon('use the spinach soon'), [['have', [['spinach', 2]]]]);
+  assert.deepStrictEqual(soon('the yogurt expires tomorrow'), [['have', [['yogurt', 1]]]]);
+  assert.deepStrictEqual(soon('the yogurt is good until monday'), [['have', [['yogurt', 2]]]]);
+  assert.deepStrictEqual(soon('we should use up the bananas and the spinach this week'), [['have', [['bananas', 3], ['spinach', 3]]]]);
+  assert.deepStrictEqual(soon('we have 3 avocados that are ripe'), [['have', [['avocados', 2]]]]);
+  assert.strictEqual(parse('we have 3 avocados that are ripe').actions[0].items[0].qty, 3);
+  assert.ok(parse('we need to use the chicken by friday').actions[0].soonOnly, 'an item already in the fridge keeps its amount');
+  for (const t of ['we need to use it by friday', 'I need to use the bathroom']) assert.deepStrictEqual(parse(t).actions, [], t);
+});
 console.log(n + ' tests passed');

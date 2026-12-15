@@ -97,7 +97,8 @@
       .replace(/\bthree\s+quarters?\s+(?:of\s+)?(?:an?\s+)?/gi, '0.75 ');
   }
   function amountName(phrase) {
-    var p = digits(phrase).replace(/^(?:some|more|lots of|a lot of|a bit of|a little(?: bit of)?|the|our|my|fresh)\s+/i, '');
+    var p = digits(phrase).replace(/^(?:some|more|lots of|a lot of|a bit of|a little(?: bit of)?|the|our|my|fresh)\s+/i, '')
+      .replace(/\s+(?:that|which)(?:\s+(?:are|is|were|was)|'s|'re)\s+(?:really\s+|very\s+|super\s+|just\s+)?(?:ripe|over-?ripe|fresh|new|open(?:ed)?|good|frozen|cooked)\b.*$/i, ''); // "3 avocados that are ripe"
     var m = AMOUNT_RE.exec(p), qty = null, unit = '';
     if (m && m[0].trim()) {
       qty = numOf(m[1]);
@@ -129,12 +130,17 @@
     return 'produce';
   }
 
-  function soonDays(seg) {
+  function soonDays(seg, now) {
     if (/\b(?:today|tonight)\b/.test(seg)) return 0;
     if (/\btomorrow\b/.test(seg)) return 1;
+    // "by friday": the days until then (this week's, at most 6)
+    var wdn = now instanceof Date && /\b(sun|mon|tues|wednes|thurs|fri|satur)day\b/.exec(seg);
+    if (wdn) return (['sun', 'mon', 'tues', 'wednes', 'thurs', 'fri', 'satur'].indexOf(wdn[1]) - now.getDay() + 7) % 7;
     if (/\bthis week\b|\bin a few days\b/.test(seg)) return 3;
     return 2;
   }
+  var USE_BY_RE = /^(?:(?:and|so|but|also)\s+)?(?:(?:we|i)\s+(?:really\s+)?(?:need|have|got)\s+to\s+|(?:we|i)(?:'ve|\s+have)\s+got\s+to\s+|(?:we|i)\s+should\s+|let'?s\s+|(?:please\s+)?(?:remember\s+to\s+)?)use\s+(?:up\s+)?(.+?)\s+((?:by|before)\s+.+|soon(?:ish)?\b.*|today\b.*|tonight\b.*|tomorrow\b.*|this\s+week\b.*|in\s+the\s+next\s+.+|first\b.*)$/;
+  var EXPIRES_RE = /^(?:(?:and|so|but|also)\s+)?(?:the|our|my)?\s*([a-z][a-z' ,]{1,60}?)\s+(?:expires?|expiring|is\s+good\s+(?:until|till|til)|are\s+good\s+(?:until|till|til)|(?:is|are)\s+best\s+before)\s+((?:on\s+)?(?:today|tonight|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day|this\s+week|soon)\b.*)$/;
   function stripSoon(s) {
     var m = SOON_RE.exec(s);
     if (!m) return s;
@@ -676,7 +682,7 @@
           res.unplaced.push(justAte ? seg + ' (the ' + justAte + ')' : seg); return;
         }
         var items = splitList(after).slice(0, MAX_ITEMS).map(function (p) {
-          var soon = SOON_RE.test(p) ? soonDays(p + ' ' + seg) : null;
+          var soon = SOON_RE.test(p) ? soonDays(p + ' ' + seg) : /\b(?:over-?ripe|really\s+ripe|very\s+ripe|that\s+(?:are|is)\s+ripe|ripe)\b/.test(p) ? 2 : null; // 801: ripe: use soon
           var an = amountName(stripSoon(p));
           if (!an.name || /^(?:it|them|that|this|some|any)$/.test(an.name)) return null;
           if (soon == null && allSoon !== false) soon = allSoon;
@@ -697,6 +703,16 @@
         var sd = soonDays(seg);
         lastHave.items.forEach(function (it) { if (it.soon == null) it.soon = sd; });
         return;
+      }
+      // 801: "we need to use the chicken by friday", "use the spinach soon", "the yogurt expires tomorrow": use soon
+      var ub = USE_BY_RE.exec(seg) || EXPIRES_RE.exec(seg);
+      if (ub) {
+        var ubItems = splitList(ub[1].replace(/^(?:the|our|my|some|all\s+(?:of\s+)?the)\s+/, '').replace(/\s+up$/, '')).slice(0, MAX_ITEMS).map(function (p) {
+          var an = amountName(p.replace(/^(?:the|our|my)\s+/, ''));
+          if (!an.name || /^(?:it|them|that|this|they|we|i|some|everything|stuff|food|up|what\s+we\s+have)$/.test(an.name)) return null;
+          return { name: an.name, qty: an.qty, unit: an.unit, cat: guessCat(an.name), soon: soonDays(ub[2], now) };
+        }).filter(Boolean);
+        if (ubItems.length) { lastHave = { kind: 'have', soonOnly: true, items: ubItems }; res.actions.push(lastHave); return; }
       }
       // 768: "the bananas are going bad", "the spinach is about to go off": use those soon (no have-verb needed)
       if (SOON_RE.test(seg) && !SUBJ_ALL_RE.test(seg)) {
