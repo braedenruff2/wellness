@@ -710,3 +710,6 @@
 - 00:36 AST: APK 0.1.20261215.0436 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 769.
 - 00:45 AST: done 795 (Tell Cooking "we'll have the leftover adobo for lunch tomorrow" -> a Leftovers meal of the cooked dish in the fridge: takes a serving, shows as saved for that meal; Undo gives it back; card says "Takes 1 of the N servings"). unit-voice + e2e-voice. Full suite 166/166, none skipped, private words checked.
 - 00:54 AST: done 764 (Tell Cooking "Recent": the last 8 sentences added, what each did; tap one to check it again; Undo takes it off; kept in wl.cook.v1 sayRecent, validated). unit-voice + e2e-voice. Full suite 166/166, none skipped, private words checked.
+- 00:54 AST: APK 0.1.20261215.0454 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 795, 764.
+- Check on the phone: Tell Cooking "we'll have the leftover adobo for lunch tomorrow" (with adobo on the cooked list) -> Leftovers meal on the Week page; the Recent list under the box.
+- Stopped with continue still RUN (weekly 34% vs 29.4%; start now SKIP at 34.4%). Open for anyone: 738, 742, 774, 785, 794; 750 [drive], 652 [drive, PC].
