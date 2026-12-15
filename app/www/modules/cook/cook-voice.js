@@ -30,10 +30,10 @@
   var HAVE_RE = /\b(?:still\s+)?(have got|'ve got|have|got|bought|picked up|grabbed|there(?:'s| is| are)|we're out of|stocked up on)\b/;
   var SOON_RE = /\b(?:(?:that|which|it|they|these|those|both|all of (?:it|them))\s+)?(?:needs?|has|have|got)\s+(?:to\s+be\s+|to\s+get\s+|got\s+to\s+be\s+)?us(?:ed|ing)(?:\s+up)?\b|\buse\s+(?:(?:it|them|these|those|that)\s+)?up\b|\bus(?:e|ing)\s+(?:it|them)?\s*soon\b|\bgoing\s+(?:bad|off)\b|\babout\s+to\s+(?:go\s+bad|go\s+off|expire|turn)\b|\bexpir(?:e|es|ing)\s+soon\b|\bbefore\s+(?:it|they)\s+go(?:es)?\s+bad\b/;
   // 747: "we're out of milk", "we ran out of eggs", "we're all out of rice", "we've run out of oil", "no more bread"
-  var OUT_RE = /\b(?:(?:we|i)(?:'re|'m| are| am)\s+(?:all\s+|completely\s+|totally\s+)?out\s+of|(?:(?:we|i)(?:'ve| have|'re| are|'m| am)?\s+)?(?:just\s+)?(?:ran|run|running)\s+(?:out\s+of|low\s+on)|(?:we|i)\s+used\s+up\s+(?:all\s+)?(?:the|our|my)|(?:there's|there is)\s+no\s+more|^(?:no\s+more|out\s+of))\b/;
+  var OUT_RE = /\b(?:(?:we|i)(?:'re|'m| are| am)\s+(?:all\s+|completely\s+|totally\s+|almost\s+|nearly\s+|about\s+)?out\s+of|(?:(?:we|i)(?:'re|'m| are| am)\s+(?:getting\s+|kind\s+of\s+|kinda\s+|a\s+bit\s+|pretty\s+)?|^(?:getting\s+)?)low\s+on|(?:(?:we|i)(?:'ve| have|'re| are|'m| am)?\s+)?(?:just\s+)?(?:ran|run|running)\s+(?:out\s+of|low\s+on)|(?:we|i)\s+used\s+up\s+(?:all\s+)?(?:the|our|my)|(?:there's|there is)\s+no\s+more|^(?:no\s+more|out\s+of))\b/;
   /* 762: how much {child} ate, in the food log's own words (CookCore.CHILD_ATE) */
   var ATE_WORDS = [
-    ['Refused / none', /\b(?:refused(?:\s+it)?|(?:did\s*n[o']t|didnt|would\s*n[o']t|wouldnt|won't)\s+(?:eat|touch|want)|none\s+of\s+it|spat\s+(?:it\s+)?out|nothing\s+at\s+all|not\s+a\s+(?:bite|thing))\b/],
+    ['Refused / none', /\b(?:refused(?:\s+it)?|(?:did\s*n[o']t|didnt|would\s*n[o']t|wouldnt|won't)\s+(?:eat|touch|want)|none\s+of\s+it|spat\s+(?:it\s+)?out|(?:ate|had|eaten)\s+nothing|nothing\s+at\s+all|not\s+a\s+(?:bite|thing))\b/],
     ['A few bites', /\b(?:a\s+(?:few\s+)?bites?|barely(?:\s+(?:ate|touched|had))?|picked\s+at|only\s+(?:a\s+little|a\s+bit|tasted)|a\s+(?:little|tiny)\s+bit(?:\s+of\s+it)?|a\s+taste)\b/],
     ['About half', /\b(?:(?:about|around|maybe)\s+half|half\s+of\s+(?:it|hers?|her\s+\w+|the\s+\w+))\b/],
     ['All + more', /\b(?:all\s+of\s+it|ate\s+it\s+all|everything|the\s+whole\s+(?:thing|bowl|plate)|cleaned\s+(?:her|the)\s+(?:plate|bowl)|(?:asked\s+for|had|wanted)\s+(?:seconds|more))\b/],
@@ -517,7 +517,7 @@
             if (/^(?:everything|it|all of it|most of it|half of it|seconds|more|nothing|none of it)$/.test(act.text.trim())) { res.unplaced.push(seg); return false; }
           }
           // 797: "we ate out yesterday" / "we had dinner out": no food named (not a food called "out")
-          if (/^(?:out|outside|out\s+(?:at|with)\b.*|at\s+.+)$/.test(act.text.trim())) { res.unplaced.push(seg); return false; }
+          if (/^(?:out|outside|out\s+(?:at|with)\b.*|at\s+.+|nothing|none|anything|not\s+much)$/.test(act.text.trim())) { res.unplaced.push(seg); return false; }
           lastAte = act;
           var ck = cookedFor(foods, ctx.cooked, said);
           // 756: just "leftovers": the one cooked dish in the fridge, or a choice of them (newest first)
@@ -624,7 +624,7 @@
         }).filter(Boolean);
         if (!outItems.length) { res.unplaced.push(seg); return; }
         var outAct = { kind: 'out', items: outItems };
-        if (/\brunning\b|\blow\s+on\b/.test(o[0])) outAct.low = true; // "running out of" / "low on": low, still to buy
+        if (/\brunning\b|\blow\s+on\b|\b(?:almost|nearly|about)\s+out\b/.test(o[0])) outAct.low = true; // "running out of" / "low on": low, still to buy
         res.actions.push(outAct);
         lastHave = null;
         return;

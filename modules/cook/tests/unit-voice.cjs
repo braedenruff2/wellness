@@ -1026,4 +1026,15 @@ test('799: "we had sinigang for dinner and there\'s 3 servings left" -> the food
     assert.strictEqual(parse(t).actions[0].text, want, t);
   }
 });
+test('800: "we\'re low on rice" / "low on rice" / "we\'re almost out of bread" -> Running low (shopping list); "ate nothing" isn\'t a food ("she ate nothing" after a line sets Refused / none)', () => {
+  for (const t of ["we're low on rice", 'we are low on rice', 'low on rice', "we're getting low on rice", "we're almost out of rice", "we're nearly out of rice"]) {
+    const r = parse(t);
+    assert.deepStrictEqual(r.actions.map((a) => [a.kind, a.low, a.items.map((i) => i.name)]), [['out', true, ['rice']]], t);
+  }
+  assert.deepStrictEqual(parse("we're out of rice").actions.map((a) => [a.kind, !!a.low]), [['out', false]]);
+  assert.deepStrictEqual(parse('the fridge is low on space').actions, [], 'not a food to buy');
+  for (const t of ['I ate nothing today', 'she ate nothing']) assert.deepStrictEqual([parse(t).actions.length, parse(t).unplaced.length], [0, 1], t);
+  const r = parse('we had rice and she ate nothing');
+  assert.deepStrictEqual(r.actions.map((a) => [a.text, a.who, a.ate]), [['rice', ['me', 'child'], 'Refused / none']]);
+});
 console.log(n + ' tests passed');
