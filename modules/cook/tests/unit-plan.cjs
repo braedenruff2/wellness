@@ -1185,4 +1185,14 @@ test('719: random sequences of cooking, leftovers, eating, Gone, prune and resto
     }
   }
 });
+test('789: chatInput sends cooked food he froze as `frozen` (dish: servings, frozen on), not in `pantry`', () => {
+  const s = fresh();
+  P.setCooked(s, '2026-12-08', 'dinner', 'Pork adobo', 3, new Date(2026, 11, 8, 19));
+  P.freezeCooked(s, '2026-12-08|dinner', null, new Date(2026, 11, 8, 20));
+  K.addPantryItem(s, { name: 'peas', cat: 'frozen', expiresInDays: 90 }, NOW);
+  const inp = P.chatInput(s, NOW, {});
+  assert.deepStrictEqual(inp.frozen, ['Pork adobo: 3 servings, frozen 2026-12-08']);
+  assert.ok(inp.pantry.includes('peas') && !inp.pantry.some((x) => /adobo/.test(x)), JSON.stringify(inp.pantry));
+  assert.deepStrictEqual(inp.cooked, []);
+});
 console.log(n + ' planner unit tests passed');
