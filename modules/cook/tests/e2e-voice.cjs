@@ -804,6 +804,27 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.waitForSelector('#ck-say-text');
   });
 
+  await t.step('804: "skip dinner tomorrow" -> a Not making it card (day, meal); Add marks it Skip; Undo puts it back', async () => {
+    const dinner0 = (await cook()).plan.days['2026-12-13'].dinner;
+    await page.goto(base + '#cook/log'); await page.goto(base + '#cook/say');
+    await page.fill('#ck-say-text', 'skip dinner tomorrow');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-0-slot');
+    assert.strictEqual(await page.textContent('#ck-say-card fieldset legend'), 'Not making it');
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'dark', textSize: 1.3 })); WL.applyLook(); });
+    const a = await audit();
+    assert.deepStrictEqual([a.small, a.low, a.over], [[], [], 0]);
+    await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1 })); WL.applyLook(); });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    assert.strictEqual((await cook()).plan.days['2026-12-13'].dinner.status, 'skipped');
+    await page.click('#ck-say-undo');
+    await page.waitForFunction(() => !document.getElementById('ck-say-done'));
+    assert.deepStrictEqual((await cook()).plan.days['2026-12-13'].dinner, dinner0);
+  });
+
   await t.step('764: Recent under Tell Cooking: the sentences added (what each did); tap one to check it again; Undo takes it off', async () => {
     await page.goto(base + '#cook/say');
     await page.waitForSelector('#ck-say-recent');

@@ -416,8 +416,20 @@
   var EAT_OUT_RE = /\b(?:eat(?:ing|s)?\s+out|go(?:ing)?\s+out\s+(?:to\s+eat|for\s+(?:breakfast|lunch|dinner|supper|food))|(?:breakfast|lunch|dinner|supper)\s+out\b|eat(?:ing)?\s+at\s+(?:a\s+restaurant|[a-z]+'s)|(?:breakfast|lunch|dinner|supper)\s+(?:over\s+)?at\s+(?!a\b|the\b)[a-z]+'s|go(?:ing)?\s+(?:over\s+)?to\s+(?!a\b|the\b)[a-z]+'s(?:\s+(?:house|place))?\s+for\s+(?:breakfast|lunch|dinner|supper)|take[\s-]?out\b|takeaway\b|order(?:ing)?\s+(?:in|food|takeout|pizza)\b)/;
   var TAKEOUT_RE = /\b(?:take[\s-]?out|takeaway|order(?:ing)?\s+(?:in|food|takeout|pizza))\b/;
   var OUT_PAST_RE = /\b(?:ate|went|were|was|had|ordered|got)\b/;
+  // 804: "skip dinner tomorrow", "no dinner tomorrow", "cancel lunch on Friday", "we're not cooking tomorrow": Skip
+  var SKIP_PLAN_RE = /^(?:(?:so|and|but|also)\s+)?(?:(?:let's|lets|please|we'll|we\s+will|we're\s+going\s+to|i'll|i\s+will)\s+)?(?:skip(?:ping)?|cancel(?:ling)?|no)\s+(?:the\s+)?(?:(breakfast|lunch|dinner|supper)|cooking)\b|^(?:(?:so|and|but|also)\s+)?(?:we're|we\s+are|i'm|i\s+am|we\s+won't\s+be|i\s+won't\s+be)\s+(?:not\s+)?(?:cooking|making)\s+(?:(breakfast|lunch|dinner|supper)|anything)?/;
   function slotStatusFor(seg, now, ctx) {
     var m = MAMA_PLAN_RE.exec(seg), ev = !m && OUT_EVENT_RE.exec(seg), eo = !m && EAT_OUT_RE.exec(seg);
+    var sk = !m && !ev && !eo && SKIP_PLAN_RE.exec(seg);
+    if (sk && /^(?:(?:so|and|but|also)\s+)?(?:we're|we\s+are|i'm|i\s+am)\s+(?:cooking|making)\b/.test(seg)) sk = null; // "we're making tinola": a plan, not a skip
+    if (sk) {
+      var wk2 = planWhen(seg, now);
+      if (!wk2) return null;
+      var sslot = ctx.plan && ctx.plan[wk2.date] && ctx.plan[wk2.date][wk2.meal];
+      if (sslot && sslot.status === 'made') return null;
+      return { kind: 'plan', status: 'skipped', date: wk2.date, meal: wk2.meal, note: '', title: 'Not making it', recipeId: null, dish: '',
+        days: weekLeft(wk2.today, wk2.wk), prev: sslot && sslot.title && ['skipped', 'mama', 'out'].indexOf(sslot.status) < 0 ? sslot.title : '' };
+    }
     if (!m && !ev && !eo) return null;
     if (!m && OUT_PAST_RE.test(seg.replace(/\b(?:we|i)\s+had\s+(?:a|an)\s+(?:party|invite|invitation)\b/, ''))) return null; // "we ate out", "we were at a party"
     var w = planWhen(seg, now);
@@ -706,8 +718,10 @@
           // 759: "2 servings of adobo left", "leftover tinola, about 3 bowls": the cooked-food list, when the dish is known
           var ca = cookedHave(after, ctx);
           // "we had sinigang for dinner and there's 3 servings left": no dish named: the one just eaten
-          var justAte = !ca && lastAte && lastAte.foods.length === 1 && !/[a-z]{3,}/.test(after.replace(/\b(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|couple|few|about|around|maybe|some|more|still|servings?|portions?|bowls?|plates?|containers?|tubs?|of|it|left ?over|leftovers?|left|in|the|fridge)\b/g, ' '))
-            ? lastAte.foods[0].text.replace(/^(?:the|some|our|leftover)\s+/, '') : '';
+          // with a side ("adobo and rice"): the one food that isn't a staple
+          var ateDish = lastAte && lastAte.foods.filter(function (f) { return !/^(?:(?:white|brown|garlic|fried|steamed|plain)\s+)?(?:rice|bread|toast|noodles|pasta|salad|veggies|vegetables|water|milk|juice|coffee|tea|soup)$/.test(String(f.text || '').trim()); });
+          var justAte = !ca && lastAte && ateDish.length === 1 && !/[a-z]{3,}/.test(after.replace(/\b(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|couple|few|about|around|maybe|some|more|still|servings?|portions?|bowls?|plates?|containers?|tubs?|of|it|left ?over|leftovers?|left|in|the|fridge)\b/g, ' '))
+            ? ateDish[0].text.replace(/^(?:the|some|our|leftover)\s+/, '') : '';
           if (justAte) {
             ca = cookedHave(after + ' ' + justAte, ctx);
             if (!ca && !lastAte.cooked && /^(?:lunch|dinner)$/.test(lastAte.meal) && lastAte.date >= K().iso(new Date(now.getTime() - 864e5))) {
@@ -819,8 +833,8 @@
         var pday = state.plan.days[a.date] = state.plan.days[a.date] || {}, pcur = pday[a.meal];
         if (pcur && pcur.status === 'made' && !(a.allDay && a.status === 'out')) return;
         var pbefore = pcur ? JSON.parse(JSON.stringify(pcur)) : null;
-        if (a.status === 'mama' || a.status === 'out') {
-          // 796/797: Mama cooks / Out or a party (markSlot gives back a serving a Leftovers meal took); the dish or place is the note
+        if (a.status === 'mama' || a.status === 'out' || a.status === 'skipped') {
+          // 796/797/804: Mama cooks / Out or a party (markSlot gives back a serving a Leftovers meal took); the dish or place is the note
           var snote = String(a.note || '').trim().slice(0, 120), Ps = Pl(), pdo = Ps && Ps.get(state).days[a.date];
           var dayBefore = pdo ? JSON.parse(JSON.stringify(pdo)) : null, entries = [];
           if (a.allDay && a.status === 'out' && Ps) {
@@ -1073,6 +1087,9 @@
         lines.push('Food log (' + who + ', ' + a.meal + '): ' + a.text);
         if (a.made && a.markMade) lines.push('Today’s ' + a.made.meal + ': ' + a.made.title + ' marked made');
         if (a.cooked && a.takeCooked) lines.push(a.cookedAll ? 'Cooked food: ' + a.cooked.title + ' all eaten, off the fridge list' : 'Cooked food: 1 serving of ' + a.cooked.title + ' taken from the fridge');
+      } else if (a.kind === 'plan' && a.status === 'skipped') {
+        var dls = (a.days || []).filter(function (x) { return x.date === a.date; })[0];
+        lines.push((dls ? dls.label : a.date) + '’s ' + a.meal + ': not making it' + (a.prev ? ' (was ' + a.prev + ')' : ''));
       } else if (a.kind === 'plan' && (a.status === 'mama' || a.status === 'out')) {
         var dlm = (a.days || []).filter(function (x) { return x.date === a.date; })[0], dlab = dlm ? dlm.label : a.date;
         lines.push((a.allDay ? dlab + ': out all day' : dlab + '’s ' + a.meal + ': ' + (a.status === 'mama' ? 'Mama cooks' : 'out / party')) +
@@ -1186,6 +1203,16 @@
             esc(a.cooked.title) + ' from the fridge (' + a.cooked.servings + ' left)') + '</label>' : '') +
           (unknown.length ? '<p class="meta" style="margin:6px 0 0">Not in the food list: ' + esc(unknown.join(', ')) + '. It’s saved as you said it; the food log can estimate it later.</p>' : '') +
           '</fieldset>';
+      } else if (a.kind === 'plan' && a.status === 'skipped') {
+        // 804: not making that meal: the day and the meal
+        h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>Not making it</legend>' +
+          '<div class="row" style="gap:12px;flex-wrap:wrap">' +
+          '<label for="ck-say-' + i + '-day" class="meta">Day</label><select id="ck-say-' + i + '-day">' +
+          (a.days || []).map(function (x) { return '<option value="' + esc(x.date) + '"' + (x.date === a.date ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</select>' +
+          '<label for="ck-say-' + i + '-slot" class="meta">Meal</label><select id="ck-say-' + i + '-slot">' +
+          MEAL_OPTS.slice(0, 3).map(function (m) { return '<option value="' + m[0] + '"' + (a.meal === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select></div>' +
+          (a.prev ? '<p class="meta" style="margin:6px 0 0">' + esc(a.prev) + ' comes off the plan and the shopping list</p>' : '') +
+          '</fieldset>';
       } else if (a.kind === 'plan' && (a.status === 'mama' || a.status === 'out')) {
         // 796/797: Mama cooks / Out or a party: what she's making or where (optional), the day and the meal (or all day)
         var isMama = a.status === 'mama';
@@ -1291,6 +1318,12 @@
         }
         if (a.made) o.markMade = on('ck-say-' + i + '-made');
         out.actions.push(o);
+      } else if (a.kind === 'plan' && a.status === 'skipped') {
+        var sd2 = v('ck-say-' + i + '-day'), sm2 = v('ck-say-' + i + '-slot');
+        var so = Object.assign({}, a, { date: (a.days || []).some(function (x) { return x.date === sd2; }) ? sd2 : a.date,
+          meal: /^(?:breakfast|lunch|dinner)$/.test(sm2) ? sm2 : a.meal });
+        if (so.date !== a.date || so.meal !== a.meal) so.prev = '';
+        out.actions.push(so);
       } else if (a.kind === 'plan' && (a.status === 'mama' || a.status === 'out')) {
         var mn = v('ck-say-' + i + '-note').replace(/\s+/g, ' ').trim().slice(0, 120), md = v('ck-say-' + i + '-day'), mm = v('ck-say-' + i + '-slot');
         var mall = a.status === 'out' && mm === 'all';
