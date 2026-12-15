@@ -254,9 +254,19 @@
           return '<button class="chip" type="button" data-ck-left="' + meal + '|' + o[0] + '">' + o[1] + '</button>';
         }).join('') + '</div></div>';
     };
+    // 790: a "From the freezer" meal tomorrow: thaw it in the fridge tonight
+    var CPf = root.CookPlan, tmr = (S.plan && S.plan.days && S.plan.days[root.WLDates.addDays(tIso, 1)]) || {};
+    if (CPf && CPf.freezerItemFor) K.MEALS.forEach(function (meal) {
+      var sl = tmr[meal], fi = sl && sl.status === 'planned' ? CPf.freezerItemFor(S, sl.title) : null;
+      if (!fi) return;
+      h += '<div class="card ui" id="ck-thaw-' + meal + '"><div class="meta">Tomorrow’s ' + esc((K.MEAL_LABEL[meal] || meal).toLowerCase()) + ' is from the freezer</div>' +
+        '<p style="margin:.2em 0 6px">Move <b>' + esc(fi.name.replace(/ \(cooked\)$/, '')) + '</b> to the fridge today so it thaws in time.</p>' +
+        '<div class="row"><button type="button" data-ck-thawmeal="' + esc(fi.id) + '">Move to fridge to thaw</button></div></div>';
+    });
     K.MEALS.forEach(function (meal) {
       var slot = day[meal] || { recipeId: null, title: '', status: 'planned', note: '' };
       var r = K.recipeById(S, slot.recipeId);
+      var frzIt = slot.status === 'planned' && CPf && CPf.freezerItemFor ? CPf.freezerItemFor(S, slot.title) : null; // 790
       if (slot.status === 'skipped' || slot.status === 'out') {
         var outTxt = slot.status === 'out' ? 'Out / party' + (slot.note ? ': ' + slot.note : '') : 'Not making';
         h += '<div class="card ui" data-ck-meal="' + meal + '"><div class="row"><div class="grow"><div class="meta">' + esc(K.MEAL_LABEL[meal]) + ' · ' + esc(outTxt) + '</div>' +
@@ -278,6 +288,7 @@
             return '<button class="chip" type="button" data-ck-mama-pick="' + meal + '|' + esc(dish) + '">' + esc(dish) + '</button>';
           }).join('') + '</div>') +
         '<div class="row ui" style="margin-top:8px">' +
+        (frzIt ? '<button type="button" data-ck-thawmeal="' + esc(frzIt.id) + '">Move to fridge to thaw</button>' : '') +
         (slot.status === 'planned' ? '<button class="primary" type="button" data-ck-made="' + meal + '">Made it ✓</button>' : '') +
         (slot.status !== 'mama' ? '<button type="button" data-ck-mama="' + meal + '">Mama cooked</button>' : '') +
         (slot.status === 'planned' ? '<button class="link" type="button" data-ck-skip="' + meal + '">Not making</button><button class="link" type="button" data-ck-swap="' + meal + '">Swap</button>' : '') +

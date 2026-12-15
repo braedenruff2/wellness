@@ -1195,4 +1195,18 @@ test('789: chatInput sends cooked food he froze as `frozen` (dish: servings, fro
   assert.ok(inp.pantry.includes('peas') && !inp.pantry.some((x) => /adobo/.test(x)), JSON.stringify(inp.pantry));
   assert.deepStrictEqual(inp.cooked, []);
 });
+test('790: freezerItemFor matches a "From the freezer: <dish>" meal to the Frozen shelf dish', () => {
+  const s = fresh();
+  P.setCooked(s, '2026-12-08', 'dinner', 'Pork adobo', 3, new Date(2026, 11, 8, 19));
+  P.freezeCooked(s, '2026-12-08|dinner', null, new Date(2026, 11, 8, 20));
+  K.addPantryItem(s, { name: 'adobo seasoning', cat: 'frozen' }, NOW);
+  const it = s.pantry.find((x) => x.name === 'Pork adobo (cooked)');
+  assert.strictEqual(P.freezerItemFor(s, 'From the freezer: Pork adobo'), it);
+  assert.strictEqual(P.freezerItemFor(s, 'from the freezer: adobo'), it);
+  assert.strictEqual(P.freezerItemFor(s, 'From the freezer: Pork adobo (cooked)'), it);
+  assert.strictEqual(P.freezerItemFor(s, 'Pork adobo'), null);
+  assert.strictEqual(P.freezerItemFor(s, 'From the freezer: tinola'), null);
+  P.thawCooked(s, it.id, NOW);
+  assert.strictEqual(P.freezerItemFor(s, 'From the freezer: Pork adobo'), null, 'thawed: nothing left to thaw');
+});
 console.log(n + ' planner unit tests passed');

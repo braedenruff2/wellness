@@ -394,6 +394,16 @@
   /* 788: a Frozen shelf "<dish> (cooked)" thawed: back on the cooked-food list (made today, its servings), off the
      Frozen shelf. Returns {key, title, servings, item, index} (item/index to put it back), or null. */
   function isCookedFrozen(item) { return !!(item && item.cat === 'frozen' && / \(cooked\)$/.test(String(item.name || ''))); }
+  /* 790: a planned meal "From the freezer: <dish>" (789) -> the Frozen shelf item it eats, or null */
+  function freezerItemFor(state, title) {
+    var m = /^from the freezer:\s*(.+)$/i.exec(String(title || '').trim());
+    if (!m) return null;
+    var want = m[1].toLowerCase().replace(/\s*\(cooked\)$/, '').replace(/\s+/g, ' ').trim();
+    var list = (state.pantry || []).filter(function (x) { return isCookedFrozen(x) && x.status !== 'out'; });
+    var nm = function (x) { return x.name.toLowerCase().replace(/ \(cooked\)$/, '').replace(/\s+/g, ' ').trim(); };
+    return list.filter(function (x) { return nm(x) === want; })[0] ||
+      list.filter(function (x) { return want && (nm(x).indexOf(want) >= 0 || want.indexOf(nm(x)) >= 0); })[0] || null;
+  }
   function thawCooked(state, id, now) {
     now = now || new Date();
     var list = state.pantry || [], i = list.findIndex(function (x) { return x && x.id === id; }), it = list[i];
@@ -794,7 +804,7 @@
     setPerson: setPerson, removePerson: removePerson, setGuests: setGuests, eaters: eaters, markDayOut: markDayOut,
     slotEstimate: slotEstimate, targetsFor: targetsFor, pastSlotConfirmed: pastSlotConfirmed, weekNutrition: weekNutrition, gaps: gaps,
     addMessage: addMessage, chatInput: chatInput, applyChat: applyChat, prune: prune,
-    COOKED_DAYS: COOKED_DAYS, setCooked: setCooked, freezeCooked: freezeCooked, thawCooked: thawCooked, isCookedFrozen: isCookedFrozen, cookedAsked: cookedAsked, eatCooked: eatCooked, cookedList: cookedList,
+    COOKED_DAYS: COOKED_DAYS, setCooked: setCooked, freezeCooked: freezeCooked, thawCooked: thawCooked, isCookedFrozen: isCookedFrozen, freezerItemFor: freezerItemFor, cookedAsked: cookedAsked, eatCooked: eatCooked, cookedList: cookedList,
     clearTakenFrom: clearTakenFrom, dropCooked: dropCooked, planCookedFirst: planCookedFirst, suggestSmaller: suggestSmaller, hideSmaller: hideSmaller, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot, fromFridge: fromFridge, goneCooked: goneCooked
   };
   root.CookPlan = api;
