@@ -189,7 +189,8 @@
   function dateFor(seg, now) {
     var Kc = K();
     var d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    if (/\byesterday\b/.test(seg) || (/\blast night\b/.test(seg) && now.getHours() < 12)) d.setDate(d.getDate() - 1);
+    // 818: "last night" is yesterday's evening all day long; only late at night (from 9 pm) is it taken as tonight
+    if (/\byesterday\b/.test(seg) || (/\blast night\b/.test(seg) && now.getHours() < 21)) d.setDate(d.getDate() - 1);
     return Kc.iso(d);
   }
 

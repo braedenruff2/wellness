@@ -748,3 +748,4 @@
 - 07:47 AST: done 813 (Tell Cooking "move tomorrow's dinner to Friday" / "swap the adobo with tomorrow's lunch" / "move dinner to tomorrow" -> a "Move a meal" card (to which day and meal; what goes back in its place); Add swaps the two meals, Undo; made / Mama / out / leftovers meals don't move). unit-voice + e2e-voice (night 320 px 1.3x audit).
 - 07:57 AST: added 817-819 (open [any] list: 738, 742, 774, 785, 814, 817, 818, 819).
 - 07:48 AST: APK 0.1.20261215.1148 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 813.
+- 07:49 AST: done 818. bug: "we had tinola last night" said in the afternoon or evening went on today's log / cause: dateFor only moved "last night" to yesterday before noon / fixed: yesterday until 9 pm, from 9 pm it's tonight (unchanged) / test: unit-voice hour bands.
