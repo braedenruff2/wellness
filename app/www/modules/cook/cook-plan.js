@@ -650,7 +650,12 @@
       cookedOld: cookedList(state, now).filter(function (c) { return c.old; }).map(function (c) {
         return c.title + ': made ' + c.made + ', past its eat-by ' + c.eatBy + ' (don’t plan it)';
       }),
-      pantry: (state.pantry || []).filter(function (x) { return x.status !== 'out'; }).slice(0, 25).map(function (x) { var dl = Kc.daysUntilExpiry(x, now); return x.name + (dl != null && dl <= 3 ? ' (use in ' + Math.max(0, dl) + ' d)' : ''); }),
+      // 789: cooked food he froze (787): a thaw-and-eat meal instead of cooking more (thaw in the fridge the day before)
+      frozen: (state.pantry || []).filter(isCookedFrozen).slice(0, 12).map(function (x) {
+        var n = Math.max(1, Math.round(+x.qty) || 1);
+        return x.name.replace(/ \(cooked\)$/, '') + ': ' + n + ' serving' + (n === 1 ? '' : 's') + ', frozen ' + (Kc.frozenOn ? Kc.frozenOn(x) : '');
+      }),
+      pantry: (state.pantry || []).filter(function (x) { return x.status !== 'out' && !isCookedFrozen(x); }).slice(0, 25).map(function (x) { var dl = Kc.daysUntilExpiry(x, now); return x.name + (dl != null && dl <= 3 ? ' (use in ' + Math.max(0, dl) + ' d)' : ''); }),
       workout: ex.workout || {},
       recentMeals: (state.logs || []).slice(0, 10).map(function (l) { return l.who === 'child' ? 'child ' + l.date + ': ' + l.offered + ' (' + l.ate + ')' : 'me ' + l.date + ': ' + l.text; }),
       messages: p.chat.filter(function (m) { return !m.err; }).slice(-16).map(function (m) { return { who: m.who === 'me' ? 'him' : 'claude', text: m.text.slice(0, 1500), at: m.at }; })

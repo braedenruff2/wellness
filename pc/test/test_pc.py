@@ -1082,6 +1082,12 @@ _pr687 = W.prompt_for("cook-chat", {"today": "2026-12-09", "cooked": _ck663, "co
 check("687: cook-chat prompt carries cookedOld and the rule for it",
       _old687[0] in _pr687[0] and "`cookedOld`" in _pr687[0] and "never plan it" in _pr687[0], _pr687[0][-600:])
 
+# 789: cooked food he froze goes along as `frozen`, and the prompt says how to plan it (From the freezer, thaw the day before)
+_fz789 = ["Pork adobo: 3 servings, frozen 2026-12-10"]
+_pr789 = W.prompt_for("cook-chat", {"today": "2026-12-14", "frozen": _fz789, "messages": [{"who": "him", "text": "hi"}]})
+check("789: cook-chat prompt carries frozen cooked food and the rule for it",
+      _fz789[0] in _pr789[0] and "`frozen`" in _pr789[0] and "From the freezer: <dish>" in _pr789[0] and "thaw the day before" in _pr789[0], _pr789[0][-600:])
+
 # 692: cookSmaller (he chose ¾ size) goes along, and the prompt says the app shrinks amounts itself
 _pr692 = W.prompt_for("cook-chat", {"today": "2026-12-09", "cookSmaller": True, "messages": [{"who": "him", "text": "hi"}]})
 check("692: cook-chat prompt carries cookSmaller and says not to shrink amounts",
