@@ -749,3 +749,4 @@
 - 07:57 AST: added 817-819 (open [any] list: 738, 742, 774, 785, 814, 817, 818, 819).
 - 07:48 AST: APK 0.1.20261215.1148 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 813.
 - 07:49 AST: done 818. bug: "we had tinola last night" said in the afternoon or evening went on today's log / cause: dateFor only moved "last night" to yesterday before noon / fixed: yesterday until 9 pm, from 9 pm it's tonight (unchanged) / test: unit-voice hour bands.
+- 07:57 AST: APK 0.1.20261215.1157 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 818.
