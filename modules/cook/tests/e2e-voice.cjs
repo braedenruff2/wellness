@@ -580,6 +580,34 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual(await page.$('[data-ck-thawmeal]'), null);
   });
 
+  await t.step('791: Made it on today\'s "From the freezer: <dish>" lunch takes it off the Frozen shelf, asks what\'s left (dish name on the cooked list); Back to plan puts it back', async () => {
+    await page.goto(base + '#cook');
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      s.pantry.push({ id: 'pfz3', name: 'Chicken curry (cooked)', qty: 3, unit: 'serving', status: 'plenty', expires: '2027-03-02', cat: 'frozen', added: '2026-12-03T12:00:00.000Z', updated: '2026-12-03T12:00:00.000Z', frozenOn: '2026-12-03' });
+      s.plan.days['2026-12-12'].lunch = { recipeId: null, title: 'From the freezer: chicken curry', status: 'planned', note: '' };
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      WL.modules.cook.reload();
+    });
+    await page.goto(base + '#cook/log'); await page.goto(base + '#cook');
+    await page.click('[data-ck-made="lunch"]');
+    await page.waitForFunction(() => /Made it ✓ Chicken curry is off the Frozen shelf/.test(document.getElementById('toast').textContent));
+    let st = await cook();
+    assert.strictEqual(st.pantry.some((x) => /curry/i.test(x.name)), false);
+    assert.ok(/3 came out of the freezer/.test(await page.textContent('[data-ck-meal="lunch"] .ck-left-ask')));
+    await page.click('[data-ck-left="lunch|1"]');
+    await page.waitForSelector('[data-ck-cooked="2026-12-12|lunch"]');
+    assert.ok(/Chicken curry/.test(await page.textContent('[data-ck-cooked="2026-12-12|lunch"]')));
+    assert.ok(!/From the freezer/.test(await page.textContent('[data-ck-cooked="2026-12-12|lunch"]')));
+    await page.click('[data-ck-meal="lunch"] [data-ck-reset="lunch"]');
+    await page.waitForSelector('[data-ck-made="lunch"]');
+    st = await cook();
+    const back = st.pantry.find((x) => x.name === 'Chicken curry (cooked)');
+    assert.ok(back && back.qty === 3 && back.frozenOn === '2026-12-03' && back.expires === '2027-03-02', JSON.stringify(back));
+    assert.strictEqual(st.planner.cooked.some((c) => c.key === '2026-12-12|lunch'), false);
+    assert.ok(await page.$('[data-ck-meal="lunch"] [data-ck-thawmeal]'), 'the thaw button is back');
+  });
+
   await t.step('763: the done card\'s Food log button opens the day the lines went in ("yesterday" -> yesterday\'s log; today -> the log)', async () => {
     await page.goto(base + '#cook/say');
     await page.fill('#ck-say-text', 'yesterday we had pancit for dinner');

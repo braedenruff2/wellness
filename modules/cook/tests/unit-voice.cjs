@@ -243,6 +243,24 @@ test('746: "we ate the leftover tinola" / "had some of the adobo" with that dish
   assert.strictEqual(P.cookedList(s2, AFTERNOON).length, 1);
 });
 
+test('791: "we had the adobo" when dinner is "From the freezer: Pork adobo": apply takes it off the Frozen shelf; undo puts it back', () => {
+  const EVE = at(18, 40);
+  const s = K.defaults(); K.ensureWeekPlan(s, EVE);
+  s.plan.days['2026-12-12'].dinner = { recipeId: null, title: 'From the freezer: Pork adobo', status: 'planned', note: '' };
+  const it = K.addPantryItem(s, { name: 'Pork adobo (cooked)', qty: 2, unit: 'serving', cat: 'frozen', expiresInDays: 90 }, at(9));
+  it.frozenOn = '2026-12-01';
+  const r = V.parse('we had the pork adobo', { now: EVE, planned: [{ meal: 'dinner', title: 'From the freezer: Pork adobo' }] });
+  assert.deepStrictEqual([r.actions[0].made && r.actions[0].made.meal, r.actions[0].markMade], ['dinner', true]);
+  const done = V.apply(s, r, EVE);
+  assert.strictEqual(s.plan.days['2026-12-12'].dinner.status, 'made');
+  assert.strictEqual(s.pantry.some((x) => /adobo/i.test(x.name)), false, 'off the shelf');
+  P.setCooked(s, '2026-12-12', 'dinner', s.plan.days['2026-12-12'].dinner.title, 1, EVE); // "Any left over?" 1
+  assert.strictEqual(P.get(s).cooked[0].title, 'Pork adobo');
+  assert.strictEqual(V.undo(s, done), true);
+  const back = s.pantry.find((x) => x.name === 'Pork adobo (cooked)');
+  assert.ok(back && back.qty === 2 && back.frozenOn === '2026-12-01' && back.cat === 'frozen', JSON.stringify(s.pantry));
+  assert.deepStrictEqual([s.plan.days['2026-12-12'].dinner.status, s.plan.days['2026-12-12'].dinner.thawed, P.get(s).cooked.length], ['planned', undefined, 0]);
+});
 test('748: "we had the tinola" when tinola is today\'s planned dinner: Mark dinner made (ticked), the log line goes under dinner; apply marks it made and takes the recipe out of the fridge; undo puts both back', () => {
   const EVE = at(18, 40);
   const s = K.defaults(); K.ensureWeekPlan(s, EVE);

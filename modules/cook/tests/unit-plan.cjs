@@ -1209,4 +1209,75 @@ test('790: freezerItemFor matches a "From the freezer: <dish>" meal to the Froze
   P.thawCooked(s, it.id, NOW);
   assert.strictEqual(P.freezerItemFor(s, 'From the freezer: Pork adobo'), null, 'thawed: nothing left to thaw');
 });
+test('791: Made it on a "From the freezer: <dish>" meal takes the dish off the Frozen shelf; Back to plan / Mama put it back', () => {
+  const s = fresh(), d = K.weekDays(NOW)[2];
+  P.setCooked(s, '2026-12-08', 'dinner', 'Pork adobo', 3, new Date(2026, 11, 8, 19));
+  P.freezeCooked(s, '2026-12-08|dinner', null, new Date(2026, 11, 8, 20));
+  const it = s.pantry.find((x) => x.name === 'Pork adobo (cooked)');
+  const exp = it.expires, fon = it.frozenOn;
+  s.plan.days[d] = s.plan.days[d] || {};
+  s.plan.days[d].dinner = { recipeId: null, title: 'From the freezer: Pork adobo', status: 'planned', note: '' };
+  const at = new Date(d + 'T18:30:00');
+  K.markSlot(s, d, 'dinner', 'made', undefined, at);
+  assert.strictEqual(s.pantry.some((x) => /adobo \(cooked\)/i.test(x.name)), false, 'off the Frozen shelf');
+  assert.deepStrictEqual(s.plan.days[d].dinner.thawed, { from: 'freezer', n: 3, title: 'Pork adobo', frozenOn: fon, expires: exp });
+  // survives a save/load
+  const s2 = K.validate(JSON.parse(JSON.stringify(s)));
+  assert.deepStrictEqual(s2.plan.days[d].dinner.thawed, s.plan.days[d].dinner.thawed);
+  // Any left over? -> the dish's own name, not "From the freezer: ..."
+  P.setCooked(s, d, 'dinner', s.plan.days[d].dinner.title, 1, at);
+  assert.strictEqual(P.get(s).cooked.find((c) => c.key === d + '|dinner').title, 'Pork adobo');
+  // made again: nothing more taken
+  K.markSlot(s, d, 'dinner', 'made', undefined, at);
+  assert.strictEqual(s.plan.days[d].dinner.thawed.n, 3);
+  // Back to plan: back on the shelf as it was
+  K.markSlot(s, d, 'dinner', 'planned', '', at);
+  const back = s.pantry.find((x) => x.name === 'Pork adobo (cooked)');
+  assert.ok(back && back.cat === 'frozen' && back.qty === 3 && back.expires === exp && back.frozenOn === fon, JSON.stringify(back));
+  assert.strictEqual(s.plan.days[d].dinner.thawed, undefined);
+  assert.strictEqual(P.freezerItemFor(s, 'From the freezer: Pork adobo'), back, 'Today offers it again');
+  // made, then Mama cooked instead: back again (added to one frozen meanwhile)
+  K.markSlot(s, d, 'dinner', 'made', undefined, at);
+  P.setCooked(s, '2026-12-09', 'lunch', 'Pork adobo', 1, new Date(2026, 11, 9, 13));
+  P.freezeCooked(s, '2026-12-09|lunch', null, new Date(2026, 11, 9, 14));
+  K.markSlot(s, d, 'dinner', 'mama', '', at);
+  assert.strictEqual(s.pantry.filter((x) => x.name === 'Pork adobo (cooked)').map((x) => x.qty).join(), '4');
+  // a plain dinner: nothing to do with the freezer
+  s.plan.days[d].lunch = { recipeId: null, title: 'Pork adobo', status: 'planned', note: '' };
+  K.markSlot(s, d, 'lunch', 'made', undefined, at);
+  assert.strictEqual(s.plan.days[d].lunch.thawed, undefined);
+  assert.strictEqual(s.pantry.find((x) => x.name === 'Pork adobo (cooked)').qty, 4);
+});
+test('791: Made it after 790 thawed it takes the thawing servings off the cooked list (not the shelf); Back to plan puts them back', () => {
+  const s = fresh(), d = K.weekDays(NOW)[2], prev = K.addDays ? K.addDays(d, -1) : require('../../../app/www/lib/dates.js').addDays(d, -1);
+  P.setCooked(s, '2026-12-01', 'dinner', 'Beef stew', 2, new Date(2026, 11, 1, 19));
+  P.freezeCooked(s, '2026-12-01|dinner', null, new Date(2026, 11, 1, 20));
+  P.setCooked(s, '2026-12-02', 'dinner', 'Beef stew', 2, new Date(2026, 11, 2, 19));
+  const it = s.pantry.find((x) => x.name === 'Beef stew (cooked)');
+  const tc = P.thawCooked(s, it.id, new Date(prev + 'T20:00:00'));
+  s.plan.days[d] = s.plan.days[d] || {};
+  s.plan.days[d].dinner = { recipeId: null, title: 'From the freezer: beef stew', status: 'planned', note: '' };
+  const at = new Date(d + 'T18:30:00');
+  K.markSlot(s, d, 'dinner', 'made', undefined, at);
+  assert.strictEqual(P.get(s).cooked.some((c) => c.key === tc.key), false, 'the thawed stew is eaten');
+  assert.ok(P.get(s).cooked.some((c) => c.key === '2026-12-02|dinner' && c.servings === 2), 'the fresh one stays');
+  assert.deepStrictEqual(s.plan.days[d].dinner.thawed, { from: 'fridge', n: 2, title: 'Beef stew', made: prev });
+  K.markSlot(s, d, 'dinner', 'planned', '', at);
+  const c = P.get(s).cooked.find((x) => x.key === tc.key);
+  assert.ok(c && c.servings === 2 && c.made === prev && c.title === 'Beef stew', JSON.stringify(P.get(s).cooked));
+  // a thawed one older than 3 days isn't taken (and there's nothing on the shelf): plain Made it
+  P.get(s).cooked.forEach((x) => { if (x.key === tc.key) x.made = '2026-11-20'; });
+  K.markSlot(s, d, 'dinner', 'made', undefined, at);
+  assert.strictEqual(s.plan.days[d].dinner.thawed, undefined);
+});
+test('791: bad `thawed` on a saved slot is dropped or cleaned; only on made meals', () => {
+  const s = fresh(), d = K.weekDays(NOW)[0];
+  s.plan.days[d] = { dinner: { title: 'x', status: 'made', thawed: { from: 'oven', n: 2, title: 'a' } },
+    lunch: { title: 'x', status: 'planned', thawed: { from: 'fridge', n: 2, title: 'a' } },
+    breakfast: { title: 'x', status: 'made', thawed: { from: 'freezer', n: 99, title: '  Lugaw  ', frozenOn: 'nope', expires: '2027-01-01' } } };
+  const v = K.validate(JSON.parse(JSON.stringify(s)));
+  assert.strictEqual(v.plan.days[d].dinner.thawed, undefined);
+  assert.strictEqual(v.plan.days[d].lunch.thawed, undefined);
+  assert.deepStrictEqual(v.plan.days[d].breakfast.thawed, { from: 'freezer', n: 1, title: 'Lugaw', expires: '2027-01-01' });
+});
 console.log(n + ' planner unit tests passed');

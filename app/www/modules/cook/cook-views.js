@@ -249,7 +249,8 @@
     // 655: after "Made it" on a lunch or dinner: how much is left (one tap; None so it isn't asked again)
     var leftAsk = function (meal, slot) {
       if (meal === 'breakfast' || slot.status !== 'made' || slot.leftover || !CP || !CP.setCooked || CP.cookedAsked(S, tIso, meal)) return '';
-      return '<div class="ui ck-left-ask" style="margin-top:8px"><p class="meta" id="ck-left-q-' + meal + '" style="margin:0 0 4px">Any left over? (servings in the fridge)</p>' +
+      return '<div class="ui ck-left-ask" style="margin-top:8px"><p class="meta" id="ck-left-q-' + meal + '" style="margin:0 0 4px">Any left over? (servings in the fridge)' +
+        (slot.thawed ? ' · ' + slot.thawed.n + ' came out of the freezer' : '') + '</p>' + // 791
         '<div class="chips" role="group" aria-labelledby="ck-left-q-' + meal + '">' + [['0', 'None'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4+']].map(function (o) {
           return '<button class="chip" type="button" data-ck-left="' + meal + '|' + o[0] + '">' + o[1] + '</button>';
         }).join('') + '</div></div>';

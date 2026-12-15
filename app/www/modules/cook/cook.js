@@ -764,7 +764,9 @@
           var slot = S.plan && S.plan.days && S.plan.days[tIso] && S.plan.days[tIso][meal];
           K.markSlot(S, tIso, meal, 'made', undefined, d);
           var ded = slot && slot.recipeId && !slot.leftover ? K.deductRecipe(S, slot.recipeId, d) : { updated: [] };
+          var tz = S.plan.days[tIso][meal] && S.plan.days[tIso][meal].thawed; // 791
           save(); render();
+          if (tz) { WL.toast('Made it ✓ ' + tz.title + ' is off the ' + (tz.from === 'fridge' ? 'thawing list' : 'Frozen shelf')); return; }
           WL.toast(ded.updated.length
             ? 'Made it ✓ Updated fridge: ' + ded.updated.slice(0, 3).map(function (u) { return u.name + ' → ' + u.after; }).join(', ')
             : 'Marked made ✓');

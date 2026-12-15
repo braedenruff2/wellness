@@ -1072,11 +1072,15 @@
         var CPt = planMod(); if (CPt && CPt.takeCookedForSlot) CPt.takeCookedForSlot(state, cur);
       }
     }
+    // 791: a "From the freezer" meal made takes the dish (Frozen shelf or thawed); not made after all puts it back
+    var wasMade = cur.status === 'made', CPz = wasMade !== (status === 'made') ? planMod() : null;
+    if (wasMade && CPz && CPz.unmadeFromFreezer) CPz.unmadeFromFreezer(state, date, meal, now);
     cur.status = status;
     cur.marked = true;
     if (note !== undefined) cur.note = String(note || '').trim().slice(0, 200);
     if (status === 'custom' && cur.note) { cur.title = cur.note; cur.recipeId = null; }
     day[meal] = cur;
+    if (!wasMade && status === 'made' && CPz && CPz.madeFromFreezer) CPz.madeFromFreezer(state, date, meal, now);
     var nowBatch = isBatchActive(cur);
     if (wasBatch && !nowBatch) adjustSourceCookDays(state, date, meal, prevId, -1);
     else if (!wasBatch && nowBatch) adjustSourceCookDays(state, date, meal, cur.recipeId, 1);
@@ -1818,6 +1822,13 @@
             if (m.marked === true) rec.marked = true;
             if (m.leftover === true) rec.leftover = true;
             else if (typeof m.cookDays === 'number' && isFinite(m.cookDays) && Math.round(m.cookDays) >= 2 && Math.round(m.cookDays) <= 4) rec.cookDays = Math.round(m.cookDays);
+            // 791: what a made "From the freezer" meal took (so Back to plan can put it back)
+            var tz = m.thawed;
+            if (rec.status === 'made' && tz && typeof tz === 'object' && (tz.from === 'fridge' || tz.from === 'freezer') && typeof tz.title === 'string' && tz.title.trim()) {
+              var tn = Math.round(+tz.n);
+              rec.thawed = { from: tz.from, n: tn >= 1 && tn <= 20 ? tn : 1, title: tz.title.replace(/\s+/g, ' ').trim().slice(0, 80) };
+              ['made', 'frozenOn', 'expires'].forEach(function (f) { if (isDate(tz[f])) rec.thawed[f] = tz[f]; });
+            }
             if (rec.status === 'leftovers') {
               if (typeof m.from === 'string' && /^\d{4}-\d\d-\d\d\|(breakfast|lunch|dinner)$/.test(m.from)) rec.from = m.from;
               if (m.cookedTaken === true) rec.cookedTaken = true;
