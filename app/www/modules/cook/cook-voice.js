@@ -656,6 +656,18 @@
           var pick = function (f) { return list.filter(function (x) { return x && f(x) && normName(x.name) === normName(name); })[0] ||
             list.filter(function (x) { return x && f(x) && Kc.sameFood && Kc.sameFood(x.name, name); })[0]; };
           var fz = pick(function (x) { return x.cat === 'frozen' && x.status !== 'out'; });
+          // 788: "took the adobo out of the freezer": a frozen "Pork adobo (cooked)" back on the cooked-food list
+          var P8 = Pl();
+          if (!fz && P8 && P8.isCookedFrozen) {
+            var fc = list.filter(function (x) { return P8.isCookedFrozen(x) && x.status !== 'out'; });
+            var hit = cookedFor([{ text: name }], fc.map(function (x) { return { key: x.id, title: x.name.replace(/ \(cooked\)$/, ''), servings: 1, made: x.frozenOn || '' }; }), 'the');
+            if (hit) fz = fc.filter(function (x) { return x.id === hit.key; })[0];
+          }
+          if (fz && P8 && P8.isCookedFrozen && P8.isCookedFrozen(fz)) {
+            var tc = P8.thawCooked(state, fz.id, now);
+            if (tc) { done.removed.push({ item: tc.item, index: tc.index }); done.cookedNew = (done.cookedNew || []).concat([tc.key]); }
+            return;
+          }
           if (fz) {
             var b0 = JSON.parse(JSON.stringify(fz));
             if (Kc.thawPantryItem(state, fz.id, cat === 'frozen' ? 'produce' : cat, now)) done.pantry.push({ id: fz.id, before: b0 });

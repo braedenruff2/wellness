@@ -9,6 +9,7 @@
   function K() { return root.CookCore || require('./cook-core.js'); }
 
   var MEALS = ['breakfast', 'lunch', 'dinner'];
+  var THAW_KEY = /^thaw\d{0,2}$/; // 788: cooked food thawed from the freezer: '<day>|thaw', '<day>|thaw2', ...
   var SLOTS = ['breakfast', 'lunch', 'dinner', 'snack'];
 
   /* Every nutrient the planner charts. `limit`: a most-per-day, not a goal (sodium). */
@@ -207,7 +208,7 @@
     (Array.isArray(list) ? list : []).forEach(function (c) {
       if (!c || typeof c !== 'object' || out.length >= 3 * COOKED_MAX) return;
       var key = typeof c.key === 'string' ? c.key : '', kp = key.split('|');
-      if (!isDate(kp[0]) || MEALS.indexOf(kp[1]) < 0 || !isDate(c.made)) return;
+      if (!isDate(kp[0]) || (MEALS.indexOf(kp[1]) < 0 && !THAW_KEY.test(kp[1])) || !isDate(c.made)) return; // 788: thawed from the freezer
       var n = Math.round(+c.servings); if (!(n >= 0 && n <= 20)) return;
       if (out.some(function (o) { return o.key === key; })) return;
       var rec = { key: key, title: cleanText(c.title, 120) || 'Cooked food', servings: n, made: c.made };
@@ -389,6 +390,23 @@
     var back = [];
     if (all) { var g = goneCooked(state, key, now); back = g && g.back || []; } else eatCooked(state, key, want);
     return { item: item, servings: want, all: all, back: back };
+  }
+  /* 788: a Frozen shelf "<dish> (cooked)" thawed: back on the cooked-food list (made today, its servings), off the
+     Frozen shelf. Returns {key, title, servings, item, index} (item/index to put it back), or null. */
+  function isCookedFrozen(item) { return !!(item && item.cat === 'frozen' && / \(cooked\)$/.test(String(item.name || ''))); }
+  function thawCooked(state, id, now) {
+    now = now || new Date();
+    var list = state.pantry || [], i = list.findIndex(function (x) { return x && x.id === id; }), it = list[i];
+    if (!isCookedFrozen(it)) return null;
+    var p = get(state), today = iso(now), key = today + '|thaw', k = 2;
+    while (p.cooked.some(function (c) { return c.key === key; })) key = today + '|thaw' + (k++);
+    if (k > 99) return null;
+    var n = Math.max(1, Math.min(20, Math.round(+it.qty) || 1));
+    var title = cleanText(String(it.name).replace(/ \(cooked\)$/, ''), 120) || 'Cooked food';
+    p.cooked.unshift({ key: key, title: title, servings: n, made: today });
+    capCooked(p.cooked);
+    list.splice(i, 1);
+    return { key: key, title: title, servings: n, item: it, index: i };
   }
   function cookedList(state, now, opts) {
     var today = iso(now), ws = opts && opts.withSaved;
@@ -771,7 +789,7 @@
     setPerson: setPerson, removePerson: removePerson, setGuests: setGuests, eaters: eaters, markDayOut: markDayOut,
     slotEstimate: slotEstimate, targetsFor: targetsFor, pastSlotConfirmed: pastSlotConfirmed, weekNutrition: weekNutrition, gaps: gaps,
     addMessage: addMessage, chatInput: chatInput, applyChat: applyChat, prune: prune,
-    COOKED_DAYS: COOKED_DAYS, setCooked: setCooked, freezeCooked: freezeCooked, cookedAsked: cookedAsked, eatCooked: eatCooked, cookedList: cookedList,
+    COOKED_DAYS: COOKED_DAYS, setCooked: setCooked, freezeCooked: freezeCooked, thawCooked: thawCooked, isCookedFrozen: isCookedFrozen, cookedAsked: cookedAsked, eatCooked: eatCooked, cookedList: cookedList,
     clearTakenFrom: clearTakenFrom, dropCooked: dropCooked, planCookedFirst: planCookedFirst, suggestSmaller: suggestSmaller, hideSmaller: hideSmaller, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot, fromFridge: fromFridge, goneCooked: goneCooked
   };
   root.CookPlan = api;

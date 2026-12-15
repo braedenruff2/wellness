@@ -734,4 +734,34 @@ test('787: "put the leftover adobo in the freezer" / "froze 2 servings of tinola
   assert.strictEqual(s.pantry.filter((x) => x.name === 'Pork adobo (cooked)').length, 1);
   assert.strictEqual(P.freezeCooked(s, '2026-12-10|dinner', null, AFTERNOON), null, 'nothing left to freeze');
 });
+test('788: thawing a frozen "<dish> (cooked)" puts it back on the cooked-food list (made today, its servings); voice too; undo', () => {
+  const s = K.defaults();
+  P.setCooked(s, '2026-12-10', 'dinner', 'Pork adobo', 3, at(19));
+  P.freezeCooked(s, '2026-12-10|dinner', null, at(20));
+  const fr = s.pantry.find((x) => x.name === 'Pork adobo (cooked)');
+  assert.ok(P.isCookedFrozen(fr));
+  assert.strictEqual(P.isCookedFrozen(K.addPantryItem(K.defaults(), { name: 'peas', cat: 'frozen' }, at(9))), false);
+  const tc = P.thawCooked(s, fr.id, AFTERNOON);
+  assert.deepStrictEqual([tc.key, tc.title, tc.servings], ['2026-12-12|thaw', 'Pork adobo', 3]);
+  assert.strictEqual(s.pantry.some((x) => x.id === fr.id), false);
+  const c = P.cookedList(s, AFTERNOON).find((x) => x.key === '2026-12-12|thaw');
+  assert.strictEqual(c.servings, 3); assert.strictEqual(c.eatBy, '2026-12-15');
+  // survives validate (the key is not a meal)
+  assert.ok(K.validate(JSON.parse(JSON.stringify(s))).planner.cooked.some((x) => x.key === '2026-12-12|thaw'));
+  // a second thaw the same day gets its own key
+  P.freezeCooked(s, '2026-12-12|thaw', 1, AFTERNOON);
+  const tc2 = P.thawCooked(s, s.pantry.find((x) => x.name === 'Pork adobo (cooked)').id, AFTERNOON);
+  assert.strictEqual(tc2.key, '2026-12-12|thaw2');
+  // voice: "took the adobo out of the freezer" -> back on the cooked list; undo puts it back in the freezer
+  P.freezeCooked(s, '2026-12-12|thaw', null, AFTERNOON); P.freezeCooked(s, '2026-12-12|thaw2', null, AFTERNOON);
+  const before = JSON.parse(JSON.stringify(s));
+  const r = parse('I took the adobo out of the freezer');
+  assert.deepStrictEqual(r.actions.map((a) => a.kind), ['thaw']);
+  const done = V.apply(s, r, AFTERNOON);
+  assert.strictEqual(s.pantry.some((x) => x.name === 'Pork adobo (cooked)'), false);
+  assert.strictEqual(P.cookedList(s, AFTERNOON).filter((x) => x.title === 'Pork adobo' && x.servings === 3).length, 1);
+  assert.strictEqual(V.undo(s, done), true);
+  assert.deepStrictEqual(s.pantry, before.pantry);
+  assert.deepStrictEqual(P.get(s).cooked, P.get(before).cooked);
+});
 console.log(n + ' tests passed');
