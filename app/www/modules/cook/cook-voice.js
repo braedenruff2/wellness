@@ -204,7 +204,7 @@
     rest = rest.replace(/^\s*(?:breakfast|brunch|lunch|dinner|supper|a snack)\s*(?:[:,\-–]|of\b|was\b|which was\b)?\s*/i, '')
       .replace(/\b(?:for|at|with|during)\s+(?:breakfast|brunch|lunch|dinner|supper|a snack|snack)\b.*$/i, '')
       .replace(/\b(?:as a snack|this morning|last night|tonight|today|yesterday|just now|earlier|together|for (?:her|him|us|me))\b/gi, '')
-      .replace(/\s+(?:at|over\s+at)\s+(?:a|an|the|my|our|his|her|their|[a-z]+'s|home|work|school|daycare|church)\b.*$/i, '') // "pizza at a party": where, not what
+      .replace(/(\S)\s+(?:at|over\s+at)\s+(?:a|an|the|my|our|his|her|their|[a-z]+'s|home|work|school|daycare|church)\b.*$/i, '$1') // "pizza at a party": where, not what
       .replace(/\s+(?:before|after)\s+(?:bed(?:time)?|(?:her|his|my|the|a)\s+nap|nap(?:time)?|school|daycare|work|church|(?:my|his|the|a)\s+(?:workout|run|walk|gym\s+session)|the\s+gym)\b.*$/i, '') // "a bottle of milk before bed"
       .replace(/^\s*(?:just|some of the|some)\s+/i, function (x) { return /some/.test(x) ? '' : ''; }).replace(/[\s,.;:!?]+$/, '').trim();
     // "half a pear dipped in yogurt" / "a pear with yogurt" -> two foods
@@ -570,7 +570,13 @@
             if (/^(?:everything|it|all of it|most of it|half of it|seconds|more|nothing|none of it)$/.test(act.text.trim())) { res.unplaced.push(seg); return false; }
           }
           // 797: "we ate out yesterday" / "we had dinner out": no food named (not a food called "out")
-          if (/^(?:out|outside|out\s+(?:at|with)\b.*|at\s+.+|nothing|none|anything|not\s+much)$/.test(act.text.trim())) { res.unplaced.push(seg); return false; }
+          // 808: "she had lunch at daycare", "I had lunch at work": what isn't known, but the meal happened: "<Meal> at <place>"
+          var away = /^at\s+(daycare|day\s*care|school|preschool|work|the\s+office|church|camp|the\s+sitter's|(?:her|the)\s+(?:nanny|babysitter)'s)$/.exec(act.text.trim());
+          if (away && act.meal) {
+            if (!namedMeal(seg) && !forced && !(carry && carry.meal)) act.meal = now.getHours() < 10 ? 'breakfast' : 'lunch'; // daycare / school / work: lunch unless he said
+            act.text = act.meal.charAt(0).toUpperCase() + act.meal.slice(1) + ' at ' + away[1].replace(/^day\s*care$/, 'daycare');
+            act.foods = foods = [{ text: act.text, dip: false, known: false }];
+          } else if (/^(?:out|outside|out\s+(?:at|with)\b.*|at\s+.+|nothing|none|anything|not\s+much)$/.test(act.text.trim())) { res.unplaced.push(seg); return false; }
           lastAte = act;
           var ck = cookedFor(foods, ctx.cooked, said);
           // 756: just "leftovers": the one cooked dish in the fridge, or a choice of them (newest first)

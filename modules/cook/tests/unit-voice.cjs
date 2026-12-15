@@ -1130,4 +1130,15 @@ test('805: "we have chicken thighs, we need to use them by monday" / "we bought 
   assert.deepStrictEqual(parse('we need to use them up soon').actions, [], 'no item called "we need to"');
   assert.deepStrictEqual(soon("let's use up the spinach and the radish"), [['have', [['spinach', 2], ['radish', 2]]]]);
 });
+test('808: "she had lunch at daycare" / "she ate at daycare" / "I had lunch at work" (no food named) -> a food log line "Lunch at daycare" (not the chat); a food named keeps the food', () => {
+  const EVE = at(18, 30);
+  const r = (t) => V.parse(t, { now: EVE }).actions.map((a) => [a.who.join('+'), a.meal, a.text, a.foods.length]);
+  assert.deepStrictEqual(r('she had lunch at daycare'), [['child', 'lunch', 'Lunch at daycare', 1]]);
+  assert.deepStrictEqual(r('she ate at daycare'), [['child', 'lunch', 'Lunch at daycare', 1]], 'lunch unless he said, even at 6:30 pm');
+  assert.deepStrictEqual(r('she had a snack at daycare'), [['child', 'snack', 'Snack at daycare', 1]]);
+  assert.deepStrictEqual(r('I had lunch at work'), [['me', 'lunch', 'Lunch at work', 1]]);
+  assert.deepStrictEqual(r('she had pasta at daycare'), [['child', 'dinner', 'pasta', 1]]);
+  assert.deepStrictEqual(V.parse("we ate at mama's house", { now: EVE }).actions, [], 'what she cooked is known to him: the chat');
+  assert.strictEqual(V.parse('she ate at daycare', { now: EVE }).actions[0].foods[0].known, false);
+});
 console.log(n + ' tests passed');
