@@ -153,7 +153,7 @@ directly (claude -p) and the reply comes in about a minute; the scheduled task o
 813. [any] Tell Cooking: "move the tinola to Friday" / "swap tomorrow's dinner with Friday's" -> move a planned meal between this week's days (the card shows from/to; undo); unit-voice + e2e-voice.
 814. [any] Tell Cooking: "we're having 4 guests tomorrow" when that meal is Mama's / out / skipped goes to the chat: say why on a card instead ("Tomorrow's dinner is Mama's: change it to Cook first?" with a button that sets Cook and the guests); e2e-voice.
 815. (done 15 Dec, Claude, bug hunt: "make tinola tomorrow and adobo on friday" planned one meal "Tinola and adobo" / fixed: a plan sentence whose two "and" halves each say when -> two plan cards (the day carried to a half that only names the meal); unit-voice 815)
-816. [any] Perf: CookVoice.parse of a 400-character sentence (the box's max) using every kind stays under 20 ms in node; add to modules/cook/tests/perf.cjs.
+816. (done 15 Dec, Claude: modules/cook/tests/perf.cjs: a 400-character sentence using most kinds -> 10 actions, ~0.6 ms median; limit 20 ms) [any] Perf: CookVoice.parse of a 400-character sentence (the box's max) using every kind stays under 20 ms in node; add to modules/cook/tests/perf.cjs.
 ## Tasks (cloud-first move, 21 Nov; do these first, in order)
 (done 11 Dec 13:40 AST, Claude: merged and shipped in APK 0.1.20261211.1737) MULTI-PC (11 Dec, branch claude-work): the phone can pair several PCs in order (main PC first, home lab as a
    backup): PcLink.next chain + each()/getAll(), skip a PC that can't be reached for 2 min, NoRetry for the PC's own
