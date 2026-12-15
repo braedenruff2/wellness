@@ -630,7 +630,9 @@
     say.text = String(text || '').slice(0, 400); say.error = '';
     if (!say.text.trim()) { say.res = null; say.error = 'Say or type one sentence first.'; return; }
     say.res = VO().parse(say.text, { now: sayNow(), people: P.get(S).people, childName: childName(), cooked: P.cookedList ? P.cookedList(S, realNow()) : [],
-      planned: sayPlanned(K.iso(sayNow())), made: sayMade(sayNow()) });
+      planned: sayPlanned(K.iso(sayNow())), made: sayMade(sayNow()),
+      plan: S.plan && S.plan.days || {}, // 769
+      frozen: (S.pantry || []).filter(function (x) { return P.isCookedFrozen && P.isCookedFrozen(x) && x.status !== 'out'; }).map(function (x) { return x.name.replace(/ \(cooked\)$/, ''); }) });
   }
   // 759: lunches and dinners made today or yesterday, for "we have 2 servings of adobo left"
   function sayMade(d) {
@@ -689,9 +691,9 @@
     if (add) add.onclick = function () {
       var res = VO().readCard(say.res, view), d = realNow();
       var lines = VO().describe(res, { me: 'you', child: childLabel() });
-      var done = VO().apply(S, res, d);
+      var done = VO().apply(S, res, d); // 769: done.plans (a planned meal) counts as something added
       if (done.bought.length) lines.push('Shopping list: ' + done.bought.map(function (b) { return b.name; }).join(', ') + ' ticked off as bought');
-      if (!done.logs.length && !done.pantry.length && !done.bought.length && !done.removed.length && !done.cooked.length) { WL.toast('Nothing to add: tick who ate it or name the food'); return; }
+      if (!done.logs.length && !done.pantry.length && !done.bought.length && !done.removed.length && !done.cooked.length && !(done.plans || []).length) { WL.toast('Nothing to add: tick who ate it or name the food'); return; }
       save();
       // 763: the Food log button opens the day the lines went in ("yesterday")
       var ateDay = (res.actions.filter(function (a) { return a.kind === 'ate' && a.who.length; })[0] || {}).date;

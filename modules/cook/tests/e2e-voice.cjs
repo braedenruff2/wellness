@@ -608,6 +608,46 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.ok(await page.$('[data-ck-meal="lunch"] [data-ck-thawmeal]'), 'the thaw button is back');
   });
 
+  await t.step('769: "make tinola tomorrow" -> a Plan a meal card (dish, day, meal); Add sets that planner slot; Undo puts it back', async () => {
+    const before = (await cook()).plan.days['2026-12-13'] || {};
+    await page.goto(base + '#cook/say');
+    await page.fill('#ck-say-text', 'make tinola tomorrow');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-card fieldset legend');
+    assert.strictEqual(await page.textContent('#ck-say-card fieldset legend'), 'Plan a meal');
+    assert.strictEqual(await page.inputValue('#ck-say-0-title'), 'Tinolang manok (chicken & ginger soup)');
+    assert.strictEqual(await page.inputValue('#ck-say-0-day'), '2026-12-13');
+    assert.strictEqual(await page.inputValue('#ck-say-0-slot'), 'dinner');
+    // 320 px, 1.3x text, night: nothing overflows
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'night', textSize: 1.3 })); WL.applyLook(); });
+    assert.strictEqual(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0);
+    await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1 })); WL.applyLook(); });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.selectOption('#ck-say-0-slot', 'lunch');
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    assert.ok(/Tomorrow’s lunch: Tinolang manok/.test(await page.textContent('#ck-say-done')), await page.textContent('#ck-say-done'));
+    let st = await cook();
+    assert.deepStrictEqual([st.plan.days['2026-12-13'].lunch.recipeId, st.plan.days['2026-12-13'].lunch.status], ['tinola', 'planned']);
+    await page.click('#ck-say-undo');
+    await page.waitForFunction(() => !document.getElementById('ck-say-done'));
+    st = await cook();
+    assert.deepStrictEqual(st.plan.days['2026-12-13'].lunch, before.lunch);
+    // his own words, changed on the card: a custom meal
+    await page.fill('#ck-say-text', "we'll have the pork adobo from the freezer tomorrow night");
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-0-title');
+    await page.fill('#ck-say-0-title', 'Lola’s arroz caldo');
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    st = await cook();
+    assert.deepStrictEqual([st.plan.days['2026-12-13'].dinner.title, st.plan.days['2026-12-13'].dinner.recipeId], ['Lola’s arroz caldo', null]);
+    await page.click('#ck-say-undo');
+    await page.waitForFunction(() => !document.getElementById('ck-say-done'));
+    assert.deepStrictEqual((await cook()).plan.days['2026-12-13'].dinner, before.dinner);
+  });
+
   await t.step('763: the done card\'s Food log button opens the day the lines went in ("yesterday" -> yesterday\'s log; today -> the log)', async () => {
     await page.goto(base + '#cook/say');
     await page.fill('#ck-say-text', 'yesterday we had pancit for dinner');
