@@ -109,8 +109,9 @@
   }
 
   /* ---- the week: every meal with one-tap statuses ---- */
-  function slotTitle(m) {
-    return m.status === 'mama' ? 'Mama cooked' + (m.note ? ': ' + m.note : '')
+  // 806: a day still to come says "Mama cooks" (it hasn't happened yet)
+  function slotTitle(m, ahead) {
+    return m.status === 'mama' ? (ahead ? 'Mama cooks' : 'Mama cooked') + (m.note ? ': ' + m.note : '')
       : m.status === 'skipped' ? 'Not making'
       : m.status === 'out' ? 'Out / party' + (m.note ? ': ' + m.note : '')
       : m.status === 'leftovers' ? 'Leftovers: ' + (m.title || '')
@@ -167,7 +168,7 @@
         var guests = canGuest ? (p.guests[key] || 0) : 0;
         var batchLbl = m.status === 'planned' && m.cookDays > 1 ? ' · Cook for ' + m.cookDays + ' days' : m.status === 'planned' && m.leftover ? ' · Leftovers' : P.fromFridge && P.fromFridge(S, m) ? ' · from the fridge' : '';
         h += '<div class="ck-slot" data-wk-slot="' + key + '"><div class="row"><div class="grow"><span class="meta">' + esc(K.MEAL_LABEL[meal] + batchLbl) + (guests ? ' · +' + guests + ' guest' + (guests === 1 ? '' : 's') : '') + '</span><br><b>' +
-          esc(ctx.pers(slotTitle(m))) + '</b>' + (m.status === 'made' ? ' <span class="tick">✓</span>' : '') + '</div>' +
+          esc(ctx.pers(slotTitle(m, iso > tIso))) + '</b>' + (m.status === 'made' ? ' <span class="tick">✓</span>' : '') + '</div>' +
           (m.status === 'planned' || m.status === 'made' || m.status === 'custom' ? '<button class="link" type="button" data-wk-swap="' + key + '">Swap</button>' : '') +
           (guests ? '<button class="link" type="button" data-wk-unguest="' + key + '" aria-label="One guest fewer for ' + esc(K.MEAL_LABEL[meal]) + '">−</button>' : '') +
           (canGuest ? '<button class="link" type="button" data-wk-guest="' + key + '" aria-label="Add a guest for ' + esc(K.MEAL_LABEL[meal]) + '">+ guest</button>' : '') + '</div>' +

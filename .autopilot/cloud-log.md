@@ -731,3 +731,4 @@
 - Check on the phone: Tell Cooking "I cooked tinola for dinner" with tinola planned tonight -> type the servings -> Add -> Today shows dinner made, the cooked-food card lists tinola.
 - 06:10 AST: done 804 (bug hunt): Tell Cooking "skip dinner tomorrow" / "no lunch on Friday" / "we're not cooking tomorrow" -> a "Not making it" card (day, meal), Add sets Skip, Undo; "we ate adobo and rice ... and there's 2 servings left" -> the adobo (rice is a side) instead of the chat. unit-voice 804 + e2e-voice (dark 320 px 1.3x audit).
 - 06:10 AST: APK 0.1.20261215.1009 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 802-804.
+- 06:20 AST: done 806 (Week page: "Mama cooks: <dish>" for a day still to come, "Mama cooked" for today and before; e2e-voice). Added 805, 807-810 so the open list stays long enough for a night.

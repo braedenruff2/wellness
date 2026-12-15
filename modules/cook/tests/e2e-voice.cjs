@@ -825,6 +825,30 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.deepStrictEqual((await cook()).plan.days['2026-12-13'].dinner, dinner0);
   });
 
+  await t.step('806: the Week page says "Mama cooks" for a day still to come, "Mama cooked" for today and before', async () => {
+    const saved = await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      const keep = JSON.stringify({ a: s.plan.days['2026-12-12'].lunch, b: s.plan.days['2026-12-13'].dinner });
+      s.plan.days['2026-12-12'].lunch = { recipeId: null, title: '', status: 'mama', note: 'Arroz caldo', marked: true };
+      s.plan.days['2026-12-13'].dinner = { recipeId: null, title: '', status: 'mama', note: 'Pancit', marked: true };
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      WL.modules.cook.reload();
+      return keep;
+    });
+    await page.goto(base + '#cook/week');
+    await page.waitForSelector('[data-wk-slot="2026-12-13|dinner"]');
+    assert.ok((await page.textContent('[data-wk-slot="2026-12-13|dinner"]')).includes('Mama cooks: Pancit'));
+    assert.ok((await page.textContent('[data-wk-slot="2026-12-12|lunch"]')).includes('Mama cooked: Arroz caldo'));
+    await page.evaluate((keep) => {
+      const k = JSON.parse(keep), s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      s.plan.days['2026-12-12'].lunch = k.a; s.plan.days['2026-12-13'].dinner = k.b;
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      WL.modules.cook.reload();
+    }, saved);
+    await page.goto(base + '#cook/say');
+    await page.waitForSelector('#ck-say-text');
+  });
+
   await t.step('764: Recent under Tell Cooking: the sentences added (what each did); tap one to check it again; Undo takes it off', async () => {
     await page.goto(base + '#cook/say');
     await page.waitForSelector('#ck-say-recent');
