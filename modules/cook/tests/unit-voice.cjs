@@ -1050,4 +1050,51 @@ test('801: "we need to use the chicken by friday" / "use the spinach soon" / "th
   assert.ok(parse('we need to use the chicken by friday').actions[0].soonOnly, 'an item already in the fridge keeps its amount');
   for (const t of ['we need to use it by friday', 'I need to use the bathroom']) assert.deepStrictEqual(parse(t).actions, [], t);
 });
+test('802: "I cooked tinola for dinner" / "I made adobo, there\'s 4 servings" -> cooked food for the fridge list; today\'s planned tinola gets Mark made; apply / undo; not dishes -> the chat', () => {
+  const EVE = at(18, 40);
+  const s = K.defaults(); K.ensureWeekPlan(s, EVE);
+  s.plan.days['2026-12-12'].dinner = { recipeId: 'tinola', title: 'Tinolang manok (chicken & ginger soup)', status: 'planned', note: '' };
+  K.addPantryItem(s, { name: 'Chicken thighs', qty: 1, unit: 'kg', cat: 'meat', status: 'plenty' }, at(9));
+  const before = JSON.parse(JSON.stringify(s));
+  const planned = [{ meal: 'dinner', title: 'Tinolang manok (chicken & ginger soup)' }];
+  const ctx = () => ({ now: EVE, planned, cooked: P.cookedList(s, EVE) });
+  let r = V.parse('I cooked tinola for dinner', ctx());
+  assert.deepStrictEqual(r.actions.map((a) => [a.kind, a.key, a.title, a.servings, a.isNew, a.markMade]), [['cooked', '2026-12-12|dinner', 'Tinolang manok (chicken & ginger soup)', null, true, true]]);
+  assert.deepStrictEqual(V.describe(r), ['Today’s dinner: Tinolang manok (chicken & ginger soup) marked made', 'Cooked food: Tinolang manok (chicken & ginger soup) (how many servings?)']);
+  for (const [t, want] of [["I made adobo, there's 4 servings", ['2026-12-12|dinner', 'Adobo', 4]],
+    ['we made sinigang tonight and there are 3 servings left', ['2026-12-12|dinner', 'Sinigang', 3]],
+    ['I just made a big pot of arroz caldo for lunch', ['2026-12-12|lunch', 'Arroz caldo', null]],
+    ['we made pancit for lunch yesterday', ['2026-12-11|lunch', 'Pancit', null]]]) {
+    r = V.parse(t, ctx());
+    assert.deepStrictEqual(r.actions.map((a) => [a.kind, a.key, a.title, a.servings]), [['cooked'].concat(want)], t);
+    assert.deepStrictEqual(r.unplaced, [], t);
+  }
+  for (const t of ['I made a mistake', 'I made coffee', 'we made cookies', 'I made breakfast', 'mama made sinigang']) assert.ok(!V.parse(t, ctx()).actions.some((a) => a.kind === 'cooked'), t);
+  // apply: dinner made (the chicken comes out of the fridge), tinola on the cooked list with the servings he typed; undo puts both back
+  r = V.parse('I cooked tinola for dinner', ctx());
+  r.actions[0].servings = 4;
+  const done = V.apply(s, r, EVE);
+  assert.ok(V.added(done));
+  assert.strictEqual(s.plan.days['2026-12-12'].dinner.status, 'made');
+  assert.deepStrictEqual(P.get(s).cooked.map((c) => [c.key, c.title, c.servings]), [['2026-12-12|dinner', 'Tinolang manok (chicken & ginger soup)', 4]]);
+  V.undo(s, done);
+  assert.deepStrictEqual(s.plan.days['2026-12-12'].dinner, before.plan.days['2026-12-12'].dinner);
+  assert.deepStrictEqual(P.get(s).cooked, []);
+  assert.deepStrictEqual(s.pantry, before.pantry);
+  // Mark made unticked and no servings: nothing happens (the Add button says so)
+  r = V.parse('I cooked tinola for dinner', ctx());
+  r.actions[0].markMade = false;
+  assert.strictEqual(V.added(V.apply(s, r, EVE)), false);
+  // already on the cooked list: the servings are set
+  P.setCooked(s, '2026-12-12', 'dinner', 'Tinolang manok (chicken & ginger soup)', 2, EVE);
+  r = V.parse('we made tinola for dinner and there are 5 servings left', ctx());
+  assert.deepStrictEqual(r.actions.map((a) => [a.isNew, a.servings, a.before]), [[false, 5, 2]]);
+});
+test('803: a new cooked-food entry alone counts as added (V.added): it used to say "Nothing to add" and not save', () => {
+  const s = K.defaults(); K.ensureWeekPlan(s, at(19));
+  const done = V.apply(s, { actions: [{ kind: 'cooked', isNew: true, date: '2026-12-12', meal: 'dinner', key: '2026-12-12|dinner', title: 'Tinola', servings: 3 }] }, at(19));
+  assert.deepStrictEqual([done.logs.length, done.cooked.length, (done.cookedNew || []).length], [0, 0, 1]);
+  assert.strictEqual(V.added(done), true);
+  assert.strictEqual(V.added({ logs: [], pantry: [], at: 'x' }), false);
+});
 console.log(n + ' tests passed');

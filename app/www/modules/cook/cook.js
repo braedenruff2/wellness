@@ -693,7 +693,8 @@
       var lines = VO().describe(res, { me: 'you', child: childLabel() });
       var done = VO().apply(S, res, d); // 769: done.plans (a planned meal) counts as something added
       if (done.bought.length) lines.push('Shopping list: ' + done.bought.map(function (b) { return b.name; }).join(', ') + ' ticked off as bought');
-      if (!done.logs.length && !done.pantry.length && !done.bought.length && !done.removed.length && !done.cooked.length && !(done.plans || []).length) { WL.toast('Nothing to add: tick who ate it or name the food'); return; }
+      // 803: anything apply() recorded counts (a new cooked-food entry alone used to say "Nothing to add" and not save)
+      if (!VO().added(done)) { WL.toast('Nothing to add: tick who ate it or name the food'); return; }
       save();
       // 763: the Food log button opens the day the lines went in ("yesterday")
       var ateDay = (res.actions.filter(function (a) { return a.kind === 'ate' && a.who.length; })[0] || {}).date;
