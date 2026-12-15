@@ -630,6 +630,17 @@
         }
       }
       // 769: a meal to plan ("make tinola tomorrow")
+      // 815: "make tinola tomorrow and adobo on friday", "pancit for lunch tomorrow and sinigang for dinner": two meals
+      var pv = PLAN_VERB_RE.exec(seg);
+      if (pv && !MAMA_PLAN_RE.test(seg)) {
+        var pHead = seg.slice(0, pv.index + pv[0].length), pParts = seg.slice(pv.index + pv[0].length).split(/\s*,?\s+and\s+(?:then\s+)?/);
+        if (pParts.length === 2 && PLAN_WHEN_RE.test(pParts[0]) && PLAN_WHEN_RE.test(pParts[1])) {
+          var dayW = /\b(?:tomorrow|tonight|today|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/, p2 = pParts[1];
+          if (!dayW.test(p2) && dayW.test(pParts[0])) p2 += ' ' + dayW.exec(pParts[0])[0];
+          var pa1 = planFor(pHead + pParts[0], now, ctx), pa2 = planFor("let's have " + p2, now, ctx);
+          if (pa1 && pa2 && !(pa1.date === pa2.date && pa1.meal === pa2.meal)) { res.actions.push(pa1, pa2); lastHave = null; lastAte = null; lastCooked = null; return; }
+        }
+      }
       var pl = slotStatusFor(seg, now, ctx) || planFor(seg, now, ctx);
       if (pl) { res.actions.push(pl); lastHave = null; lastAte = null; lastCooked = null; return; }
       // 802: "I cooked tinola for dinner": cooked food (and today's planned meal made)

@@ -1170,4 +1170,20 @@ test('807: "we\'re having 4 guests for dinner tomorrow" / "my parents are coming
   K.markSlot(s, '2026-12-13', 'dinner', 'out', '', NOONISH);
   assert.ok(!V.parse("we're having 4 guests for dinner tomorrow", ctx()).actions.some((a) => a.status === 'guests'));
 });
+test('815: "make tinola tomorrow and adobo on sunday" / "pancit for lunch tomorrow and sinigang for dinner" plan two meals (not one called "Tinola and adobo"); apply / undo both', () => {
+  const NOONISH = at(11, 0); // Saturday 12 Dec
+  const s = K.defaults(); K.ensureWeekPlan(s, NOONISH);
+  const before = JSON.parse(JSON.stringify(s.plan.days));
+  const ctx = () => ({ now: NOONISH, plan: s.plan.days });
+  let r = V.parse('make tinola tonight and adobo on sunday', ctx());
+  assert.deepStrictEqual(r.actions.map((a) => [a.kind, a.date, a.meal, a.recipeId]), [['plan', '2026-12-12', 'dinner', 'tinola'], ['plan', '2026-12-13', 'dinner', 'adobo']]);
+  r = V.parse("let's have pancit for lunch tomorrow and sinigang for dinner", ctx());
+  assert.deepStrictEqual(r.actions.map((a) => [a.date, a.meal, a.recipeId]), [['2026-12-13', 'lunch', 'pancit'], ['2026-12-13', 'dinner', 'sinigang']]);
+  // one dish with "and" in it stays one meal
+  assert.deepStrictEqual(V.parse("let's have mac and cheese for dinner tomorrow", ctx()).actions.map((a) => a.title), ['Mac and cheese']);
+  const done = V.apply(s, r, NOONISH);
+  assert.deepStrictEqual([s.plan.days['2026-12-13'].lunch.recipeId, s.plan.days['2026-12-13'].dinner.recipeId], ['pancit', 'sinigang']);
+  V.undo(s, done);
+  assert.deepStrictEqual(s.plan.days, before);
+});
 console.log(n + ' tests passed');
