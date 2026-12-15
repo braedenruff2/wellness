@@ -1226,4 +1226,24 @@ test('812: "we ordered pizza tonight" / "we got takeout for lunch" / "we had jol
   V.undo(s, done);
   assert.deepStrictEqual([s.plan.days['2026-12-12'].dinner, s.logs.length], [d0, logs0]);
 });
+test('813: "move tomorrow\'s dinner to Sunday" / "swap the adobo with tomorrow\'s lunch" / "move dinner to tomorrow": the two meals trade places; undo; made / Mama meals and non-food don\'t move', () => {
+  const NOONISH = at(11, 0); // Saturday 12 Dec
+  const s = K.defaults(); K.ensureWeekPlan(s, NOONISH);
+  s.plan.days['2026-12-12'].dinner = { recipeId: 'adobo', title: 'Chicken adobo (adobong manok)', status: 'planned', note: '' };
+  const before = JSON.parse(JSON.stringify(s.plan.days));
+  const ctx = () => ({ now: NOONISH, plan: s.plan.days });
+  let r = V.parse('move dinner to tomorrow', ctx());
+  assert.deepStrictEqual(r.actions.map((a) => [a.kind, a.status, a.from.date, a.from.meal, a.date, a.meal, a.title]), [['plan', 'move', '2026-12-12', 'dinner', '2026-12-13', 'dinner', 'Chicken adobo (adobong manok)']]);
+  assert.deepStrictEqual(V.describe(r), ['Tomorrow’s dinner: Chicken adobo (adobong manok)', 'Today’s dinner: ' + before['2026-12-13'].dinner.title]);
+  r = V.parse("swap the adobo with tomorrow's lunch", ctx());
+  assert.deepStrictEqual(r.actions.map((a) => [a.from.date, a.from.meal, a.date, a.meal]), [['2026-12-12', 'dinner', '2026-12-13', 'lunch']], 'the meal named in the target');
+  assert.deepStrictEqual(V.parse("move the adobo to sunday", ctx()).actions.map((a) => [a.date, a.meal]), [['2026-12-13', 'dinner']], 'else the same meal');
+  for (const t of ['move the car to the garage', 'switch to decaf', 'move the tinola to monday']) assert.ok(!V.parse(t, ctx()).actions.some((a) => a.status === 'move'), t);
+  const done = V.apply(s, V.parse('move dinner to tomorrow', ctx()), NOONISH);
+  assert.deepStrictEqual([s.plan.days['2026-12-13'].dinner.recipeId, s.plan.days['2026-12-12'].dinner.title], ['adobo', before['2026-12-13'].dinner.title]);
+  V.undo(s, done);
+  assert.deepStrictEqual(s.plan.days, before);
+  K.markSlot(s, '2026-12-13', 'dinner', 'mama', '', NOONISH);
+  assert.ok(!V.parse('move dinner to tomorrow', ctx()).actions.some((a) => a.status === 'move'), "Mama's meal stays");
+});
 console.log(n + ' tests passed');

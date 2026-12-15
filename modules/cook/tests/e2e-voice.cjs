@@ -935,6 +935,31 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.deepStrictEqual([st2.plan.days['2026-12-12'].lunch, st2.logs.length], [st0.plan.days['2026-12-12'].lunch, st0.logs.length]);
   });
 
+  await t.step('813: "move tomorrow\'s dinner to tonight" -> a Move a meal card (to Today, dinner; says what goes back); Add swaps them; Undo', async () => {
+    const days0 = (await cook()).plan.days;
+    await page.goto(base + '#cook/log'); await page.goto(base + '#cook/say');
+    await page.fill('#ck-say-text', "move tomorrow's dinner to tonight");
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-0-day');
+    assert.strictEqual(await page.textContent('#ck-say-card fieldset legend'), 'Move a meal');
+    assert.deepStrictEqual([await page.inputValue('#ck-say-0-day'), await page.inputValue('#ck-say-0-slot')], ['2026-12-12', 'dinner']);
+    assert.ok((await page.textContent('#ck-say-card')).includes(days0['2026-12-13'].dinner.title));
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'night', textSize: 1.3 })); WL.applyLook(); });
+    const a = await audit();
+    assert.deepStrictEqual([a.small, a.low, a.over], [[], [], 0]);
+    await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1 })); WL.applyLook(); });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    let st = await cook();
+    assert.deepStrictEqual([st.plan.days['2026-12-12'].dinner.title, st.plan.days['2026-12-13'].dinner.title], [days0['2026-12-13'].dinner.title, days0['2026-12-12'].dinner.title]);
+    await page.click('#ck-say-undo');
+    await page.waitForFunction(() => !document.getElementById('ck-say-done'));
+    st = await cook();
+    assert.deepStrictEqual([st.plan.days['2026-12-12'].dinner, st.plan.days['2026-12-13'].dinner], [days0['2026-12-12'].dinner, days0['2026-12-13'].dinner]);
+  });
+
   await t.step('764: Recent under Tell Cooking: the sentences added (what each did); tap one to check it again; Undo takes it off', async () => {
     await page.goto(base + '#cook/say');
     await page.waitForSelector('#ck-say-recent');
