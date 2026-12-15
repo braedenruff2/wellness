@@ -125,8 +125,10 @@ test('what it cannot place goes to the chat, not a guess: questions, cooked left
   assert.deepStrictEqual(r.actions.map((a) => a.kind), ['ate', 'cooked']);
   assert.deepStrictEqual([r.actions[1].key, r.actions[1].title, r.actions[1].servings, r.actions[1].isNew], ['2026-12-12|lunch', 'Pancit', 2, true]);
   assert.deepStrictEqual(r.unplaced, []);
-  // two foods, or a breakfast: which dish isn't sure: the chat, with the dish said when there was one
-  assert.deepStrictEqual(parse("we had rice and adobo for dinner and there's 2 servings left").unplaced, ["there's 2 servings left"]);
+  // two dishes, or a breakfast: which dish isn't sure: the chat, with the dish said when there was one; a side (rice) doesn't count (804)
+  assert.deepStrictEqual(parse("we had adobo and pancit for dinner and there's 2 servings left").unplaced, ["there's 2 servings left"]);
+  const side = parse("we had rice and adobo for dinner and there's 2 servings left");
+  assert.deepStrictEqual([side.unplaced, side.actions.map((a) => a.kind + ':' + (a.title || a.text))], [[], ['ate:rice, adobo', 'cooked:Adobo']]);
   assert.deepStrictEqual(parse("we had sinigang for breakfast and there's 3 servings left").unplaced, ["there's 3 servings left (the sinigang)"]);
 });
 
@@ -1096,5 +1098,24 @@ test('803: a new cooked-food entry alone counts as added (V.added): it used to s
   assert.deepStrictEqual([done.logs.length, done.cooked.length, (done.cookedNew || []).length], [0, 0, 1]);
   assert.strictEqual(V.added(done), true);
   assert.strictEqual(V.added({ logs: [], pantry: [], at: 'x' }), false);
+});
+test('804: "skip dinner tomorrow" / "no lunch on Sunday" / "we\'re not cooking tomorrow" -> that meal Not making it; undo; "no dinner tomorrow, we\'re at a party" stays Out', () => {
+  const NOONISH = at(11, 0); // Saturday 12 Dec
+  const s = K.defaults(); K.ensureWeekPlan(s, NOONISH);
+  const sun0 = JSON.parse(JSON.stringify(s.plan.days['2026-12-13']));
+  const ctx = () => ({ now: NOONISH, plan: s.plan.days });
+  for (const [t, want] of [['skip dinner tomorrow', ['2026-12-13', 'dinner']], ['cancel dinner tomorrow', ['2026-12-13', 'dinner']], ['no lunch on Sunday', ['2026-12-13', 'lunch']],
+    ["we're not cooking tomorrow", ['2026-12-13', 'dinner']], ['no cooking tonight', ['2026-12-12', 'dinner']]]) {
+    const r = V.parse(t, ctx());
+    assert.deepStrictEqual(r.actions.map((a) => [a.kind, a.status, a.date, a.meal]), [['plan', 'skipped'].concat(want)], t);
+  }
+  assert.deepStrictEqual(V.describe(V.parse('skip dinner tomorrow', ctx())), ['Tomorrow’s dinner: not making it (was ' + sun0.dinner.title + ')']);
+  assert.strictEqual(V.parse("no dinner tomorrow, we're at a party", ctx()).actions[0].status, 'out');
+  assert.strictEqual(V.parse("we're making tinola tomorrow", ctx()).actions[0].recipeId, 'tinola', 'a plan, not a skip');
+  assert.strictEqual(V.parse('no more milk', ctx()).actions[0].kind, 'out');
+  const done = V.apply(s, V.parse('skip dinner tomorrow', ctx()), NOONISH);
+  assert.strictEqual(s.plan.days['2026-12-13'].dinner.status, 'skipped');
+  V.undo(s, done);
+  assert.deepStrictEqual(s.plan.days['2026-12-13'], sun0);
 });
 console.log(n + ' tests passed');
