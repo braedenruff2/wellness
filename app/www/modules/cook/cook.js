@@ -787,6 +787,16 @@
       $$('[data-ck-cooked-eat]', view).forEach(function (b) {
         b.onclick = function () { var left = P.eatCooked(S, b.dataset.ckCookedEat, 1); save(); render(); WL.toast(left ? left + ' left' : 'All eaten'); };
       });
+      $$('[data-ck-cooked-freeze]', view).forEach(function (b) {
+        b.onclick = function () {
+          var f = P.freezeCooked(S, b.dataset.ckCookedFreeze, null, d);
+          if (!f) return;
+          save(); render();
+          var c = $('#ck-cooked', view) || $('h1', view); if (c) { c.setAttribute('tabindex', '-1'); try { c.focus(); } catch (e) {} }
+          WL.toast('In the freezer: ' + f.servings + ' serving' + (f.servings === 1 ? '' : 's') + ' of ' + f.item.name.replace(/ \(cooked\)$/, '') +
+            (f.back.length ? '. ' + goneToast(f, K.iso(d)).replace(/^Taken off\. /, '') : ''));
+        };
+      });
       $$('[data-ck-cooked-gone]', view).forEach(function (b) {
         b.onclick = function () { var g = P.goneCooked(S, b.dataset.ckCookedGone, d); save(); render(); WL.toast(goneToast(g, K.iso(d))); };
       });

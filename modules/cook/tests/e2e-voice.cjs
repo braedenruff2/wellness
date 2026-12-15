@@ -494,6 +494,48 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual(back.thawed, undefined);
   });
 
+  await t.step('787: cooked food "Freeze" on Today puts the rest in the freezer; "froze 1 serving of the adobo" card with a servings box; Undo', async () => {
+    await page.goto(base + '#cook/say');
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      s.planner.cooked = [{ key: '2026-12-11|dinner', title: 'Chicken tinola', servings: 3, made: '2026-12-11', left0: 3 },
+        { key: '2026-12-10|dinner', title: 'Pork adobo', servings: 2, made: '2026-12-10', left0: 2 }];
+      s.pantry = (s.pantry || []).filter((x) => !/\(cooked\)$/.test(x.name));
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+    });
+    await page.reload();
+    const frozen = async (n) => (await cook()).pantry.find((x) => x.name === n + ' (cooked)');
+    // voice: one serving of the adobo
+    await page.fill('#ck-say-text', 'froze 1 serving of the adobo');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-0-0-servings');
+    assert.ok(/Into the freezer/.test(await page.textContent('#ck-say-card')));
+    assert.strictEqual(await page.inputValue('#ck-say-0-0-servings'), '1');
+    const box = await page.$eval('#ck-say-0-0-servings', (e) => { const r = e.getBoundingClientRect(); return { w: r.width, h: r.height }; });
+    assert.ok(box.h >= 44 && box.w >= 44, JSON.stringify(box));
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    assert.ok(/Freezer: 1 serving of Pork adobo/.test(await page.textContent('#ck-say-done')));
+    assert.strictEqual((await frozen('Pork adobo')).qty, 1);
+    assert.strictEqual((await cook()).planner.cooked.find((c) => c.key === '2026-12-10|dinner').servings, 1);
+    await page.click('#ck-say-undo');
+    await page.waitForFunction(() => document.getElementById('toast').textContent === 'Undone');
+    assert.strictEqual(await frozen('Pork adobo'), undefined);
+    assert.strictEqual((await cook()).planner.cooked.find((c) => c.key === '2026-12-10|dinner').servings, 2);
+    // Today's cooked-food list: Freeze the tinola (all 3)
+    await page.goto(base + '#cook');
+    await page.waitForSelector('[data-ck-cooked-freeze="2026-12-11|dinner"]');
+    await page.click('[data-ck-cooked-freeze="2026-12-11|dinner"]');
+    await page.waitForFunction(() => /In the freezer: 3 servings of Chicken tinola/.test(document.getElementById('toast').textContent));
+    assert.strictEqual((await frozen('Chicken tinola')).qty, 3);
+    assert.strictEqual((await frozen('Chicken tinola')).cat, 'frozen');
+    assert.strictEqual(await page.$('[data-ck-cooked="2026-12-11|dinner"]'), null, 'off the cooked list');
+    assert.ok(await page.$('[data-ck-cooked-freeze="2026-12-10|dinner"]'), 'adobo still there');
+    await page.goto(base + '#cook/pantry');
+    await page.waitForSelector('#ck-pantry-list');
+    assert.ok(/Chicken tinola \(cooked\)[^]*Frozen 12 Dec/.test(await page.textContent('#ck-pantry-list')));
+  });
+
   await t.step('763: the done card\'s Food log button opens the day the lines went in ("yesterday" -> yesterday\'s log; today -> the log)', async () => {
     await page.goto(base + '#cook/say');
     await page.fill('#ck-say-text', 'yesterday we had pancit for dinner');
