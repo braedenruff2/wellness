@@ -1019,6 +1019,25 @@ const Wb = require('../../../tests/lib/web.cjs');
     }
   });
 
+  await t.step('820: the Mama cooked and Ate out / takeout cards (with the food log line) at 320 px, 1.3x text, light / dark / night', async () => {
+    await page.goto(base + '#cook/say');
+    await page.waitForSelector('#ck-say-text');
+    for (const said of ['mama made sinigang for lunch', 'we ordered pizza for lunch']) {
+      await page.fill('#ck-say-text', said);
+      await page.click('#ck-say-check');
+      await page.waitForSelector('#ck-say-add');
+      for (const theme of ['light', 'dark', 'night']) {
+        await page.setViewportSize({ width: 320, height: 640 });
+        await page.evaluate((th) => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: th, textSize: 1.3 })); WL.applyLook(); }, theme);
+        const a = await audit();
+        assert.deepStrictEqual([a.small, a.low, a.over], [[], [], 0], said + ' ' + theme);
+      }
+      await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1 })); WL.applyLook(); });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.click('#ck-say-cancel');
+    }
+  });
+
   await t.step('763: the done card\'s Food log button opens the day the lines went in ("yesterday" -> yesterday\'s log; today -> the log)', async () => {
     await page.goto(base + '#cook/say');
     await page.fill('#ck-say-text', 'yesterday we had pancit for dinner');
