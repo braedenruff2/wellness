@@ -126,8 +126,8 @@ const W = require('./lib/web.cjs');
 
     const checkTargets = (sel) => page.evaluate((s) => Array.from(document.querySelectorAll(s))
       .filter((e) => e.offsetParent !== null)
-      .map((e) => ({ t: (e.id || e.textContent.trim()).slice(0, 25), h: Math.round(e.getBoundingClientRect().height), right: Math.round(e.getBoundingClientRect().right) }))
-      .filter((x) => x.h < 44 || x.right > window.innerWidth + 1), sel);
+      .map((e) => ({ t: (e.id || e.textContent.trim()).slice(0, 25), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width), right: Math.round(e.getBoundingClientRect().right) }))
+      .filter((x) => x.h < 44 || x.w < 44 || x.right > window.innerWidth + 1), sel);
 
     for (const theme of ['light', 'dark', 'night']) {
       const min = theme === 'night' ? 3 : 4.5;

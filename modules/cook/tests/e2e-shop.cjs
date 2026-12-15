@@ -102,7 +102,7 @@ const FAKE = `
     await page.reload(); await page.waitForSelector('#ck-stores');
     const ov = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(ov <= 2, 'overflow ' + ov);
-    const small = await page.$$eval('#ck-stores button', (bs) => bs.filter((b) => b.offsetParent && b.getBoundingClientRect().height < 44).map((b) => b.id || b.textContent));
+    const small = await page.$$eval('#ck-stores button', (bs) => bs.filter((b) => b.offsetParent && (b.getBoundingClientRect().height < 44 || b.getBoundingClientRect().width < 44)).map((b) => b.id || b.textContent));
     assert.deepStrictEqual(small, []);
     await page.click('#ck-stores-edit');
     await page.waitForSelector('#ck-stores-form');

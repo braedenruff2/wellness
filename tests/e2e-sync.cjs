@@ -358,8 +358,8 @@ const FAKE_DRIVE = `
     await t.noOverflow(['#settings']);
     const small = await page.evaluate(() => Array.from(document.querySelectorAll('#wl-sync button'))
       .filter((e) => e.offsetParent !== null && !e.classList.contains('link'))
-      .map((e) => ({ t: e.textContent.trim(), h: Math.round(e.getBoundingClientRect().height) }))
-      .filter((x) => x.h < 44));
+      .map((e) => ({ t: e.textContent.trim(), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width) }))
+      .filter((x) => x.h < 44 || x.w < 44));
     assert.deepStrictEqual(small, []);
   });
 
