@@ -358,6 +358,24 @@
       .replace(/\s+/g, ' ').replace(/^(?:the|some|our|a|an)\s+/, '').replace(/[\s,.;:!?]+$/, '').trim();
     dish = dish.replace(/\s+(?:for|on|at|and|with)$/, '').trim();
     if (!dish || dish.length < 3 || /^(?:it|that|this|something|food|whatever|leftovers?|out|shopping)$/.test(dish) || dish.split(' ').length > 6) return null;
+    // 795: "the leftover adobo": a Leftovers meal of that cooked dish in the fridge (one made at a meal)
+    var lo = /^(?:the\s+)?left ?overs?\s+(?:of\s+(?:the\s+|our\s+)?)?(.+)$/.exec(dish) || /^(.+?)\s+left ?overs?$/.exec(dish);
+    if (lo) {
+      var lw = lo[1].toLowerCase();
+      var ck = (ctx.cooked || []).filter(function (c) {
+        if (!c || !(c.servings > 0) || !/^\d{4}-\d\d-\d\d\|(?:lunch|dinner)$/.test(c.key) || c.key.split('|')[0] > date) return false;
+        var ct = String(c.title || '').toLowerCase();
+        return ct.indexOf(lw) >= 0 || lw.indexOf(ct) >= 0;
+      })[0];
+      var prevL = ctx.plan && ctx.plan[date] && ctx.plan[date][meal];
+      if (ck && !(prevL && prevL.status === 'made')) {
+        var daysL = [];
+        for (var dl = today; dl <= wk[6]; dl = D.addDays(dl, 1)) daysL.push({ date: dl, label: dayLabel(dl, today) });
+        return { kind: 'plan', date: date, meal: meal, title: 'Leftovers: ' + ck.title, recipeId: null, dish: dish, days: daysL,
+          leftover: { key: ck.key, title: ck.title, servings: ck.servings },
+          prev: prevL && prevL.title && prevL.status !== 'skipped' ? (prevL.status === 'leftovers' ? 'Leftovers: ' : '') + prevL.title : '' };
+      }
+    }
     var want = dish.toLowerCase(), rec = null, fz = null;
     (ctx.frozen || []).forEach(function (n) {
       var x = String(n || '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -662,7 +680,15 @@
         if (pcur && pcur.status === 'made') return;
         var pbefore = pcur ? JSON.parse(JSON.stringify(pcur)) : null;
         if (pcur && pcur.status === 'leftovers') Kc.markSlot(state, a.date, a.meal, 'planned', '', now); // gives back a serving it took
-        if (a.recipeId && Kc.recipeById(state, a.recipeId) && Kc.swapSlot(state, a.date, a.meal, a.recipeId, now)) { /* swapped */ }
+        var Pp = Pl(), lc = a.leftover && Pp ? Pp.get(state).cooked.filter(function (x) { return x.key === a.leftover.key && x.servings > 0; })[0] : null;
+        if (lc && a.leftover.key.split('|')[0] <= a.date) {
+          // 795: a Leftovers meal of that dish: it takes a serving from the fridge (as the Week page's Leftovers does)
+          var lk = lc.key.split('|'), srcSlot = state.plan.days[lk[0]] && state.plan.days[lk[0]][lk[1]], base = pday[a.meal] || { recipeId: null, title: '' };
+          pday[a.meal] = { recipeId: srcSlot && srcSlot.recipeId || null, title: lc.title, status: 'leftovers', note: '', marked: true, from: lc.key,
+            was: { recipeId: base.recipeId || null, title: base.title || '' } };
+          if (base.leftover === true) pday[a.meal].was.leftover = true;
+          Pp.takeCookedForSlot(state, pday[a.meal]);
+        } else if (a.recipeId && Kc.recipeById(state, a.recipeId) && Kc.swapSlot(state, a.date, a.meal, a.recipeId, now)) { /* swapped */ }
         else pday[a.meal] = { recipeId: null, title: ptitle, status: 'planned', note: '', marked: true };
         done.plans = (done.plans || []).concat([{ date: a.date, meal: a.meal, before: pbefore }]);
       } else if (a.kind === 'cooked') {
@@ -810,6 +836,7 @@
     (done.plans || []).slice().reverse().forEach(function (pp) {
       var day = state.plan && state.plan.days && state.plan.days[pp.date];
       if (!day) return;
+      if (day[pp.meal] && day[pp.meal].cookedTaken && P0 && P0.releaseCookedForSlot) P0.releaseCookedForSlot(state, day[pp.meal]); // 795
       if (!pp.before) delete day[pp.meal];
       else {
         var b = JSON.parse(JSON.stringify(pp.before)), took = b.cookedTaken; delete b.cookedTaken;
@@ -958,6 +985,7 @@
           MEAL_OPTS.slice(0, 3).map(function (m) { return '<option value="' + m[0] + '"' + (a.meal === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select></div>' +
           (a.prev && a.prev !== a.title ? '<p class="meta" style="margin:6px 0 0">Instead of ' + esc(a.prev) + '</p>' : '') +
           (/^From the freezer: /.test(a.title) ? '<p class="meta" style="margin:6px 0 0">From your freezer: Cooking reminds you to thaw it the day before.</p>' : '') +
+          (a.leftover ? '<p class="meta" style="margin:6px 0 0">Takes 1 of the ' + a.leftover.servings + ' serving' + (a.leftover.servings === 1 ? '' : 's') + ' in the fridge.</p>' : '') +
           '</fieldset>';
       } else if (a.kind === 'cooked') {
         h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>Cooked food in the fridge</legend>' +
@@ -1043,7 +1071,7 @@
         var po = Object.assign({}, a, { title: pt.slice(0, 120),
           date: (a.days || []).some(function (x) { return x.date === pd; }) ? pd : a.date,
           meal: /^(?:breakfast|lunch|dinner)$/.test(pm) ? pm : a.meal });
-        if (pt !== a.title) po.recipeId = null; // his own words: a custom meal
+        if (pt !== a.title) { po.recipeId = null; delete po.leftover; } // his own words: a custom meal
         if (po.date !== a.date || po.meal !== a.meal) po.prev = '';
         out.actions.push(po);
       } else if (a.kind === 'cooked') {
