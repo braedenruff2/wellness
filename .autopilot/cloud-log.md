@@ -746,3 +746,4 @@
 - 07:31 AST: APK 0.1.20261215.1129 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 812.
 - 07:36 AST: done 816 (cook perf: CookVoice.parse of a 400-character sentence, 10 actions, ~0.6 ms median vs a 20 ms limit). Test only.
 - 07:47 AST: done 813 (Tell Cooking "move tomorrow's dinner to Friday" / "swap the adobo with tomorrow's lunch" / "move dinner to tomorrow" -> a "Move a meal" card (to which day and meal; what goes back in its place); Add swaps the two meals, Undo; made / Mama / out / leftovers meals don't move). unit-voice + e2e-voice (night 320 px 1.3x audit).
+- 07:57 AST: added 817-819 (open [any] list: 738, 742, 774, 785, 814, 817, 818, 819).
