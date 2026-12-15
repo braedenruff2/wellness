@@ -896,6 +896,25 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.waitForSelector('#ck-say-text');
   });
 
+  await t.step('811: "mama made sinigang for lunch" -> a Mama cooked card (what she made, Yesterday / Today, meal); Add marks today\'s lunch Mama cooked; Undo', async () => {
+    const lunch0 = (await cook()).plan.days['2026-12-12'].lunch;
+    await page.goto(base + '#cook/log'); await page.goto(base + '#cook/say');
+    await page.fill('#ck-say-text', 'mama made sinigang for lunch');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-0-note');
+    assert.strictEqual(await page.textContent('#ck-say-card fieldset legend'), 'Mama cooked');
+    assert.strictEqual(await page.inputValue('#ck-say-0-note'), 'Sinigang');
+    assert.strictEqual(await page.inputValue('#ck-say-0-day'), '2026-12-12');
+    assert.strictEqual(await page.inputValue('#ck-say-0-slot'), 'lunch');
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    const st = await cook();
+    assert.deepStrictEqual([st.plan.days['2026-12-12'].lunch.status, st.plan.days['2026-12-12'].lunch.note], ['mama', 'Sinigang']);
+    await page.click('#ck-say-undo');
+    await page.waitForFunction(() => !document.getElementById('ck-say-done'));
+    assert.deepStrictEqual((await cook()).plan.days['2026-12-12'].lunch, lunch0);
+  });
+
   await t.step('764: Recent under Tell Cooking: the sentences added (what each did); tap one to check it again; Undo takes it off', async () => {
     await page.goto(base + '#cook/say');
     await page.waitForSelector('#ck-say-recent');
