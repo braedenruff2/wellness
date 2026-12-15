@@ -741,3 +741,4 @@
 - 06:58 AST: done 810 (code health: one daySlotHtml helper for the 4 plan cards' Day / meal selects; no behaviour change; unit-voice + e2e-voice).
 - 07:08 AST: bug hunt (815). bug: "make tinola tomorrow and adobo on friday" planned one meal "Tinola and adobo" / fixed: two plan cards when both halves say when (day carried) / test: unit-voice 815. Added 811-814, 816.
 - 07:20 AST: done 811 (Tell Cooking "Mama cooked dinner tonight" / "mama made sinigang" / "lola brought pancit for lunch yesterday" -> a "Mama cooked" card (what she made, Yesterday/Today, meal); Add marks that meal Mama cooked so "Log to food log" there logs the dish; Undo; "last week" / "always" / a meal he marked made -> not this). unit-voice + e2e-voice.
+- 07:21 AST: APK 0.1.20261215.1119 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 810, 811, 815.
