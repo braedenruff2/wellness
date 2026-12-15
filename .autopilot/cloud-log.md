@@ -693,3 +693,4 @@
 - 20:55-21:10 AST: done 789 (the Cooking chat gets the frozen cooked dishes as `frozen`, and the prompt says to plan "From the freezer: <dish>" (no ingredients, thaw in the fridge the day before) when there's more cooking than needed). unit-plan + test_pc. Added 790. Full suite 166/166, none skipped, private words checked.
 - APK 0.1.20261215.0059 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 789.
 - Open for anyone: 738, 742, 764, 769, 774, 785, 790; 750 [drive], 652 [drive, PC].
+- 21:05-21:20 AST: done 790 (Today: when tomorrow's planned meal is "From the freezer: <dish>" and that dish is on the Frozen shelf, a card says to move it to the fridge today, with the button; today's such meal has the button too; both put it on the cooked-food list). unit-plan + e2e-voice (320 px 1.3x night targets). Full suite 166/166, none skipped, private words checked.

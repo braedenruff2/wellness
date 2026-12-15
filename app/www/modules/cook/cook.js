@@ -787,6 +787,16 @@
       $$('[data-ck-cooked-eat]', view).forEach(function (b) {
         b.onclick = function () { var left = P.eatCooked(S, b.dataset.ckCookedEat, 1); save(); render(); WL.toast(left ? left + ' left' : 'All eaten'); };
       });
+      // 790: "From the freezer" meals: thaw the dish (back on the cooked-food list)
+      $$('[data-ck-thawmeal]', view).forEach(function (b) {
+        b.onclick = function () {
+          var tc = P.thawCooked(S, b.dataset.ckThawmeal, d);
+          if (!tc) return;
+          save(); render();
+          var c = $('#ck-cooked', view) || $('h1', view); if (c) { c.setAttribute('tabindex', '-1'); try { c.focus(); } catch (e) {} }
+          WL.toast(tc.title + ': ' + tc.servings + ' serving' + (tc.servings === 1 ? '' : 's') + ' thawing in the fridge');
+        };
+      });
       $$('[data-ck-cooked-freeze]', view).forEach(function (b) {
         b.onclick = function () {
           var f = P.freezeCooked(S, b.dataset.ckCookedFreeze, null, d);

@@ -544,6 +544,42 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.ok(/Chicken tinola[^]*3 servings/.test(await page.textContent('[data-ck-cooked="2026-12-12|thaw"]')));
   });
 
+  await t.step('790: a "From the freezer: <dish>" meal tomorrow -> a thaw-tonight card on Today; today -> a thaw button on the meal; both thaw it onto the cooked list', async () => {
+    await page.goto(base + '#cook');
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      s.pantry = (s.pantry || []).filter((x) => !/\(cooked\)$/.test(x.name));
+      s.pantry.push({ id: 'pfz1', name: 'Pork adobo (cooked)', qty: 2, unit: 'serving', status: 'plenty', expires: '2027-03-01', cat: 'frozen', added: '2026-12-01T12:00:00.000Z', updated: '2026-12-01T12:00:00.000Z', frozenOn: '2026-12-01' });
+      s.pantry.push({ id: 'pfz2', name: 'Beef stew (cooked)', qty: 3, unit: 'serving', status: 'plenty', expires: '2027-03-01', cat: 'frozen', added: '2026-12-02T12:00:00.000Z', updated: '2026-12-02T12:00:00.000Z', frozenOn: '2026-12-02' });
+      s.plan.days['2026-12-13'] = s.plan.days['2026-12-13'] || {};
+      s.plan.days['2026-12-13'].dinner = { recipeId: null, title: 'From the freezer: Pork adobo', status: 'planned', note: '' };
+      s.plan.days['2026-12-12'].dinner = { recipeId: null, title: 'From the freezer: beef stew', status: 'planned', note: '' };
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      WL.modules.cook.reload();
+    });
+    await page.goto(base + '#cook/log'); await page.goto(base + '#cook');
+    await page.waitForSelector('#ck-thaw-dinner [data-ck-thawmeal="pfz1"]');
+    assert.ok(/Move Pork adobo to the fridge today/.test(await page.textContent('#ck-thaw-dinner')));
+    assert.ok(await page.$('[data-ck-meal="dinner"] [data-ck-thawmeal="pfz2"]'), 'today\'s freezer dinner has a thaw button');
+    // 320 px, 1.3x text: no overflow, 44 px targets
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'night', textSize: 1.3 })); WL.applyLook(); });
+    const r = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth,
+      small: Array.from(document.querySelectorAll('[data-ck-thawmeal]')).map((e) => { const b = e.getBoundingClientRect(); return { w: b.width, h: b.height, right: b.right }; }).filter((x) => x.w < 44 || x.h < 44 || x.right > window.innerWidth + 1) }));
+    assert.deepStrictEqual(r, { over: 0, small: [] });
+    await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1 })); WL.applyLook(); });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.click('#ck-thaw-dinner [data-ck-thawmeal="pfz1"]');
+    await page.waitForFunction(() => /Pork adobo: 2 servings thawing in the fridge/.test(document.getElementById('toast').textContent));
+    assert.strictEqual(await page.$('#ck-thaw-dinner'), null, 'card gone once thawed');
+    const st = await cook();
+    assert.strictEqual(st.pantry.some((x) => x.id === 'pfz1'), false);
+    assert.ok(st.planner.cooked.some((c) => c.title === 'Pork adobo' && c.servings === 2 && /^2026-12-12\|thaw\d*$/.test(c.key)), JSON.stringify(st.planner.cooked));
+    await page.click('[data-ck-meal="dinner"] [data-ck-thawmeal="pfz2"]');
+    await page.waitForFunction(() => /Beef stew: 3 servings thawing/.test(document.getElementById('toast').textContent));
+    assert.strictEqual(await page.$('[data-ck-thawmeal]'), null);
+  });
+
   await t.step('763: the done card\'s Food log button opens the day the lines went in ("yesterday" -> yesterday\'s log; today -> the log)', async () => {
     await page.goto(base + '#cook/say');
     await page.fill('#ck-say-text', 'yesterday we had pancit for dinner');
