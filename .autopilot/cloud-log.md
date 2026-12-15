@@ -713,3 +713,8 @@
 - 00:54 AST: APK 0.1.20261215.0454 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 795, 764.
 - Check on the phone: Tell Cooking "we'll have the leftover adobo for lunch tomorrow" (with adobo on the cooked list) -> Leftovers meal on the Week page; the Recent list under the box.
 - Stopped with continue still RUN (weekly 34% vs 29.4%; start now SKIP at 34.4%). Open for anyone: 738, 742, 774, 785, 794; 750 [drive], 652 [drive, PC].
+
+## 2026-12-15 04:42 AST (cloud)
+- Pace RUN (weekly 34% left vs 32.5% start / 27.5% continue, 5-hour 96%). Drive: sync file export unchanged (14 Dec 15:51Z; no queued requests, no new notes; Tell Cooking not used yet on the phone, so 750 waits). No new [gemini] commits; gemini-work has nothing new for main. Baseline full suite 166/166.
+- 05:25 AST: done 796 (Tell Cooking "Mama is cooking tomorrow night" / "Mama will cook lunch on Sunday" / "Mama's making sinigang for dinner tomorrow" -> a "Mama cooks" card: what she's making (optional, the slot's note), day, meal, "Instead of <planned meal> (it comes off the shopping list)"; Add marks the slot Mama cooks; Undo puts it back; over a Leftovers meal the fridge serving goes back and Undo takes it again). Past ("mama made sinigang"), next week and a made meal are not plans. unit-voice + e2e-voice (card audit 320 px 1.3x light/dark/night).
+- Check on the phone: Tell Cooking "Mama is cooking tomorrow night" -> Add -> Week shows tomorrow's dinner as Mama.
