@@ -905,6 +905,55 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual(await page.$('#ck-shop-copy'), null, 'Copy list hidden when all items are bought');
   });
 
+  await t.step('770: Frozen shelf shows "Frozen <day>", oldest first; Move to fridge to thaw (2 days) and Back in the freezer; 320 px 1.3x', async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => {
+      const s = CookCore.defaults(), d = (y, m, dd) => new Date(y, m, dd, 12, 0);
+      CookCore.addPantryItem(s, { name: 'chicken thighs', cat: 'frozen', expiresInDays: 90 }, d(2026, 10, 20));
+      CookCore.addPantryItem(s, { name: 'peas', cat: 'frozen', expiresInDays: 90 }, d(2026, 10, 2));
+      CookCore.addPantryItem(s, { name: 'spinach', cat: 'produce', expiresInDays: 3 }, d(2026, 10, 25));
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      WL.modules.cook.reload();
+    });
+    await page.goto(base + '#cook'); await page.goto(base + '#cook/pantry');
+    await page.waitForSelector('#ck-pantry-list [data-pthaw]');
+    const rows = await page.$$eval('#ck-pantry-list li', (ls) => ls.map((l) => l.querySelector('b').textContent + ' | ' + l.querySelector('.ck-urg').textContent));
+    assert.deepStrictEqual(rows, ['spinach | 2 d left', 'peas | Frozen 2 Nov', 'chicken thighs | Frozen 20 Nov']);
+    assert.strictEqual(await page.$$eval('#ck-pantry-list [data-pthaw]', (b) => b.length), 2);
+    await page.click('[data-pthaw][aria-label*="chicken thighs"]');
+    await page.waitForSelector('[data-prefreeze]');
+    assert.ok(await page.evaluate(() => document.activeElement && document.activeElement.hasAttribute('data-prefreeze')), 'focus on Back in the freezer');
+    const ch = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.cook.v1')).pantry.find((x) => x.name === 'chicken thighs'));
+    assert.strictEqual(ch.cat, 'meat');
+    assert.strictEqual(ch.expires, '2026-11-28');
+    const li = await page.$eval('[data-prefreeze]', (b) => b.closest('li').textContent);
+    assert.ok(/2 d left/.test(li) && /Meat & protein/.test(li) && /thawing since 26 Nov/.test(li), li);
+    // a11y of the new links at 320 px / 1.3x, light and night
+    await page.setViewportSize({ width: 320, height: 640 });
+    for (const theme of ['light', 'night']) {
+      await page.evaluate((th) => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: th, textSize: 1.3 })); WL.applyLook(); }, theme);
+      const r = await page.evaluate(() => ({
+        over: document.documentElement.scrollWidth - window.innerWidth,
+        small: Array.from(document.querySelectorAll('#ck-pantry-list [data-pthaw], #ck-pantry-list [data-prefreeze], #ck-pantry-list [data-pdel]'))
+          .map((e) => ({ t: e.textContent.trim(), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width), right: Math.round(e.getBoundingClientRect().right) }))
+          .filter((x) => x.h < 44 || x.w < 44 || x.right > window.innerWidth + 1)
+      }));
+      assert.strictEqual(r.over, 0, theme + ' overflow');
+      assert.deepStrictEqual(r.small, [], theme + ' targets');
+    }
+    await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1 })); WL.applyLook(); });
+    await page.setViewportSize({ width: 390, height: 844 });
+    // back in the freezer: as it was, focus on its thaw button again
+    await page.click('[data-prefreeze]');
+    await page.waitForFunction(() => !document.querySelector('[data-prefreeze]'));
+    const back = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.cook.v1')).pantry.find((x) => x.name === 'chicken thighs'));
+    assert.strictEqual(back.cat, 'frozen');
+    assert.strictEqual(back.expires, '2027-02-18');
+    assert.strictEqual(back.thawed, undefined);
+    assert.ok(await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('aria-label') === 'Move chicken thighs to the fridge to thaw'), 'focus back on its thaw button');
+    assert.ok((await page.$eval('[data-pthaw][aria-label*="chicken"]', (b) => b.closest('li').textContent)).includes('Frozen 20 Nov'));
+  });
+
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('cook e2e');
 })().catch((e) => { console.error(String(e && e.stack || e).slice(0, 3000)); process.exit(1); });

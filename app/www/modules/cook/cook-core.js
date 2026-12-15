@@ -744,6 +744,9 @@
       existing.status = status;
       if (status !== 'out') delete existing.rebuy; // 747: back in stock
       if (expires !== null) existing.expires = expires;
+      if (cat === 'frozen' && existing.cat !== 'frozen') existing.frozenOn = iso(now); // 770: into the freezer today
+      if (cat !== 'frozen') delete existing.frozenOn;
+      delete existing.thawed;
       existing.cat = cat;
       existing.updated = ts;
       return existing;
@@ -761,6 +764,29 @@
     it.status = status;
     if (status === 'out') it.qty = 0;
     if (status === 'plenty') delete it.rebuy; // 747: back in stock, off the shopping list
+    it.updated = (now || new Date()).toISOString();
+    return it;
+  }
+  /* 770: "Move to fridge to thaw": a frozen item goes to its fridge shelf (cat, e.g. CookVoice.guessCat) with a 2-day
+     eat-by; what it was is kept so "Back in the freezer" can undo it the same day. */
+  function thawPantryItem(state, id, cat, now) {
+    now = now || new Date();
+    var it = (state.pantry || []).filter(function (x) { return x && x.id === id; })[0];
+    if (!it || it.cat !== 'frozen') return null;
+    it.thawed = { on: iso(now), exp: isDate(it.expires) ? it.expires : null, fo: frozenOn(it) };
+    it.cat = CATS.indexOf(cat) >= 0 && cat !== 'frozen' ? cat : 'produce';
+    it.expires = addDays(iso(now), 2);
+    delete it.frozenOn;
+    it.updated = now.toISOString();
+    return it;
+  }
+  function refreezePantryItem(state, id, now) {
+    var it = (state.pantry || []).filter(function (x) { return x && x.id === id; })[0];
+    if (!it || !it.thawed) return null;
+    it.cat = 'frozen';
+    it.expires = it.thawed.exp;
+    if (it.thawed.fo) it.frozenOn = it.thawed.fo;
+    delete it.thawed;
     it.updated = (now || new Date()).toISOString();
     return it;
   }
@@ -791,10 +817,26 @@
     }).sort(function (a, b) { return a.daysLeft - b.daysLeft || (a.item.name < b.item.name ? -1 : 1); });
   }
 
+  /* 770: the day an item went into the freezer (set when it goes back in; else the day it was added). */
+  function frozenOn(item) {
+    if (!item) return null;
+    if (isDate(item.frozenOn)) return item.frozenOn;
+    var t = item.added ? new Date(item.added) : null;
+    return t && !isNaN(t) ? iso(t) : null;
+  }
+  /* 770: Frozen shelf: frozen items come after the fridge's dated ones, oldest frozen first (eat those first), not by
+     an eat-by countdown. */
   function sortedPantry(state, now) {
     return (state.pantry || []).slice().sort(function (a, b) {
       var ao = a.status === 'out' ? 1 : 0, bo = b.status === 'out' ? 1 : 0;
       if (ao !== bo) return ao - bo;
+      var fa = a.cat === 'frozen' ? 1 : 0, fb = b.cat === 'frozen' ? 1 : 0;
+      if (fa !== fb) return fa - fb;
+      if (fa) {
+        var oa = frozenOn(a) || '9999', ob = frozenOn(b) || '9999';
+        if (oa !== ob) return oa < ob ? -1 : 1;
+        return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+      }
       var da = daysUntilExpiry(a, now), db = daysUntilExpiry(b, now);
       var sa = da == null ? 9999 : da, sb = db == null ? 9999 : db;
       return sa - sb || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
@@ -1728,6 +1770,10 @@
         updated: typeof x.updated === 'string' && !isNaN(Date.parse(x.updated)) ? x.updated : new Date().toISOString()
       });
       if (x.rebuy === true) d.pantry[d.pantry.length - 1].rebuy = true; // 747: ran out, on the shopping list
+      if (isDate(x.frozenOn)) d.pantry[d.pantry.length - 1].frozenOn = x.frozenOn; // 770
+      if (x.thawed && typeof x.thawed === 'object' && isDate(x.thawed.on)) {
+        d.pantry[d.pantry.length - 1].thawed = { on: x.thawed.on, exp: isDate(x.thawed.exp) ? x.thawed.exp : null, fo: isDate(x.thawed.fo) ? x.thawed.fo : null };
+      }
       // 613/627: what a shopping-list tick changed, so unticking can put it back
       var bf = x.boughtFor;
       if (bf && typeof bf === 'object' && isDate(bf.wk)) {
@@ -1917,6 +1963,7 @@
     defaults: defaults, iso: iso, weekDays: weekDays, recipeById: recipeById, guessShelfDays: guessShelfDays,
     daysUntilExpiry: daysUntilExpiry, addPantryItem: addPantryItem, updatePantryStatus: updatePantryStatus, setRebuy: setRebuy,
     removePantryItem: removePantryItem, expiringSoon: expiringSoon, sortedPantry: sortedPantry,
+    frozenOn: frozenOn, thawPantryItem: thawPantryItem, refreezePantryItem: refreezePantryItem,
     matchExpiring: matchExpiring, deductRecipe: deductRecipe, applyPhotoScan: applyPhotoScan,
     ensureWeekPlan: ensureWeekPlan, markSlot: markSlot, SLOT_STATUS: SLOT_STATUS, leftoversFrom: leftoversFrom, swapSlot: swapSlot, restoreSlot: restoreSlot, sickSoupOffer: sickSoupOffer, SOUP_IDS: SOUP_IDS, applyAiPlan: applyAiPlan,
     shoppingList: shoppingList, shoppingListText: shoppingListText, toggleBought: toggleBought, guestsFor: guestsFor, GUEST_SHARE: GUEST_SHARE, shopText: shopText, dishSplit: dishSplit,

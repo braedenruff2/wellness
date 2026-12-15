@@ -19,6 +19,18 @@
     return prefix + d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
   }
 
+  /* 770: "12 Dec" for an ISO day */
+  function shortDay(isoDay) {
+    var a = String(isoDay || '').split('-');
+    if (a.length !== 3) return '';
+    return +a[2] + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+a[1] - 1];
+  }
+  /* 770: the Frozen shelf shows when it went in, not an eat-by countdown (it only warns near the freezer's limit) */
+  function frozenBadge(on, daysLeft) {
+    var txt = on ? 'Frozen ' + shortDay(on) : 'Frozen';
+    if (daysLeft != null && daysLeft <= 7) return '<span class="ck-urg ck-soon ck-frz">' + esc(txt) + ' · use soon</span>';
+    return '<span class="ck-urg ck-frz">' + esc(txt) + '</span>';
+  }
   function expiryBadge(daysLeft) {
     if (daysLeft == null) return '<span class="ck-urg">Keeps</span>';
     if (daysLeft < 0) return '<span class="ck-urg ck-soon">Check / expired</span>';
@@ -451,15 +463,20 @@
     }
     if (visible.length) {
       h += '<ul class="list">' + visible.map(function (x) {
-        var dl = K.daysUntilExpiry(x, d);
+        var dl = K.daysUntilExpiry(x, d), frz = x.cat === 'frozen' && K.frozenOn;
         var qtyTxt = x.qty != null && x.qty > 0 ? ' · ' + K.fmtQty(x.qty, x.unit, '', { exact: true }).amount : '';
-        return '<li data-pcat-item="' + esc(x.cat || '') + '"><div class="row"><div class="grow"><b>' + esc(x.name) + '</b>' + esc(qtyTxt) + ' ' + expiryBadge(dl) +
-          '<div class="meta">' + esc(K.CAT_LABEL[x.cat] || x.cat) + ' · ' + esc(x.status) + (x.rebuy && x.status !== 'plenty' ? ' · on the shopping list' : '') + '</div></div></div>' +
+        var thawedToday = x.thawed && x.thawed.on === K.iso(d);
+        return '<li data-pcat-item="' + esc(x.cat || '') + '"><div class="row"><div class="grow"><b>' + esc(x.name) + '</b>' + esc(qtyTxt) + ' ' + (frz ? frozenBadge(K.frozenOn(x), dl) : expiryBadge(dl)) +
+          '<div class="meta">' + esc(K.CAT_LABEL[x.cat] || x.cat) + ' · ' + esc(x.status) + (x.rebuy && x.status !== 'plenty' ? ' · on the shopping list' : '') +
+          (x.thawed ? ' · thawing since ' + esc(shortDay(x.thawed.on)) : '') + '</div></div></div>' +
           '<div class="chips" style="margin-top:6px">' + K.STATUS.map(function (st) {
             return '<button class="chip" type="button" data-pst="' + esc(x.id) + '|' + st + '" aria-pressed="' + (x.status === st) + '">' + (st === 'plenty' ? 'Plenty' : st === 'low' ? 'Low' : 'Out') + '</button>';
           }).join('') +
           // 754: Out / Low: on the shopping list or not
           (x.status !== 'plenty' ? '<button class="link" type="button" data-prebuy="' + esc(x.id) + '" aria-pressed="' + !!x.rebuy + '" aria-label="' + esc((x.rebuy ? 'Don’t need ' : 'Add to shopping list: ') + x.name) + '">' + (x.rebuy ? 'Don’t need it' : 'Add to shopping list') + '</button>' : '') +
+          // 770: frozen -> fridge to thaw (2-day eat-by); the same day it can go back
+          (frz && x.status !== 'out' ? '<button class="link" type="button" data-pthaw="' + esc(x.id) + '" aria-label="' + esc('Move ' + x.name + ' to the fridge to thaw') + '">Move to fridge to thaw</button>' : '') +
+          (thawedToday ? '<button class="link" type="button" data-prefreeze="' + esc(x.id) + '" aria-label="' + esc('Put ' + x.name + ' back in the freezer') + '">Back in the freezer</button>' : '') +
           '<button class="link" type="button" data-pdel="' + esc(x.id) + '" aria-label="Remove ' + esc(x.name) + '">Remove</button></div></li>';
       }).join('') + '</ul>';
     } else if (items.length) {
