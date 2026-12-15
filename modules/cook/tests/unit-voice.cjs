@@ -1010,7 +1010,8 @@ test('797 hunt: a party, someone\'s place or takeout said as the "dish" is Out /
   // eaten somewhere: the food only; nowhere-but-a-place goes to the chat
   assert.strictEqual(V.parse('we had pizza at a party', ctx).actions[0].text, 'pizza');
   assert.strictEqual(V.parse("she had rice at daycare", ctx).actions[0].text, 'rice');
-  for (const t of ["we ate at mama's house", 'we ordered pizza']) assert.deepStrictEqual(V.parse(t, ctx).actions, [], t);
+  assert.deepStrictEqual(V.parse("we ate at mama's house", ctx).actions, []);
+  assert.deepStrictEqual(V.parse('we ordered pizza', ctx).actions.map((a) => a.kind + ':' + (a.status || a.text)), ['plan:out', 'ate:pizza'], '812: takeout');
 });
 test('799: "we had sinigang for dinner and there\'s 3 servings left" -> the food log line and Sinigang on the cooked-food list (3); apply / undo; "before bed" isn\'t food', () => {
   const s = K.defaults(); K.ensureWeekPlan(s, at(19));
@@ -1206,5 +1207,23 @@ test('811: "Mama cooked dinner tonight" / "mama made sinigang" / "lola brought p
   assert.deepStrictEqual(s.plan.days['2026-12-12'].dinner, d0);
   K.markSlot(s, '2026-12-12', 'dinner', 'made', undefined, EVE);
   assert.ok(!V.parse('mama made sinigang', ctx()).actions.some((a) => a.past), 'he marked it made');
+});
+test('812: "we ordered pizza tonight" / "we got takeout for lunch" / "we had jollibee delivered" -> that meal ate out (Takeout) and the food in the food log; undo; not groceries, not Friday', () => {
+  const EVE = at(18, 30);
+  const s = K.defaults(); K.ensureWeekPlan(s, EVE);
+  const ctx = () => ({ now: EVE, plan: s.plan.days });
+  let r = V.parse('we ordered pizza tonight', ctx());
+  assert.deepStrictEqual(r.actions.map((a) => [a.kind, a.status, a.past, a.date, a.meal, a.note || a.text]),
+    [['plan', 'out', true, '2026-12-12', 'dinner', 'Pizza (takeout)'], ['ate', undefined, undefined, '2026-12-12', 'dinner', 'pizza']]);
+  assert.deepStrictEqual(r.actions[1].who, ['me', 'child']);
+  assert.deepStrictEqual(V.describe(r)[0], 'Today’s dinner: ate out / takeout (Pizza (takeout)), instead of ' + s.plan.days['2026-12-12'].dinner.title);
+  assert.deepStrictEqual(V.parse('we got takeout for lunch', ctx()).actions.map((a) => [a.kind, a.meal, a.note]), [['plan', 'lunch', 'Takeout']]);
+  assert.deepStrictEqual(V.parse('I ordered thai food for lunch', ctx()).actions.map((a) => a.who || a.status), ['out', ['me']]);
+  for (const t of ['we ordered diapers online', 'we got groceries delivered', 'we ordered pizza for friday']) assert.ok(!V.parse(t, ctx()).actions.some((a) => a.status === 'out'), t);
+  const d0 = JSON.parse(JSON.stringify(s.plan.days['2026-12-12'].dinner)), logs0 = s.logs.length;
+  const done = V.apply(s, r, EVE);
+  assert.deepStrictEqual([s.plan.days['2026-12-12'].dinner.status, s.plan.days['2026-12-12'].dinner.note, s.logs.length - logs0], ['out', 'Pizza (takeout)', 2]);
+  V.undo(s, done);
+  assert.deepStrictEqual([s.plan.days['2026-12-12'].dinner, s.logs.length], [d0, logs0]);
 });
 console.log(n + ' tests passed');
