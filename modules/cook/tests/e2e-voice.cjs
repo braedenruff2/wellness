@@ -995,6 +995,30 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.setViewportSize({ width: 390, height: 844 });
   });
 
+  await t.step('817: each new card kind leaves a readable line in Recent (what it did), and Undo takes it off again', async () => {
+    await page.goto(base + '#cook/say');
+    await page.waitForSelector('#ck-say-text');
+    for (const [said, did] of [['mama is cooking tomorrow night', /Tomorrow’s dinner: Mama cooks/], ["we're eating out on sunday", /Tomorrow’s dinner: out \/ party/],
+      ['skip lunch tomorrow', /Tomorrow’s lunch: not making it/], ["we're having 3 guests for dinner tomorrow", /Tomorrow’s dinner: \+3 guests/],
+      ["move tomorrow's dinner to tonight", /Today’s dinner: .+ · Tomorrow’s dinner: /], ['mama made sinigang for lunch', /Today’s lunch: Mama cooked \(Sinigang\)/],
+      ['we ordered pizza for lunch', /Today’s lunch: ate out \/ takeout/], ['I made adobo for lunch, there\'s 4 servings', /Cooked food: Adobo, 4 servings left/]]) {
+      const st0 = await cook();
+      await page.fill('#ck-say-text', said);
+      await page.click('#ck-say-check');
+      await page.waitForSelector('#ck-say-add');
+      await page.click('#ck-say-add');
+      await page.waitForSelector('#ck-say-done');
+      const li = await page.textContent('#ck-say-recent li');
+      assert.ok(li.includes(said.replace(/'/g, '’')) || li.includes(said), said + ' | ' + li);
+      assert.ok(did.test(await page.textContent('#ck-say-recent li .meta')), said + ' | ' + (await page.textContent('#ck-say-recent li .meta')));
+      await page.click('#ck-say-undo');
+      await page.waitForFunction(() => !document.getElementById('ck-say-done'));
+      const st = await cook();
+      assert.deepStrictEqual([st.plan.days, st.planner.guests, st.planner.cooked, st.logs.length], [st0.plan.days, st0.planner.guests, st0.planner.cooked, st0.logs.length], 'undo: ' + said);
+      assert.ok(!(st.sayRecent || []).some((x) => x.text === said), 'off Recent: ' + said);
+    }
+  });
+
   await t.step('763: the done card\'s Food log button opens the day the lines went in ("yesterday" -> yesterday\'s log; today -> the log)', async () => {
     await page.goto(base + '#cook/say');
     await page.fill('#ck-say-text', 'yesterday we had pancit for dinner');
