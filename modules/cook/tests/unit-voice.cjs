@@ -650,4 +650,46 @@ test('fuzz: odd input never throws, at most 12 items a part, names at most 80 ch
   for (const bad of [null, undefined, 42, {}, 'x'.repeat(5000)]) V.parse(bad, { now: AFTERNOON });
 });
 
+test('786: "I took the chicken out of the freezer" / "thawing the pork for tomorrow" / "the shrimp is defrosting": the Frozen shelf thaw (2 days); undo puts it back', () => {
+  const cases = [
+    ['I took the chicken thighs out of the freezer', ['chicken thighs']],
+    ['took 2 packs of ground pork out of the freezer for dinner tomorrow', ['ground pork']],
+    ['thawing the pork for tomorrow', ['pork']],
+    ['defrosting the frozen shrimp in the fridge', ['shrimp']],
+    ['the shrimp is defrosting', ['shrimp']],
+    ['Hey Google, tell Wellness I pulled the salmon and the peas out of the freezer', ['salmon', 'peas']]
+  ];
+  for (const [said, names] of cases) {
+    const r = parse(said);
+    assert.deepStrictEqual(r.unplaced, [], said);
+    assert.strictEqual(r.actions.length, 1, said);
+    assert.strictEqual(r.actions[0].kind, 'thaw', said);
+    assert.deepStrictEqual(r.actions[0].items.map((x) => x.name), names, said);
+  }
+  // eating what was thawed is eating, not a thaw
+  assert.strictEqual(parse('we ate the chicken I thawed').actions[0].kind, 'ate');
+  // with another part: two actions
+  const two = parse('we had oatmeal and I took the chicken out of the freezer');
+  assert.deepStrictEqual(two.actions.map((a) => a.kind), ['ate', 'thaw']);
+  assert.deepStrictEqual(V.describe(parse('I took the chicken out of the freezer')), ['Thawing in the fridge: chicken (use within 2 days)']);
+
+  const s = K.defaults();
+  const fz = K.addPantryItem(s, { name: 'chicken thighs', cat: 'frozen', expiresInDays: 90 }, new Date(2026, 10, 30, 12));
+  const fridgeShrimp = K.addPantryItem(s, { name: 'shrimp', cat: 'meat', expiresInDays: 5 }, new Date(2026, 11, 11, 12));
+  const before = JSON.parse(JSON.stringify(s));
+  const done = V.apply(s, parse('I took the chicken thighs and the shrimp and some peas out of the freezer'), AFTERNOON);
+  const ch = s.pantry.find((x) => x.id === fz.id);
+  assert.strictEqual(ch.cat, 'meat');
+  assert.strictEqual(ch.expires, '2026-12-14');
+  assert.strictEqual(ch.thawed.fo, '2026-11-30');
+  // not on the Frozen shelf but in the fridge: its date only moves closer
+  assert.strictEqual(s.pantry.find((x) => x.id === fridgeShrimp.id).expires, '2026-12-14');
+  // not there at all: added as thawing, eat within 2 days
+  const peas = s.pantry.find((x) => x.name === 'peas');
+  assert.strictEqual(peas.expires, '2026-12-14');
+  assert.notStrictEqual(peas.cat, 'frozen');
+  assert.strictEqual(done.pantry.length, 3);
+  assert.strictEqual(V.undo(s, done), true);
+  assert.deepStrictEqual(s.pantry, before.pantry);
+});
 console.log(n + ' tests passed');
