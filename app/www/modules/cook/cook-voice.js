@@ -140,6 +140,7 @@
     return 2;
   }
   var USE_BY_RE = /^(?:(?:and|so|but|also)\s+)?(?:(?:we|i)\s+(?:really\s+)?(?:need|have|got)\s+to\s+|(?:we|i)(?:'ve|\s+have)\s+got\s+to\s+|(?:we|i)\s+should\s+|let'?s\s+|(?:please\s+)?(?:remember\s+to\s+)?)use\s+(?:up\s+)?(.+?)\s+((?:by|before)\s+.+|soon(?:ish)?\b.*|today\b.*|tonight\b.*|tomorrow\b.*|this\s+week\b.*|in\s+the\s+next\s+.+|first\b.*)$/;
+  var USE_UP_RE = /^(?:(?:and|so|but|also)\s+)?(?:(?:we|i)\s+(?:really\s+)?(?:need|have|got)\s+to\s+|(?:we|i)\s+should\s+|let'?s\s+|(?:please\s+)?(?:remember\s+to\s+)?)use\s+up\s+(.+?)()$/; // "we need to use up the chicken": soon
   var EXPIRES_RE = /^(?:(?:and|so|but|also)\s+)?(?:the|our|my)?\s*([a-z][a-z' ,]{1,60}?)\s+(?:expires?|expiring|is\s+good\s+(?:until|till|til)|are\s+good\s+(?:until|till|til)|(?:is|are)\s+best\s+before)\s+((?:on\s+)?(?:today|tonight|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day|this\s+week|soon)\b.*)$/;
   function stripSoon(s) {
     var m = SOON_RE.exec(s);
@@ -713,6 +714,9 @@
         // "..., they all need using up" in the same part
         var tail = /,?\s*(?:and\s+)?(?:they|these|those|both|it all|all of (?:it|them))\b.*$/i.exec(after);
         if (tail && SOON_RE.test(tail[0])) { allSoon = soonDays(tail[0]); after = after.slice(0, tail.index); }
+        // 805: "..., we need to use them by friday", "and we should use it by tomorrow", ", use them soon"
+        var useTail = /\s*,?\s*(?:(?:and|so|but)\s+)?(?:(?:we|i)\s+(?:really\s+)?(?:need|have|got)\s+to\s+|(?:we|i)\s+should\s+|need\s+to\s+|have\s+to\s+|let'?s\s+|gotta\s+)?use\s+(?:up\s+)?(?:it|them|those|these|both|all\s+of\s+(?:it|them))\b(.*)$/i.exec(after);
+        if (useTail) { allSoon = soonDays(useTail[1] || '', now); after = after.slice(0, useTail.index); }
         // cooked food ("2 servings left", "leftover adobo") is the cooked-food list's, which the Cooking chat plans: ask
         if (/\b(?:servings?|portions?|leftovers?|left ?over)\b|\b(?:bowls?|plates?|containers?|tubs?)\s+(?:of\s+[a-z' ]{2,40}?\s+)?left\b/.test(after)) {
           // 759: "2 servings of adobo left", "leftover tinola, about 3 bowls": the cooked-food list, when the dish is known
@@ -760,7 +764,13 @@
         return;
       }
       // 801: "we need to use the chicken by friday", "use the spinach soon", "the yogurt expires tomorrow": use soon
-      var ub = USE_BY_RE.exec(seg) || EXPIRES_RE.exec(seg);
+      var ub = USE_BY_RE.exec(seg) || EXPIRES_RE.exec(seg) || USE_UP_RE.exec(seg);
+      // 805: "we have chicken thighs" then "we need to use them by friday": that part's items
+      if (ub && lastHave && /^(?:up\s+)?(?:it|them|those|these|both|all\s+of\s+(?:it|them))(?:\s+up)?$/.test(ub[1].trim())) {
+        var ubd = soonDays(ub[2], now);
+        lastHave.items.forEach(function (it) { if (it.cat !== 'frozen') it.soon = ubd; });
+        return;
+      }
       if (ub) {
         var ubItems = splitList(ub[1].replace(/^(?:the|our|my|some|all\s+(?:of\s+)?the)\s+/, '').replace(/\s+up$/, '')).slice(0, MAX_ITEMS).map(function (p) {
           var an = amountName(p.replace(/^(?:the|our|my)\s+/, ''));
@@ -774,7 +784,7 @@
         var subj = stripSoon(seg).replace(/\s+(?:is|are|'s|'re|was|were)\s*$/i, '').replace(/^(?:and|but|so|also)\s+/, '');
         var soonItems = splitList(subj).slice(0, MAX_ITEMS).map(function (p) {
           var an = amountName(p);
-          if (!an.name || /^(?:it|them|that|this|they|we|i|some|everything|stuff|food)$/.test(an.name)) return null;
+          if (!an.name || /^(?:it|them|that|this|they|we|i|some|everything|stuff|food)$/.test(an.name) || /^(?:we|i|you|let's|need|have|should|gotta)\b/.test(an.name)) return null; // 805: "we need to (use them up)"
           return { name: an.name, qty: an.qty, unit: an.unit, cat: guessCat(an.name), soon: soonDays(seg) };
         }).filter(Boolean);
         if (soonItems.length) { lastHave = { kind: 'have', soonOnly: true, items: soonItems }; res.actions.push(lastHave); return; }

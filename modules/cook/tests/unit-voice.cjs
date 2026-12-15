@@ -1118,4 +1118,16 @@ test('804: "skip dinner tomorrow" / "no lunch on Sunday" / "we\'re not cooking t
   V.undo(s, done);
   assert.deepStrictEqual(s.plan.days['2026-12-13'], sun0);
 });
+test('805: "we have chicken thighs, we need to use them by monday" / "we bought spinach and we should use it by tomorrow" / ", use them soon": those items use soon (not an item called "we should use it...")', () => {
+  const soon = (t) => parse(t).actions.map((a) => [a.kind, a.items.map((i) => [i.name, i.soon])]);
+  assert.deepStrictEqual(soon('we have chicken thighs, we need to use them by monday'), [['have', [['chicken thighs', 2]]]]); // Saturday -> Monday
+  assert.deepStrictEqual(soon('we bought spinach and we should use it by tomorrow'), [['have', [['spinach', 1]]]]);
+  assert.deepStrictEqual(soon('we have 2 bags of spinach, use them soon'), [['have', [['spinach', 2]]]]);
+  assert.deepStrictEqual(soon('got salmon, need to use it by monday'), [['have', [['salmon', 2]]]]);
+  assert.deepStrictEqual(soon('we have milk and eggs, we need to use them up by tomorrow'), [['have', [['milk', 1], ['eggs', 1]]]]);
+  assert.deepStrictEqual(soon('we have milk and eggs'), [['have', [['milk', null], ['eggs', null]]]]);
+  assert.deepStrictEqual(parse('we need to use it by friday').actions, [], 'no item before it: the chat');
+  assert.deepStrictEqual(parse('we need to use them up soon').actions, [], 'no item called "we need to"');
+  assert.deepStrictEqual(soon("let's use up the spinach and the radish"), [['have', [['spinach', 2], ['radish', 2]]]]);
+});
 console.log(n + ' tests passed');
