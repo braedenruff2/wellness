@@ -337,9 +337,9 @@
   var PLAN_VERB_RE = /(?:^|\b)(?:(?:we|i)(?:'ll|'d| will| would|'re going to| are going to|'re gonna| are gonna|'m going to| am going to|'m gonna| want to| wanna)\s+(?!(?:have|need)\s+to\b|eat\s+out\b|go\b)(?:(?:have|make|cook|eat|do)\s+)?|(?:we|i)(?:'re| are|'m| am)\s+(?:having|making|cooking|doing)\s+|let'?s\s+(?:(?:have|make|cook|eat|do)\s+)?|(?:we|i)\s+plan\s+to\s+(?:have|make|cook|eat|do)\s+|^(?:please\s+)?(?:plan|make|cook)\s+)(?!to\b|out\b|some\s+shopping\b|groceries\b)/;
   var PLAN_WHEN_RE = /\b(?:tomorrow|tonight|today|this\s+(?:morning|evening)|(?:mon|tues|wednes|thurs|fri|satur|sun)day|breakfast|lunch|dinner|supper)\b/;
   var WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-  function planFor(seg, now, ctx) {
-    var v = PLAN_VERB_RE.exec(seg);
-    if (!v || !PLAN_WHEN_RE.test(seg) || /\b(?:yesterday|last\s+night|ago)\b/.test(seg)) return null;
+  /* the day and meal a plan sentence means: {today, wk, date, meal}; null for the past or next week (no plan yet) */
+  function planWhen(seg, now) {
+    if (!PLAN_WHEN_RE.test(seg) || /\b(?:yesterday|last\s+night|ago)\b/.test(seg)) return null;
     var Kc = K(), D = root.WLDates || (typeof require === 'function' ? require('../../lib/dates.js') : null);
     var today = Kc.iso(now), wk = Kc.weekDays(now), date = today, h = now.getHours();
     var meal = /\bbreakfast\b|\bthis\s+morning\b/.test(seg) ? 'breakfast' : /\blunch\b/.test(seg) && !/\b(?:dinner|supper|night)\b/.test(seg) ? 'lunch' : 'dinner';
@@ -348,15 +348,47 @@
     else if (wd) date = D.addDays(today, (WEEKDAYS.indexOf(wd[1]) - now.getDay() + 7) % 7);
     else if (!/\b(?:today|tonight|this\s+(?:morning|evening))\b/.test(seg) && (meal === 'breakfast' ? h >= 11 : meal === 'lunch' ? h >= 15 : h >= 21)) date = D.addDays(today, 1);
     if (date > wk[6]) return null; // next week's plan isn't made yet: the chat
-    // the dish: what follows the verb, without the when-words (or before it: "adobo for dinner tomorrow, let's do that")
-    var dish = seg.slice(v.index + v[0].length);
-    var frozen = /\b(?:from|out of)\s+the\s+freezer\b|\bfrozen\b/.test(seg);
-    dish = dish.replace(/\b(?:from|out of)\s+the\s+freezer\b|\bfrozen\b/g, ' ')
+    return { today: today, wk: wk, date: date, meal: meal };
+  }
+  /* a dish said after a plan verb, without the when-words */
+  function planDish(rest) {
+    var dish = rest.replace(/\b(?:from|out of)\s+the\s+freezer\b|\bfrozen\b/g, ' ')
       .replace(/\b(?:for|on|at)\s+(?=(?:tomorrow|tonight|today|this|(?:mon|tues|wednes|thurs|fri|satur|sun)day|breakfast|lunch|dinner|supper)\b)/g, ' ')
       .replace(/\b(?:tomorrow|tonight|today)(?:'s)?\b|\bthis\s+(?:morning|evening)\b|\b(?:mon|tues|wednes|thurs|fri|satur|sun)day(?:'s)?\b|\b(?:breakfast|lunch|dinner|supper)\b/g, ' ')
       .replace(/\b(?:again|instead|then|please|night|for\s+us|for\s+everyone)\b/g, ' ')
       .replace(/\s+/g, ' ').replace(/^(?:the|some|our|a|an)\s+/, '').replace(/[\s,.;:!?]+$/, '').trim();
-    dish = dish.replace(/\s+(?:for|on|at|and|with)$/, '').trim();
+    return dish.replace(/\s+(?:for|on|at|and|with)$/, '').trim();
+  }
+  function weekLeft(today, wk) {
+    var D = root.WLDates || require('../../lib/dates.js'), days = [];
+    for (var d = today; d <= wk[6]; d = D.addDays(d, 1)) days.push({ date: d, label: dayLabel(d, today) });
+    return days;
+  }
+  /* 796: "Mama is cooking tomorrow night", "Mama will cook lunch on Friday", "Mama's making sinigang for dinner
+     tomorrow": that slot is Mama cooks (the dish, if named, is its note). {kind: 'plan', status: 'mama', note, ...} */
+  var MAMA_PLAN_RE = /\b(?:mama|nanay|lola|grandma|my\s+mom|my\s+mother|mom)(?:'s|\s+is|\s+will|'ll|\s+(?:is|'s)\s+(?:going\s+to|gonna)|\s+(?:wants|offered)\s+to|\s+said\s+she(?:'d|'ll|\s+will|\s+would))?\s+(?:cook(?:s|ing)?|mak(?:e|es|ing)|do(?:es|ing)?|bring(?:s|ing)?)\b/;
+  function slotStatusFor(seg, now, ctx) {
+    var m = MAMA_PLAN_RE.exec(seg);
+    if (!m) return null;
+    var w = planWhen(seg, now);
+    if (!w) return null;
+    var slot = ctx.plan && ctx.plan[w.date] && ctx.plan[w.date][w.meal];
+    if (slot && slot.status === 'made') return null; // already made: nothing to plan
+    var note = planDish(seg.slice(m.index + m[0].length).replace(/\b(?:for\s+us|us|for\s+(?:all\s+of\s+us|everyone|the\s+family))\b/g, ' '));
+    if (!note || note.length < 3 || /^(?:it|that|this|something|food|whatever|the\s+cooking|cooking|again)$/.test(note) || note.split(' ').length > 6) note = '';
+    note = note ? note.charAt(0).toUpperCase() + note.slice(1) : '';
+    return { kind: 'plan', status: 'mama', date: w.date, meal: w.meal, note: note, title: 'Mama cooks' + (note ? ': ' + note : ''),
+      recipeId: null, dish: note, days: weekLeft(w.today, w.wk),
+      prev: slot && slot.title && slot.status !== 'skipped' && slot.status !== 'mama' ? slot.title : '' };
+  }
+  function planFor(seg, now, ctx) {
+    var v = PLAN_VERB_RE.exec(seg), w = v && planWhen(seg, now);
+    if (!w) return null;
+    var D = root.WLDates || (typeof require === 'function' ? require('../../lib/dates.js') : null);
+    var Kc = K(), today = w.today, wk = w.wk, date = w.date, meal = w.meal;
+    // the dish: what follows the verb, without the when-words (or before it: "adobo for dinner tomorrow, let's do that")
+    var frozen = /\b(?:from|out of)\s+the\s+freezer\b|\bfrozen\b/.test(seg);
+    var dish = planDish(seg.slice(v.index + v[0].length));
     if (!dish || dish.length < 3 || /^(?:it|that|this|something|food|whatever|leftovers?|out|shopping)$/.test(dish) || dish.split(' ').length > 6) return null;
     // 795: "the leftover adobo": a Leftovers meal of that cooked dish in the fridge (one made at a meal)
     var lo = /^(?:the\s+)?left ?overs?\s+(?:of\s+(?:the\s+|our\s+)?)?(.+)$/.exec(dish) || /^(.+?)\s+left ?overs?$/.exec(dish);
@@ -476,7 +508,7 @@
         }
       }
       // 769: a meal to plan ("make tinola tomorrow")
-      var pl = planFor(seg, now, ctx);
+      var pl = slotStatusFor(seg, now, ctx) || planFor(seg, now, ctx);
       if (pl) { res.actions.push(pl); lastHave = null; lastAte = null; return; }
       var o = OUT_RE.exec(seg), e = EAT_RE.exec(seg), h = HAVE_RE.exec(seg);
       // 787: into the freezer (cooked food from the fridge list, or a fridge item)
@@ -679,6 +711,12 @@
         var pday = state.plan.days[a.date] = state.plan.days[a.date] || {}, pcur = pday[a.meal];
         if (pcur && pcur.status === 'made') return;
         var pbefore = pcur ? JSON.parse(JSON.stringify(pcur)) : null;
+        if (a.status === 'mama') {
+          // 796: Mama cooks that meal (markSlot gives back a serving a Leftovers meal took); the dish is its note
+          if (!Kc.markSlot(state, a.date, a.meal, 'mama', String(a.note || '').trim().slice(0, 120), now)) return;
+          done.plans = (done.plans || []).concat([{ date: a.date, meal: a.meal, before: pbefore }]);
+          return;
+        }
         if (pcur && pcur.status === 'leftovers') Kc.markSlot(state, a.date, a.meal, 'planned', '', now); // gives back a serving it took
         var Pp = Pl(), lc = a.leftover && Pp ? Pp.get(state).cooked.filter(function (x) { return x.key === a.leftover.key && x.servings > 0; })[0] : null;
         if (lc && a.leftover.key.split('|')[0] <= a.date) {
@@ -892,6 +930,9 @@
         lines.push('Food log (' + who + ', ' + a.meal + '): ' + a.text);
         if (a.made && a.markMade) lines.push('Today’s ' + a.made.meal + ': ' + a.made.title + ' marked made');
         if (a.cooked && a.takeCooked) lines.push(a.cookedAll ? 'Cooked food: ' + a.cooked.title + ' all eaten, off the fridge list' : 'Cooked food: 1 serving of ' + a.cooked.title + ' taken from the fridge');
+      } else if (a.kind === 'plan' && a.status === 'mama') {
+        var dlm = (a.days || []).filter(function (x) { return x.date === a.date; })[0];
+        lines.push((dlm ? dlm.label : a.date) + '’s ' + a.meal + ': Mama cooks' + (a.note ? ' (' + a.note + ')' : '') + (a.prev ? ', instead of ' + a.prev : ''));
       } else if (a.kind === 'plan') {
         var dl = (a.days || []).filter(function (x) { return x.date === a.date; })[0];
         lines.push((dl ? dl.label : a.date) + '’s ' + a.meal + ': ' + a.title + (a.prev && a.prev !== a.title ? ' (instead of ' + a.prev + ')' : ''));
@@ -1000,6 +1041,17 @@
             esc(a.cooked.title) + ' from the fridge (' + a.cooked.servings + ' left)') + '</label>' : '') +
           (unknown.length ? '<p class="meta" style="margin:6px 0 0">Not in the food list: ' + esc(unknown.join(', ')) + '. It’s saved as you said it; the food log can estimate it later.</p>' : '') +
           '</fieldset>';
+      } else if (a.kind === 'plan' && a.status === 'mama') {
+        // 796: Mama cooks: what she's making (optional), the day and the meal
+        h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>Mama cooks</legend>' +
+          '<label for="ck-say-' + i + '-note" class="meta">What she’s making (optional)</label><input id="ck-say-' + i + '-note" type="text" maxlength="120" value="' + esc(a.note || '') + '" style="width:100%">' +
+          '<div class="row" style="gap:12px;flex-wrap:wrap;margin-top:6px">' +
+          '<label for="ck-say-' + i + '-day" class="meta">Day</label><select id="ck-say-' + i + '-day">' +
+          (a.days || []).map(function (x) { return '<option value="' + esc(x.date) + '"' + (x.date === a.date ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</select>' +
+          '<label for="ck-say-' + i + '-slot" class="meta">For</label><select id="ck-say-' + i + '-slot">' +
+          MEAL_OPTS.slice(0, 3).map(function (m) { return '<option value="' + m[0] + '"' + (a.meal === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select></div>' +
+          (a.prev ? '<p class="meta" style="margin:6px 0 0">Instead of ' + esc(a.prev) + ' (it comes off the shopping list)</p>' : '') +
+          '</fieldset>';
       } else if (a.kind === 'plan') {
         h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>Plan a meal</legend>' +
           '<label for="ck-say-' + i + '-title" class="meta">Meal</label><input id="ck-say-' + i + '-title" type="text" maxlength="120" value="' + esc(a.title) + '" style="width:100%">' +
@@ -1090,6 +1142,13 @@
         }
         if (a.made) o.markMade = on('ck-say-' + i + '-made');
         out.actions.push(o);
+      } else if (a.kind === 'plan' && a.status === 'mama') {
+        var mn = v('ck-say-' + i + '-note').replace(/\s+/g, ' ').trim().slice(0, 120), md = v('ck-say-' + i + '-day'), mm = v('ck-say-' + i + '-slot');
+        var mo = Object.assign({}, a, { note: mn, title: 'Mama cooks' + (mn ? ': ' + mn : ''),
+          date: (a.days || []).some(function (x) { return x.date === md; }) ? md : a.date,
+          meal: /^(?:breakfast|lunch|dinner)$/.test(mm) ? mm : a.meal });
+        if (mo.date !== a.date || mo.meal !== a.meal) mo.prev = '';
+        out.actions.push(mo);
       } else if (a.kind === 'plan') {
         var pt = v('ck-say-' + i + '-title').replace(/\s+/g, ' ').trim(), pd = v('ck-say-' + i + '-day'), pm = v('ck-say-' + i + '-slot');
         if (!pt) return;

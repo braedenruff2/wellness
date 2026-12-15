@@ -674,6 +674,37 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual(st.planner.cooked.find((c) => c.key === '2026-12-11|lunch').servings, 2);
   });
 
+  await t.step('796: "Mama\'s making sinigang for dinner tomorrow" -> a Mama cooks card (what she\'s making, day, meal); Add marks that slot Mama cooks; Undo puts it back', async () => {
+    const dinner0 = (await cook()).plan.days['2026-12-13'].dinner;
+    await page.goto(base + '#cook/log'); await page.goto(base + '#cook/say');
+    await page.fill('#ck-say-text', "Mama's making sinigang for dinner tomorrow");
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-0-note');
+    assert.strictEqual(await page.textContent('#ck-say-card fieldset legend'), 'Mama cooks');
+    assert.strictEqual(await page.inputValue('#ck-say-0-note'), 'Sinigang');
+    assert.strictEqual(await page.inputValue('#ck-say-0-day'), '2026-12-13');
+    assert.strictEqual(await page.inputValue('#ck-say-0-slot'), 'dinner');
+    assert.ok((await page.textContent('#ck-say-card')).includes('Instead of ' + dinner0.title), 'says what it replaces');
+    for (const [theme, size] of [['light', 1.3], ['dark', 1.3], ['night', 1.3]]) {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await page.evaluate(([th, sz]) => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: th, textSize: sz })); WL.applyLook(); }, [theme, size]);
+      const a = await audit();
+      assert.deepStrictEqual([a.small, a.low, a.over], [[], [], 0], theme);
+    }
+    await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1 })); WL.applyLook(); });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.fill('#ck-say-0-note', 'Sinigang na baboy');
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    assert.ok(/Tomorrow’s dinner: Mama cooks \(Sinigang na baboy\)/.test(await page.textContent('#ck-say-done')), await page.textContent('#ck-say-done'));
+    let st = await cook();
+    assert.deepStrictEqual([st.plan.days['2026-12-13'].dinner.status, st.plan.days['2026-12-13'].dinner.note], ['mama', 'Sinigang na baboy']);
+    await page.click('#ck-say-undo');
+    await page.waitForFunction(() => !document.getElementById('ck-say-done'));
+    st = await cook();
+    assert.deepStrictEqual(st.plan.days['2026-12-13'].dinner, dinner0);
+  });
+
   await t.step('764: Recent under Tell Cooking: the sentences added (what each did); tap one to check it again; Undo takes it off', async () => {
     await page.goto(base + '#cook/say');
     await page.waitForSelector('#ck-say-recent');
