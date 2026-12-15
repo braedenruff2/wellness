@@ -826,5 +826,47 @@ const FAKE = `
     assert.deepStrictEqual(t.errors, []);
   });
 
+  await t.step('792: Week: a "From the freezer: <dish>" meal says to thaw it the day before; tomorrow\'s and today\'s have the thaw button; thawing keeps the week open and focus on the slot', async () => {
+    await page.goto(base + '#cook');
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      s.pantry = (s.pantry || []).filter((x) => !/\(cooked\)$/.test(x.name));
+      const fz = (id, name, n) => ({ id, name: name + ' (cooked)', qty: n, unit: 'serving', status: 'plenty', expires: '2027-03-01', cat: 'frozen', added: '2026-12-01T12:00:00.000Z', updated: '2026-12-01T12:00:00.000Z', frozenOn: '2026-12-01' });
+      s.pantry.push(fz('wfz1', 'Pork adobo', 2), fz('wfz2', 'Beef stew', 3), fz('wfz3', 'Chicken curry', 2));
+      const set = (d, m, title) => { s.plan.days[d] = s.plan.days[d] || {}; s.plan.days[d][m] = { recipeId: null, title, status: 'planned', note: '' }; };
+      set('2026-12-09', 'dinner', 'From the freezer: Beef stew');
+      set('2026-12-10', 'dinner', 'From the freezer: Pork adobo');
+      set('2026-12-12', 'lunch', 'From the freezer: chicken curry');
+      set('2026-12-13', 'lunch', 'From the freezer: lasagna'); // not on the shelf
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      WL.modules.cook.reload();
+    });
+    await page.goto(base + '#cook/week');
+    await page.waitForSelector('[data-wk-slot="2026-12-10|dinner"] [data-wk-thaw="wfz1"]');
+    assert.ok(/move it to the fridge today/.test(await page.textContent('[data-wk-slot="2026-12-10|dinner"] .ck-wk-thaw')));
+    assert.ok(/thaw it in the fridge now/.test(await page.textContent('[data-wk-slot="2026-12-09|dinner"] .ck-wk-thaw')));
+    assert.ok(await page.$('[data-wk-slot="2026-12-09|dinner"] [data-wk-thaw="wfz2"]'));
+    assert.ok(/the day before/.test(await page.textContent('[data-wk-slot="2026-12-12|lunch"] .ck-wk-thaw')));
+    assert.strictEqual(await page.$('[data-wk-slot="2026-12-12|lunch"] [data-wk-thaw]'), null, 'no button 3 days ahead');
+    assert.strictEqual(await page.$('[data-wk-slot="2026-12-13|lunch"] .ck-wk-thaw'), null, 'nothing when the dish is not in the freezer');
+    // 320 px, 1.3x text, night: no overflow, 44 px targets
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'night', textSize: 1.3 })); WL.applyLook(); });
+    const r = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth,
+      small: Array.from(document.querySelectorAll('[data-wk-thaw]')).map((e) => { const b = e.getBoundingClientRect(); return { w: b.width, h: b.height, right: b.right }; }).filter((x) => x.w < 44 || x.h < 44 || x.right > window.innerWidth + 1) }));
+    assert.deepStrictEqual(r, { over: 0, small: [] });
+    await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1 })); WL.applyLook(); });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.click('[data-wk-thaw="wfz1"]');
+    await page.waitForFunction(() => /Pork adobo: 2 servings thawing in the fridge/.test(document.getElementById('toast').textContent));
+    assert.strictEqual(await page.evaluate(() => location.hash), '#cook/week');
+    assert.strictEqual(await page.$('[data-wk-slot="2026-12-10|dinner"] .ck-wk-thaw'), null, 'note gone once thawed');
+    assert.ok(await page.evaluate(() => document.activeElement && document.activeElement.matches('[data-wk-swap="2026-12-10|dinner"]')), 'focus on the slot');
+    const st = await cook();
+    assert.strictEqual(st.pantry.some((x) => x.id === 'wfz1'), false);
+    assert.ok(st.planner.cooked.some((c) => c.title === 'Pork adobo' && c.servings === 2 && /^2026-12-09\|thaw\d*$/.test(c.key)), JSON.stringify(st.planner.cooked));
+    assert.deepStrictEqual(t.errors, []);
+  });
+
   await t.close('cooking planner');
 })().catch((e) => { console.error(e); process.exit(1); });
