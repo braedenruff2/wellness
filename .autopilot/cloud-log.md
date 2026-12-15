@@ -751,3 +751,4 @@
 - 07:49 AST: done 818. bug: "we had tinola last night" said in the afternoon or evening went on today's log / cause: dateFor only moved "last night" to yesterday before noon / fixed: yesterday until 9 pm, from 9 pm it's tonight (unchanged) / test: unit-voice hour bands.
 - 07:57 AST: APK 0.1.20261215.1157 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 818.
 - 07:58 AST: done 819 (Tell Cooking "we have guests" / "we're having people over" with no day -> a Guests card for today's lunch or dinner). bug: "we had guests yesterday" logged a food called "guests" / fixed: the chat / test: unit-voice 819.
+- 08:07 AST: APK 0.1.20261215.1207 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 819.
