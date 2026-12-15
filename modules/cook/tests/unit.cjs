@@ -1287,4 +1287,18 @@ t('770: Frozen shelf: frozen items after the fridge, oldest frozen first; thaw t
   K.updatePantryStatus(s, pe.id, 'out', at);
   assert.strictEqual(K.sortedPantry(s, at).slice(-1)[0].name, 'peas');
 });
+t('794: a food log entry "From the freezer: <dish>" from an older APK is estimated as the dish (also its leftovers, "(cooked)"): already so, pinned', () => {
+  const CN = K.nutri;
+  for (const who of ['me', 'child']) {
+    const plain = CN.estimateEntry(who === 'me' ? { who, text: 'Chicken adobo (adobong manok)', portion: 'Regular' } : { who, offered: 'Chicken adobo (adobong manok)', ate: 'Most of it' }, [], K.RECIPES);
+    assert.ok(plain.matched && plain.nutri.kcal > 0, who);
+    for (const said of ['From the freezer: Chicken adobo (adobong manok)', 'Leftovers: From the freezer: Chicken adobo (adobong manok)', 'From the freezer: Chicken adobo (adobong manok) (cooked)']) {
+      const e = CN.estimateEntry(who === 'me' ? { who, text: said, portion: 'Regular' } : { who, offered: said, ate: 'Most of it' }, [], K.RECIPES);
+      assert.ok(e.matched, said);
+      assert.strictEqual(Math.round(e.nutri.kcal), Math.round(plain.nutri.kcal), who + ' ' + said);
+    }
+  }
+  // a food named like it elsewhere in the text is untouched
+  assert.strictEqual(CN.estimateEntry({ who: 'me', text: 'rice from the freezer', portion: 'Regular' }).matched, CN.estimateEntry({ who: 'me', text: 'rice', portion: 'Regular' }).matched);
+});
 console.log(n + ' cook unit tests passed');
