@@ -134,6 +134,8 @@ directly (claude -p) and the reply comes in about a minute; the scheduled task o
 750. [drive] Tell Cooking: once he has used it, look at the food log and fridge entries it made in the sync file
    (texts, meals, who, use-soon dates) and tune the parser; nothing personal in the repo.
 
+798. (done 15 Dec, Claude, bug hunt after 797: "we're having a party on Saturday" planned a meal called "Party", "we're going to mama's for dinner" one called "Mama's", "we'll have dinner at lola's" "At lola's", "we'll get takeout friday" "Get takeout"; "we had pizza at a party" logged the food "pizza at a party" / fixed: a party / someone's place / takeout said as the dish is Out / party with that note; planDish drops "for her/him/them" and "at home"; eatFoods drops "at a party / at home / at <name>'s / at daycare..."; unit-voice 797 hunt)
+
 ## Tasks (cloud-first move, 21 Nov; do these first, in order)
 (done 11 Dec 13:40 AST, Claude: merged and shipped in APK 0.1.20261211.1737) MULTI-PC (11 Dec, branch claude-work): the phone can pair several PCs in order (main PC first, home lab as a
    backup): PcLink.next chain + each()/getAll(), skip a PC that can't be reached for 2 min, NoRetry for the PC's own

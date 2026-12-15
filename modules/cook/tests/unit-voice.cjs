@@ -980,4 +980,29 @@ test('797: "we\'re eating out on Sunday" / "no dinner tomorrow, we are at a part
   V.undo(s, dm);
   assert.deepStrictEqual([s.plan.days['2026-12-13'].dinner.status, P.get(s).days['2026-12-13'].out, P.get(s).days['2026-12-13'].note], ['out', true, 'Trip']);
 });
+test('797 hunt: a party, someone\'s place or takeout said as the "dish" is Out / party (not a meal called "Party" / "Mama\'s"); where it was eaten isn\'t the food', () => {
+  const NOONISH = at(11, 0); // Saturday 12 Dec
+  const s = K.defaults(); K.ensureWeekPlan(s, NOONISH);
+  const ctx = { now: NOONISH, plan: s.plan.days };
+  for (const [t, want] of [
+    ["we're having a party on Sunday", ['2026-12-13', 'dinner', '']],
+    ["we're having a birthday party for her on sunday", ['2026-12-13', 'dinner', 'Birthday party']],
+    ["we are going to mama's for dinner on Sunday", ['2026-12-13', 'dinner', "Mama's"]],
+    ["dinner at mama's tomorrow", ['2026-12-13', 'dinner', "Mama's"]],
+    ["we'll have dinner at lola's on sunday", ['2026-12-13', 'dinner', "Lola's"]],
+    ["we're doing takeout tomorrow", ['2026-12-13', 'dinner', 'Takeout']],
+    ["we'll get takeout tonight", ['2026-12-12', 'dinner', 'Takeout']],
+    ['ordering pizza tonight', ['2026-12-12', 'dinner', 'Pizza (takeout)']]
+  ]) {
+    const r = V.parse(t, ctx);
+    assert.deepStrictEqual(r.actions.map((a) => [a.kind, a.status, a.date, a.meal, a.note]), [['plan', 'out'].concat(want)], t);
+  }
+  // still a dish: "at home" / "for him" aren't part of it
+  assert.strictEqual(V.parse("let's have adobo at home tomorrow", ctx).actions[0].recipeId, 'adobo');
+  assert.strictEqual(V.parse("we'll make pancit for him tomorrow", ctx).actions[0].recipeId, 'pancit');
+  // eaten somewhere: the food only; nowhere-but-a-place goes to the chat
+  assert.strictEqual(V.parse('we had pizza at a party', ctx).actions[0].text, 'pizza');
+  assert.strictEqual(V.parse("she had rice at daycare", ctx).actions[0].text, 'rice');
+  for (const t of ["we ate at mama's house", 'we ordered pizza']) assert.deepStrictEqual(V.parse(t, ctx).actions, [], t);
+});
 console.log(n + ' tests passed');

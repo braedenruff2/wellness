@@ -197,6 +197,7 @@
     rest = rest.replace(/^\s*(?:breakfast|brunch|lunch|dinner|supper|a snack)\s*(?:[:,\-–]|of\b|was\b|which was\b)?\s*/i, '')
       .replace(/\b(?:for|at|with|during)\s+(?:breakfast|brunch|lunch|dinner|supper|a snack|snack)\b.*$/i, '')
       .replace(/\b(?:as a snack|this morning|last night|tonight|today|yesterday|just now|earlier|together|for (?:her|him|us|me))\b/gi, '')
+      .replace(/\s+(?:at|over\s+at)\s+(?:a|an|the|my|our|his|her|their|[a-z]+'s|home|work|school|daycare|church)\b.*$/i, '') // "pizza at a party": where, not what
       .replace(/^\s*(?:just|some of the|some)\s+/i, function (x) { return /some/.test(x) ? '' : ''; }).replace(/[\s,.;:!?]+$/, '').trim();
     // "half a pear dipped in yogurt" / "a pear with yogurt" -> two foods
     var parts = [];
@@ -355,7 +356,7 @@
     var dish = rest.replace(/\b(?:from|out of)\s+the\s+freezer\b|\bfrozen\b/g, ' ')
       .replace(/\b(?:for|on|at)\s+(?=(?:tomorrow|tonight|today|this|(?:mon|tues|wednes|thurs|fri|satur|sun)day|breakfast|lunch|dinner|supper)\b)/g, ' ')
       .replace(/\b(?:tomorrow|tonight|today)(?:'s)?\b|\bthis\s+(?:morning|evening)\b|\b(?:mon|tues|wednes|thurs|fri|satur|sun)day(?:'s)?\b|\b(?:breakfast|lunch|dinner|supper)\b/g, ' ')
-      .replace(/\b(?:again|instead|then|please|night|for\s+us|for\s+everyone)\b/g, ' ')
+      .replace(/\b(?:again|instead|then|please|night|for\s+(?:us|everyone|her|him|them|me)|at\s+home)\b/g, ' ')
       .replace(/\s+/g, ' ').replace(/^(?:the|some|our|a|an)\s+/, '').replace(/[\s,.;:!?]+$/, '').trim();
     return dish.replace(/\s+(?:for|on|at|and|with)$/, '').trim();
   }
@@ -371,8 +372,9 @@
      Saturday": that slot (or the whole day) is Out / party, with where / what as its note */
   var EVENT_WORDS = "(?:party|birthday(?:\\s+party)?|wedding|potluck|christening|baptism|reunion|fiesta|barbecue|bbq|celebration|debut)";
   var OUT_EVENT_RE = new RegExp("\\b(?:at|to)\\s+((?:a|an|the|my|our|his|her|their|[a-z]+'s)\\s+(?:[a-z']+\\s+){0,3}?" + EVENT_WORDS + ")\\b");
-  var EAT_OUT_RE = /\b(?:eat(?:ing|s)?\s+out|go(?:ing)?\s+out\s+(?:to\s+eat|for\s+(?:breakfast|lunch|dinner|supper|food))|(?:breakfast|lunch|dinner|supper)\s+out\b|eat(?:ing)?\s+at\s+(?:a\s+restaurant|[a-z]+'s))/;
-  var OUT_PAST_RE = /\b(?:ate|went|were|was|had)\b/;
+  var EAT_OUT_RE = /\b(?:eat(?:ing|s)?\s+out|go(?:ing)?\s+out\s+(?:to\s+eat|for\s+(?:breakfast|lunch|dinner|supper|food))|(?:breakfast|lunch|dinner|supper)\s+out\b|eat(?:ing)?\s+at\s+(?:a\s+restaurant|[a-z]+'s)|(?:breakfast|lunch|dinner|supper)\s+(?:over\s+)?at\s+(?!a\b|the\b)[a-z]+'s|go(?:ing)?\s+(?:over\s+)?to\s+(?!a\b|the\b)[a-z]+'s(?:\s+(?:house|place))?\s+for\s+(?:breakfast|lunch|dinner|supper)|take[\s-]?out\b|takeaway\b|order(?:ing)?\s+(?:in|food|takeout|pizza)\b)/;
+  var TAKEOUT_RE = /\b(?:take[\s-]?out|takeaway|order(?:ing)?\s+(?:in|food|takeout|pizza))\b/;
+  var OUT_PAST_RE = /\b(?:ate|went|were|was|had|ordered|got)\b/;
   function slotStatusFor(seg, now, ctx) {
     var m = MAMA_PLAN_RE.exec(seg), ev = !m && OUT_EVENT_RE.exec(seg), eo = !m && EAT_OUT_RE.exec(seg);
     if (!m && !ev && !eo) return null;
@@ -382,11 +384,13 @@
     var status = m ? 'mama' : 'out', allDay = !m && /\b(?:all\s+day|the\s+whole\s+day|all\s+of\s+(?:tomorrow|today))\b/.test(seg);
     var slot = ctx.plan && ctx.plan[w.date] && ctx.plan[w.date][w.meal];
     if (!allDay && slot && slot.status === 'made') return null; // already made: nothing to plan
-    var note = '';
+    var note = '', m2;
     if (m) {
       note = planDish(seg.slice(m.index + m[0].length).replace(/\b(?:for\s+us|us|for\s+(?:all\s+of\s+us|everyone|the\s+family))\b/g, ' '));
       if (!note || note.length < 3 || /^(?:it|that|this|something|food|whatever|the\s+cooking|cooking|again)$/.test(note) || note.split(' ').length > 6) note = '';
     } else if (ev) note = ev[1].replace(/^(?:a|an|the)\s+/, '').replace(/^party$/, ''); // "a party" says nothing the status doesn't
+    else if (TAKEOUT_RE.test(seg)) note = /\bpizza\b/.test(seg) ? 'Pizza (takeout)' : 'Takeout';
+    else if ((m2 = /\b(?:at|to)\s+((?!a\b|the\b)[a-z]+'s)(?:\s+(?:house|place))?\b/.exec(seg))) note = m2[1]; // "dinner at mama's": her place
     else {
       var at = /\beat(?:ing)?\s+(?:out\s+)?at\s+([a-z0-9'& ]{2,30}?)(?=\s+(?:tomorrow|tonight|today|on|for|this|all|with)\b|[,.!?]|$)/.exec(seg);
       if (at && !/^(?:a\s+restaurant|home|the\s+house)$/.test(at[1])) note = at[1].replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); }).replace(/'S\b/g, "'s");
@@ -405,6 +409,16 @@
     // the dish: what follows the verb, without the when-words (or before it: "adobo for dinner tomorrow, let's do that")
     var frozen = /\b(?:from|out of)\s+the\s+freezer\b|\bfrozen\b/.test(seg);
     var dish = planDish(seg.slice(v.index + v[0].length));
+    // "we're having a party on Saturday", "we're going to mama's for dinner": not a dish: Out / party
+    var evd = new RegExp('^(?:a|an|the|my|our)?\\s*(?:[a-z\']+\\s+){0,3}?' + EVENT_WORDS + '$').exec(dish), plc = /^(?:(?:at|to|over\s+at|over\s+to)\s+)?((?!a\b|the\b)[a-z]+'s)(?:\s+(?:house|place))?$/.exec(dish);
+    if (evd || plc) {
+      var slotE = ctx.plan && ctx.plan[date] && ctx.plan[date][meal];
+      if (slotE && slotE.status === 'made') return null;
+      var noteE = plc ? plc[1] : dish.replace(/^(?:a|an|the)\s+/, '').replace(/^party$/, '');
+      noteE = noteE ? noteE.charAt(0).toUpperCase() + noteE.slice(1) : '';
+      return { kind: 'plan', status: 'out', date: date, meal: meal, note: noteE, title: 'Out / party' + (noteE ? ': ' + noteE : ''), recipeId: null, dish: noteE,
+        days: weekLeft(today, wk), prev: slotE && slotE.title && ['skipped', 'mama', 'out'].indexOf(slotE.status) < 0 ? slotE.title : '' };
+    }
     if (!dish || dish.length < 3 || /^(?:it|that|this|something|food|whatever|leftovers?|out|shopping)$/.test(dish) || dish.split(' ').length > 6) return null;
     // 795: "the leftover adobo": a Leftovers meal of that cooked dish in the fridge (one made at a meal)
     var lo = /^(?:the\s+)?left ?overs?\s+(?:of\s+(?:the\s+|our\s+)?)?(.+)$/.exec(dish) || /^(.+?)\s+left ?overs?$/.exec(dish);
