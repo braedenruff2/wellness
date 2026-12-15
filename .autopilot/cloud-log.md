@@ -754,3 +754,4 @@
 - 08:07 AST: APK 0.1.20261215.1207 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 819.
 - 08:08 AST: checked 817 (Recent for every new card kind + Undo for each): already worked; e2e-voice 817 pins it. No app change.
 - 08:17 AST: checked 820 (Mama cooked + Ate out / takeout cards at 320 px 1.3x light/dark/night: 44 px taps, contrast, no sideways scroll): pass; e2e-voice 820 pins it.
+- 08:25 AST: stopped on pace SKIP (weekly 25% left vs 25.5% continue, 5-hour 67%). Open for anyone: 738, 742, 774, 785, 814, 821, 822; 750 [drive] waits for him to use Tell Cooking; 652 [drive, PC]. Latest APK 0.1.20261215.1207.
