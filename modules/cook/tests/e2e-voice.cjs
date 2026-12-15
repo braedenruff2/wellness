@@ -470,6 +470,30 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual(await has(), true);
   });
 
+  await t.step('786: "I took the chicken out of the freezer" -> an "Out of the freezer to thaw" card; Add moves it to the fridge (2 days), Undo puts it back in the freezer', async () => {
+    await page.goto(base + '#cook/say');
+    await page.fill('#ck-say-text', 'we have frozen chicken thighs');
+    await page.click('#ck-say-check'); await page.waitForSelector('#ck-say-add'); await page.click('#ck-say-add'); await page.waitForSelector('#ck-say-done');
+    const chick = async () => (await cook()).pantry.find((x) => x.name === 'chicken thighs');
+    assert.strictEqual((await chick()).cat, 'frozen');
+    await page.fill('#ck-say-text', 'I took the chicken thighs out of the freezer for tomorrow');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-0-0-name');
+    assert.ok(/Out of the freezer to thaw \(use within 2 days\)/.test(await page.textContent('#ck-say-card')));
+    assert.strictEqual(await page.inputValue('#ck-say-0-0-name'), 'chicken thighs');
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    assert.ok(/Thawing in the fridge: chicken thighs/.test(await page.textContent('#ck-say-done')));
+    const th = await chick();
+    assert.strictEqual(th.cat, 'meat');
+    assert.strictEqual(th.expires, '2026-12-14');
+    await page.click('#ck-say-undo');
+    await page.waitForFunction(() => document.getElementById('toast').textContent === 'Undone');
+    const back = await chick();
+    assert.strictEqual(back.cat, 'frozen');
+    assert.strictEqual(back.thawed, undefined);
+  });
+
   await t.step('763: the done card\'s Food log button opens the day the lines went in ("yesterday" -> yesterday\'s log; today -> the log)', async () => {
     await page.goto(base + '#cook/say');
     await page.fill('#ck-say-text', 'yesterday we had pancit for dinner');
