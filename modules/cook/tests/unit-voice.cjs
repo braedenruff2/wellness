@@ -120,9 +120,14 @@ test('what it cannot place goes to the chat, not a guess: questions, cooked left
     assert.strictEqual(r.actions.length, 0, t);
     assert.strictEqual(r.ok, false, t);
   }
+  // 799: servings left with no dish named, right after eating one dish at lunch or dinner: that dish (cooked food)
   const r = parse('we ate pancit for lunch and we have 2 servings left');
-  assert.deepStrictEqual(r.actions.map((a) => a.kind), ['ate']);
-  assert.deepStrictEqual(r.unplaced, ['we have 2 servings left']);
+  assert.deepStrictEqual(r.actions.map((a) => a.kind), ['ate', 'cooked']);
+  assert.deepStrictEqual([r.actions[1].key, r.actions[1].title, r.actions[1].servings, r.actions[1].isNew], ['2026-12-12|lunch', 'Pancit', 2, true]);
+  assert.deepStrictEqual(r.unplaced, []);
+  // two foods, or a breakfast: which dish isn't sure: the chat, with the dish said when there was one
+  assert.deepStrictEqual(parse("we had rice and adobo for dinner and there's 2 servings left").unplaced, ["there's 2 servings left"]);
+  assert.deepStrictEqual(parse("we had sinigang for breakfast and there's 3 servings left").unplaced, ["there's 3 servings left (the sinigang)"]);
 });
 
 test('an unknown food is kept as said and marked unknown (the log keeps it; nutrition can be asked later)', () => {
@@ -1004,5 +1009,21 @@ test('797 hunt: a party, someone\'s place or takeout said as the "dish" is Out /
   assert.strictEqual(V.parse('we had pizza at a party', ctx).actions[0].text, 'pizza');
   assert.strictEqual(V.parse("she had rice at daycare", ctx).actions[0].text, 'rice');
   for (const t of ["we ate at mama's house", 'we ordered pizza']) assert.deepStrictEqual(V.parse(t, ctx).actions, [], t);
+});
+test('799: "we had sinigang for dinner and there\'s 3 servings left" -> the food log line and Sinigang on the cooked-food list (3); apply / undo; "before bed" isn\'t food', () => {
+  const s = K.defaults(); K.ensureWeekPlan(s, at(19));
+  const r = V.parse("we had sinigang for dinner and there's 3 servings left", { now: at(19), plan: s.plan.days, cooked: P.cookedList(s, at(19)) });
+  assert.deepStrictEqual(V.describe(r), ['Food log (you and {child}, dinner): sinigang', 'Cooked food: Sinigang, 3 servings left']);
+  const done = V.apply(s, r, at(19));
+  assert.deepStrictEqual(P.get(s).cooked.map((c) => [c.key, c.title, c.servings]), [['2026-12-12|dinner', 'Sinigang', 3]]);
+  V.undo(s, done);
+  assert.deepStrictEqual(P.get(s).cooked, []);
+  // a dish already on the cooked list: its servings are set
+  P.setCooked(s, '2026-12-12', 'lunch', 'Chicken tinola', 4, at(19));
+  const r2 = V.parse('we had the tinola for dinner and there are 2 bowls left', { now: at(19), plan: s.plan.days, cooked: P.cookedList(s, at(19)) });
+  assert.deepStrictEqual(r2.actions.map((a) => a.kind + ':' + (a.key || '') + ':' + (a.servings != null ? a.servings : '')), ['ate::', 'cooked:2026-12-12|lunch:2']);
+  for (const [t, want] of [['she had a bottle of milk before bed', 'a bottle of milk'], ['I had a protein shake after my workout', 'a protein shake'], ['she had crackers after her nap', 'crackers']]) {
+    assert.strictEqual(parse(t).actions[0].text, want, t);
+  }
 });
 console.log(n + ' tests passed');
