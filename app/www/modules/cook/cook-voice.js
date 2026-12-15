@@ -439,8 +439,29 @@
     return { kind: 'plan', status: 'guests', date: w.date, meal: w.meal, guests: n, note: who ? 'my ' + who : '', title: 'Guests',
       recipeId: null, dish: '', days: weekLeft(w.today, w.wk), prev: (ctx.guests && ctx.guests[w.date + '|' + w.meal]) || 0, slotTitle: slot && slot.title || '' };
   }
+  /* 811: "Mama cooked dinner tonight", "mama made sinigang", "lola brought pancit for lunch yesterday": that meal (today or
+     yesterday) was Mama's, with the dish as its note */
+  var MAMA_PAST_RE = /\b(?:mama|nanay|lola|grandma|my\s+mom|my\s+mother|mom)\s+(?:just\s+|already\s+)?(?:cooked|made|brought|did|prepared)\b/;
+  function mamaPastFor(seg, now, ctx) {
+    var m = MAMA_PAST_RE.exec(seg);
+    if (!m || /\btomorrow\b|\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b|\blast\s+(?:week|month|time)\b|\bago\b|\b(?:used\s+to|always|usually|every)\b/.test(seg)) return null;
+    var Kc = K(), D = root.WLDates || require('../../lib/dates.js'), today = Kc.iso(now), date = dateFor(seg, now);
+    if (date !== today && date !== D.addDays(today, -1)) return null;
+    var mm = /\b(?:cooked|made|did|brought|prepared)\s+(breakfast|lunch|dinner|supper)\b/.exec(seg);
+    var meal = namedMeal(seg) || (mm && MEAL_WORDS[mm[1]]) || (/\btonight\b|\blast\s+night\b|\bthis\s+evening\b/.test(seg) ? 'dinner' : now.getHours() < 10 ? 'breakfast' : now.getHours() < 15 ? 'lunch' : 'dinner');
+    if (meal === 'snack') return null;
+    var slot = ctx.plan && ctx.plan[date] && ctx.plan[date][meal];
+    if (slot && slot.status === 'made') return null; // he marked it made: the chat sorts it out
+    var note = planDish(seg.slice(m.index + m[0].length).replace(/\b(?:for\s+us|us|for\s+(?:all\s+of\s+us|everyone|the\s+family))\b/g, ' ')
+      .replace(/\b(?:yesterday|last\s+night|earlier|just\s+now)\b/g, ' '));
+    if (!note || note.length < 3 || /^(?:it|that|this|something|food|whatever|the\s+cooking|cooking|again|dinner|lunch)$/.test(note) || note.split(' ').length > 6) note = '';
+    note = note ? note.charAt(0).toUpperCase() + note.slice(1) : '';
+    var days = [{ date: D.addDays(today, -1), label: 'Yesterday' }, { date: today, label: 'Today' }];
+    return { kind: 'plan', status: 'mama', past: true, date: date, meal: meal, note: note, title: 'Mama cooked' + (note ? ': ' + note : ''),
+      recipeId: null, dish: note, days: days, prev: slot && slot.title && ['skipped', 'mama', 'out'].indexOf(slot.status) < 0 ? slot.title : '' };
+  }
   function slotStatusFor(seg, now, ctx) {
-    var gu = guestsFor(seg, now, ctx);
+    var gu = guestsFor(seg, now, ctx) || mamaPastFor(seg, now, ctx);
     if (gu) return gu;
     var m = MAMA_PLAN_RE.exec(seg), ev = !m && OUT_EVENT_RE.exec(seg), eo = !m && EAT_OUT_RE.exec(seg);
     var sk = !m && !ev && !eo && SKIP_PLAN_RE.exec(seg);
@@ -1159,6 +1180,7 @@
         var dlm = (a.days || []).filter(function (x) { return x.date === a.date; })[0], dlab = dlm ? dlm.label : a.date;
         lines.push((a.allDay ? dlab + ': out all day' : dlab + '’s ' + a.meal + ': ' + (a.status === 'mama' ? 'Mama cooks' : 'out / party')) +
           (a.note ? ' (' + a.note + ')' : '') + (a.prev ? ', instead of ' + a.prev : ''));
+        if (a.past) lines[lines.length - 1] = lines[lines.length - 1].replace(': Mama cooks', ': Mama cooked');
       } else if (a.kind === 'plan') {
         var dl = (a.days || []).filter(function (x) { return x.date === a.date; })[0];
         lines.push((dl ? dl.label : a.date) + '’s ' + a.meal + ': ' + a.title + (a.prev && a.prev !== a.title ? ' (instead of ' + a.prev + ')' : ''));
@@ -1295,10 +1317,11 @@
       } else if (a.kind === 'plan' && (a.status === 'mama' || a.status === 'out')) {
         // 796/797: Mama cooks / Out or a party: what she's making or where (optional), the day and the meal (or all day)
         var isMama = a.status === 'mama';
-        h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>' + (isMama ? 'Mama cooks' : 'Out or a party') + '</legend>' +
-          '<label for="ck-say-' + i + '-note" class="meta">' + (isMama ? 'What she’s making (optional)' : 'Where / what (optional)') + '</label><input id="ck-say-' + i + '-note" type="text" maxlength="120" value="' + esc(a.note || '') + '" style="width:100%">' +
+        h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>' + (isMama ? (a.past ? 'Mama cooked' : 'Mama cooks') : 'Out or a party') + '</legend>' +
+          '<label for="ck-say-' + i + '-note" class="meta">' + (isMama ? (a.past ? 'What she made (optional)' : 'What she’s making (optional)') : 'Where / what (optional)') + '</label><input id="ck-say-' + i + '-note" type="text" maxlength="120" value="' + esc(a.note || '') + '" style="width:100%">' +
           daySlotHtml(i, a, 'For', !isMama, true) +
-          (a.prev ? '<p class="meta" style="margin:6px 0 0">Instead of ' + esc(a.prev) + ' (it comes off the shopping list)</p>' : '') +
+          (a.prev ? '<p class="meta" style="margin:6px 0 0">Instead of ' + esc(a.prev) + (a.past ? '' : ' (it comes off the shopping list)') + '</p>' : '') +
+          (a.past ? '<p class="meta" style="margin:6px 0 0">Then “Log to food log” on that meal in Cooking puts it in your food log.</p>' : '') +
           '</fieldset>';
       } else if (a.kind === 'plan') {
         h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>Plan a meal</legend>' +
@@ -1402,7 +1425,7 @@
       } else if (a.kind === 'plan' && (a.status === 'mama' || a.status === 'out')) {
         var mn = v('ck-say-' + i + '-note').replace(/\s+/g, ' ').trim().slice(0, 120), md = v('ck-say-' + i + '-day'), mm = v('ck-say-' + i + '-slot');
         var mall = a.status === 'out' && mm === 'all';
-        var mo = Object.assign({}, a, { note: mn, title: (a.status === 'mama' ? 'Mama cooks' : 'Out / party') + (mn ? ': ' + mn : ''), allDay: mall || undefined,
+        var mo = Object.assign({}, a, { note: mn, title: (a.status === 'mama' ? (a.past ? 'Mama cooked' : 'Mama cooks') : 'Out / party') + (mn ? ': ' + mn : ''), allDay: mall || undefined,
           date: (a.days || []).some(function (x) { return x.date === md; }) ? md : a.date,
           meal: /^(?:breakfast|lunch|dinner)$/.test(mm) ? mm : a.meal });
         if (mo.date !== a.date || mo.meal !== a.meal || mall) mo.prev = '';

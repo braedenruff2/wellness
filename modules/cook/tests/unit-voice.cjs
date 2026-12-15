@@ -907,10 +907,10 @@ test('796: "Mama is cooking tomorrow night" / "Mama will cook lunch on Sunday" /
   }
   const r = V.parse("Mama's making sinigang for dinner tomorrow", ctx());
   assert.deepStrictEqual(V.describe(r), ['Tomorrow’s dinner: Mama cooks (Sinigang), instead of ' + sun0.dinner.title]);
-  // not plans for Mama: past, next week, a made meal
+  // not plans for Mama: the past (811: that's "Mama cooked", a.past), next week, a made meal
   s.plan.days['2026-12-12'].dinner.status = 'made';
   for (const t of ['mama cooked dinner yesterday', 'mama made sinigang', 'mama is cooking on Monday', 'mama is cooking tonight']) {
-    assert.ok(!V.parse(t, ctx()).actions.some((a) => a.kind === 'plan'), t);
+    assert.ok(!V.parse(t, ctx()).actions.some((a) => a.kind === 'plan' && !a.past), t);
   }
   s.plan.days['2026-12-12'].dinner.status = 'planned';
   // two parts: Mama's plan and a fridge line
@@ -1185,5 +1185,26 @@ test('815: "make tinola tomorrow and adobo on sunday" / "pancit for lunch tomorr
   assert.deepStrictEqual([s.plan.days['2026-12-13'].lunch.recipeId, s.plan.days['2026-12-13'].dinner.recipeId], ['pancit', 'sinigang']);
   V.undo(s, done);
   assert.deepStrictEqual(s.plan.days, before);
+});
+test('811: "Mama cooked dinner tonight" / "mama made sinigang" / "lola brought pancit for lunch yesterday" -> that meal Mama cooked (dish as note); undo; not last week, not a made meal', () => {
+  const EVE = at(18, 30); // Saturday 12 Dec
+  const s = K.defaults(); K.ensureWeekPlan(s, EVE);
+  const ctx = () => ({ now: EVE, plan: s.plan.days });
+  for (const [t, want] of [['Mama cooked dinner tonight', ['2026-12-12', 'dinner', '']], ['mama made sinigang', ['2026-12-12', 'dinner', 'Sinigang']],
+    ['lola brought pancit for lunch yesterday', ['2026-12-11', 'lunch', 'Pancit']], ['my mom made breakfast', ['2026-12-12', 'breakfast', '']]]) {
+    const r = V.parse(t, ctx());
+    assert.deepStrictEqual(r.actions.map((a) => [a.kind, a.status, a.past, a.date, a.meal, a.note]), [['plan', 'mama', true].concat(want)], t);
+  }
+  assert.deepStrictEqual(V.describe(V.parse('mama made sinigang', ctx())), ['Today’s dinner: Mama cooked (Sinigang), instead of ' + s.plan.days['2026-12-12'].dinner.title]);
+  assert.deepStrictEqual(V.parse('mama made sinigang', ctx()).actions[0].days.map((d) => d.label), ['Yesterday', 'Today']);
+  for (const t of ['mama made sinigang last week', 'mama always makes sinigang', 'mama made sinigang 3 days ago']) assert.ok(!V.parse(t, ctx()).actions.some((a) => a.past), t);
+  const d0 = JSON.parse(JSON.stringify(s.plan.days['2026-12-12'].dinner));
+  const done = V.apply(s, V.parse('mama made sinigang', ctx()), EVE);
+  assert.deepStrictEqual([s.plan.days['2026-12-12'].dinner.status, s.plan.days['2026-12-12'].dinner.note], ['mama', 'Sinigang']);
+  assert.deepStrictEqual(K.slotFood(s, '2026-12-12', 'dinner'), { text: 'Sinigang', tags: ['Mama cooked'] }, 'what the food log takes');
+  V.undo(s, done);
+  assert.deepStrictEqual(s.plan.days['2026-12-12'].dinner, d0);
+  K.markSlot(s, '2026-12-12', 'dinner', 'made', undefined, EVE);
+  assert.ok(!V.parse('mama made sinigang', ctx()).actions.some((a) => a.past), 'he marked it made');
 });
 console.log(n + ' tests passed');
