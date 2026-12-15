@@ -17,9 +17,9 @@ const SCREENS = ['#home', '#faith/today', '#faith/day/3', '#faith/pray', '#faith
       await page.goto(base + h); await page.waitForTimeout(50);
       const s = await page.evaluate(() => Array.from(document.querySelectorAll('#view button, #view .btn, #view .chip, #view .subnav a, #wl-today a'))
         .filter((e) => e.offsetParent !== null)
-        .map((e) => ({ t: (e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 30), h: Math.round(e.getBoundingClientRect().height) }))
-        .filter((x) => x.h > 0 && x.h < 44));
-      s.forEach((x) => small.push(label + ' ' + h + ' "' + x.t + '" ' + x.h + 'px'));
+        .map((e) => ({ t: (e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 30), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width) }))
+        .filter((x) => x.h > 0 && (x.h < 44 || x.w < 44))); // 784: width too
+      s.forEach((x) => small.push(label + ' ' + h + ' "' + x.t + '" ' + x.w + 'x' + x.h + 'px'));
     }
     assert.deepStrictEqual(small, []);
   }

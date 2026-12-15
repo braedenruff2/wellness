@@ -107,7 +107,7 @@ const DRAFT = 'She cries every time I put her down in the crib unless she is alr
     await page.goto(base + '#coach'); await page.goto(base + '#home'); await page.reload();
     await page.waitForSelector('.home-card[data-module="coach"] #co-draft-line');
     const card = '.home-card[data-module="coach"]';
-    const small = await page.$$eval(card + ' a.btn, ' + card + ' button', (els) => els.filter((e) => e.offsetParent).map((e) => ({ t: e.textContent.trim(), h: Math.round(e.getBoundingClientRect().height) })).filter((x) => x.h < 44));
+    const small = await page.$$eval(card + ' a.btn, ' + card + ' button', (els) => els.filter((e) => e.offsetParent).map((e) => ({ t: e.textContent.trim(), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width) })).filter((x) => x.h < 44 || x.w < 44));
     assert.deepStrictEqual(small, []);
     const cut = await page.$$eval(card + ' *', (els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible').map((e) => e.id || e.className));
     assert.deepStrictEqual(cut, []);
@@ -152,7 +152,7 @@ const DRAFT = 'She cries every time I put her down in the crib unless she is alr
       const card = '.home-card[data-module="coach"]';
       await page.waitForSelector(card + ' #co-advice-step');
       await page.waitForSelector(card + ' #co-draft-line');
-      const small = await page.$$eval(card + ' a.btn, ' + card + ' button', (els) => els.filter((e) => e.offsetParent).map((e) => ({ t: e.textContent.trim(), h: Math.round(e.getBoundingClientRect().height) })).filter((x) => x.h < 44));
+      const small = await page.$$eval(card + ' a.btn, ' + card + ' button', (els) => els.filter((e) => e.offsetParent).map((e) => ({ t: e.textContent.trim(), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width) })).filter((x) => x.h < 44 || x.w < 44));
       assert.deepStrictEqual(small, []);
       const low = await page.evaluate((sel) => {
         const rgb = (s) => (s.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);

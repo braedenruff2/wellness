@@ -27,7 +27,7 @@ const W = require('./lib/web.cjs');
     localStorage.setItem('wl.workout.v1', JSON.stringify(w));
   });
   const small = (sel) => page.$$eval(sel, (els) => els.filter((e) => e.offsetParent !== null)
-    .map((e) => ({ t: (e.textContent || e.getAttribute('aria-label') || e.id || '').trim().slice(0, 30), h: Math.round(e.getBoundingClientRect().height) })).filter((x) => x.h < 44));
+    .map((e) => ({ t: (e.textContent || e.getAttribute('aria-label') || e.id || '').trim().slice(0, 30), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width) })).filter((x) => x.h < 44 || x.w < 44));
   const contrast = (root) => page.evaluate((rootSel) => {
     const rgb = (s) => (s.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
     const lum = (c) => { c = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };

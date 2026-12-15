@@ -200,7 +200,7 @@ const FAKE = `
       const r = await page.evaluate(() => ({
         over: document.documentElement.scrollWidth - window.innerWidth,
         small: Array.from(document.querySelectorAll('#view button, #view .chip, #view .btn, #view .subnav a')).filter((e) => e.offsetParent !== null)
-          .map((e) => ({ t: e.textContent.trim().slice(0, 20), h: Math.round(e.getBoundingClientRect().height) })).filter((x) => x.h < 44)
+          .map((e) => ({ t: e.textContent.trim().slice(0, 20), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width) })).filter((x) => x.h < 44 || x.w < 44)
       }));
       assert.strictEqual(r.over, 0, h + ' overflows ' + r.over);
       assert.deepStrictEqual(r.small, [], h + ' ' + JSON.stringify(r.small));

@@ -203,8 +203,8 @@ const Wb = require('../../../tests/lib/web.cjs');
       const r = await page.evaluate(() => {
         const over = document.documentElement.scrollWidth - window.innerWidth;
         const small = Array.from(document.querySelectorAll('#view button, #view a.btn, #view label.btn')).filter((e) => e.offsetParent !== null)
-          .map((e) => ({ t: e.textContent.trim().slice(0, 25), h: Math.round(e.getBoundingClientRect().height), right: Math.round(e.getBoundingClientRect().right) }))
-          .filter((x) => x.h < 44 || x.right > window.innerWidth + 1);
+          .map((e) => ({ t: e.textContent.trim().slice(0, 25), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width), right: Math.round(e.getBoundingClientRect().right) }))
+          .filter((x) => x.h < 44 || x.w < 44 || x.right > window.innerWidth + 1);
         return { over, small };
       });
       assert.strictEqual(r.over, 0, h + ' overflow: ' + r.over);
@@ -282,8 +282,8 @@ const Wb = require('../../../tests/lib/web.cjs');
     const check320 = await page.evaluate((sel) => {
       const over = document.documentElement.scrollWidth - window.innerWidth;
       const small = Array.from(document.querySelectorAll(sel + ' summary, ' + sel + ' button')).filter((e) => e.offsetParent !== null)
-        .map((e) => ({ t: (e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 25), h: Math.round(e.getBoundingClientRect().height), right: Math.round(e.getBoundingClientRect().right) }))
-        .filter((x) => x.h < 44 || x.right > window.innerWidth + 1);
+        .map((e) => ({ t: (e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 25), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width), right: Math.round(e.getBoundingClientRect().right) }))
+        .filter((x) => x.h < 44 || x.w < 44 || x.right > window.innerWidth + 1);
       return { over, small };
     }, slotSel);
     assert.strictEqual(check320.over, 0, '#cook/week expanded overflow: ' + check320.over);
@@ -367,8 +367,8 @@ const Wb = require('../../../tests/lib/web.cjs');
     const a11y = await page.evaluate(() => {
       const over = document.documentElement.scrollWidth - window.innerWidth;
       const small = Array.from(document.querySelectorAll('#ck-pantry-cats button')).map((e) => ({
-        t: e.textContent.trim(), h: Math.round(e.getBoundingClientRect().height), right: Math.round(e.getBoundingClientRect().right)
-      })).filter((x) => x.h < 44 || x.right > window.innerWidth + 1);
+        t: e.textContent.trim(), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width), right: Math.round(e.getBoundingClientRect().right)
+      })).filter((x) => x.h < 44 || x.w < 44 || x.right > window.innerWidth + 1);
       return { over, small };
     });
     assert.strictEqual(a11y.over, 0, 'overflow: ' + a11y.over);

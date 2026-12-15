@@ -50,11 +50,11 @@ const W = require('./lib/web.cjs');
           const r = e.getBoundingClientRect();
           return {
             t: (e.textContent || e.getAttribute('aria-label') || e.id || '').trim().slice(0, 40),
-            right: Math.round(r.right), h: Math.round(r.height),
+            right: Math.round(r.right), h: Math.round(r.height), w: Math.round(r.width),
             clipped: e.scrollWidth > e.clientWidth + 1
           };
         })
-        .filter((x) => x.right > window.innerWidth || x.clipped || x.h < 44));
+        .filter((x) => x.right > window.innerWidth || x.clipped || x.h < 44 || x.w < 44));
       assert.deepStrictEqual(bad, [], theme + ': cut-off, clipped or small buttons');
       // every card's own content stays inside the card
       const spill = await page.$$eval('.home-card', (els) => els.map((c) => {
