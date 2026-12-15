@@ -345,6 +345,40 @@
   var PLAN_VERB_RE = /(?:^|\b)(?:(?:we|i)(?:'ll|'d| will| would|'re going to| are going to|'re gonna| are gonna|'m going to| am going to|'m gonna| want to| wanna)\s+(?!(?:have|need)\s+to\b|eat\s+out\b|go\b)(?:(?:have|make|cook|eat|do)\s+)?|(?:we|i)(?:'re| are|'m| am)\s+(?:having|making|cooking|doing)\s+|let'?s\s+(?:(?:have|make|cook|eat|do)\s+)?|(?:we|i)\s+plan\s+to\s+(?:have|make|cook|eat|do)\s+|^(?:please\s+)?(?:plan|make|cook)\s+)(?!to\b|out\b|some\s+shopping\b|groceries\b)/;
   var PLAN_WHEN_RE = /\b(?:tomorrow|tonight|today|this\s+(?:morning|evening)|(?:mon|tues|wednes|thurs|fri|satur|sun)day|breakfast|lunch|dinner|supper)\b/;
   var WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+  /* 802: "I cooked tinola for dinner", "we made adobo, there's 4 servings", "I just made a big pot of sinigang":
+     cooked food for the fridge list ({kind: 'cooked', isNew, servings or null for the card's box}), and when it is
+     today's planned lunch/dinner, a "Mark it made" tick (made). null: not sure it's a dish (the chat). */
+  var COOKED_RE = /^(?:(?:and|so|then|also)\s+)?(?:we|i)(?:'ve|\s+have)?\s+(?:just\s+|already\s+)?(?:cooked|made|finished\s+(?:cooking|making)|prepared|whipped\s+up)\s+(.+)$/;
+  function cookedMade(seg, now, ctx) {
+    var m = COOKED_RE.exec(seg);
+    if (!m) return null;
+    var Kc = K(), rest = m[1];
+    var nm = /\b(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|a couple of|a couple|a few)\s+(?:more\s+)?(?:servings?|portions?|bowls?|plates?|containers?|tubs?)\b/.exec(rest);
+    var n = nm ? Math.max(0, Math.min(20, Math.round(numOf(nm[1])))) : null;
+    var dish = rest.replace(/\s*(?:,|\b(?:and|so|with|enough)\b)\s*(?:there(?:'s|\s+is|\s+are)|we\s+have|it\s+(?:makes|made)|that's|which\s+is|about|around|\d|for\s+(?:\d|a\s+few|the\s+week))\b.*$/, '')
+      .replace(/\b(?:for|at)\s+(?:breakfast|brunch|lunch|dinner|supper)\b|\b(?:tonight|today|yesterday|last\s+night|this\s+(?:morning|afternoon|evening)|just\s+now|earlier)\b/g, ' ')
+      .replace(/^\s*(?:a\s+(?:big\s+|huge\s+|large\s+|small\s+)?(?:pot|batch|tray|pan)\s+of|some|the|our|a|an)\s+/, '')
+      .replace(/\s+(?:for\s+(?:us|everyone|her|him|them|me))\b.*$/, '').replace(/[\s,.!?]+$/, '').replace(/\s+/g, ' ').trim();
+    if (!dish || dish.length < 3 || dish.split(' ').length > 6 ||
+      /^(?:it|that|this|something|food|dinner|lunch|breakfast|a\s+mistake|mistakes?|coffee|tea|a\s+list|a\s+plan|plans|the\s+bed|bed|a\s+mess|an?\s+appointment|time|sure|it\s+work)$/.test(dish)) return null;
+    var meal = namedMeal(seg), date = dateFor(seg, now);
+    if (!meal) meal = /\btonight\b|\blast\s+night\b|\bthis\s+evening\b/.test(seg) ? 'dinner' : now.getHours() < 15 ? 'lunch' : 'dinner';
+    if (meal !== 'lunch' && meal !== 'dinner') return null; // the cooked-food list is lunches and dinners
+    var f = [{ text: dish }], today = Kc.iso(now);
+    var pl = date === today ? plannedFor(f, ctx.planned, meal, seg) : null;
+    if (pl && pl.meal !== meal && !namedMeal(seg)) meal = pl.meal;
+    if (pl && pl.meal !== meal) pl = null;
+    var recipe = (Kc.RECIPES || []).filter(function (r) { return r && r.title && namesDish(f[0], r.title, true); })[0];
+    // not a dish it knows, no meal or servings said: the chat
+    if (!pl && !recipe && n == null && !namedMeal(seg) && !/\b(?:tonight|last\s+night)\b/.test(seg)) return null;
+    var key = date + '|' + meal, exist = (ctx.cooked || []).filter(function (c) { return c && c.key === key; })[0];
+    if (exist && n == null && !pl) return null; // already on the list: "N servings left" says how many
+    var title = pl ? pl.title : dish.charAt(0).toUpperCase() + dish.slice(1);
+    var act = { kind: 'cooked', isNew: !exist, date: date, meal: meal, key: key, title: exist ? exist.title : title, servings: n };
+    if (exist) act.before = exist.servings;
+    if (pl) { act.made = pl; act.markMade = true; }
+    return act;
+  }
   /* the day and meal a plan sentence means: {today, wk, date, meal}; null for the past or next week (no plan yet) */
   function planWhen(seg, now) {
     if (!PLAN_WHEN_RE.test(seg) || /\b(?:yesterday|last\s+night|ago)\b/.test(seg)) return null;
@@ -484,7 +518,7 @@
     var said = clean(text);
     var t = stripWake(said).toLowerCase();
     var res = { text: said, actions: [], unplaced: [], ok: false };
-    var lastHave = null, lastAte = null, carry = null; // 771: the meal / day said once for the whole sentence
+    var lastHave = null, lastAte = null, carry = null, lastCooked = null; // 802: lastCooked takes a "... and there are 4 servings" after it // 771: the meal / day said once for the whole sentence
     // 797: "no dinner tomorrow, we are at a party": the reason is its own part; it goes with the meal and day before it
     var segs = segments(t).reduce(function (acc, sg) {
       var prev = acc[acc.length - 1];
@@ -556,7 +590,10 @@
       }
       // 769: a meal to plan ("make tinola tomorrow")
       var pl = slotStatusFor(seg, now, ctx) || planFor(seg, now, ctx);
-      if (pl) { res.actions.push(pl); lastHave = null; lastAte = null; return; }
+      if (pl) { res.actions.push(pl); lastHave = null; lastAte = null; lastCooked = null; return; }
+      // 802: "I cooked tinola for dinner": cooked food (and today's planned meal made)
+      var cmade = cookedMade(seg, now, ctx);
+      if (cmade) { res.actions.push(cmade); lastHave = null; lastAte = null; lastCooked = cmade; return; }
       var o = OUT_RE.exec(seg), e = EAT_RE.exec(seg), h = HAVE_RE.exec(seg);
       // 787: into the freezer (cooked food from the fridge list, or a fridge item)
       var fzm = FREEZE_IN_RE.exec(seg) || FREEZE_RE.exec(seg);
@@ -677,6 +714,10 @@
               var nj = cookedHave(after + ' ' + justAte, { cooked: [], made: [{ date: lastAte.date, meal: lastAte.meal, title: justAte.charAt(0).toUpperCase() + justAte.slice(1) }] });
               if (nj) ca = nj;
             }
+          }
+          if (!ca && lastCooked && lastCooked.servings == null) {
+            var lcn = /\b(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|a couple of|a couple|a few)\s+(?:more\s+)?(?:servings?|portions?|bowls?|plates?|containers?|tubs?)\b/.exec(after);
+            if (lcn) { lastCooked.servings = Math.max(0, Math.min(20, Math.round(numOf(lcn[1])))); lastCooked = null; return; }
           }
           if (ca) { res.actions.push(ca); lastHave = null; lastAte = null; return; }
           res.unplaced.push(justAte ? seg + ' (the ' + justAte + ')' : seg); return;
@@ -814,6 +855,18 @@
         done.plans = (done.plans || []).concat([{ date: a.date, meal: a.meal, before: pbefore }]);
       } else if (a.kind === 'cooked') {
         var Pc = Pl(); if (!Pc) return;
+        // 802: today's planned meal made, as Today's Made it does (the recipe comes out of the fridge)
+        var mslot = a.made && a.markMade && state.plan && state.plan.days && state.plan.days[a.date] && state.plan.days[a.date][a.made.meal];
+        if (mslot && mslot.status !== 'made') {
+          var mBefore = JSON.parse(JSON.stringify(mslot)), mpBefore = {};
+          (state.pantry || []).forEach(function (x) { if (x && x.id) mpBefore[x.id] = JSON.stringify(x); });
+          Kc.markSlot(state, a.date, a.made.meal, 'made', undefined, now);
+          var mded = mBefore.recipeId && !mBefore.leftover && Kc.deductRecipe ? Kc.deductRecipe(state, mBefore.recipeId, now) : { updated: [] };
+          var mchanged = (state.pantry || []).filter(function (x) { return x && x.id && mpBefore[x.id] && mpBefore[x.id] !== JSON.stringify(x); })
+            .map(function (x) { return JSON.parse(mpBefore[x.id]); });
+          done.made.push({ date: a.date, meal: a.made.meal, slot: mBefore, pantry: mchanged, updated: mded.updated });
+        }
+        if (a.servings == null && !a.isNew) return; // nothing said about what's left
         var n = Math.max(0, Math.min(20, Math.round(+a.servings) || 0));
         var c0 = (Pc.get(state).cooked || []).filter(function (x) { return x && x.key === a.key; })[0];
         if (c0) { done.cooked.push({ key: c0.key, before: c0.servings }); c0.servings = n; }
@@ -1028,6 +1081,7 @@
         var dl = (a.days || []).filter(function (x) { return x.date === a.date; })[0];
         lines.push((dl ? dl.label : a.date) + '’s ' + a.meal + ': ' + a.title + (a.prev && a.prev !== a.title ? ' (instead of ' + a.prev + ')' : ''));
       } else if (a.kind === 'cooked') {
+        if (a.made && a.markMade) lines.push('Today’s ' + a.made.meal + ': ' + a.made.title + ' marked made');
         lines.push('Cooked food: ' + a.title + (a.servings == null ? ' (how many servings?)' : ', ' + a.servings + ' serving' + (a.servings === 1 ? '' : 's') + ' left'));
       } else if (a.kind === 'freeze') {
         lines.push('Freezer: ' + a.items.map(function (it) {
@@ -1160,7 +1214,9 @@
       } else if (a.kind === 'cooked') {
         h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>Cooked food in the fridge</legend>' +
           '<label for="ck-say-' + i + '-servings">' + esc(a.title) + ': servings left</label>' +
-          '<input id="ck-say-' + i + '-servings" type="number" inputmode="numeric" min="0" max="20" step="1" value="' + (a.servings != null ? esc(a.servings) : '') + '"' + (a.servings == null ? ' placeholder="how many?"' : '') + ' style="width:7em"></fieldset>';
+          '<input id="ck-say-' + i + '-servings" type="number" inputmode="numeric" min="0" max="20" step="1" value="' + (a.servings != null ? esc(a.servings) : '') + '"' + (a.servings == null ? ' placeholder="how many?"' : '') + ' style="width:7em">' +
+          (a.made ? '<label class="ck-say-tick ck-say-cooked"><input type="checkbox" id="ck-say-' + i + '-made"' + (a.markMade ? ' checked' : '') + '> Mark today’s ' + esc(a.made.meal) + ' (' + esc(a.made.title) + ') made</label>' : '') +
+          '</fieldset>';
       } else if (a.kind === 'freeze') {
         h += '<fieldset class="ck-say-act" data-say-act="' + i + '"><legend>Into the freezer</legend>';
         a.items.forEach(function (it, j) {
@@ -1254,7 +1310,9 @@
         out.actions.push(po);
       } else if (a.kind === 'cooked') {
         var raw = String(v('ck-say-' + i + '-servings') || '').trim(), sv = Math.round(+raw);
-        out.actions.push(Object.assign({}, a, { servings: raw !== '' && sv >= 0 && sv <= 20 ? sv : a.servings }));
+        var co = Object.assign({}, a, { servings: raw !== '' && sv >= 0 && sv <= 20 ? sv : a.servings });
+        if (a.made) co.markMade = on('ck-say-' + i + '-made'); // 802
+        out.actions.push(co);
       } else if (a.kind === 'freeze') {
         out.actions.push({ kind: 'freeze', items: a.items.map(function (it, j) {
           var id = 'ck-say-' + i + '-' + j;
@@ -1287,7 +1345,13 @@
     return out;
   }
 
-  var api = { parse: parse, apply: apply, undo: undo, describe: describe, amountName: amountName, guessCat: guessCat, segments: segments,
+  /* did apply() change anything? (every list it records into) */
+  function added(done) {
+    if (!done) return false;
+    return Object.keys(done).some(function (k) { return Array.isArray(done[k]) && done[k].length > 0; });
+  }
+
+  var api = { parse: parse, apply: apply, undo: undo, describe: describe, added: added, amountName: amountName, guessCat: guessCat, segments: segments,
     sayHtml: sayHtml, readCard: readCard, addRecent: addRecent, dropRecent: dropRecent };
   root.CookVoice = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

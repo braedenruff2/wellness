@@ -748,6 +748,62 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.waitForSelector('#ck-say-text');
   });
 
+  await t.step('802/803: "I cooked tinola for dinner" with tinola planned: servings box + Mark made; Add marks dinner made and lists the tinola; Undo. A new cooked entry alone ("I made adobo, there\'s 4 servings") is added, not "Nothing to add"', async () => {
+    await page.goto(base + '#cook');
+    await page.waitForSelector('#ck-say-open');
+    const day0 = await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      const d0 = JSON.parse(JSON.stringify(s.plan.days['2026-12-12'].dinner || null));
+      s.planner.cooked = [];
+      s.plan.days['2026-12-12'].dinner = { recipeId: 'tinola', title: 'Tinolang manok (chicken & ginger soup)', status: 'planned', note: '' };
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      return d0;
+    });
+    await page.goto(base + '#cook/say'); await page.reload();
+    await page.fill('#ck-say-text', 'I cooked tinola for dinner');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-0-servings');
+    assert.strictEqual(await page.textContent('#ck-say-card fieldset legend'), 'Cooked food in the fridge');
+    assert.strictEqual(await page.inputValue('#ck-say-0-servings'), '');
+    assert.strictEqual(await page.isChecked('#ck-say-0-made'), true);
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'night', textSize: 1.3 })); WL.applyLook(); });
+    const a = await audit('#ck-say-card button, #ck-say-card input[type="number"], .ck-say-tick', '#ck-say-card *');
+    assert.deepStrictEqual([a.small, a.low, a.over], [[], [], 0]);
+    await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1 })); WL.applyLook(); });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.fill('#ck-say-0-servings', '4');
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    let st = await cook();
+    assert.strictEqual(st.plan.days['2026-12-12'].dinner.status, 'made');
+    assert.deepStrictEqual(st.planner.cooked.map((c) => [c.key, c.servings]), [['2026-12-12|dinner', 4]]);
+    await page.click('#ck-say-undo');
+    await page.waitForFunction(() => !document.getElementById('ck-say-done'));
+    st = await cook();
+    assert.strictEqual(st.plan.days['2026-12-12'].dinner.status, 'planned');
+    assert.deepStrictEqual(st.planner.cooked, []);
+    // 803: only a new cooked-food entry
+    await page.fill('#ck-say-text', "I made adobo for lunch, there's 4 servings");
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-0-servings');
+    assert.strictEqual(await page.inputValue('#ck-say-0-servings'), '4');
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    st = await cook();
+    assert.deepStrictEqual(st.planner.cooked.map((c) => [c.key, c.title, c.servings]), [['2026-12-12|lunch', 'Adobo', 4]]);
+    await page.click('#ck-say-undo');
+    await page.waitForFunction(() => !document.getElementById('ck-say-done'));
+    assert.deepStrictEqual((await cook()).planner.cooked, []);
+    await page.evaluate((d0) => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      if (d0) s.plan.days['2026-12-12'].dinner = d0; else delete s.plan.days['2026-12-12'].dinner;
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+    }, day0);
+    await page.goto(base + '#cook'); await page.goto(base + '#cook/say'); await page.reload();
+    await page.waitForSelector('#ck-say-text');
+  });
+
   await t.step('764: Recent under Tell Cooking: the sentences added (what each did); tap one to check it again; Undo takes it off', async () => {
     await page.goto(base + '#cook/say');
     await page.waitForSelector('#ck-say-recent');
