@@ -623,7 +623,7 @@
   function micOk() { return !!(window.FCAndroid && typeof FCAndroid.listen === 'function'); }
   function sayCtx() {
     return { text: say.text, res: say.res, done: say.done, mic: micOk(), listening: say.listening, error: say.error,
-      childLabel: childLabel, today: K.iso(sayNow()) };
+      childLabel: childLabel, today: K.iso(sayNow()), recent: S.sayRecent || [] };
   }
   function sayNow() { return WL.logNow ? WL.logNow() : new Date(); }
   function sayParse(text) {
@@ -697,17 +697,28 @@
       save();
       // 763: the Food log button opens the day the lines went in ("yesterday")
       var ateDay = (res.actions.filter(function (a) { return a.kind === 'ate' && a.who.length; })[0] || {}).date;
-      say.done = { undo: done, lines: lines, date: ateDay || null }; say.res = null; say.text = '';
+      var recentAt = VO().addRecent(S, res.text || say.text, lines, d); save(); // 764
+      say.done = { undo: done, lines: lines, date: ateDay || null, recentAt: recentAt }; say.res = null; say.text = '';
       if (WL.refreshToday) WL.refreshToday();
       render(); WL.toast('Added'); var u = $('#ck-say-undo', view); if (u) try { u.focus(); } catch (e) {}
     };
     var cancel = $('#ck-say-cancel', view); if (cancel) cancel.onclick = function () { say.res = null; render(); var t = $('#ck-say-text', view); if (t) try { t.focus(); } catch (e) {} };
     var undo = $('#ck-say-undo', view);
     if (undo) undo.onclick = function () {
+      if (say.done && say.done.recentAt) VO().dropRecent(S, say.done.recentAt); // 764
       var ok = say.done && VO().undo(S, say.done.undo); say.done = null;
       if (ok) { save(); if (WL.refreshToday) WL.refreshToday(); }
       render(); WL.toast(ok ? 'Undone' : 'Nothing to undo'); var t = $('#ck-say-text', view); if (t) try { t.focus(); } catch (e) {}
     };
+    // 764: say a recent sentence again: it fills the box and is checked (nothing is saved before Add)
+    $$('[data-say-again]', view).forEach(function (b) {
+      b.onclick = function () {
+        var x = (S.sayRecent || [])[+b.dataset.sayAgain];
+        if (!x) return;
+        say.done = null; sayParse(x.text); render();
+        var f = $('#ck-say-card', view) ? ($('#ck-say-add', view) || $('#ck-say-chat', view)) : $('#ck-say-text', view); if (f) try { f.focus(); } catch (e) {}
+      };
+    });
     var chat = $('#ck-say-chat', view);
     if (chat) chat.onclick = function () {
       // the part it couldn't place (or the whole sentence) goes to the Cooking chat as he said it

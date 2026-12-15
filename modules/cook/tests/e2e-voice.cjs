@@ -674,6 +674,41 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual(st.planner.cooked.find((c) => c.key === '2026-12-11|lunch').servings, 2);
   });
 
+  await t.step('764: Recent under Tell Cooking: the sentences added (what each did); tap one to check it again; Undo takes it off', async () => {
+    await page.goto(base + '#cook/say');
+    await page.waitForSelector('#ck-say-recent');
+    // the sentences earlier steps added and kept (the undone ones are off the list)
+    const texts = await page.$$eval('#ck-say-recent [data-say-again]', (els) => els.map((e) => e.textContent));
+    assert.ok(texts.length >= 1 && texts.length <= 8 && !texts.some((x) => /make tinola tomorrow|leftover pinakbet/.test(x)), JSON.stringify(texts));
+    await page.fill('#ck-say-text', 'we ate a banana');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-add');
+    assert.strictEqual(await page.$('#ck-say-recent'), null, 'hidden while a card is open');
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    assert.ok(/we ate a banana/.test(await page.textContent('#ck-say-recent li')));
+    assert.ok(/Food log/.test(await page.textContent('#ck-say-recent li .meta')));
+    let st = await cook();
+    assert.strictEqual(st.sayRecent[0].text, 'we ate a banana');
+    await page.click('#ck-say-undo');
+    await page.waitForFunction(() => !document.getElementById('ck-say-done'));
+    assert.ok(!/we ate a banana/.test(await page.textContent('#ck-say-recent')), 'undone: off the list');
+    // tap one: its card, nothing saved yet
+    const n0 = (await cook()).logs.length;
+    await page.click('[data-say-again="0"]');
+    await page.waitForSelector('#ck-say-card');
+    assert.strictEqual((await cook()).logs.length, n0);
+    await page.click('#ck-say-cancel');
+    // 320 px, 1.3x text, night: no overflow, 44 px targets
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'night', textSize: 1.3 })); WL.applyLook(); });
+    const r = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth,
+      small: Array.from(document.querySelectorAll('[data-say-again]')).map((e) => { const b = e.getBoundingClientRect(); return { w: b.width, h: b.height, right: b.right }; }).filter((x) => x.w < 44 || x.h < 44 || x.right > window.innerWidth + 1) }));
+    assert.deepStrictEqual(r, { over: 0, small: [] });
+    await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1 })); WL.applyLook(); });
+    await page.setViewportSize({ width: 390, height: 844 });
+  });
+
   await t.step('763: the done card\'s Food log button opens the day the lines went in ("yesterday" -> yesterday\'s log; today -> the log)', async () => {
     await page.goto(base + '#cook/say');
     await page.fill('#ck-say-text', 'yesterday we had pancit for dinner');

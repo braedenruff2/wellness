@@ -1909,6 +1909,16 @@
       var pi = cleanPhotoItems(s.lastPhoto.items);
       if (pi.length) d.lastPhoto = { at: typeof s.lastPhoto.at === 'string' && !isNaN(Date.parse(s.lastPhoto.at)) ? s.lastPhoto.at : new Date().toISOString(), summary: String(s.lastPhoto.summary || '').slice(0, 300), items: pi };
     }
+    // 764: Tell Cooking's last sentences (what each did), on the phone only
+    if (Array.isArray(s.sayRecent)) {
+      var sr = [];
+      s.sayRecent.forEach(function (x) {
+        if (sr.length >= 8 || !x || typeof x.text !== 'string' || !x.text.trim() || typeof x.at !== 'string' || isNaN(Date.parse(x.at))) return;
+        sr.push({ text: x.text.replace(/\s+/g, ' ').trim().slice(0, 400), at: new Date(x.at).toISOString(),
+          did: (Array.isArray(x.did) ? x.did : []).filter(function (l) { return typeof l === 'string' && l.trim(); }).slice(0, 4).map(function (l) { return l.trim().slice(0, 160); }) });
+      });
+      if (sr.length) d.sayRecent = sr;
+    }
     if (CN && Array.isArray(s.customFoods)) {
       var cfs = [];
       s.customFoods.slice(0, 60).forEach(function (cf) {

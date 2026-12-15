@@ -346,6 +346,20 @@ test('795: "we\'ll have the leftover adobo for lunch tomorrow" plans a Leftovers
   V.apply(s, r2, NOONISH);
   assert.deepStrictEqual([s.plan.days['2026-12-13'].lunch.status, s.plan.days['2026-12-13'].lunch.title, P.get(s).cooked[0].servings], ['planned', 'Adobo fried rice', 2]);
 });
+test('764: recent sentences: newest first, 8 at most, a repeat moves to the top, Undo takes its one off; validate keeps them clean', () => {
+  const s = K.defaults();
+  for (let i = 0; i < 10; i++) V.addRecent(s, 'we ate apple ' + i, ['Food log (you, snack): apple ' + i], new Date(2026, 11, 12, 9, i));
+  assert.deepStrictEqual(s.sayRecent.map((x) => x.text), [9, 8, 7, 6, 5, 4, 3, 2].map((i) => 'we ate apple ' + i));
+  const at = V.addRecent(s, '  We ate   apple 4 ', ['x'], new Date(2026, 11, 12, 10));
+  assert.strictEqual(s.sayRecent[0].text, 'We ate apple 4');
+  assert.strictEqual(s.sayRecent.filter((x) => /apple 4$/i.test(x.text)).length, 1, 'no copy');
+  assert.strictEqual(V.dropRecent(s, at), true);
+  assert.strictEqual(s.sayRecent[0].text, 'we ate apple 9');
+  assert.strictEqual(V.addRecent(s, '   ', [], new Date()), null);
+  const v = K.validate({ sayRecent: [{ text: 'ok', at: '2026-12-12T13:00:00.000Z', did: ['a', 3, '', 'b'] }, { text: '', at: '2026-12-12T13:00:00.000Z' }, { text: 'bad date', at: 'nope' }, null, 'x'] });
+  assert.deepStrictEqual(v.sayRecent, [{ text: 'ok', at: '2026-12-12T13:00:00.000Z', did: ['a', 'b'] }]);
+  assert.strictEqual(K.validate({}).sayRecent, undefined);
+});
 test('748: "we had the tinola" when tinola is today\'s planned dinner: Mark dinner made (ticked), the log line goes under dinner; apply marks it made and takes the recipe out of the fridge; undo puts both back', () => {
   const EVE = at(18, 40);
   const s = K.defaults(); K.ensureWeekPlan(s, EVE);
