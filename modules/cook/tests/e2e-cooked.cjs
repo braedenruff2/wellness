@@ -42,6 +42,9 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.click('[data-ck-cooked-gone="2026-12-09|dinner"]');
     await page.waitForFunction(() => /^Taken off\. Tomorrow’s lunch back to /.test(document.getElementById('toast').textContent));
     assert.strictEqual((await cook()).plan.days['2026-12-10'].lunch.status, 'planned');
+    // 836: the saved serving went in the bin: counted as waste this week
+    assert.deepStrictEqual((await cook()).planner.cooked.map((c) => [c.wasted, c.goneOn]), [[1, '2026-12-09']]);
+    assert.strictEqual(await page.evaluate(() => WL.modules.cook.week()), '1 serving of cooked food thrown out (0 last week)');
     await page.evaluate((v) => { localStorage.setItem('wl.cook.v1', v); WL.modules.cook.reload(); }, keep);
     await page.goto(base + '#cook/week'); await page.goto(base + '#cook');
     await page.waitForFunction(() => /2 servings/.test((document.getElementById('ck-cooked') || {}).textContent || ''));
