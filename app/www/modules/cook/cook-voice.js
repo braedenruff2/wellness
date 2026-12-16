@@ -338,6 +338,7 @@
     return out.map(function (x) { return typeof x === 'string' ? x : x.text; });
   }
 
+  var PLAN_DAYS = '(?:mon|tues|wednes|thurs|fri|satur|sun)day';
   var FUTURE_PLAN_RE = /^(?:(?:so|and|then|also)\s+)?(?:let'?s|(?:we|i)(?:'ll|\s+will|'re\s+going\s+to|\s+are\s+going\s+to|'re\s+gonna|\s+are\s+gonna|'m\s+going\s+to|\s+am\s+going\s+to|'m\s+gonna))\s+(?:have|make|cook|eat)\b/;
   // 822: the plan / meal-status parsers live in cook-voice-plan.js (loaded before this file)
   var VP = (root.CookVoicePlan || require('./cook-voice-plan.js'))({ K: K, MEAL_WORDS: MEAL_WORDS, dateFor: dateFor, namedMeal: namedMeal,
@@ -457,6 +458,22 @@
           if (gp && gp.date === ga.date && gp.meal === ga.meal && !gp.status) { ga.slotTitle = gp.title; res.actions.push(gp); }
           else if (!gFun && /\b(?:making|cooking|make|cook)\s+\S+$/.test(seg.slice(0, seg.length - gsp[2].length) + gsp[2].split(' ')[0])) res.unplaced.push(gsp[2]);
           return;
+        }
+      }
+      // 824 / 825: "adobo for dinner on Saturday and Sunday", "adobo tomorrow for lunch and dinner": the same dish, two meals
+      var pv2 = PLAN_VERB_RE.exec(seg);
+      if (pv2 && !MAMA_PLAN_RE.test(seg)) {
+        var twoD = new RegExp('\\b(today|tonight|tomorrow|' + PLAN_DAYS + ')\\s+(?:and|&)\\s+(?:on\\s+)?(tomorrow|' + PLAN_DAYS + ')\\b').exec(seg),
+          twoM = /\b(breakfast|lunch|dinner|supper)\s+(?:and|&)\s+(?:for\s+)?(lunch|dinner|supper)\b/.exec(seg), two = twoD || twoM;
+        if (two) {
+          var tv = [seg];
+          [twoD, twoM].forEach(function (m) {
+            if (m) tv = [].concat.apply([], tv.map(function (x) { return [x.replace(m[0], m[1]), x.replace(m[0], m[2])]; }));
+          });
+          var tp = tv.map(function (x) { return planFor(x, now, ctx); }), tkeys = {};
+          if (tp.every(function (a) { return a && !a.status && !tkeys[a.date + a.meal] && (tkeys[a.date + a.meal] = 1); })) {
+            tp.forEach(function (a) { res.actions.push(a); }); lastHave = null; lastAte = null; lastCooked = null; return;
+          }
         }
       }
       // 769: a meal to plan ("make tinola tomorrow")

@@ -1326,4 +1326,22 @@ test('823: "the day after tomorrow" plans two days on (the dish without it); "th
   }
   assert.deepStrictEqual(g('we have 2 bags of spinach').actions.map((a) => a.kind), ['have'], 'the fridge unchanged');
 });
+test('824 / 825: "adobo for dinner on Saturday and Sunday" / "adobo tomorrow for lunch and dinner" plan the same dish for both (and all four with both); apply / undo', () => {
+  const WED = new Date(2026, 11, 16, 10, 0);
+  const s = K.defaults(); K.ensureWeekPlan(s, WED);
+  const g = (t) => V.parse(t, { now: WED, plan: s.plan.days });
+  const sum = (t) => g(t).actions.map((a) => [a.kind, a.date, a.meal, a.recipeId]);
+  assert.deepStrictEqual(sum("we'll have adobo for dinner on saturday and sunday"), [['plan', '2026-12-19', 'dinner', 'adobo'], ['plan', '2026-12-20', 'dinner', 'adobo']]);
+  assert.deepStrictEqual(sum('make adobo today and tomorrow').map((x) => x[1]), ['2026-12-16', '2026-12-17']);
+  assert.deepStrictEqual(sum("let's have adobo tomorrow for lunch and dinner"), [['plan', '2026-12-17', 'lunch', 'adobo'], ['plan', '2026-12-17', 'dinner', 'adobo']]);
+  assert.deepStrictEqual(sum('make pancit for lunch and dinner on friday').map((x) => x[2]), ['lunch', 'dinner']);
+  assert.deepStrictEqual(sum("we'll have adobo for lunch and dinner on saturday and sunday").map((x) => x[1] + ' ' + x[2]),
+    ['2026-12-19 lunch', '2026-12-19 dinner', '2026-12-20 lunch', '2026-12-20 dinner']);
+  assert.deepStrictEqual(sum('make tinola tomorrow and adobo on friday').map((x) => x[3]), ['tinola', 'adobo'], '815 unchanged');
+  const before = JSON.parse(JSON.stringify(s.plan.days));
+  const done = V.apply(s, g("we'll have adobo for dinner on saturday and sunday"), WED);
+  assert.deepStrictEqual([s.plan.days['2026-12-19'].dinner.recipeId, s.plan.days['2026-12-20'].dinner.recipeId], ['adobo', 'adobo']);
+  V.undo(s, done);
+  assert.deepStrictEqual(s.plan.days, before);
+});
 console.log(n + ' tests passed');
