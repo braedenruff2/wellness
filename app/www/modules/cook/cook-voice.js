@@ -48,7 +48,8 @@
   var CHILD_SUBJ_RE = /^(?:(?:but|and|then|so)\s+)?(?:she|her|the baby|baby|the little one|my daughter|our daughter|bunso)\b/;
   // 767: thrown out / gone bad: off the fridge list (nothing eaten)
   var TOSS_RE = /\b(?:(?:had\s+to\s+)?(?:threw|throw|thrown|tossed|toss|binned|chucked|dumped)\s+(?:out|away)?|got\s+rid\s+of)\b/;
-  var BAD_RE = /\b(?:went|has\s+gone|have\s+gone|had\s+gone|is|are|was|were|'s|'re|got|turned|gone)\s+(?:bad|off|moldy|mouldy|rotten|sour|slimy)\b/;
+  // 841: also "the pancit smells off", "the tinola spoiled", "the milk expired" (said after the thing, not "the expired milk")
+  var BAD_RE = /\b(?:went|has\s+gone|have\s+gone|had\s+gone|is|are|was|were|'s|'re|got|turned|gone)\s+(?:bad|off|moldy|mouldy|rotten|sour|slimy)\b|\b(?:smells?|smelled|smelt|tastes?|tasted)\s+(?:off|bad|funny|weird|sour|rotten)\b|\b(?:(?:has|have|had|is|are|was|were|'s|'re|got)\s+)?(?:spoiled|spoilt|expired)(?=\s*(?:$|[,.!?]|(?:so|and|but|yesterday|today|already|last\s+night|this\s+morning)\b))/;
   // 786: out of the freezer to thaw: "I took the chicken out of the freezer", "thawing the pork for tomorrow",
   // "the shrimp is defrosting"
   var THAW_OUT_RE = /\b(?:took|take|taking|got|get|getting|pulled|pull|pulling|moved|move|moving|put)\s+(.+?)\s+(?:out\s+of|from)\s+the\s+freezer\b/;
@@ -620,7 +621,7 @@
         var part = tz ? seg.slice(tz.index + tz[0].length) : seg.slice(0, bz.index);
         if (bz) part = part.replace(/^.*\b(?:and|but|so|also)\s+/, '');
         var goneItems = splitList(part.replace(/\b(?:because|cause|since|as)\b.*$/, '').replace(/\b(?:it|they|them)\s+(?:went|was|were)\b.*$/, '')).slice(0, MAX_ITEMS).map(function (p) {
-          var an = amountName(p.replace(/\b(?:old|the rest of the|the last of the|all the|some of the)\s+/g, ''));
+          var an = amountName(p.replace(/\b(?:old|the rest of the|the last of the|all the|some of the|expired|spoiled|spoilt|moldy|mouldy|rotten)\s+/g, ''));
           if (!an.name || /^(?:it|them|that|this|some|everything|stuff|food|we|i)$/.test(an.name)) return null;
           return { name: an.name };
         }).filter(Boolean);
