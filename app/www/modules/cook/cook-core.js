@@ -906,8 +906,11 @@
   }
 
   /* ---- Weekly meal plan ---- */
-  function scoreRecipe(r, soonNames, wantProtein, usedCounts) {
+  /* 833: 27-30 Dec, after the Christmas feast: lunch and dinner are kept light (leftovers first, then quick meals). */
+  function lightDay(d) { var md = String(d || '').slice(5); return isDate(d) && md >= '12-27' && md <= '12-30'; }
+  function scoreRecipe(r, soonNames, wantProtein, usedCounts, light) {
     var s = 0;
+    if (light) s += (r.mins <= 20 ? 3 : 0) - (r.mins > 30 ? 8 : 0);
     (r.ingredients || []).forEach(function (ing) {
       soonNames.forEach(function (n, idx) {
         if (sameFood(ing.name, n)) s += (idx < 2 ? 6 : 4); // soonest-expiring items win strongest boost
@@ -926,7 +929,8 @@
     var days = weekDays(now), wk = days[0];
     // an earlier week (a log day in the past, a clock set back) never replaces the week already planned
     if (state.plan && isDate(state.plan.week) && state.plan.week > wk) return state.plan;
-    if (!state.plan || state.plan.week !== wk) {
+    var fresh = !state.plan || state.plan.week !== wk;
+    if (fresh) {
       state.plan = { week: wk, days: {}, note: '', source: 'offline', updated: now.toISOString() };
     }
     var soonNames = expiringSoon(state, now, 4).map(function (x) { return x.item.name; });
@@ -985,17 +989,24 @@
         if (useBatch && meal !== 'breakfast' && cur[meal]) return;
         if (cur[meal] && (!opts.force || KEEP_ON_REFRESH.indexOf(cur[meal].status) >= 0)) return;
         var pool = RECIPES.filter(function (r) { return r.meal === meal; });
+        var light = meal !== 'breakfast' && lightDay(d);
         pool.sort(function (a, b) {
-          var sa = scoreRecipe(a, boostSoon ? soonNames : [], workoutDay, used);
-          var sb = scoreRecipe(b, boostSoon ? soonNames : [], workoutDay, used);
+          var sa = scoreRecipe(a, boostSoon ? soonNames : [], workoutDay, used, light);
+          var sb = scoreRecipe(b, boostSoon ? soonNames : [], workoutDay, used, light);
           return sb - sa || ((RECIPES.indexOf(a) + dayIdx + weekNo) % pool.length) - ((RECIPES.indexOf(b) + dayIdx + weekNo) % pool.length);
         });
         var pick = pool[0];
         used[pick.id] = (used[pick.id] || 0) + 1;
         cur[meal] = { recipeId: pick.id, title: pick.title, status: 'planned', note: '' };
+        if (light) cur[meal].light = true;
       });
     });
     if (opts.force) { state.plan.source = 'offline'; state.plan.updated = now.toISOString(); }
+    // 833: a new week starts with the cooked food still in the fridge (Sunday's dinner, the Christmas feast) on its
+    // first lunches and dinners, as making a dish does (682); before this it waited for the next dish made
+    if (fresh && state.planner && Array.isArray(state.planner.cooked) && state.planner.cooked.some(function (c) { return c && c.servings > 0; })) {
+      var CP = planMod(); if (CP && CP.planCookedFirst) CP.planCookedFirst(state, now);
+    }
     return state.plan;
   }
 
@@ -1827,6 +1838,7 @@
               note: typeof m.note === 'string' ? m.note.slice(0, 200) : ''
             };
             if (m.marked === true) rec.marked = true;
+            if (m.light === true) rec.light = true; // 833
             if (m.leftover === true) rec.leftover = true;
             else if (typeof m.cookDays === 'number' && isFinite(m.cookDays) && Math.round(m.cookDays) >= 2 && Math.round(m.cookDays) <= 4) rec.cookDays = Math.round(m.cookDays);
             // 791: what a made "From the freezer" meal took (so Back to plan can put it back)
@@ -1993,7 +2005,7 @@
     removePantryItem: removePantryItem, expiringSoon: expiringSoon, sortedPantry: sortedPantry,
     frozenOn: frozenOn, thawPantryItem: thawPantryItem, refreezePantryItem: refreezePantryItem,
     matchExpiring: matchExpiring, deductRecipe: deductRecipe, applyPhotoScan: applyPhotoScan,
-    ensureWeekPlan: ensureWeekPlan, markSlot: markSlot, SLOT_STATUS: SLOT_STATUS, leftoversFrom: leftoversFrom, swapSlot: swapSlot, restoreSlot: restoreSlot, sickSoupOffer: sickSoupOffer, SOUP_IDS: SOUP_IDS, applyAiPlan: applyAiPlan,
+    ensureWeekPlan: ensureWeekPlan, lightDay: lightDay, markSlot: markSlot, SLOT_STATUS: SLOT_STATUS, leftoversFrom: leftoversFrom, swapSlot: swapSlot, restoreSlot: restoreSlot, sickSoupOffer: sickSoupOffer, SOUP_IDS: SOUP_IDS, applyAiPlan: applyAiPlan,
     shoppingList: shoppingList, shoppingListText: shoppingListText, toggleBought: toggleBought, guestsFor: guestsFor, GUEST_SHARE: GUEST_SHARE, shopText: shopText, dishSplit: dishSplit,
     logMe: logMe, logChild: logChild, updateLogNutri: updateLogNutri, removeLog: removeLog, dayLogs: dayLogs, childSummary: childSummary,
     addCustomFood: addCustomFood, removeCustomFood: removeCustomFood, setTargets: setTargets, resetTargets: resetTargets,

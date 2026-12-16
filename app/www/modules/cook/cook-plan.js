@@ -304,7 +304,7 @@
     opts = opts || {};
     var plan = state && state.plan, out = [];
     if (!plan || !plan.days) return out;
-    var p = get(state), today = iso(now), h = now.getHours();
+    var p = get(state), today = iso(now), h = now.getHours(), Kc = K();
     var adults = Math.max(1, eaters(state).filter(function (q) { return q.kind !== 'toddler'; }).length);
     var claimed = {};
     cookedList(state, now).forEach(function (c) {
@@ -314,10 +314,12 @@
       var want = (c.servings >= 2 * adults ? 2 : 1) - Object.keys(plan.days).filter(function (d) {
         return d >= today && MEALS.some(function (m) { var x = plan.days[d][m]; return x && x.status === 'leftovers' && x.from === c.key; });
       }).reduce(function (a, d) { return a + MEALS.filter(function (m) { var x = plan.days[d][m]; return x && x.status === 'leftovers' && x.from === c.key; }).length; }, 0);
-      for (var d = today; d <= c.eatBy && want > 0; d = addDays(d, 1)) {
-        var day = plan.days[d]; if (!day) continue;
+      // 833: on the light days after Christmas (27-30 Dec) every serving left goes on a meal there, not only one or two
+      for (var d = today; d <= c.eatBy; d = addDays(d, 1)) {
+        var day = plan.days[d], light = Kc.lightDay && Kc.lightDay(d);
+        if (!day || (want <= 0 && !light)) continue;
         ['lunch', 'dinner'].forEach(function (meal) {
-          if (want <= 0) return;
+          if (want <= 0 && !light) return;
           var k = d + '|' + meal;
           if (claimed[k]) return;
           if (d === today && (meal === 'lunch' ? h >= 12 : h >= 17)) return; // already past (or being cooked now)
