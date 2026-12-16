@@ -156,6 +156,9 @@
       var o = {};
       if (x.out) o.out = true;
       var note = cleanText(x.note, 120); if (note) o.note = note;
+      if (x.holiday && typeof x.holiday === 'object' && HOLIDAY_KINDS.indexOf(x.holiday.kind) >= 0 && holidayDay(day)) { // 833
+        o.holiday = { kind: x.holiday.kind }; var hn = cleanText(x.holiday.note, 120); if (hn) o.holiday.note = hn;
+      }
       if (x.snack && typeof x.snack === 'object') {
         var sn = { title: cleanText(x.snack.title, 160) };
         var sa = cleanEst(x.snack.adult), sc = cleanEst(x.snack.child);
@@ -526,6 +529,40 @@
     return true;
   }
 
+  /* 833: 24-26 Dec: a Holiday mark on the day's feast (its dinner): 'home' (the feast at home: we cook), 'out' (at
+     someone's place: dinner Out), 'bring' (at someone's place, bringing a dish: dinner Out, "Bringing: <note>").
+     note: what's on the table / where / what we bring. kind null clears it (an Out dinner it set goes back). */
+  var HOLIDAY_KINDS = ['home', 'out', 'bring'];
+  function holidayDay(d) { var md = String(d || '').slice(5); return isDate(d) && md >= '12-24' && md <= '12-26'; }
+  function holidayOutNote(kind, note) { return kind === 'bring' ? 'Bringing: ' + (note || 'a dish') : (note || 'Holiday party'); }
+  /* 833: a short Noche Buena list: the Filipino family dishes among the built-in recipes and the ones Claude wrote for
+     him (never invented here), pancit first (long life), at most 6 */
+  var FEAST_ORDER = ['pancit', 'adobo', 'sinigang', 'tinola'];
+  function feastDishes(state) {
+    var Kc = K(), own = state && state.aiRecipes && typeof state.aiRecipes === 'object' ? Object.keys(state.aiRecipes).map(function (k) { return state.aiRecipes[k]; }) : [];
+    var rank = function (r) { var i = FEAST_ORDER.indexOf(r.id); return i < 0 ? 99 : i; };
+    return (Kc.RECIPES || []).concat(own).filter(function (r) { return r && r.id && r.title && r.filipino && r.meal !== 'breakfast' && r.meal !== 'snack'; })
+      .sort(function (a, b) { return rank(a) - rank(b); }).slice(0, 6);
+  }
+  function setHoliday(state, date, kind, note, now) {
+    var Kc = K(), p = get(state);
+    if (!holidayDay(date) || (kind && HOLIDAY_KINDS.indexOf(kind) < 0)) return false;
+    Kc.ensureWeekPlan(state, now);
+    var day = p.days[date] = p.days[date] || {}, prev = day.holiday && day.holiday.kind;
+    var cur = state.plan && state.plan.days && state.plan.days[date] && state.plan.days[date].dinner;
+    var wasOut = (prev === 'out' || prev === 'bring') && cur && cur.status === 'out';
+    note = cleanText(note, 120);
+    if (!kind) {
+      if (wasOut) Kc.markSlot(state, date, 'dinner', 'planned', '', now);
+      delete day.holiday; if (!Object.keys(day).length) delete p.days[date];
+      return true;
+    }
+    day.holiday = { kind: kind }; if (note) day.holiday.note = note;
+    if (kind === 'home') { if (wasOut) Kc.markSlot(state, date, 'dinner', 'planned', '', now); }
+    else if (!cur || ['planned', 'leftovers', 'custom', 'out'].indexOf(cur.status) >= 0) Kc.markSlot(state, date, 'dinner', 'out', holidayOutNote(kind, note), now);
+    return true;
+  }
+
   /* ---- nutrition of one slot for one person ---- */
   function portionOf(kind) { return (KINDS[kind] || KINDS['adult-f']).share; }
   function scaled(est, mult) {
@@ -697,6 +734,7 @@
       });
       var dd = p.days[date];
       if (dd && dd.out) row.outAllDay = dd.note || true;
+      if (dd && dd.holiday) row.holiday = dd.holiday.kind === 'home' ? 'feast at home' + (dd.holiday.note ? ': ' + dd.holiday.note : '') : holidayOutNote(dd.holiday.kind, dd.holiday.note); // 833
       if (dd && dd.snack) row.snack = dd.snack.title;
       return row;
     });
@@ -864,7 +902,7 @@
     slotEstimate: slotEstimate, targetsFor: targetsFor, pastSlotConfirmed: pastSlotConfirmed, weekNutrition: weekNutrition, gaps: gaps,
     addMessage: addMessage, chatInput: chatInput, applyChat: applyChat, prune: prune,
     COOKED_DAYS: COOKED_DAYS, setCooked: setCooked, freezeCooked: freezeCooked, thawCooked: thawCooked, madeFromFreezer: madeFromFreezer, unmadeFromFreezer: unmadeFromFreezer, freezerDish: freezerDish, isCookedFrozen: isCookedFrozen, freezerItemFor: freezerItemFor, cookedAsked: cookedAsked, eatCooked: eatCooked, cookedList: cookedList,
-    clearTakenFrom: clearTakenFrom, dropCooked: dropCooked, planCookedFirst: planCookedFirst, suggestSmaller: suggestSmaller, hideSmaller: hideSmaller, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot, fromFridge: fromFridge, goneCooked: goneCooked
+    clearTakenFrom: clearTakenFrom, dropCooked: dropCooked, planCookedFirst: planCookedFirst, holidayDay: holidayDay, setHoliday: setHoliday, feastDishes: feastDishes, HOLIDAY_KINDS: HOLIDAY_KINDS, suggestSmaller: suggestSmaller, hideSmaller: hideSmaller, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot, fromFridge: fromFridge, goneCooked: goneCooked
   };
   root.CookPlan = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

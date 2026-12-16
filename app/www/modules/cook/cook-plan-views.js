@@ -155,13 +155,39 @@
         (iso === tIso ? 'From the freezer: thaw it in the fridge now' : iso === tmrIso ? 'From the freezer: move it to the fridge today' : 'From the freezer: thaw it in the fridge the day before') + '</span>' +
         (soon ? '<button type="button" data-wk-thaw="' + esc(fi.id) + '" data-wk-thawslot="' + key + '">Move to fridge to thaw</button>' : '') + '</div>';
     }
+    // 833: 24-26 Dec: the feast's Holiday mark (at home / out / bringing a dish) with a note
+    var HOL = [['home', 'Feast at home', 'What’s on the table (optional)'], ['out', 'At someone’s place', 'Where (optional)'], ['bring', 'Bringing a dish', 'What you’re bringing (optional)']];
+    // 833: the feast at home: the Filipino family dishes from the recipes he has (none invented), one tap cooks it that night
+    function feastHtml(iso) {
+      var din = S.plan && S.plan.days && S.plan.days[iso] && S.plan.days[iso].dinner;
+      var list = P.feastDishes ? P.feastDishes(S) : [];
+      if (!list.length) return '';
+      return '<p class="meta" style="margin:.4em 0 2px">' + (iso.slice(5) === '12-24' ? 'Noche Buena' : 'The feast') + ' from your recipes: tap one to cook it that night</p>' +
+        '<div class="chips" role="group" aria-label="Dishes for the feast">' + list.map(function (r) {
+          var on = !!(din && din.status !== 'out' && din.recipeId === r.id);
+          return '<button class="chip" type="button" data-wk-feast="' + iso + '" data-recipe="' + esc(r.id) + '" aria-pressed="' + on + '">' + esc(ctx.pers(r.title)) + '</button>';
+        }).join('') + '</div>';
+    }
+    function holidayHtml(iso, dd) {
+      if (!P.holidayDay || !P.holidayDay(iso) || dd.out) return '';
+      var hk = dd.holiday && dd.holiday.kind, cur = HOL.filter(function (x) { return x[0] === hk; })[0];
+      var lbl = iso.slice(5) === '12-24' ? 'Christmas Eve (Noche Buena)' : iso.slice(5) === '12-25' ? 'Christmas Day' : 'Boxing Day';
+      return '<div class="ck-holiday" style="margin-top:6px"><span class="meta">' + lbl + ': the feast</span>' +
+        '<div class="chips" role="group" aria-label="' + esc(lbl + ', the feast') + '">' + HOL.map(function (x) {
+          return '<button class="chip" type="button" data-wk-hol="' + iso + '" data-hol="' + x[0] + '" aria-pressed="' + (hk === x[0] ? 'true' : 'false') + '">' + esc(x[1]) + '</button>';
+        }).join('') + '</div>' +
+        (hk === 'home' ? feastHtml(iso) : '') +
+        (cur ? '<form class="row" data-wk-holform="' + iso + '" style="gap:8px;margin-top:6px"><input class="grow" type="text" maxlength="120" value="' + esc(dd.holiday.note || '') + '" placeholder="' + esc(cur[2]) + '" aria-label="' + esc(cur[1] + ': note') + '" data-wk-holnote="' + iso + '"><button type="submit">Save</button></form>' : '') +
+        '</div>';
+    }
     days.forEach(function (iso) {
       var slot = (S.plan && S.plan.days && S.plan.days[iso]) || {}, dd = p.days[iso] || {}, past = iso < tIso;
       h += '<div class="card ui ck-day' + (dd.out ? ' ck-day-out' : '') + '" data-wk-day="' + iso + '"><div class="row"><h3 class="grow" style="margin:0">' + esc(V().dayHeading(iso, d)) + '</h3>' +
         '<button class="chip" type="button" data-wk-dayout="' + iso + '" aria-pressed="' + (dd.out ? 'true' : 'false') + '">' + (dd.out ? 'Out all day ✓' : 'Out all day') + '</button></div>' +
         (iso <= tIso ? '<button class="link" type="button" data-wk-logday="' + iso + '">Log what we ate</button>' : '') +
         (dd.out && dd.note ? '<p class="meta" style="margin:.3em 0 0">' + esc(dd.note) + '</p>' : '') +
-        (!dd.out && K.lightDay && K.lightDay(iso) ? '<p class="meta ck-light" style="margin:.3em 0 0">Light day after Christmas: leftovers first, then quick meals.</p>' : '');
+        (!dd.out && K.lightDay && K.lightDay(iso) ? '<p class="meta ck-light" style="margin:.3em 0 0">Light day after Christmas: leftovers first, then quick meals.</p>' : '') +
+        holidayHtml(iso, dd);
       K.MEALS.forEach(function (meal) {
         var m = slot[meal] || { title: '', status: 'planned', note: '' };
         var r = m.status === 'planned' || m.status === 'made' || m.status === 'leftovers' ? K.recipeById(S, m.recipeId) : null;
