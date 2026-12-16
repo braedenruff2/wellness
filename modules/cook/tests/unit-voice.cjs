@@ -1310,7 +1310,7 @@ test('814: guests for a meal that is Mama\'s / out / not made: a card that says 
   const r = V.parse("we're having guests for dinner tomorrow and making adobo", { now: MON, plan: s.plan.days });
   assert.deepStrictEqual(r.actions.map((a) => [a.status || a.kind, a.blocked || a.recipeId]), [['guests', 'mama'], ['plan', 'adobo']], 'with 821: both cards');
 });
-test('823: "the day after tomorrow" plans two days on (the dish without it); "the day before yesterday" logs two days back; "let\'s have tinola this weekend" / "we\'ll make sinigang next week" go to the chat (not a fridge item)', () => {
+test('823: "the day after tomorrow" plans two days on (the dish without it); "the day before yesterday" logs two days back; "let\'s have tinola sometime" / "we\'ll make sinigang next week" go to the chat (not a fridge item)', () => {
   const WED = new Date(2026, 11, 16, 10, 0);
   const s = K.defaults(); K.ensureWeekPlan(s, WED);
   const g = (t) => V.parse(t, { now: WED, plan: s.plan.days });
@@ -1321,7 +1321,7 @@ test('823: "the day after tomorrow" plans two days on (the dish without it); "th
   assert.deepStrictEqual(g('we had adobo the day before yesterday').actions.map((a) => [a.kind, a.date, a.text]), [['ate', '2026-12-14', 'adobo']]);
   assert.deepStrictEqual(g('the day before yesterday we ate pancit for dinner').actions.map((a) => [a.date, a.meal, a.text]), [['2026-12-14', 'dinner', 'pancit']]);
   assert.deepStrictEqual(g('we had adobo yesterday').actions.map((a) => a.date), ['2026-12-15'], 'yesterday unchanged');
-  for (const t of ["let's have tinola this weekend", "we'll make sinigang next week", "we're going to have leftovers", "i'm going to eat an apple"]) {
+  for (const t of ["let's have tinola sometime", "we'll make sinigang next week", "we're going to have leftovers", "i'm going to eat an apple"]) {
     const r = g(t);
     assert.deepStrictEqual([r.actions, r.unplaced], [[], [t]], t);
   }
@@ -1355,5 +1355,20 @@ test('826: an earlier day with no meal said goes under that day\'s planned meal 
   assert.deepStrictEqual(m('we had adobo yesterday for lunch'), [['2026-12-15', 'lunch']], 'said');
   assert.deepStrictEqual(m('we had a pear yesterday'), [['2026-12-15', 'breakfast']], 'not a dish: as before');
   assert.deepStrictEqual(m('we ate adobo'), [['2026-12-16', 'breakfast']], 'today: as before');
+});
+test('827: "let\'s have tinola this weekend" / "on the weekend" plans its Saturday (Sunday on a Sunday; the day select has both); "next weekend" is the chat', () => {
+  const WED = new Date(2026, 11, 16, 10, 0), SUN = new Date(2026, 11, 20, 9, 0);
+  const s = K.defaults(); K.ensureWeekPlan(s, WED);
+  const g = (t, now) => V.parse(t, { now: now || WED, plan: s.plan.days });
+  for (const t of ["let's have tinola this weekend", 'make tinola on the weekend', "let's make tinola for dinner this weekend"]) {
+    const r = g(t);
+    assert.deepStrictEqual(r.actions.map((a) => [a.kind, a.date, a.meal, a.recipeId]), [['plan', '2026-12-19', 'dinner', 'tinola']], t);
+    assert.ok(r.actions[0].days.some((d) => d.date === '2026-12-20'), 'Sunday in the day select');
+  }
+  assert.deepStrictEqual(g("let's make pancit for lunch this weekend").actions.map((a) => [a.date, a.meal]), [['2026-12-19', 'lunch']]);
+  assert.deepStrictEqual(g("we're having guests this weekend").actions.map((a) => [a.status, a.date]), [['guests', '2026-12-19']]);
+  assert.deepStrictEqual(g("let's have tinola this weekend", SUN).actions.map((a) => a.date), ['2026-12-20']);
+  const r = g("let's have tinola next weekend");
+  assert.deepStrictEqual([r.actions, r.unplaced], [[], ["let's have tinola next weekend"]]);
 });
 console.log(n + ' tests passed');

@@ -1089,6 +1089,17 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.waitForSelector('#ck-say-text');
   });
 
+  await t.step('827: "let\'s have tinola this weekend" on a Saturday -> a Plan a meal card on today (Sunday in the day select); not the chat', async () => {
+    await page.goto(base + '#cook/say');
+    await page.waitForSelector('#ck-say-text');
+    await page.fill('#ck-say-text', "let's have tinola this weekend");
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-0-day');
+    assert.strictEqual(await page.inputValue('#ck-say-0-day'), '2026-12-12');
+    assert.ok(await page.$('#ck-say-0-day option[value="2026-12-13"]'), 'Sunday to pick');
+    await page.click('#ck-say-cancel');
+  });
+
   await t.step('763: the done card\'s Food log button opens the day the lines went in ("yesterday" -> yesterday\'s log; today -> the log)', async () => {
     await page.goto(base + '#cook/say');
     await page.fill('#ck-say-text', 'yesterday we had pancit for dinner');

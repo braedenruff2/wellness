@@ -766,3 +766,4 @@
 - 06:12 AST: done 824 + 825 (Tell Cooking "we'll have adobo for dinner on Saturday and Sunday" / "adobo tomorrow for lunch and dinner" -> a Plan a meal card for each (both together: four); was only the first; Undo takes all back). unit-voice 824/825.
 - 06:47 AST: APK 0.1.20261216.0946 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 822-825.
 - 07:00 AST: done 826. bug: "we had adobo yesterday" said at 10 am went under yesterday's breakfast (at 3 pm: a snack) / cause: the meal came from the clock now even for an earlier day / fixed: that day's planned meal of the dish, else a known dish is dinner; "...and she ate rice" goes with it / test: unit-voice 826 (771's expectation updated: snack -> dinner).
+- 07:12 AST: done 827 (Tell Cooking "let's have tinola this weekend" / "on the weekend" -> a Plan a meal card on Saturday (Sunday on a Sunday), Sunday in the day select; "next weekend" -> the chat). unit-voice + e2e-voice 827.
