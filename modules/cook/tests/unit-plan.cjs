@@ -1450,4 +1450,24 @@ test('839: New Year\'s Eve (Media Noche) has the feast mark too; 1 Jan and 27-30
   assert.deepStrictEqual(v.days['2026-12-31'].holiday, { kind: 'bring', note: 'Pancit bihon to Lola\'s' });
   assert.strictEqual(P.setHoliday(s, '2027-01-01', 'home', '', now), false);
 });
+test('844: every field chatInput can send is named in the cook-chat prompt (a new field fails here until the prompt says what it means)', () => {
+  const fs = require('fs'), path = require('path');
+  const prompt = fs.readFileSync(path.join(__dirname, '../../../pc/prompts/cook-chat.md'), 'utf8');
+  const now = new Date(2026, 11, 22, 10, 0), s = K.defaults();
+  K.ensureWeekPlan(s, now);
+  P.setHoliday(s, '2026-12-24', 'home', 'lechon', now); P.markDayOut(s, '2026-12-26', true, 'party', now); P.setGuests(s, '2026-12-23', 'dinner', 2);
+  K.markSlot(s, '2026-12-22', 'dinner', 'made', '', now); P.setCooked(s, '2026-12-22', 'dinner', 'Adobo', 3, now); P.planCookedFirst(s, now);
+  P.setCooked(s, '2026-12-14', 'dinner', 'Tinola', 2, new Date(2026, 11, 14, 19, 0));
+  K.addPantryItem(s, { name: 'beef stew (cooked)', qty: 2, unit: 'serving', cat: 'frozen' }, now);
+  K.addPantryItem(s, { name: 'spinach', cat: 'produce' }, now);
+  K.setPrefs(s, { smaller: true });
+  const input = P.chatInput(s, now), keys = new Set();
+  (function walk(o, d) { if (d > 3 || !o || typeof o !== 'object') return; Object.keys(o).forEach((k) => { if (!/^\d+$/.test(k)) keys.add(k); walk(o[k], d + 1); }); })(input, 0);
+  // plain words the prompt uses as such (today, the people, the week's days and meals, the nutrition per person)
+  const PLAIN = ['today', 'weekStart', 'people', 'id', 'name', 'kind', 'eats', 'household', 'childAge', 'date', 'weekday', 'breakfast', 'lunch', 'dinner',
+    'status', 'title', 'guests', 'nutrition', 'who', 'low', 'mealsCounted', 'workout'];
+  ['holiday', 'outAllDay', 'fromFridge', 'cooked', 'frozen', 'cookSmaller'].forEach((k) => assert.ok(keys.has(k), 'the test state sends ' + k));
+  const missing = [...keys].filter((k) => PLAIN.indexOf(k) < 0 && !new RegExp('`' + k + '[`:]').test(prompt));
+  assert.deepStrictEqual(missing, []);
+});
 console.log(n + ' planner unit tests passed');

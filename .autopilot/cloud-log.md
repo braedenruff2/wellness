@@ -798,3 +798,4 @@
 - 11:34 AST: APK 0.1.20261216.1531 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 839. Full suite 166/166 + privacy with his private words.
 - 11:42 AST: done 843 (Feast at home: "Guests for the feast" +/- under the mark; the dinner's own guest count). e2e-planner 843 (320 px audit incl. the new buttons).
 - 11:43 AST: APK 0.1.20261216.1540 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 843. Full suite 166/166 + privacy with his private words.
+- 11:52 AST: done 844 (unit-plan 844: every chatInput field is named in the cook-chat prompt; documented outAllDay / pantry / recentMeals / messages). Prompt + tests only: no APK. Full suite 166/166 + privacy. Stopping: weekly reset at 16:00Z (pace still RUN, weekly 4%, 5-hour 63%). Open for anyone: 840, 842, 738, 742, 774, 785; 750 [drive] waits for him to use Tell Cooking; 652 [drive, PC]. Latest APK 0.1.20261216.1540.
