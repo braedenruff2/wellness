@@ -500,6 +500,18 @@
   function servingScale(state) {
     return (servingMode(state) === '3+baby' ? 1.5 : 1) * (cookSmaller(state) ? SMALLER : 1);
   }
+  /* 834: portions that learn: a planned dish whose last two times cooked both had 2+ servings left over ("Any left
+     over?") is cooked at 3/4 (that meal only; not when the whole plan is already smaller, and not a batch or leftovers
+     meal). Worked out from the fridge list each time, so a time with nothing left brings it back to full size. */
+  function dishSmaller(state, slot) {
+    if (!slot || slot.status !== 'planned' || slot.leftover || slot.cookDays > 1 || cookSmaller(state)) return false;
+    var t = norm(String(slot.title || '').replace(/^Leftovers:\s*/i, ''));
+    var cooked = state && state.planner && Array.isArray(state.planner.cooked) ? state.planner.cooked : [];
+    if (!t) return false;
+    var last = cooked.filter(function (c) { return c && typeof c.left0 === 'number' && isDate(c.made) && norm(String(c.title || '')) === t; })
+      .sort(function (a, b) { return a.made < b.made ? 1 : a.made > b.made ? -1 : 0; }).slice(0, 2);
+    return last.length === 2 && last.every(function (c) { return c.left0 >= 2; });
+  }
   function batchMode(state) {
     return !!(state && state.prefs && state.prefs.batch);
   }
@@ -1424,7 +1436,7 @@
         var m = slot[meal];
         if (!m || m.status !== 'planned' || m.leftover || !m.recipeId) return;
         var r = recipeById(state, m.recipeId); if (!r) return;
-        var mult = scale * (m.cookDays > 1 ? m.cookDays : 1) + GUEST_SHARE * guestsFor(state, d, meal);
+        var mult = scale * (m.cookDays > 1 ? m.cookDays : 1) * (dishSmaller(state, m) ? SMALLER : 1) + GUEST_SHARE * guestsFor(state, d, meal);
         var extraOf = dishSplit(r, snTitle).extra;
         (r.ingredients || []).forEach(function (ing) {
           add(ing, mult, extraOf.indexOf(ing) >= 0 ? snackLabel(d) : r.title); // 647/648: the day's snack food Claude put under a meal
@@ -2002,7 +2014,7 @@
   var api = {
     MEALS: MEALS, ALL_MEALS: ALL_MEALS, MEAL_LABEL: MEAL_LABEL, PORTIONS: PORTIONS, ME_TAGS: ME_TAGS,
     CHILD_ATE: CHILD_ATE, CATS: CATS, CAT_LABEL: CAT_LABEL, STATUS: STATUS, RECIPES: RECIPES,
-    SERVING_MODES: SERVING_MODES, servingMode: servingMode, servingScale: servingScale, cookSmaller: cookSmaller, SMALLER: SMALLER, batchMode: batchMode, setPrefs: setPrefs,
+    SERVING_MODES: SERVING_MODES, servingMode: servingMode, servingScale: servingScale, cookSmaller: cookSmaller, dishSmaller: dishSmaller, SMALLER: SMALLER, batchMode: batchMode, setPrefs: setPrefs,
     addPlanChat: addPlanChat, clearPlanChat: clearPlanChat, weekPlanNutrition: weekPlanNutrition,
     defaults: defaults, iso: iso, weekDays: weekDays, recipeById: recipeById, guessShelfDays: guessShelfDays,
     daysUntilExpiry: daysUntilExpiry, addPantryItem: addPantryItem, updatePantryStatus: updatePantryStatus, setRebuy: setRebuy,
