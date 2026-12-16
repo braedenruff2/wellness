@@ -1171,9 +1171,9 @@ test('807: "we\'re having 4 guests for dinner tomorrow" / "my parents are coming
   assert.strictEqual(P.get(s).guests['2026-12-13|dinner'], undefined);
   // no number said and none typed: nothing to add
   assert.strictEqual(V.added(V.apply(s, V.parse("we're having people over on sunday", ctx()), NOONISH)), false);
-  // a meal Mama cooks or eaten out: not guests for us to cook for (the chat)
+  // a meal eaten out: the card says so and offers to cook it instead (814; was the chat)
   K.markSlot(s, '2026-12-13', 'dinner', 'out', '', NOONISH);
-  assert.ok(!V.parse("we're having 4 guests for dinner tomorrow", ctx()).actions.some((a) => a.status === 'guests'));
+  assert.deepStrictEqual(V.parse("we're having 4 guests for dinner tomorrow", ctx()).actions.map((a) => [a.status, a.blocked, a.cookIt]), [['guests', 'out', true]]);
 });
 test('815: "make tinola tomorrow and adobo on sunday" / "pancit for lunch tomorrow and sinigang for dinner" plan two meals (not one called "Tinola and adobo"); apply / undo both', () => {
   const NOONISH = at(11, 0); // Saturday 12 Dec
@@ -1284,5 +1284,29 @@ test('821: "we\'re having 4 guests for dinner tomorrow and making adobo": a Gues
   assert.deepStrictEqual([P.get(s).guests['2026-12-15|dinner'], s.plan.days['2026-12-15'].dinner.recipeId], [4, 'adobo']);
   V.undo(s, done);
   assert.deepStrictEqual([P.get(s).guests['2026-12-15|dinner'] || 0, s.plan.days['2026-12-15'].dinner], [g0, slot0], 'Undo takes both back');
+});
+test('814: guests for a meal that is Mama\'s / out / not made: a card that says so, "Cook it instead" ticked; Add puts it back on the plan (a day out all day is off), Undo puts it back', () => {
+  const MON = new Date(2026, 11, 14, 10, 0);
+  for (const [status, note, line] of [['mama', 'sinigang', 'Tomorrow’s dinner: +4 guests, cooking it instead of Mama'], ['skipped', '', 'Tomorrow’s dinner: +4 guests, cooking it instead of skipping it'], ['out', 'party', 'Tomorrow’s dinner: +4 guests, cooking it instead of eating out']]) {
+    const s = K.defaults(); K.ensureWeekPlan(s, MON);
+    if (status === 'out') P.markDayOut(s, '2026-12-15', true, 'party', MON); else K.markSlot(s, '2026-12-15', 'dinner', status, note, MON);
+    const before = JSON.parse(JSON.stringify(s.plan.days['2026-12-15'])), pd0 = JSON.parse(JSON.stringify(P.get(s).days['2026-12-15'] || null));
+    const r = V.parse("we're having 4 guests for dinner tomorrow", { now: MON, plan: s.plan.days });
+    assert.deepStrictEqual(r.actions.map((a) => [a.status, a.blocked, a.cookIt, a.guests]), [['guests', status, true, 4]], status);
+    assert.ok(V.describe(r)[0].startsWith(line), V.describe(r)[0]);
+    const done = V.apply(s, r, MON);
+    assert.deepStrictEqual([s.plan.days['2026-12-15'].dinner.status, P.get(s).guests['2026-12-15|dinner']], ['planned', 4], status);
+    if (status === 'out') assert.ok(!(P.get(s).days['2026-12-15'] || {}).out, 'not out all day any more');
+    V.undo(s, done);
+    assert.deepStrictEqual([s.plan.days['2026-12-15'], P.get(s).days['2026-12-15'] || null, P.get(s).guests['2026-12-15|dinner']], [before, pd0, undefined], status + ' undo');
+    // unticked: the guests only
+    const d2 = V.apply(s, Object.assign({}, r, { actions: r.actions.map((a) => Object.assign({}, a, { cookIt: false })) }), MON);
+    assert.deepStrictEqual([s.plan.days['2026-12-15'].dinner.status, P.get(s).guests['2026-12-15|dinner']], [status, 4]);
+    V.undo(s, d2);
+  }
+  const s = K.defaults(); K.ensureWeekPlan(s, MON);
+  K.markSlot(s, '2026-12-15', 'dinner', 'mama', '', MON);
+  const r = V.parse("we're having guests for dinner tomorrow and making adobo", { now: MON, plan: s.plan.days });
+  assert.deepStrictEqual(r.actions.map((a) => [a.status || a.kind, a.blocked || a.recipeId]), [['guests', 'mama'], ['plan', 'adobo']], 'with 821: both cards');
 });
 console.log(n + ' tests passed');
