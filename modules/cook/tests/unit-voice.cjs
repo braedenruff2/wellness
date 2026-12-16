@@ -1443,4 +1443,18 @@ test('835: "she had milk before bed" / "a protein shake after my workout" / "cra
   assert.deepStrictEqual(g('she had a banana for dinner before bed').map((x) => x[0]), ['dinner']);
   assert.deepStrictEqual(g('we had adobo').map((x) => x[0]), ['dinner'], 'the clock otherwise');
 });
+test('833: holidays by name in Tell Cooking ("for Noche Buena", "Christmas dinner", "on Boxing Day", "Christmas Eve") plan that date once its week is planned; "we\'ll be at lola\'s on Christmas Eve" / "we\'re at lola\'s for dinner tomorrow" -> Out / party (was a meal "Be at lola\'s" / the chat)', () => {
+  const TUE = new Date(2026, 11, 22, 10, 0), WED16 = new Date(2026, 11, 16, 10, 0);
+  const s = K.defaults(); K.ensureWeekPlan(s, TUE);
+  const g = (t, now) => V.parse(t, { now: now || TUE, plan: s.plan.days }).actions.map((a) => [a.status || a.kind, a.date, a.meal, a.title, a.guests]);
+  assert.deepStrictEqual(g("let's make lechon for noche buena"), [['plan', '2026-12-24', 'dinner', 'Lechon', undefined]]);
+  assert.deepStrictEqual(g("we're having 6 guests for christmas dinner"), [['guests', '2026-12-25', 'dinner', 'Guests', 6]]);
+  assert.deepStrictEqual(g("let's have ham for christmas").map((x) => [x[1], x[3]]), [['2026-12-25', 'Ham']]);
+  assert.deepStrictEqual(g("we'll eat out on boxing day").map((x) => [x[0], x[1]]), [['out', '2026-12-26']]);
+  assert.deepStrictEqual(g("we'll be at lola's on christmas eve").map((x) => [x[0], x[1], x[3]]), [['out', '2026-12-24', "Out / party: Lola's"]]);
+  assert.deepStrictEqual(g("we're at lola's for dinner tomorrow").map((x) => [x[0], x[1]]), [['out', '2026-12-23']]);
+  assert.deepStrictEqual(g('make christmas cookies tomorrow').map((x) => [x[1], x[3]]), [['2026-12-23', 'Christmas cookies']], '"christmas" in a dish name stays');
+  assert.deepStrictEqual(g("let's make lechon for noche buena", WED16), [], 'next week, not planned yet: the chat');
+  assert.deepStrictEqual(g("let's make adobo on new year's eve"), [], 'past this week: the chat');
+});
 console.log(n + ' tests passed');

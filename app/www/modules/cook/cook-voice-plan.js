@@ -13,7 +13,19 @@
        dish, days: [{date, label}], prev} or null. A frozen cooked dish (ctx.frozen) said "from the freezer", or with no
        recipe of that name, is planned as "From the freezer: <dish>" (790-792 remind to thaw it). */
     var PLAN_VERB_RE = /(?:^|\b)(?:(?:we|i)(?:'ll|'d| will| would|'re going to| are going to|'re gonna| are gonna|'m going to| am going to|'m gonna| want to| wanna)\s+(?!(?:have|need)\s+to\b|eat\s+out\b|go\b)(?:(?:have|make|cook|eat|do)\s+)?|(?:we|i)(?:'re| are|'m| am)\s+(?:having|making|cooking|doing)\s+|let'?s\s+(?:(?:have|make|cook|eat|do)\s+)?|(?:we|i)\s+plan\s+to\s+(?:have|make|cook|eat|do)\s+|^(?:please\s+)?(?:plan|make|cook)\s+)(?!to\b|out\b|some\s+shopping\b|groceries\b)/;
-    var PLAN_WHEN_RE = /\b(?:tomorrow|tonight|today|this\s+(?:morning|evening)|(?:this|the)\s+weekend|(?:mon|tues|wednes|thurs|fri|satur|sun)day|breakfast|lunch|dinner|supper)\b/;
+    var PLAN_WHEN_RE = /\b(?:christmas|noche\s+buena|boxing\s+day|new\s+year'?s\s+(?:eve|day)|media\s+noche|tomorrow|tonight|today|this\s+(?:morning|evening)|(?:this|the)\s+weekend|(?:mon|tues|wednes|thurs|fri|satur|sun)day|breakfast|lunch|dinner|supper)\b/;
+    /* 833: the holidays by name: "Christmas Eve", "Noche Buena", "for Christmas", "Christmas dinner", "Boxing Day",
+       "New Year's Eve", "Media Noche", "New Year's Day" -> that date (this year's; New Year's Day next year from December) */
+    var HOLIDAY_RE = /\b(?:(?:on|for|at)\s+)?(christmas\s+eve|noche\s+buena|christmas\s+day|boxing\s+day|new\s+year'?s\s+eve|media\s+noche|new\s+year'?s\s+day)\b|\b(?:on|for)\s+(christmas)\b|\b(christmas)\s+(?=(?:breakfast|brunch|lunch|dinner|supper)\b)/;
+    var HOLIDAY_DAYS = { 'christmas eve': '12-24', 'noche buena': '12-24', 'christmas day': '12-25', christmas: '12-25', 'boxing day': '12-26', "new year's eve": '12-31', 'new years eve': '12-31', 'media noche': '12-31', "new year's day": '01-01', 'new years day': '01-01' };
+    function holidayDate(seg, now) {
+      var m = HOLIDAY_RE.exec(seg);
+      if (!m) return null;
+      var md = HOLIDAY_DAYS[(m[1] || m[2] || m[3]).replace(/\s+/g, ' ')];
+      if (!md) return null;
+      var y = now.getFullYear() + (md === '01-01' && now.getMonth() === 11 ? 1 : 0);
+      return y + '-' + md;
+    }
     var WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
     /* 802: "I cooked tinola for dinner", "we made adobo, there's 4 servings", "I just made a big pot of sinigang":
        cooked food for the fridge list ({kind: 'cooked', isNew, servings or null for the card's box}), and when it is
@@ -60,6 +72,11 @@
       if (/\bday\s+after\s+tomorrow\b/.test(seg)) date = D.addDays(today, 2); // 823
       else if (/\btomorrow\b/.test(seg)) date = D.addDays(today, 1);
       else if (wd) date = D.addDays(today, (WEEKDAYS.indexOf(wd[1]) - now.getDay() + 7) % 7);
+      else if (holidayDate(seg, now)) {
+        // 833: "Christmas Eve" -> 24 Dec (this week's plan only, like any day; a day already past: the chat)
+        date = holidayDate(seg, now);
+        if (date < today) return null;
+      }
       else if (/\b(?:this|the)\s+weekend\b/.test(seg)) {
         // 827: "this weekend": its Saturday (Sunday once Saturday is past); the card's day select has both
         date = wk.filter(function (d) { var p = d.split('-'), g = new Date(+p[0], +p[1] - 1, +p[2]).getDay(); return d >= today && (g === 6 || g === 0); })[0];
@@ -71,7 +88,7 @@
     }
     /* a dish said after a plan verb, without the when-words */
     function planDish(rest) {
-      var dish = rest.replace(/\b(?:from|out of)\s+the\s+freezer\b|\bfrozen\b|\b(?:on\s+)?the\s+day\s+after\b|\b(?:on\s+|over\s+|for\s+)?(?:this|the)\s+weekend\b/g, ' ')
+      var dish = rest.replace(/\b(?:from|out of)\s+the\s+freezer\b|\bfrozen\b|\b(?:on\s+)?the\s+day\s+after\b|\b(?:on\s+|over\s+|for\s+)?(?:this|the)\s+weekend\b|\b(?:(?:on|for|at)\s+)?(?:christmas\s+(?:eve|day)|noche\s+buena|boxing\s+day|new\s+year'?s\s+(?:eve|day)|media\s+noche)\b|\b(?:on|for)\s+christmas\b|\bchristmas(?=\s+(?:breakfast|brunch|lunch|dinner|supper)\b)/g, ' ')
         .replace(/\b(?:for|on|at)\s+(?=(?:tomorrow|tonight|today|this|(?:mon|tues|wednes|thurs|fri|satur|sun)day|breakfast|lunch|dinner|supper)\b)/g, ' ')
         .replace(/\b(?:tomorrow|tonight|today)(?:'s)?\b|\bthis\s+(?:morning|evening)\b|\b(?:mon|tues|wednes|thurs|fri|satur|sun)day(?:'s)?\b|\b(?:breakfast|lunch|dinner|supper)\b/g, ' ')
         .replace(/\b(?:again|instead|then|please|night|for\s+(?:us|everyone|her|him|them|me)|at\s+home)\b/g, ' ')
@@ -90,7 +107,7 @@
        Saturday": that slot (or the whole day) is Out / party, with where / what as its note */
     var EVENT_WORDS = "(?:party|birthday(?:\\s+party)?|wedding|potluck|christening|baptism|reunion|fiesta|barbecue|bbq|celebration|debut)";
     var OUT_EVENT_RE = new RegExp("\\b(?:at|to)\\s+((?:a|an|the|my|our|his|her|their|[a-z]+'s)\\s+(?:[a-z']+\\s+){0,3}?" + EVENT_WORDS + ")\\b");
-    var EAT_OUT_RE = /\b(?:eat(?:ing|s)?\s+out|go(?:ing)?\s+out\s+(?:to\s+eat|for\s+(?:breakfast|lunch|dinner|supper|food))|(?:breakfast|lunch|dinner|supper)\s+out\b|eat(?:ing)?\s+at\s+(?:a\s+restaurant|[a-z]+'s)|(?:breakfast|lunch|dinner|supper)\s+(?:over\s+)?at\s+(?!a\b|the\b)[a-z]+'s|go(?:ing)?\s+(?:over\s+)?to\s+(?!a\b|the\b)[a-z]+'s(?:\s+(?:house|place))?\s+for\s+(?:breakfast|lunch|dinner|supper)|take[\s-]?out\b|takeaway\b|order(?:ing)?\s+(?:in|food|takeout|pizza)\b)/;
+    var EAT_OUT_RE = /\b(?:eat(?:ing|s)?\s+out|go(?:ing)?\s+out\s+(?:to\s+eat|for\s+(?:breakfast|lunch|dinner|supper|food))|(?:breakfast|lunch|dinner|supper)\s+out\b|eat(?:ing)?\s+at\s+(?:a\s+restaurant|[a-z]+'s)|(?:breakfast|lunch|dinner|supper)\s+(?:over\s+)?at\s+(?!a\b|the\b)[a-z]+'s|go(?:ing)?\s+(?:over\s+)?to\s+(?!a\b|the\b)[a-z]+'s(?:\s+(?:house|place))?\s+for\s+(?:breakfast|lunch|dinner|supper)|take[\s-]?out\b|takeaway\b|order(?:ing)?\s+(?:in|food|takeout|pizza)\b|(?:we're|we\s+are|we'll\s+be|we\s+will\s+be)\s+(?:over\s+)?at\s+(?!a\b|the\b|home\b)[a-z]+'s\b)/;
     var TAKEOUT_RE = /\b(?:take[\s-]?out|takeaway|order(?:ing)?\s+(?:in|food|takeout|pizza))\b/;
     var OUT_PAST_RE = /\b(?:ate|went|were|was|had|ordered|got)\b/;
     // 804: "skip dinner tomorrow", "no dinner tomorrow", "cancel lunch on Friday", "we're not cooking tomorrow": Skip
