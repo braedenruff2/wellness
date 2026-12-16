@@ -14,21 +14,21 @@
     eleven: 11, twelve: 12, couple: 2, 'a couple': 2, 'a couple of': 2, 'a few': 3, few: 3, dozen: 12, 'a dozen': 12,
     'half a dozen': 6, half: 0.5, 'half a': 0.5, 'half an': 0.5, quarter: 0.25, 'a quarter': 0.25, 'a quarter of': 0.25,
     'a half': 0.5, 'one and a half': 1.5, 'two and a half': 2.5, '½': 0.5, '¼': 0.25, '¾': 0.75 };
-  var UNITS = ['bags', 'bag', 'boxes', 'box', 'bunches', 'bunch', 'heads', 'head', 'cans', 'can', 'tins', 'tin', 'packs', 'pack',
+  var UNITS = ['gallons', 'gallon', 'quarts', 'quart', 'pints', 'pint', 'bags', 'bag', 'boxes', 'box', 'bunches', 'bunch', 'heads', 'head', 'cans', 'can', 'tins', 'tin', 'packs', 'pack',
     'packets', 'packet', 'cartons', 'carton', 'bottles', 'bottle', 'jars', 'jar', 'loaves', 'loaf', 'containers', 'container',
     'tubs', 'tub', 'blocks', 'block', 'kg', 'kilos', 'kilo', 'g', 'grams', 'lbs', 'lb', 'pounds', 'pound', 'litres', 'liters',
     'litre', 'liter', 'l', 'ml', 'ounces', 'ounce', 'oz', 'cups', 'cup', 'slices', 'slice', 'pieces', 'piece', 'cloves', 'clove', 'stalks', 'stalk'];
   var UNIT_ONE = { bags: 'bag', boxes: 'box', bunches: 'bunch', heads: 'head', cans: 'can', tins: 'tin', packs: 'pack', packets: 'packet',
     cartons: 'carton', bottles: 'bottle', jars: 'jar', loaves: 'loaf', containers: 'container', tubs: 'tub', blocks: 'block',
     kilos: 'kg', kilo: 'kg', grams: 'g', lbs: 'lb', pounds: 'lb', pound: 'lb', litres: 'L', liters: 'L', litre: 'L', liter: 'L', l: 'L',
-    ounces: 'oz', ounce: 'oz', cups: 'cup', slices: 'slice', pieces: 'piece', cloves: 'clove', stalks: 'stalk' };
+    ounces: 'oz', ounce: 'oz', gallons: 'gallon', quarts: 'quart', pints: 'pint', cups: 'cup', slices: 'slice', pieces: 'piece', cloves: 'clove', stalks: 'stalk' };
   var UNIT_RE = UNITS.join('|');
   var MEAL_WORDS = { breakfast: 'breakfast', lunch: 'lunch', dinner: 'dinner', supper: 'dinner', snack: 'snack', 'a snack': 'snack', brunch: 'breakfast' };
 
   // "ate" before "have": "we have had" / "we had" is eating; "we have" is the fridge
   var EAT_RE = /\b(?:just\s+)?(ate|eaten|eating|had|have had|'ve had|drank|drunk|finished|snacked on|fed (?:her|him|the baby))\b/;
   var HAVE_RE = /\b(?:still\s+)?(have got|'ve got|have|got|bought|picked up|grabbed|there(?:'s| is| are)|we're out of|stocked up on)\b/;
-  var SOON_RE = /\b(?:(?:that|which|it|they|these|those|both|all of (?:it|them))\s+)?(?:needs?|has|have|got)\s+(?:to\s+be\s+|to\s+get\s+|got\s+to\s+be\s+)?us(?:ed|ing)(?:\s+up)?\b|\buse\s+(?:(?:it|them|these|those|that)\s+)?up\b|\bus(?:e|ing)\s+(?:it|them)?\s*soon\b|\bgoing\s+(?:bad|off)\b|\babout\s+to\s+(?:go\s+bad|go\s+off|expire|turn)\b|\bexpir(?:e|es|ing)\s+soon\b|\bbefore\s+(?:it|they)\s+go(?:es)?\s+bad\b/;
+  var SOON_RE = /\b(?:(?:that|which|it|they|these|those|both|all of (?:it|them))\s+)?(?:needs?|has|have|got)\s+(?:to\s+be\s+|to\s+get\s+|got\s+to\s+be\s+)?us(?:ed|ing)(?:\s+up)?\b|\buse\s+(?:(?:it|them|these|those|that)\s+)?up\b|\bus(?:e|ing)\s+(?:it|them)?\s*soon\b|\bgoing\s+(?:bad|off)\b|\babout\s+to\s+(?:go\s+bad|go\s+off|expire|turn)\b|\bexpir(?:e|es|ing)\s+soon\b|\bbefore\s+(?:it|they)\s+go(?:es)?\s+bad\b|\b(?:(?:that|which)\s+)?(?:we|i)\s+(?:really\s+)?(?:need|have|got|should)\s+(?:to\s+)?use(?:\s+up)?\b|\bto\s+use\s+(?:up\s+)?(?=(?:by|before|soon|today|tonight|tomorrow|this|first)\b)/;
   // 747: "we're out of milk", "we ran out of eggs", "we're all out of rice", "we've run out of oil", "no more bread"
   var OUT_RE = /\b(?:(?:we|i)(?:'re|'m| are| am)\s+(?:all\s+|completely\s+|totally\s+|almost\s+|nearly\s+|about\s+)?out\s+of|(?:(?:we|i)(?:'re|'m| are| am)\s+(?:getting\s+|kind\s+of\s+|kinda\s+|a\s+bit\s+|pretty\s+)?|^(?:getting\s+)?)low\s+on|(?:(?:we|i)(?:'ve| have|'re| are|'m| am)?\s+)?(?:just\s+)?(?:ran|run|running)\s+(?:out\s+of|low\s+on)|(?:we|i)\s+used\s+up\s+(?:all\s+)?(?:the|our|my)|(?:there's|there is)\s+no\s+more|^(?:no\s+more|out\s+of)|(?:we|i)\s+(?:have|'ve\s+got|have\s+got)\s+no\s+more|(?:we|i)\s+(?:don't|do\s+not)\s+have\s+any\s+more)\b/;
   var MEAL_WAS_RE = /^(?:(?:and|so|then|also)\s+)?(?:(our|my|her|the)\s+)?(breakfast|brunch|lunch|dinner|supper)\s+(?:was|is)\s+(?!(?:good|great|late|early|fine|ok|okay|nice|delicious|amazing|yummy|tasty|ready|done|over|at\s+(?!(?:daycare|day\s*care|school|preschool|work|the\s+office)\s*$)|out|skipped|cancelled|canceled|a\s+(?:mess|disaster|success|hit)|so|really|very|not|too|on|in|from)\b)(.+)$/;
@@ -142,11 +142,33 @@
     var wdn = now instanceof Date && /\b(sun|mon|tues|wednes|thurs|fri|satur)day\b/.exec(seg);
     if (wdn) return (['sun', 'mon', 'tues', 'wednes', 'thurs', 'fri', 'satur'].indexOf(wdn[1]) - now.getDay() + 7) % 7;
     if (/\bthis week\b|\bin a few days\b/.test(seg)) return 3;
+    // 837: a date: "the 20th", "December 20", "Dec 20th", "the 20th of December", "12/20": the days until then (up to 60)
+    var dm = now instanceof Date && dayOfMonth(seg);
+    if (dm) {
+      var t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()), mo = dm.month != null ? dm.month : now.getMonth();
+      var tgt = new Date(now.getFullYear(), mo, dm.day);
+      if (tgt < t0) tgt = dm.month != null ? new Date(now.getFullYear() + 1, mo, dm.day) : new Date(now.getFullYear(), now.getMonth() + 1, dm.day);
+      var dd = Math.round((tgt - t0) / 864e5);
+      if (dd >= 0 && dd <= 60) return dd;
+    }
     return 2;
+  }
+  var MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  var MONTH_WORD = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+  var DATE_IN_RE = new RegExp('\\b' + MONTH_WORD + '\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b|\\b(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)(?:\\s+of\\s+' + MONTH_WORD + ')?\\b|\\b(\\d{1,2})/(\\d{1,2})\\b');
+  function dayOfMonth(seg) {
+    var m = DATE_IN_RE.exec(seg);
+    if (!m) return null;
+    var day, month = null;
+    if (m[1]) { month = MONTHS.indexOf(m[1].slice(0, 3)); day = +m[2]; }
+    else if (m[3]) { day = +m[3]; if (m[4]) month = MONTHS.indexOf(m[4].slice(0, 3)); }
+    else { month = +m[5] - 1; day = +m[6]; }
+    if (!(day >= 1 && day <= 31) || (month != null && !(month >= 0 && month <= 11))) return null;
+    return { day: day, month: month };
   }
   var USE_BY_RE = /^(?:(?:and|so|but|also)\s+)?(?:(?:we|i)\s+(?:really\s+)?(?:need|have|got)\s+to\s+|(?:we|i)(?:'ve|\s+have)\s+got\s+to\s+|(?:we|i)\s+should\s+|let'?s\s+|(?:please\s+)?(?:remember\s+to\s+)?)use\s+(?:up\s+)?(.+?)\s+((?:by|before)\s+.+|soon(?:ish)?\b.*|today\b.*|tonight\b.*|tomorrow\b.*|this\s+week\b.*|in\s+the\s+next\s+.+|first\b.*)$/;
   var USE_UP_RE = /^(?:(?:and|so|but|also)\s+)?(?:(?:we|i)\s+(?:really\s+)?(?:need|have|got)\s+to\s+|(?:we|i)\s+should\s+|let'?s\s+|(?:please\s+)?(?:remember\s+to\s+)?)use\s+up\s+(.+?)()$/; // "we need to use up the chicken": soon
-  var EXPIRES_RE = /^(?:(?:and|so|but|also)\s+)?(?:the|our|my)?\s*([a-z][a-z' ,]{1,60}?)\s+(?:expires?|expiring|is\s+good\s+(?:until|till|til)|are\s+good\s+(?:until|till|til)|(?:is|are)\s+best\s+before)\s+((?:on\s+)?(?:today|tonight|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day|this\s+week|soon)\b.*)$/;
+  var EXPIRES_RE = /^(?:(?:and|so|but|also)\s+)?(?:the|our|my)?\s*([a-z][a-z' ,]{1,60}?)\s+(?:expires?|expiring|is\s+good\s+(?:until|till|til)|are\s+good\s+(?:until|till|til)|(?:is|are)\s+best\s+before)\s+((?:on\s+)?(?:today|tonight|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day|this\s+week|soon|(?:the\s+)?\d{1,2}(?:st|nd|rd|th)|\d{1,2}\/\d{1,2}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2})\b.*)$/;
   function stripSoon(s) {
     var m = SOON_RE.exec(s);
     if (!m) return s;
@@ -667,7 +689,7 @@
         var allSoon = false;
         // "..., they all need using up" in the same part
         var tail = /,?\s*(?:and\s+)?(?:they|these|those|both|it all|all of (?:it|them))\b.*$/i.exec(after);
-        if (tail && SOON_RE.test(tail[0])) { allSoon = soonDays(tail[0]); after = after.slice(0, tail.index); }
+        if (tail && SOON_RE.test(tail[0])) { allSoon = soonDays(tail[0], now); after = after.slice(0, tail.index); }
         // 805: "..., we need to use them by friday", "and we should use it by tomorrow", ", use them soon"
         var useTail = /\s*,?\s*(?:(?:and|so|but)\s+)?(?:(?:we|i)\s+(?:really\s+)?(?:need|have|got)\s+to\s+|(?:we|i)\s+should\s+|need\s+to\s+|have\s+to\s+|let'?s\s+|gotta\s+)?use\s+(?:up\s+)?(?:it|them|those|these|both|all\s+of\s+(?:it|them))\b(.*)$/i.exec(after);
         if (useTail) { allSoon = soonDays(useTail[1] || '', now); after = after.slice(0, useTail.index); }
@@ -698,7 +720,7 @@
         after = after.replace(/\s+(?:today|yesterday|this\s+morning|this\s+afternoon|earlier|just\s+now)\s*$/i, '')
           .replace(/\s+(?:at|from)\s+(?!(?:the\s+)?(?:freezer|fridge|pantry|garden)\b)(?:the\s+)?(?:costco|walmart|sobeys|superstore|no\s*frills|atlantic\s+superstore|seafood\s+city|[a-z' &]{2,30}?\s+(?:store|market|grocery|shop|mart|bakery)|store|market|bakery|grocery\s+store|farmers\s+market)(?:\s+(?:today|yesterday|this\s+morning|earlier))?\s*$/i, '');
         var items = splitList(after).slice(0, MAX_ITEMS).map(function (p) {
-          var soon = SOON_RE.test(p) ? soonDays(p + ' ' + seg) : /\b(?:over-?ripe|really\s+ripe|very\s+ripe|that\s+(?:are|is)\s+ripe|ripe)\b/.test(p) ? 2 : null; // 801: ripe: use soon
+          var soon = SOON_RE.test(p) ? soonDays(p + ' ' + seg, now) : /\b(?:over-?ripe|really\s+ripe|very\s+ripe|that\s+(?:are|is)\s+ripe|ripe)\b/.test(p) ? 2 : null; // 801: ripe: use soon
           var an = amountName(stripSoon(p));
           if (!an.name || /^(?:it|them|that|this|some|any)$/.test(an.name)) return null;
           if (/^(?:(?:extra|more|some)\s+)?(?:guests?|people|friends?|visitors?|company|kids|time|plans?|a\s+party|work|school|daycare|no\s+idea)$/.test(an.name)) return null; // 807: "we have guests" isn't a fridge item
@@ -717,7 +739,7 @@
       }
       // "they need using up soon" after a fridge part: all of that part's items
       if (lastHave && SUBJ_ALL_RE.test(seg) && SOON_RE.test(seg)) {
-        var sd = soonDays(seg);
+        var sd = soonDays(seg, now);
         lastHave.items.forEach(function (it) { if (it.soon == null) it.soon = sd; });
         return;
       }
@@ -743,7 +765,7 @@
         var soonItems = splitList(subj).slice(0, MAX_ITEMS).map(function (p) {
           var an = amountName(p);
           if (!an.name || /^(?:it|them|that|this|they|we|i|some|everything|stuff|food)$/.test(an.name) || /^(?:we|i|you|let's|need|have|should|gotta)\b/.test(an.name)) return null; // 805: "we need to (use them up)"
-          return { name: an.name, qty: an.qty, unit: an.unit, cat: guessCat(an.name), soon: soonDays(seg) };
+          return { name: an.name, qty: an.qty, unit: an.unit, cat: guessCat(an.name), soon: soonDays(seg, now) };
         }).filter(Boolean);
         if (soonItems.length) { lastHave = { kind: 'have', soonOnly: true, items: soonItems }; res.actions.push(lastHave); return; }
       }
