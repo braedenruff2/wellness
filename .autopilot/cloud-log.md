@@ -791,3 +791,4 @@
 - 10:56 AST: APK 0.1.20261216.1447 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 834. Full suite 166/166 + privacy with his private words.
 - 11:05 AST: done 836 (waste count; see the plan line). unit-plan + unit-voice + e2e-cooked 836.
 - 11:06 AST: APK 0.1.20261216.1456 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 836. Full suite 166/166 + privacy with his private words.
+- 11:10 AST: cook-chat prompt: the Christmas week rules (`holiday` on a week day; 27-30 Dec light). Added 839-844.
