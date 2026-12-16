@@ -390,6 +390,16 @@
           // line goes under that meal unless he named another
           var pl = act.date === K().iso(now) ? plannedFor(foods, ctx.planned, act.meal, said) : null;
           if (pl) { act.made = pl; act.markMade = true; if (!mealSaid) act.meal = pl.meal; }
+          // 826: an earlier day with no meal said ("we had adobo yesterday"): that day's planned meal of the dish, else a
+          // dish it knows is dinner (not the meal of the clock now)
+          else if (!mealSaid && act.date < K().iso(now)) {
+            var pdy = ctx.plan && ctx.plan[act.date], pastPl = pdy ? plannedFor(foods, ['breakfast', 'lunch', 'dinner'].map(function (ml) {
+              var x = pdy[ml]; return x && x.title && x.status !== 'skipped' && x.status !== 'out' ? { meal: ml, title: String(x.title).replace(/^Leftovers:\s*/i, '') } : null;
+            }).filter(Boolean), 'dinner', said) : null;
+            if (pastPl) act.meal = pastPl.meal;
+            else if ((K().RECIPES || []).some(function (r) { return r && r.title && foods.some(function (f) { return namesDish(f, r.title, true); }); })) act.meal = 'dinner';
+            if (act.meal !== mealFor(seg, now)) carry.meal = act.meal; // "...and she ate rice": the same meal
+          }
           // 746: a dish that's in the fridge as cooked food: the card offers taking a serving of it (ticked, unless it's
           // also today's planned meal and he didn't say leftover: then he most likely made it fresh)
           var amtL = forced ? childAte(said) : amt; // a two-meal sentence: only the part that says it

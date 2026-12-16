@@ -695,7 +695,8 @@ test('766: "chicken in the freezer" / "frozen peas": the Frozen shelf, kept 3 mo
 test('771: the meal or day said once goes with every part: "for breakfast she had oatmeal and I had coffee", "yesterday I ate adobo and she ate rice"', () => {
   const rows = (t, ctx) => parse(t, ctx).actions.map((a) => [a.who, a.text, a.meal, a.date]);
   assert.deepStrictEqual(rows('for breakfast she had oatmeal and I had coffee'), [[['child'], 'oatmeal', 'breakfast', '2026-12-12'], [['me'], 'coffee', 'breakfast', '2026-12-12']]);
-  assert.deepStrictEqual(rows('yesterday I ate adobo and she ate rice'), [[['me'], 'adobo', 'snack', '2026-12-11'], [['child'], 'rice', 'snack', '2026-12-11']]);
+  // 826: a dish on an earlier day is dinner (was the clock's meal, a snack at 3:20 pm), and the rice goes with it
+  assert.deepStrictEqual(rows('yesterday I ate adobo and she ate rice'), [[['me'], 'adobo', 'dinner', '2026-12-11'], [['child'], 'rice', 'dinner', '2026-12-11']]);
   // each part's own words still win
   assert.deepStrictEqual(rows('I had rice for lunch, she had a banana as a snack').map((r) => r[2]), ['lunch', 'snack']);
   // a meal he named stays, even when the food is today's planned dinner
@@ -1343,5 +1344,16 @@ test('824 / 825: "adobo for dinner on Saturday and Sunday" / "adobo tomorrow for
   assert.deepStrictEqual([s.plan.days['2026-12-19'].dinner.recipeId, s.plan.days['2026-12-20'].dinner.recipeId], ['adobo', 'adobo']);
   V.undo(s, done);
   assert.deepStrictEqual(s.plan.days, before);
+});
+test('826: an earlier day with no meal said goes under that day\'s planned meal of the dish, else a known dish is dinner (not the clock\'s meal); a meal said, a pear and today unchanged', () => {
+  const WED = new Date(2026, 11, 16, 10, 0);
+  const s = K.defaults(); K.ensureWeekPlan(s, WED);
+  s.plan.days['2026-12-15'].lunch = { recipeId: 'pancit', title: 'Pancit bihon (rice noodles with chicken & vegetables)', status: 'planned', note: '' };
+  const m = (t) => V.parse(t, { now: WED, plan: s.plan.days }).actions.map((a) => [a.date, a.meal]);
+  assert.deepStrictEqual(m('we had pancit yesterday'), [['2026-12-15', 'lunch']], 'the planned lunch');
+  assert.deepStrictEqual(m('we had adobo yesterday'), [['2026-12-15', 'dinner']], 'a dish: dinner');
+  assert.deepStrictEqual(m('we had adobo yesterday for lunch'), [['2026-12-15', 'lunch']], 'said');
+  assert.deepStrictEqual(m('we had a pear yesterday'), [['2026-12-15', 'breakfast']], 'not a dish: as before');
+  assert.deepStrictEqual(m('we ate adobo'), [['2026-12-16', 'breakfast']], 'today: as before');
 });
 console.log(n + ' tests passed');
