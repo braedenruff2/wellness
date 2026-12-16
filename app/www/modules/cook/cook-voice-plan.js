@@ -13,7 +13,7 @@
        dish, days: [{date, label}], prev} or null. A frozen cooked dish (ctx.frozen) said "from the freezer", or with no
        recipe of that name, is planned as "From the freezer: <dish>" (790-792 remind to thaw it). */
     var PLAN_VERB_RE = /(?:^|\b)(?:(?:we|i)(?:'ll|'d| will| would|'re going to| are going to|'re gonna| are gonna|'m going to| am going to|'m gonna| want to| wanna)\s+(?!(?:have|need)\s+to\b|eat\s+out\b|go\b)(?:(?:have|make|cook|eat|do)\s+)?|(?:we|i)(?:'re| are|'m| am)\s+(?:having|making|cooking|doing)\s+|let'?s\s+(?:(?:have|make|cook|eat|do)\s+)?|(?:we|i)\s+plan\s+to\s+(?:have|make|cook|eat|do)\s+|^(?:please\s+)?(?:plan|make|cook)\s+)(?!to\b|out\b|some\s+shopping\b|groceries\b)/;
-    var PLAN_WHEN_RE = /\b(?:tomorrow|tonight|today|this\s+(?:morning|evening)|(?:mon|tues|wednes|thurs|fri|satur|sun)day|breakfast|lunch|dinner|supper)\b/;
+    var PLAN_WHEN_RE = /\b(?:tomorrow|tonight|today|this\s+(?:morning|evening)|(?:this|the)\s+weekend|(?:mon|tues|wednes|thurs|fri|satur|sun)day|breakfast|lunch|dinner|supper)\b/;
     var WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
     /* 802: "I cooked tinola for dinner", "we made adobo, there's 4 servings", "I just made a big pot of sinigang":
        cooked food for the fridge list ({kind: 'cooked', isNew, servings or null for the card's box}), and when it is
@@ -52,7 +52,7 @@
     /* the day and meal a plan sentence means: {today, wk, date, meal}; null for the past or next week (no plan yet) */
     function planWhen(seg, now) {
       // 821: "next Tuesday" / "next week" is next week's plan (not made yet): the chat, not this week's Tuesday
-      if (!PLAN_WHEN_RE.test(seg) || /\b(?:yesterday|last\s+night|ago)\b|\bnext\s+(?:week|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/.test(seg)) return null;
+      if (!PLAN_WHEN_RE.test(seg) || /\b(?:yesterday|last\s+night|ago)\b|\bnext\s+(?:week(?:end)?|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/.test(seg)) return null;
       var Kc = K(), D = root.WLDates || (typeof require === 'function' ? require('../../lib/dates.js') : null);
       var today = Kc.iso(now), wk = Kc.weekDays(now), date = today, h = now.getHours();
       var meal = /\bbreakfast\b|\bthis\s+morning\b/.test(seg) ? 'breakfast' : /\blunch\b/.test(seg) && !/\b(?:dinner|supper|night)\b/.test(seg) ? 'lunch' : 'dinner';
@@ -60,13 +60,18 @@
       if (/\bday\s+after\s+tomorrow\b/.test(seg)) date = D.addDays(today, 2); // 823
       else if (/\btomorrow\b/.test(seg)) date = D.addDays(today, 1);
       else if (wd) date = D.addDays(today, (WEEKDAYS.indexOf(wd[1]) - now.getDay() + 7) % 7);
+      else if (/\b(?:this|the)\s+weekend\b/.test(seg)) {
+        // 827: "this weekend": its Saturday (Sunday once Saturday is past); the card's day select has both
+        date = wk.filter(function (d) { var p = d.split('-'), g = new Date(+p[0], +p[1] - 1, +p[2]).getDay(); return d >= today && (g === 6 || g === 0); })[0];
+        if (!date) return null;
+      }
       else if (!/\b(?:today|tonight|this\s+(?:morning|evening))\b/.test(seg) && (meal === 'breakfast' ? h >= 11 : meal === 'lunch' ? h >= 15 : h >= 21)) date = D.addDays(today, 1);
       if (date > wk[6]) return null; // next week's plan isn't made yet: the chat
       return { today: today, wk: wk, date: date, meal: meal };
     }
     /* a dish said after a plan verb, without the when-words */
     function planDish(rest) {
-      var dish = rest.replace(/\b(?:from|out of)\s+the\s+freezer\b|\bfrozen\b|\b(?:on\s+)?the\s+day\s+after\b/g, ' ')
+      var dish = rest.replace(/\b(?:from|out of)\s+the\s+freezer\b|\bfrozen\b|\b(?:on\s+)?the\s+day\s+after\b|\b(?:on\s+|over\s+|for\s+)?(?:this|the)\s+weekend\b/g, ' ')
         .replace(/\b(?:for|on|at)\s+(?=(?:tomorrow|tonight|today|this|(?:mon|tues|wednes|thurs|fri|satur|sun)day|breakfast|lunch|dinner|supper)\b)/g, ' ')
         .replace(/\b(?:tomorrow|tonight|today)(?:'s)?\b|\bthis\s+(?:morning|evening)\b|\b(?:mon|tues|wednes|thurs|fri|satur|sun)day(?:'s)?\b|\b(?:breakfast|lunch|dinner|supper)\b/g, ' ')
         .replace(/\b(?:again|instead|then|please|night|for\s+(?:us|everyone|her|him|them|me)|at\s+home)\b/g, ' ')
