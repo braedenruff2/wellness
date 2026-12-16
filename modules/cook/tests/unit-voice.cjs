@@ -1433,4 +1433,14 @@ test('832: a part that is only an amount ("and I had 2 bowls", "I had the same")
   assert.deepStrictEqual(g('I had 2 bowls'), [['me', '2 bowls']], 'nothing before: as said');
   assert.deepStrictEqual(g('I had adobo and rice and she had seconds'), [['me+child', 'adobo, rice']], '762 unchanged');
 });
+test('835: "she had milk before bed" / "a protein shake after my workout" / "crackers after daycare" are snacks whatever the time; a meal said wins', () => {
+  const EVE = new Date(2026, 11, 16, 18, 30);
+  const g = (t) => V.parse(t, { now: EVE }).actions.map((a) => [a.meal, a.date, a.text]);
+  assert.deepStrictEqual(g('she had milk before bed'), [['snack', '2026-12-16', 'milk']]);
+  assert.deepStrictEqual(g('I had a protein shake after my workout'), [['snack', '2026-12-16', 'a protein shake']]);
+  assert.deepStrictEqual(g('she had crackers after daycare'), [['snack', '2026-12-16', 'crackers']]);
+  assert.deepStrictEqual(g('she had milk before bed yesterday'), [['snack', '2026-12-15', 'milk']], '826 leaves it a snack');
+  assert.deepStrictEqual(g('she had a banana for dinner before bed').map((x) => x[0]), ['dinner']);
+  assert.deepStrictEqual(g('we had adobo').map((x) => x[0]), ['dinner'], 'the clock otherwise');
+});
 console.log(n + ' tests passed');
