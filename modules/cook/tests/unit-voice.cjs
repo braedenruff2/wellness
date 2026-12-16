@@ -1391,4 +1391,15 @@ test('828: "we\'re out of eggs and low on milk" -> eggs Out and milk Low (two ca
   V.undo(s, done);
   assert.deepStrictEqual(s.pantry, before);
 });
+test('829: "we finished the milk" / "used the last of the spinach" with that item in the fridge -> Out (not eaten); a cooked dish, a food not in the fridge, or a meal said stays eaten', () => {
+  const ctx = { pantry: ['Milk', 'eggs', 'Bread', 'spinach'], cooked: [{ key: '2026-12-11|dinner', title: 'Chicken adobo', servings: 2 }] };
+  const g = (t) => parse(t, ctx).actions.map((a) => [a.kind, a.items ? a.items.map((i) => i.name) : a.text]);
+  assert.deepStrictEqual(g('we finished the milk'), [['out', ['Milk']]]);
+  assert.deepStrictEqual(g('i just finished off the eggs and the bread'), [['out', ['eggs', 'Bread']]]);
+  assert.deepStrictEqual(g('we used the last of the spinach'), [['out', ['spinach']]]);
+  assert.deepStrictEqual(g('we finished the adobo').map((x) => x[0]), ['ate'], 'a cooked dish: 752');
+  assert.deepStrictEqual(g('she finished the pear').map((x) => x[0]), ['ate']);
+  assert.deepStrictEqual(g('we finished the milk and the chocolate').map((x) => x[0]), ['ate'], 'not all in the fridge');
+  assert.deepStrictEqual(parse('we finished the milk').actions.map((a) => a.kind), ['ate'], 'no fridge list given: as before');
+});
 console.log(n + ' tests passed');

@@ -1114,6 +1114,23 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.waitForFunction(() => !document.getElementById('ck-say-done'));
   });
 
+  await t.step('829: "we finished the bread" with bread in the fridge -> an Out of card (from the Cooking page\'s fridge list)', async () => {
+    await page.goto(base + '#cook/say');
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      s.pantry.push({ id: 'p829', name: 'sourdough bread', qty: 1, unit: '', status: 'plenty', expires: null, cat: 'bakery', added: '2026-12-12', updated: '2026-12-12' });
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+    });
+    await page.reload();
+    await page.waitForSelector('#ck-say-text');
+    await page.fill('#ck-say-text', 'we finished the sourdough bread');
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-0-0-name');
+    assert.strictEqual(await page.inputValue('#ck-say-0-0-name'), 'sourdough bread');
+    assert.ok(/Out of/.test(await page.textContent('#ck-say-card')));
+    await page.click('#ck-say-cancel');
+  });
+
   await t.step('763: the done card\'s Food log button opens the day the lines went in ("yesterday" -> yesterday\'s log; today -> the log)', async () => {
     await page.goto(base + '#cook/say');
     await page.fill('#ck-say-text', 'yesterday we had pancit for dinner');
