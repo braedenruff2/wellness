@@ -31,6 +31,8 @@
   var SOON_RE = /\b(?:(?:that|which|it|they|these|those|both|all of (?:it|them))\s+)?(?:needs?|has|have|got)\s+(?:to\s+be\s+|to\s+get\s+|got\s+to\s+be\s+)?us(?:ed|ing)(?:\s+up)?\b|\buse\s+(?:(?:it|them|these|those|that)\s+)?up\b|\bus(?:e|ing)\s+(?:it|them)?\s*soon\b|\bgoing\s+(?:bad|off)\b|\babout\s+to\s+(?:go\s+bad|go\s+off|expire|turn)\b|\bexpir(?:e|es|ing)\s+soon\b|\bbefore\s+(?:it|they)\s+go(?:es)?\s+bad\b/;
   // 747: "we're out of milk", "we ran out of eggs", "we're all out of rice", "we've run out of oil", "no more bread"
   var OUT_RE = /\b(?:(?:we|i)(?:'re|'m| are| am)\s+(?:all\s+|completely\s+|totally\s+|almost\s+|nearly\s+|about\s+)?out\s+of|(?:(?:we|i)(?:'re|'m| are| am)\s+(?:getting\s+|kind\s+of\s+|kinda\s+|a\s+bit\s+|pretty\s+)?|^(?:getting\s+)?)low\s+on|(?:(?:we|i)(?:'ve| have|'re| are|'m| am)?\s+)?(?:just\s+)?(?:ran|run|running)\s+(?:out\s+of|low\s+on)|(?:we|i)\s+used\s+up\s+(?:all\s+)?(?:the|our|my)|(?:there's|there is)\s+no\s+more|^(?:no\s+more|out\s+of)|(?:we|i)\s+(?:have|'ve\s+got|have\s+got)\s+no\s+more|(?:we|i)\s+(?:don't|do\s+not)\s+have\s+any\s+more)\b/;
+  // 829: "we finished the milk", "I just finished off the eggs and the bread" (a fridge item, not a dish)
+  var FINISHED_RE = /^(?:(?:and|so|then|also|oh)\s+)?(?:we|i|she|he)\s+(?:just\s+|already\s+)?(?:finished|used\s+the\s+last\s+of)\s+(?:off\s+)?(?:the|our|my|all\s+(?:of\s+)?the)\s+(.+)$/;
   // 828: where a second "out of" / "low on" starts in the same part ("out of eggs and low on milk")
   var OUT_MORE_RE = /\s*,?\s+(?:and|but|plus|also)\s+(?:(?:we're|we\s+are|i'm|i\s+am|we've|we\s+have|we|i)\s+)?(?=(?:(?:all|completely|totally|almost|nearly|getting|running|kind\s+of|a\s+bit)\s+)*(?:out\s+of|low\s+on)\b|ran\s+out\s+of\b)/;
   /* 762: how much {child} ate, in the food log's own words (CookCore.CHILD_ATE) */
@@ -580,6 +582,16 @@
         res.actions.push({ kind: 'gone', items: goneItems });
         lastHave = null; lastAte = null;
         return;
+      }
+      // 829: "we finished the milk": a fridge item (not a cooked dish) is used up -> Out, as "we're out of milk"
+      var fin = !o && FINISHED_RE.exec(seg);
+      if (fin && Array.isArray(ctx.pantry) && ctx.pantry.length && !cookedFor([{ text: fin[1] }], ctx.cooked, 'the')) {
+        var pnorm = function (x) { return String(x || '').toLowerCase().replace(/[^a-z\s]/g, '').replace(/\s+/g, ' ').trim().replace(/(?:es|s)$/, ''); };
+        var pset = {}; ctx.pantry.forEach(function (n) { pset[pnorm(n)] = String(n); });
+        var finItems = splitList(fin[1].replace(/\b(?:now|today|again|already|too|off)\b/g, '').replace(/^(?:the|our|my)\s+/, '')).map(function (p) {
+          var n = p.replace(/^(?:the|our|my|all\s+the)\s+/, '').trim(); return pset[pnorm(n)] ? { name: pset[pnorm(n)], cat: guessCat(n) } : null;
+        });
+        if (finItems.length && finItems.length <= MAX_ITEMS && finItems.every(Boolean)) { res.actions.push({ kind: 'out', items: finItems }); lastHave = null; lastAte = null; return; }
       }
       // 747: ran out of something -> the fridge item set to Out, and it goes on the shopping list
       if (o && (!e || o.index < e.index)) {

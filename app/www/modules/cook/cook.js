@@ -632,6 +632,7 @@
     say.res = VO().parse(say.text, { now: sayNow(), people: P.get(S).people, childName: childName(), cooked: P.cookedList ? P.cookedList(S, realNow()) : [],
       planned: sayPlanned(K.iso(sayNow())), made: sayMade(sayNow()),
       plan: S.plan && S.plan.days || {}, // 769
+      pantry: (S.pantry || []).filter(function (x) { return x && x.name && x.status !== 'out'; }).map(function (x) { return x.name; }), // 829
       frozen: (S.pantry || []).filter(function (x) { return P.isCookedFrozen && P.isCookedFrozen(x) && x.status !== 'out'; }).map(function (x) { return x.name.replace(/ \(cooked\)$/, ''); }) });
   }
   // 759: lunches and dinners made today or yesterday, for "we have 2 servings of adobo left"
