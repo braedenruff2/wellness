@@ -57,7 +57,8 @@
       var today = Kc.iso(now), wk = Kc.weekDays(now), date = today, h = now.getHours();
       var meal = /\bbreakfast\b|\bthis\s+morning\b/.test(seg) ? 'breakfast' : /\blunch\b/.test(seg) && !/\b(?:dinner|supper|night)\b/.test(seg) ? 'lunch' : 'dinner';
       var wd = new RegExp('\\b(' + WEEKDAYS.join('|') + ')\\b').exec(seg);
-      if (/\btomorrow\b/.test(seg)) date = D.addDays(today, 1);
+      if (/\bday\s+after\s+tomorrow\b/.test(seg)) date = D.addDays(today, 2); // 823
+      else if (/\btomorrow\b/.test(seg)) date = D.addDays(today, 1);
       else if (wd) date = D.addDays(today, (WEEKDAYS.indexOf(wd[1]) - now.getDay() + 7) % 7);
       else if (!/\b(?:today|tonight|this\s+(?:morning|evening))\b/.test(seg) && (meal === 'breakfast' ? h >= 11 : meal === 'lunch' ? h >= 15 : h >= 21)) date = D.addDays(today, 1);
       if (date > wk[6]) return null; // next week's plan isn't made yet: the chat
@@ -65,7 +66,7 @@
     }
     /* a dish said after a plan verb, without the when-words */
     function planDish(rest) {
-      var dish = rest.replace(/\b(?:from|out of)\s+the\s+freezer\b|\bfrozen\b/g, ' ')
+      var dish = rest.replace(/\b(?:from|out of)\s+the\s+freezer\b|\bfrozen\b|\b(?:on\s+)?the\s+day\s+after\b/g, ' ')
         .replace(/\b(?:for|on|at)\s+(?=(?:tomorrow|tonight|today|this|(?:mon|tues|wednes|thurs|fri|satur|sun)day|breakfast|lunch|dinner|supper)\b)/g, ' ')
         .replace(/\b(?:tomorrow|tonight|today)(?:'s)?\b|\bthis\s+(?:morning|evening)\b|\b(?:mon|tues|wednes|thurs|fri|satur|sun)day(?:'s)?\b|\b(?:breakfast|lunch|dinner|supper)\b/g, ' ')
         .replace(/\b(?:again|instead|then|please|night|for\s+(?:us|everyone|her|him|them|me)|at\s+home)\b/g, ' ')

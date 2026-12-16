@@ -1309,4 +1309,21 @@ test('814: guests for a meal that is Mama\'s / out / not made: a card that says 
   const r = V.parse("we're having guests for dinner tomorrow and making adobo", { now: MON, plan: s.plan.days });
   assert.deepStrictEqual(r.actions.map((a) => [a.status || a.kind, a.blocked || a.recipeId]), [['guests', 'mama'], ['plan', 'adobo']], 'with 821: both cards');
 });
+test('823: "the day after tomorrow" plans two days on (the dish without it); "the day before yesterday" logs two days back; "let\'s have tinola this weekend" / "we\'ll make sinigang next week" go to the chat (not a fridge item)', () => {
+  const WED = new Date(2026, 11, 16, 10, 0);
+  const s = K.defaults(); K.ensureWeekPlan(s, WED);
+  const g = (t) => V.parse(t, { now: WED, plan: s.plan.days });
+  for (const t of ['make adobo the day after tomorrow', "let's have adobo for dinner the day after tomorrow", 'make adobo on the day after tomorrow']) {
+    assert.deepStrictEqual(g(t).actions.map((a) => [a.kind, a.date, a.meal, a.recipeId]), [['plan', '2026-12-18', 'dinner', 'adobo']], t);
+  }
+  assert.deepStrictEqual(g('make adobo tomorrow').actions.map((a) => a.date), ['2026-12-17'], 'tomorrow unchanged');
+  assert.deepStrictEqual(g('we had adobo the day before yesterday').actions.map((a) => [a.kind, a.date, a.text]), [['ate', '2026-12-14', 'adobo']]);
+  assert.deepStrictEqual(g('the day before yesterday we ate pancit for dinner').actions.map((a) => [a.date, a.meal, a.text]), [['2026-12-14', 'dinner', 'pancit']]);
+  assert.deepStrictEqual(g('we had adobo yesterday').actions.map((a) => a.date), ['2026-12-15'], 'yesterday unchanged');
+  for (const t of ["let's have tinola this weekend", "we'll make sinigang next week", "we're going to have leftovers", "i'm going to eat an apple"]) {
+    const r = g(t);
+    assert.deepStrictEqual([r.actions, r.unplaced], [[], [t]], t);
+  }
+  assert.deepStrictEqual(g('we have 2 bags of spinach').actions.map((a) => a.kind), ['have'], 'the fridge unchanged');
+});
 console.log(n + ' tests passed');

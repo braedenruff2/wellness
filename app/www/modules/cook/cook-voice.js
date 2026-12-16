@@ -191,6 +191,7 @@
     var d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     // 818: "last night" is yesterday's evening all day long; only late at night (from 9 pm) is it taken as tonight
     if (/\byesterday\b/.test(seg) || (/\blast night\b/.test(seg) && now.getHours() < 21)) d.setDate(d.getDate() - 1);
+    if (/\bday\s+before\s+yesterday\b/.test(seg)) d.setDate(d.getDate() - 1); // 823: two days back
     return Kc.iso(d);
   }
 
@@ -204,7 +205,7 @@
   function eatFoods(rest) {
     rest = rest.replace(/^\s*(?:breakfast|brunch|lunch|dinner|supper|a snack)\s*(?:[:,\-–]|of\b|was\b|which was\b)?\s*/i, '')
       .replace(/\b(?:for|at|with|during)\s+(?:breakfast|brunch|lunch|dinner|supper|a snack|snack)\b.*$/i, '')
-      .replace(/\b(?:as a snack|this morning|last night|tonight|today|yesterday|just now|earlier|together|for (?:her|him|us|me))\b/gi, '')
+      .replace(/\b(?:(?:on\s+)?the\s+day\s+before\s+yesterday|as a snack|this morning|last night|tonight|today|yesterday|just now|earlier|together|for (?:her|him|us|me))\b/gi, '')
       .replace(/(\S)\s+(?:at|over\s+at)\s+(?:a|an|the|my|our|his|her|their|[a-z]+'s|home|work|school|daycare|church)\b.*$/i, '$1') // "pizza at a party": where, not what
       .replace(/\s+(?:before|after)\s+(?:bed(?:time)?|(?:her|his|my|the|a)\s+nap|nap(?:time)?|school|daycare|work|church|(?:my|his|the|a)\s+(?:workout|run|walk|gym\s+session)|the\s+gym)\b.*$/i, '') // "a bottle of milk before bed"
       .replace(/^\s*(?:just|some of the|some)\s+/i, function (x) { return /some/.test(x) ? '' : ''; }).replace(/[\s,.;:!?]+$/, '').trim();
@@ -337,6 +338,7 @@
     return out.map(function (x) { return typeof x === 'string' ? x : x.text; });
   }
 
+  var FUTURE_PLAN_RE = /^(?:(?:so|and|then|also)\s+)?(?:let'?s|(?:we|i)(?:'ll|\s+will|'re\s+going\s+to|\s+are\s+going\s+to|'re\s+gonna|\s+are\s+gonna|'m\s+going\s+to|\s+am\s+going\s+to|'m\s+gonna))\s+(?:have|make|cook|eat)\b/;
   // 822: the plan / meal-status parsers live in cook-voice-plan.js (loaded before this file)
   var VP = (root.CookVoicePlan || require('./cook-voice-plan.js'))({ K: K, MEAL_WORDS: MEAL_WORDS, dateFor: dateFor, namedMeal: namedMeal,
     namesDish: namesDish, numOf: numOf, plannedFor: plannedFor });
@@ -483,6 +485,9 @@
       // 802: "I cooked tinola for dinner": cooked food (and today's planned meal made)
       var cmade = cookedMade(seg, now, ctx);
       if (cmade) { res.actions.push(cmade); lastHave = null; lastAte = null; lastCooked = cmade; return; }
+      // 823: "let's have tinola this weekend", "we'll make adobo next week": a plan it can't place (no day this week):
+      // the chat, never a fridge item called "tinola this weekend" or a meal eaten
+      if (FUTURE_PLAN_RE.test(seg)) { res.unplaced.push(seg); lastHave = null; lastAte = null; return; }
       var o = OUT_RE.exec(seg), e = EAT_RE.exec(seg), h = HAVE_RE.exec(seg);
       // 787: into the freezer (cooked food from the fridge list, or a fridge item)
       var fzm = FREEZE_IN_RE.exec(seg) || FREEZE_RE.exec(seg);
