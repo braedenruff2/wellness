@@ -30,7 +30,9 @@
   var HAVE_RE = /\b(?:still\s+)?(have got|'ve got|have|got|bought|picked up|grabbed|there(?:'s| is| are)|we're out of|stocked up on)\b/;
   var SOON_RE = /\b(?:(?:that|which|it|they|these|those|both|all of (?:it|them))\s+)?(?:needs?|has|have|got)\s+(?:to\s+be\s+|to\s+get\s+|got\s+to\s+be\s+)?us(?:ed|ing)(?:\s+up)?\b|\buse\s+(?:(?:it|them|these|those|that)\s+)?up\b|\bus(?:e|ing)\s+(?:it|them)?\s*soon\b|\bgoing\s+(?:bad|off)\b|\babout\s+to\s+(?:go\s+bad|go\s+off|expire|turn)\b|\bexpir(?:e|es|ing)\s+soon\b|\bbefore\s+(?:it|they)\s+go(?:es)?\s+bad\b/;
   // 747: "we're out of milk", "we ran out of eggs", "we're all out of rice", "we've run out of oil", "no more bread"
-  var OUT_RE = /\b(?:(?:we|i)(?:'re|'m| are| am)\s+(?:all\s+|completely\s+|totally\s+|almost\s+|nearly\s+|about\s+)?out\s+of|(?:(?:we|i)(?:'re|'m| are| am)\s+(?:getting\s+|kind\s+of\s+|kinda\s+|a\s+bit\s+|pretty\s+)?|^(?:getting\s+)?)low\s+on|(?:(?:we|i)(?:'ve| have|'re| are|'m| am)?\s+)?(?:just\s+)?(?:ran|run|running)\s+(?:out\s+of|low\s+on)|(?:we|i)\s+used\s+up\s+(?:all\s+)?(?:the|our|my)|(?:there's|there is)\s+no\s+more|^(?:no\s+more|out\s+of))\b/;
+  var OUT_RE = /\b(?:(?:we|i)(?:'re|'m| are| am)\s+(?:all\s+|completely\s+|totally\s+|almost\s+|nearly\s+|about\s+)?out\s+of|(?:(?:we|i)(?:'re|'m| are| am)\s+(?:getting\s+|kind\s+of\s+|kinda\s+|a\s+bit\s+|pretty\s+)?|^(?:getting\s+)?)low\s+on|(?:(?:we|i)(?:'ve| have|'re| are|'m| am)?\s+)?(?:just\s+)?(?:ran|run|running)\s+(?:out\s+of|low\s+on)|(?:we|i)\s+used\s+up\s+(?:all\s+)?(?:the|our|my)|(?:there's|there is)\s+no\s+more|^(?:no\s+more|out\s+of)|(?:we|i)\s+(?:have|'ve\s+got|have\s+got)\s+no\s+more|(?:we|i)\s+(?:don't|do\s+not)\s+have\s+any\s+more)\b/;
+  // 828: where a second "out of" / "low on" starts in the same part ("out of eggs and low on milk")
+  var OUT_MORE_RE = /\s*,?\s+(?:and|but|plus|also)\s+(?:(?:we're|we\s+are|i'm|i\s+am|we've|we\s+have|we|i)\s+)?(?=(?:(?:all|completely|totally|almost|nearly|getting|running|kind\s+of|a\s+bit)\s+)*(?:out\s+of|low\s+on)\b|ran\s+out\s+of\b)/;
   /* 762: how much {child} ate, in the food log's own words (CookCore.CHILD_ATE) */
   var ATE_WORDS = [
     ['Refused / none', /\b(?:refused(?:\s+it)?|(?:did\s*n[o']t|didnt|would\s*n[o']t|wouldnt|won't)\s+(?:eat|touch|want)|none\s+of\s+it|spat\s+(?:it\s+)?out|(?:ate|had|eaten)\s+nothing|nothing\s+at\s+all|not\s+a\s+(?:bite|thing))\b/],
@@ -581,15 +583,23 @@
       }
       // 747: ran out of something -> the fridge item set to Out, and it goes on the shopping list
       if (o && (!e || o.index < e.index)) {
-        var outItems = splitList(seg.slice(o.index + o[0].length).replace(/\b(?:now|today|again|already|too)\b/g, '')).slice(0, MAX_ITEMS).map(function (p) {
-          var an = amountName(p);
-          if (!an.name || /^(?:it|them|that|this|some|any|everything|stuff|food)$/.test(an.name)) return null;
-          return { name: an.name, cat: guessCat(an.name) };
-        }).filter(Boolean);
-        if (!outItems.length) { res.unplaced.push(seg); return; }
-        var outAct = { kind: 'out', items: outItems };
-        if (/\brunning\b|\blow\s+on\b|\b(?:almost|nearly|about)\s+out\b/.test(o[0])) outAct.low = true; // "running out of" / "low on": low, still to buy
-        res.actions.push(outAct);
+        // 828: "out of eggs and low on milk": each part with its own Out / Low
+        var outParts = seg.slice(o.index + o[0].length).split(OUT_MORE_RE), outActs = [], outBad = false;
+        outParts.forEach(function (part, pi) {
+          var low = pi === 0 ? /\brunning\b|\blow\s+on\b|\b(?:almost|nearly|about)\s+out\b/.test(o[0]) : !/^(?:(?:all|completely|totally)\s+)?out\s+of\b|^ran\s+out\s+of\b/.test(part);
+          if (pi > 0) part = part.replace(/^(?:(?:all|completely|totally|almost|nearly|getting|running|kind\s+of|a\s+bit)\s+)*(?:out\s+of|low\s+on|ran\s+out\s+of)\s+/, '');
+          var items = splitList(part.replace(/\b(?:now|today|again|already|too)\b/g, '')).slice(0, MAX_ITEMS).map(function (p) {
+            var an = amountName(p);
+            if (!an.name || /^(?:it|them|that|this|some|any|everything|stuff|food)$/.test(an.name)) return null;
+            return { name: an.name, cat: guessCat(an.name) };
+          }).filter(Boolean);
+          if (!items.length) { outBad = true; return; }
+          var prevA = outActs.filter(function (x) { return !!x.low === low; })[0];
+          if (prevA) prevA.items = prevA.items.concat(items).slice(0, MAX_ITEMS);
+          else outActs.push(low ? { kind: 'out', items: items, low: true } : { kind: 'out', items: items }); // "running out of" / "low on": low, still to buy
+        });
+        if (!outActs.length || outBad) { res.unplaced.push(seg); return; }
+        outActs.forEach(function (x) { res.actions.push(x); });
         lastHave = null;
         return;
       }
