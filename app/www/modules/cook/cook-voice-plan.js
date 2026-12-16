@@ -229,9 +229,30 @@
       return { kind: 'plan', status: 'move', date: to.date, meal: to.meal, title: fs.title, recipeId: fs.recipeId || null, dish: fs.title, note: '',
         from: { date: from.date, meal: from.meal, title: fs.title }, toTitle: ts && ts.title || '', days: weekLeft(today, wk), prev: '' };
     }
+    /* 838: "we're bringing pancit to lola's on Christmas Eve", "I'll bring a salad to the party on Saturday": that meal is
+       Out / party and the note says what we bring and where ("Bringing: pancit to Lola's"); on 24-26 Dec dinner it is
+       the feast's "Bringing a dish" mark. Was: nothing, or a meal called "Bring lumpia to lola's". */
+    var BRING_RE = /\b(?:we're|we\s+are|we'll|we\s+will|i'm|i\s+am|i'll|i\s+will|(?:we|i)\s+(?:need|have|want)\s+to|(?:we're|we\s+are|i'm|i\s+am)\s+(?:going\s+to|gonna))\s+(?:also\s+)?bring(?:ing)?\s+(.+?)\s+(?:to|for)\s+((?!a\b|the\b|it\b)[a-z]+'s(?:\s+(?:house|place))?|(?:the|a|an)\s+(?:[a-z]+\s+){0,2}?(?:party|potluck|gathering|reunion|get-?together|celebration))(?=\s|[,.!?]|$)/;
+    function bringFor(seg, now, ctx) {
+      var b = BRING_RE.exec(seg);
+      if (!b) return null;
+      var w = planWhen(seg, now);
+      if (!w) return null;
+      var dish = planDish(b[1]).replace(/^(?:some|a|an|the|our|my)\s+/, '');
+      if (!dish || dish.length < 3 || /^(?:it|that|this|something|food|stuff|them|her|him|everyone|the\s+kids?)$/.test(dish) || dish.split(' ').length > 5) return null;
+      var place = b[2].replace(/\s+(?:house|place)$/, '').replace(/^(?:a|an)\s+/, 'the ');
+      if (/'s$/.test(place)) place = place.charAt(0).toUpperCase() + place.slice(1);
+      var slot = ctx.plan && ctx.plan[w.date] && ctx.plan[w.date][w.meal];
+      if (slot && slot.status === 'made') return null;
+      var note = 'Bringing: ' + dish + ' to ' + place;
+      return { kind: 'plan', status: 'out', date: w.date, meal: w.meal, note: note, title: 'Out / party: ' + note, recipeId: null, dish: note,
+        days: weekLeft(w.today, w.wk), prev: slot && slot.title && ['skipped', 'mama', 'out'].indexOf(slot.status) < 0 ? slot.title : '' };
+    }
     function slotStatusFor(seg, now, ctx) {
       var mv = moveFor(seg, now, ctx);
       if (mv) return mv;
+      var br = bringFor(seg, now, ctx);
+      if (br) return br;
       var gu = guestsFor(seg, now, ctx) || mamaPastFor(seg, now, ctx) || takeoutPastFor(seg, now, ctx);
       if (gu) return gu;
       var m = MAMA_PLAN_RE.exec(seg), ev = !m && OUT_EVENT_RE.exec(seg), eo = !m && EAT_OUT_RE.exec(seg);

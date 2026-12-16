@@ -869,6 +869,13 @@
           } else {
             if (!Kc.markSlot(state, a.date, a.meal, a.status, snote, now)) return;
             entries.push({ date: a.date, meal: a.meal, before: pbefore });
+            // 838: out for dinner on 24-26 Dec is the feast's Holiday mark (Bringing a dish when it says so), as on the Week page
+            if (a.status === 'out' && a.meal === 'dinner' && Ps && Ps.holidayDay && Ps.holidayDay(a.date)) {
+              var hday = Ps.get(state).days[a.date] = Ps.get(state).days[a.date] || {}, hb = /^Bringing:\s*/.exec(snote);
+              hday.holiday = { kind: hb ? 'bring' : 'out' };
+              var hnote = hb ? snote.slice(hb[0].length) : snote;
+              if (hnote) hday.holiday.note = hnote;
+            }
             // a day marked out all day isn't any more once a meal is Mama's (as on the Week page)
             if (a.status !== 'out' && pdo && pdo.out) { delete pdo.out; delete pdo.note; }
           }

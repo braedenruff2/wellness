@@ -1471,4 +1471,32 @@ test('837: use-by dates ("expires on the 20th", "good until December 22", "12/30
   assert.deepStrictEqual(g('we have 2 quarts of strawberries')[0][1][0].slice(0, 3), [2, 'quart', 'strawberries']);
   assert.deepStrictEqual(g('the eggs expire tomorrow')[0][1][0][3], 1, 'unchanged');
 });
+test('838: "we\'re bringing pancit to lola\'s on Christmas Eve" / "I\'ll bring a salad to the party on Saturday" -> Out / party "Bringing: <dish> to <place>"; dinner on 24-26 Dec sets the feast\'s Holiday mark (bring / out); undo takes it back', () => {
+  const TUE = new Date(2026, 11, 22, 10, 0);
+  const P = require('../../../app/www/modules/cook/cook-plan.js');
+  const s = K.defaults(); K.ensureWeekPlan(s, TUE);
+  const g = (t) => V.parse(t, { now: TUE, plan: s.plan.days }).actions.map((a) => [a.status, a.date, a.meal, a.note]);
+  assert.deepStrictEqual(g("we're bringing pancit to lola's on christmas eve"), [['out', '2026-12-24', 'dinner', "Bringing: pancit to Lola's"]]);
+  assert.deepStrictEqual(g("we'll bring lumpia to lola's on christmas eve"), [['out', '2026-12-24', 'dinner', "Bringing: lumpia to Lola's"]], 'was a meal "Bring lumpia to lola\'s"');
+  assert.deepStrictEqual(g("we're bringing leche flan to tita's house for christmas dinner"), [['out', '2026-12-25', 'dinner', "Bringing: leche flan to Tita's"]]);
+  assert.deepStrictEqual(g("i'm bringing a salad to the party on saturday"), [['out', '2026-12-26', 'dinner', 'Bringing: salad to the party']]);
+  assert.deepStrictEqual(g("i'll bring some cookies to the potluck tomorrow"), [['out', '2026-12-23', 'dinner', 'Bringing: cookies to the potluck']]);
+  assert.deepStrictEqual(g("we need to bring it to lola's tomorrow"), [], 'no dish: the chat');
+  // apply on Christmas Eve: dinner out with the note, and the Holiday mark Bringing a dish; undo puts both back
+  const before = JSON.parse(JSON.stringify(s.plan.days['2026-12-24'].dinner));
+  const done = V.apply(s, V.parse("we're bringing pancit to lola's on christmas eve", { now: TUE, plan: s.plan.days }), TUE);
+  assert.strictEqual(s.plan.days['2026-12-24'].dinner.status, 'out');
+  assert.strictEqual(s.plan.days['2026-12-24'].dinner.note, "Bringing: pancit to Lola's");
+  assert.deepStrictEqual(P.get(s).days['2026-12-24'].holiday, { kind: 'bring', note: "pancit to Lola's" });
+  assert.strictEqual(V.undo(s, done), true);
+  assert.deepStrictEqual(s.plan.days['2026-12-24'].dinner, before);
+  assert.strictEqual(P.get(s).days['2026-12-24'], undefined);
+  // "we'll be at lola's on christmas eve": the mark is At someone's place
+  V.apply(s, V.parse("we'll be at lola's on christmas eve", { now: TUE, plan: s.plan.days }), TUE);
+  assert.deepStrictEqual(P.get(s).days['2026-12-24'].holiday, { kind: 'out', note: "Lola's" });
+  // another day, or lunch: no Holiday mark
+  V.apply(s, V.parse("i'll bring some cookies to the potluck tomorrow", { now: TUE, plan: s.plan.days }), TUE);
+  assert.strictEqual(s.plan.days['2026-12-23'].dinner.status, 'out');
+  assert.strictEqual((P.get(s).days['2026-12-23'] || {}).holiday, undefined);
+});
 console.log(n + ' tests passed');
