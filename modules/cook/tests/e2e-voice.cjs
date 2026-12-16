@@ -1100,6 +1100,20 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.click('#ck-say-cancel');
   });
 
+  await t.step('828: "we\'re out of eggs and low on milk" -> an Out of card (eggs) and a Running low card (milk); Undo', async () => {
+    await page.goto(base + '#cook/say');
+    await page.waitForSelector('#ck-say-text');
+    await page.fill('#ck-say-text', "we're out of eggs and low on milk");
+    await page.click('#ck-say-check');
+    await page.waitForSelector('#ck-say-1-0-name');
+    assert.deepStrictEqual([await page.inputValue('#ck-say-0-0-name'), await page.inputValue('#ck-say-1-0-name')], ['eggs', 'milk']);
+    assert.strictEqual(await page.$$eval('#ck-say-card fieldset', (f) => f.length), 2);
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-undo');
+    await page.click('#ck-say-undo');
+    await page.waitForFunction(() => !document.getElementById('ck-say-done'));
+  });
+
   await t.step('763: the done card\'s Food log button opens the day the lines went in ("yesterday" -> yesterday\'s log; today -> the log)', async () => {
     await page.goto(base + '#cook/say');
     await page.fill('#ck-say-text', 'yesterday we had pancit for dinner');

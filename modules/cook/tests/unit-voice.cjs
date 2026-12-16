@@ -1371,4 +1371,24 @@ test('827: "let\'s have tinola this weekend" / "on the weekend" plans its Saturd
   const r = g("let's have tinola next weekend");
   assert.deepStrictEqual([r.actions, r.unplaced], [[], ["let's have tinola next weekend"]]);
 });
+test('828: "we\'re out of eggs and low on milk" -> eggs Out and milk Low (two cards; either order); "we have no more rice" / "we don\'t have any more milk" -> Out (not a fridge item "no more rice"); apply / undo', () => {
+  const g = (t) => parse(t).actions.map((a) => [a.kind, !!a.low, (a.items || []).map((i) => i.name)]);
+  assert.deepStrictEqual(g('we are out of eggs and low on milk'), [['out', false, ['eggs']], ['out', true, ['milk']]]);
+  assert.deepStrictEqual(g("we're low on rice and out of soy sauce"), [['out', true, ['rice']], ['out', false, ['soy sauce']]]);
+  assert.deepStrictEqual(g("we ran out of eggs and we're low on milk and butter"), [['out', false, ['eggs']], ['out', true, ['milk', 'butter']]]);
+  assert.deepStrictEqual(g("we're out of eggs, milk and bread"), [['out', false, ['eggs', 'milk', 'bread']]], 'one list unchanged');
+  assert.deepStrictEqual(g("we're running out of eggs and almost out of milk"), [['out', true, ['eggs', 'milk']]], 'both low: one card');
+  assert.deepStrictEqual(g('we have no more rice'), [['out', false, ['rice']]]);
+  assert.deepStrictEqual(g("we don't have any more milk"), [['out', false, ['milk']]]);
+  assert.deepStrictEqual(g("we're out of eggs and we bought milk").map((x) => x[0]), ['out', 'have'], 'a bought part stays the fridge');
+  const s = K.defaults();
+  K.addPantryItem(s, { name: 'eggs', cat: 'dairy', status: 'In stock' }, AFTERNOON);
+  K.addPantryItem(s, { name: 'milk', cat: 'dairy', status: 'In stock' }, AFTERNOON);
+  const before = JSON.parse(JSON.stringify(s.pantry));
+  const done = V.apply(s, parse('we are out of eggs and low on milk'), AFTERNOON);
+  const st = (n) => s.pantry.find((p) => p.name === n).status;
+  assert.deepStrictEqual([st('eggs'), st('milk')], ['out', 'low']);
+  V.undo(s, done);
+  assert.deepStrictEqual(s.pantry, before);
+});
 console.log(n + ' tests passed');
