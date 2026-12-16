@@ -1457,4 +1457,18 @@ test('833: holidays by name in Tell Cooking ("for Noche Buena", "Christmas dinne
   assert.deepStrictEqual(g("let's make lechon for noche buena", WED16), [], 'next week, not planned yet: the chat');
   assert.deepStrictEqual(g("let's make adobo on new year's eve"), [], 'past this week: the chat');
 });
+test('837: use-by dates ("expires on the 20th", "good until December 22", "12/30", "Jan 3"), "that we need to use by Friday" / "to use by Friday" tails, weekdays in a "that needs using by <day>" tail, and gallons / quarts', () => {
+  const WED = new Date(2026, 11, 16, 10, 0);
+  const g = (t) => V.parse(t, { now: WED }).actions.map((a) => [a.kind, a.items.map((i) => [i.qty, i.unit, i.name, i.soon])]);
+  assert.deepStrictEqual(g('the chicken expires on the 20th'), [['have', [[null, '', 'chicken', 4]]]]);
+  assert.deepStrictEqual(g('the yogurt is good until december 22')[0][1][0][3], 6);
+  assert.deepStrictEqual(g('the cheese expires 12/30')[0][1][0][3], 14);
+  assert.deepStrictEqual(g('the milk expires on jan 3')[0][1][0][3], 18, 'next year');
+  assert.deepStrictEqual(g('we bought chicken thighs that we need to use by the 19th'), [['have', [[null, '', 'chicken thighs', 3]]]]);
+  assert.deepStrictEqual(g('we bought chicken thighs that need to be used by saturday')[0][1][0][3], 3, 'the weekday counts (was always 2)');
+  assert.deepStrictEqual(g('we have spinach to use by friday'), [['have', [[null, '', 'spinach', 2]]]]);
+  assert.deepStrictEqual(g('we have a gallon of milk'), [['have', [[1, 'gallon', 'milk', null]]]]);
+  assert.deepStrictEqual(g('we have 2 quarts of strawberries')[0][1][0].slice(0, 3), [2, 'quart', 'strawberries']);
+  assert.deepStrictEqual(g('the eggs expire tomorrow')[0][1][0][3], 1, 'unchanged');
+});
 console.log(n + ' tests passed');
