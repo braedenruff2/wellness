@@ -554,11 +554,11 @@
     return true;
   }
 
-  /* 833: 24-26 Dec: a Holiday mark on the day's feast (its dinner): 'home' (the feast at home: we cook), 'out' (at
+  /* 833: 24-26 Dec (839: and 31 Dec): a Holiday mark on the day's feast (its dinner): 'home' (the feast at home: we cook), 'out' (at
      someone's place: dinner Out), 'bring' (at someone's place, bringing a dish: dinner Out, "Bringing: <note>").
      note: what's on the table / where / what we bring. kind null clears it (an Out dinner it set goes back). */
   var HOLIDAY_KINDS = ['home', 'out', 'bring'];
-  function holidayDay(d) { var md = String(d || '').slice(5); return isDate(d) && md >= '12-24' && md <= '12-26'; }
+  function holidayDay(d) { var md = String(d || '').slice(5); return isDate(d) && ((md >= '12-24' && md <= '12-26') || md === '12-31'); } // 839: and Media Noche
   function holidayOutNote(kind, note) { return kind === 'bring' ? 'Bringing: ' + (note || 'a dish') : (note || 'Holiday party'); }
   /* 833: a short Noche Buena list: the Filipino family dishes among the built-in recipes and the ones Claude wrote for
      him (never invented here), pancit first (long life), at most 6 */
