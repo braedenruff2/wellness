@@ -1038,6 +1038,57 @@ const Wb = require('../../../tests/lib/web.cjs');
     }
   });
 
+  await t.step('814: "we\'re having 4 guests for dinner tomorrow" when that dinner is Mama\'s: the card says so with "Cook it instead" (ticked, 44 px, 320 px 1.3x night); unticked keeps it Mama\'s; ticked puts it back on the plan; Undo', async () => {
+    await page.goto(base + '#cook/say');
+    const slot0 = await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      const d = s.plan.days['2026-12-13'].dinner, keep = JSON.parse(JSON.stringify(d));
+      Object.assign(d, { status: 'mama', note: 'sinigang', marked: true });
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+      return keep;
+    });
+    await page.reload();
+    const ask = async () => {
+      await page.fill('#ck-say-text', "we're having 4 guests for dinner tomorrow");
+      await page.click('#ck-say-check');
+      await page.waitForSelector('#ck-say-0-cookit');
+    };
+    await ask();
+    assert.ok((await page.textContent('#ck-say-card')).includes('Tomorrow’s dinner is Mama’s (sinigang).'));
+    assert.strictEqual(await page.isChecked('#ck-say-0-cookit'), true);
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'night', textSize: 1.3 })); WL.applyLook(); });
+    const a = await audit();
+    assert.deepStrictEqual([a.small, a.low, a.over], [[], [], 0]);
+    await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1 })); WL.applyLook(); });
+    await page.setViewportSize({ width: 390, height: 844 });
+    // unticked: the guests only, the dinner stays Mama's
+    await page.uncheck('#ck-say-0-cookit');
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    let st = await cook();
+    assert.deepStrictEqual([st.plan.days['2026-12-13'].dinner.status, st.planner.guests['2026-12-13|dinner']], ['mama', 4]);
+    await page.click('#ck-say-undo');
+    await page.waitForFunction(() => !document.getElementById('ck-say-done'));
+    // ticked: back on the plan, then Undo makes it Mama's again
+    await ask();
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    st = await cook();
+    assert.deepStrictEqual([st.plan.days['2026-12-13'].dinner.status, st.plan.days['2026-12-13'].dinner.title, st.planner.guests['2026-12-13|dinner']], ['planned', slot0.title, 4]);
+    await page.click('#ck-say-undo');
+    await page.waitForFunction(() => !document.getElementById('ck-say-done'));
+    st = await cook();
+    assert.deepStrictEqual([st.plan.days['2026-12-13'].dinner.status, st.planner.guests['2026-12-13|dinner']], ['mama', undefined]);
+    await page.evaluate((keep) => {
+      const s = JSON.parse(localStorage.getItem('wl.cook.v1'));
+      s.plan.days['2026-12-13'].dinner = keep;
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+    }, slot0);
+    await page.reload();
+    await page.waitForSelector('#ck-say-text');
+  });
+
   await t.step('763: the done card\'s Food log button opens the day the lines went in ("yesterday" -> yesterday\'s log; today -> the log)', async () => {
     await page.goto(base + '#cook/say');
     await page.fill('#ck-say-text', 'yesterday we had pancit for dinner');
