@@ -1,0 +1,1140 @@
+{
+ "id": "2026-12-16",
+ "week": 4,
+ "title": "Christmas with the family",
+ "level": "Understands some, speaking in short sentences",
+ "made": "2026-12-16, written by Claude for week 4 from his recent progress (week 3 not started yet, reviews piling up) and his conversation-practice error patterns",
+ "focus": "A lighter, review-heavy week for the busy Christmas days: fewer new words, short lessons, and the lines that keep slipping (hindi ako pagod, wala akong tulog, madalas, minsan, kasama ko, pamangkin, gusto kong + base form) brought back in family Christmas talk: greeting elders, the Noche Buena table, gifts and holiday plans.",
+ "lessons": [
+  {
+   "day": 1,
+   "title": "Back in: the ones that slip",
+   "intro": "Busy days, and that's okay. This week is lighter: fewer new words and more of the lines that keep slipping, so a short lesson still counts. First up: the short words that go second (hindi ako, wala akong, madalas siyang).",
+   "words": [
+    {
+     "tl": "Hindi ako pagod.",
+     "en": "I'm not tired."
+    },
+    {
+     "tl": "Wala akong tulog.",
+     "en": "I got no sleep."
+    },
+    {
+     "tl": "Pagod na ako.",
+     "en": "I'm tired now."
+    },
+    {
+     "tl": "madalas",
+     "en": "often"
+    },
+    {
+     "tl": "minsan",
+     "en": "sometimes"
+    },
+    {
+     "tl": "Madalas siyang gising sa gabi.",
+     "en": "She's often awake at night."
+    },
+    {
+     "tl": "magpahinga",
+     "en": "to rest"
+    }
+   ],
+   "dialogue": [
+    {
+     "who": "Lola",
+     "tl": "Pagod ka na ba?",
+     "en": "Are you tired?"
+    },
+    {
+     "who": "You",
+     "tl": "Medyo po. Wala po akong tulog kagabi.",
+     "en": "A bit. I got no sleep last night."
+    },
+    {
+     "who": "Lola",
+     "tl": "Bakit? Umiyak ba si {child}?",
+     "en": "Why? Did {child} cry?"
+    },
+    {
+     "who": "You",
+     "tl": "Opo. Madalas po siyang gising sa gabi.",
+     "en": "Yes. She's often awake at night."
+    },
+    {
+     "who": "Lola",
+     "tl": "Magpahinga ka muna. Ako na ang bahala sa kanya.",
+     "en": "Rest first. I'll take care of her."
+    },
+    {
+     "who": "You",
+     "tl": "Salamat po!",
+     "en": "Thank you!"
+    }
+   ],
+   "grammar": {
+    "title": "Short words go second (a quick recap)",
+    "explain": "When a sentence starts with hindi, wala, madalas or palagi, the short pronoun comes right after that first word: Hindi ako pagod (not Hindi pagod ako). After wala, madalas and palagi, a linker joins the two: wala akong, madalas siyang, palagi kaming. Minsan is the easy one: say Minsan, then carry on as normal: Minsan, umiiyak siya. Memory hook: the first word grabs the pronoun and pulls it forward.",
+    "examples": [
+     {
+      "tl": "Hindi ako pagod.",
+      "en": "I'm not tired."
+     },
+     {
+      "tl": "Wala akong tulog.",
+      "en": "I got no sleep."
+     },
+     {
+      "tl": "Madalas siyang gising sa gabi.",
+      "en": "She's often awake at night."
+     },
+     {
+      "tl": "Palagi kaming naglalaro.",
+      "en": "We always play."
+     },
+     {
+      "tl": "Minsan, umiiyak siya.",
+      "en": "Sometimes she cries."
+     }
+    ]
+   },
+   "culture": "Elders often tell new parents 'Magpahinga ka muna' (rest first) and take the baby off your hands for a while. The polite answer is 'Salamat po', and then actually resting.",
+   "exercises": [
+    {
+     "type": "type",
+     "prompt": "I'm not tired.",
+     "answer": "Hindi ako pagod.",
+     "accept": [
+      "hindi ako pagod",
+      "hindi po ako pagod",
+      "di ako pagod",
+      "hindi naman ako pagod",
+      "hindi pa ako pagod"
+     ]
+    },
+    {
+     "type": "mc",
+     "prompt": "'madalas' means:",
+     "options": [
+      "often",
+      "sometimes",
+      "never",
+      "always"
+     ],
+     "answer": "often"
+    },
+    {
+     "type": "build",
+     "prompt": "I got no sleep.",
+     "words": [
+      "Wala",
+      "akong",
+      "tulog."
+     ],
+     "answer": "Wala akong tulog."
+    },
+    {
+     "type": "listen",
+     "say": "Minsan, natutulog siya hanggang umaga.",
+     "options": [
+      "Sometimes she sleeps until morning.",
+      "She always sleeps until morning.",
+      "She often wakes up in the morning.",
+      "She never sleeps in the morning."
+     ],
+     "answer": "Sometimes she sleeps until morning."
+    },
+    {
+     "type": "type",
+     "prompt": "Sometimes she cries.",
+     "answer": "Minsan, umiiyak siya.",
+     "accept": [
+      "minsan umiiyak siya",
+      "minsan umiiyak po siya",
+      "minsan ay umiiyak siya",
+      "umiiyak siya minsan"
+     ]
+    },
+    {
+     "type": "build",
+     "prompt": "Rest first. (to your wife)",
+     "words": [
+      "Magpahinga",
+      "ka",
+      "muna."
+     ],
+     "answer": "Magpahinga ka muna."
+    }
+   ]
+  },
+  {
+   "day": 2,
+   "title": "Mano po: greeting the elders",
+   "intro": "Christmas gatherings mean a lot of titos, titas and lolas to greet. Here's the short routine: mano po, a greeting, a 'how are you', and introducing your family with si and ang.",
+   "words": [
+    {
+     "tl": "Mano po.",
+     "en": "(asking for an elder's hand, to bless you)"
+    },
+    {
+     "tl": "Magandang gabi po!",
+     "en": "Good evening!"
+    },
+    {
+     "tl": "Kumusta po kayo?",
+     "en": "How are you? (polite)"
+    },
+    {
+     "tl": "Mabuti naman po.",
+     "en": "I'm fine."
+    },
+    {
+     "tl": "Siya po ang anak namin.",
+     "en": "She's our child."
+    },
+    {
+     "tl": "tito / tita",
+     "en": "uncle / aunt"
+    },
+    {
+     "tl": "lolo / lola",
+     "en": "grandpa / grandma"
+    }
+   ],
+   "dialogue": [
+    {
+     "who": "You",
+     "tl": "Magandang gabi po, Tita! Mano po.",
+     "en": "Good evening, Tita! (asking for her hand)"
+    },
+    {
+     "who": "Tita",
+     "tl": "Kaawaan ka ng Diyos. Kumusta ka na?",
+     "en": "God bless you. How are you?"
+    },
+    {
+     "who": "You",
+     "tl": "Mabuti naman po. Kayo po?",
+     "en": "I'm fine. And you?"
+    },
+    {
+     "who": "Tita",
+     "tl": "Mabuti rin. Siya na ba si {child}?",
+     "en": "Fine too. Is this {child}?"
+    },
+    {
+     "who": "You",
+     "tl": "Opo, siya po si {child}.",
+     "en": "Yes, this is {child}."
+    },
+    {
+     "who": "Tita",
+     "tl": "Ang laki na niya!",
+     "en": "She's so big now!"
+    }
+   ],
+   "grammar": {
+    "title": "Si for names, ang for everything else",
+    "explain": "Tagalog marks a person's name with si, and other nouns with ang: Siya si {child}, but Siya ang anak namin. Leaving the marker out ('Siya {child}') sounds unfinished, like English without 'is'. Names and family titles used as names (Lola, Tito) have their own set: si (the one we're talking about), ni ('of'), kay ('to/for'). So: ang bahay ni Lola (Lola's house), para kay Tito (for Tito). Kay is only for names, never before ako or siya.",
+    "examples": [
+     {
+      "tl": "Ito po si {child}.",
+      "en": "This is {child}."
+     },
+     {
+      "tl": "Siya po ang anak namin.",
+      "en": "She's our child."
+     },
+     {
+      "tl": "Pupunta kami sa bahay ni Lola.",
+      "en": "We're going to Lola's house."
+     },
+     {
+      "tl": "Para kay Tito ito.",
+      "en": "This is for Tito."
+     }
+    ]
+   },
+   "culture": "Mano po: take the elder's right hand and lightly touch the back of it to your forehead. Do it with lolos, lolas, titos and titas when you arrive and when you leave. They answer 'Kaawaan ka ng Diyos' (God bless you). Children learn it by watching, so {child} will pick it up from you.",
+   "exercises": [
+    {
+     "type": "mc",
+     "prompt": "You arrive and see your wife's aunt. You say:",
+     "options": [
+      "Magandang gabi po, Tita! Mano po.",
+      "Magandang gabi, Tita! Mano ka.",
+      "Mano po ako, Tita.",
+      "Paalam po, Tita!"
+     ],
+     "answer": "Magandang gabi po, Tita! Mano po."
+    },
+    {
+     "type": "listen",
+     "say": "Kumusta po kayo?",
+     "options": [
+      "How are you? (polite)",
+      "Where are you going?",
+      "Have you eaten?",
+      "Who are you with?"
+     ],
+     "answer": "How are you? (polite)"
+    },
+    {
+     "type": "build",
+     "prompt": "She's our child. (to an elder)",
+     "words": [
+      "Siya",
+      "po",
+      "ang",
+      "anak",
+      "namin."
+     ],
+     "answer": "Siya po ang anak namin."
+    },
+    {
+     "type": "type",
+     "prompt": "I'm fine. (to an elder)",
+     "answer": "Mabuti naman po.",
+     "accept": [
+      "mabuti naman po",
+      "mabuti po",
+      "mabuti po ako",
+      "mabuti naman po ako",
+      "ayos lang po",
+      "okay lang po",
+      "ok lang po",
+      "okay naman po"
+     ]
+    },
+    {
+     "type": "mc",
+     "prompt": "'We're going to Lola's house.'",
+     "options": [
+      "Pupunta kami sa bahay ni Lola.",
+      "Pupunta kami sa bahay si Lola.",
+      "Pupunta kami sa bahay kay Lola.",
+      "Pupunta kami sa bahay Lola."
+     ],
+     "answer": "Pupunta kami sa bahay ni Lola."
+    },
+    {
+     "type": "type",
+     "prompt": "How are you? (to an elder)",
+     "answer": "Kumusta po kayo?",
+     "accept": [
+      "kumusta po kayo",
+      "kamusta po kayo",
+      "kumusta na po kayo",
+      "kamusta na po kayo",
+      "musta po kayo"
+     ]
+    }
+   ]
+  },
+  {
+   "day": 3,
+   "title": "Noche Buena: at the table",
+   "intro": "Christmas Eve means a long table and a lot of food. Ask for things, say it's delicious, and say when you're full, all without offending the cook.",
+   "words": [
+    {
+     "tl": "Pakiabot po ng kanin.",
+     "en": "Please pass the rice."
+    },
+    {
+     "tl": "Ang sarap!",
+     "en": "So delicious!"
+    },
+    {
+     "tl": "Sino ang nagluto?",
+     "en": "Who cooked?"
+    },
+    {
+     "tl": "Kain pa!",
+     "en": "Eat some more!"
+    },
+    {
+     "tl": "konti lang",
+     "en": "just a little"
+    },
+    {
+     "tl": "Busog na ako.",
+     "en": "I'm full."
+    },
+    {
+     "tl": "Tama na po.",
+     "en": "That's enough, thank you."
+    },
+    {
+     "tl": "hamon",
+     "en": "Christmas ham"
+    }
+   ],
+   "dialogue": [
+    {
+     "who": "Tita",
+     "tl": "Kain pa! Marami pang pagkain.",
+     "en": "Eat more! There's lots more food."
+    },
+    {
+     "who": "You",
+     "tl": "Salamat po. Konti lang po.",
+     "en": "Thank you. Just a little."
+    },
+    {
+     "who": "Tita",
+     "tl": "Masarap ba?",
+     "en": "Is it good?"
+    },
+    {
+     "who": "You",
+     "tl": "Opo, ang sarap po! Sino po ang nagluto?",
+     "en": "Yes, it's delicious! Who cooked?"
+    },
+    {
+     "who": "Tita",
+     "tl": "Ako! Kain pa, kain pa.",
+     "en": "I did! Eat more, eat more."
+    },
+    {
+     "who": "You",
+     "tl": "Busog na po ako. Tama na po.",
+     "en": "I'm full. That's enough, thank you."
+    }
+   ],
+   "grammar": {
+    "title": "Ang + describing word = 'so ...!'",
+    "explain": "To say how something is, with feeling, put ang in front of the describing word: Ang sarap! (So delicious!), Ang lamig! (So cold!), Ang laki na niya! (She's so big now!). To say what is so good, add ng and the thing: Ang sarap ng hamon! (The ham is so good!). Here ang doesn't mean 'the': it's the 'wow' in front.",
+    "examples": [
+     {
+      "tl": "Ang sarap!",
+      "en": "So delicious!"
+     },
+     {
+      "tl": "Ang sarap ng hamon!",
+      "en": "The ham is so good!"
+     },
+     {
+      "tl": "Ang lamig ngayon!",
+      "en": "It's so cold today!"
+     },
+     {
+      "tl": "Ang laki na niya!",
+      "en": "She's so big now!"
+     }
+    ]
+   },
+   "culture": "Noche Buena is the Christmas Eve feast, often eaten around midnight after Mass: ham, queso de bola (a round Edam cheese), spaghetti, lumpia. Hosts keep saying 'Kain pa!'. Praising the food and asking 'Sino po ang nagluto?' wins the cook over, and 'Busog na po ako, salamat po' is a polite way to stop.",
+   "exercises": [
+    {
+     "type": "listen",
+     "say": "Ang sarap ng hamon!",
+     "options": [
+      "The ham is so good!",
+      "Pass the ham, please.",
+      "Who made the ham?",
+      "Is there more ham?"
+     ],
+     "answer": "The ham is so good!"
+    },
+    {
+     "type": "type",
+     "prompt": "Please pass the rice. (to an elder)",
+     "answer": "Pakiabot po ng kanin.",
+     "accept": [
+      "pakiabot po ng kanin",
+      "paki abot po ng kanin",
+      "pakiabot nga po ng kanin",
+      "paabot po ng kanin",
+      "pakiabot po yung kanin",
+      "pakiabot po ang kanin"
+     ]
+    },
+    {
+     "type": "build",
+     "prompt": "Who cooked?",
+     "words": [
+      "Sino",
+      "ang",
+      "nagluto?"
+     ],
+     "answer": "Sino ang nagluto?"
+    },
+    {
+     "type": "mc",
+     "prompt": "You're full and Tita says 'Kain pa!' You say:",
+     "options": [
+      "Busog na po ako. Salamat po.",
+      "Gutom na po ako.",
+      "Kain pa po.",
+      "Masarap ba?"
+     ],
+     "answer": "Busog na po ako. Salamat po."
+    },
+    {
+     "type": "type",
+     "prompt": "I'm full.",
+     "answer": "Busog na ako.",
+     "accept": [
+      "busog na ako",
+      "busog na po ako",
+      "busog ako",
+      "busog na busog na ako",
+      "busog na busog ako"
+     ]
+    },
+    {
+     "type": "mc",
+     "prompt": "'konti lang' means:",
+     "options": [
+      "just a little",
+      "a lot",
+      "not yet",
+      "more, please"
+     ],
+     "answer": "just a little"
+    }
+   ]
+  },
+  {
+   "day": 4,
+   "title": "Kasama: the whole family's here",
+   "intro": "At Christmas the whole family comes over. Name who's who, and say who's with you, using kasama the way Filipinos do.",
+   "words": [
+    {
+     "tl": "kasama",
+     "en": "with / companion"
+    },
+    {
+     "tl": "Kasama ko ang asawa ko.",
+     "en": "My wife is with me."
+    },
+    {
+     "tl": "Sino ang kasama mo?",
+     "en": "Who's with you?"
+    },
+    {
+     "tl": "pamangkin",
+     "en": "niece / nephew"
+    },
+    {
+     "tl": "hipag",
+     "en": "sister-in-law"
+    },
+    {
+     "tl": "bayaw",
+     "en": "brother-in-law"
+    },
+    {
+     "tl": "pinsan",
+     "en": "cousin"
+    },
+    {
+     "tl": "Nandito na sila.",
+     "en": "They're here now."
+    }
+   ],
+   "dialogue": [
+    {
+     "who": "Lola",
+     "tl": "Sino ang kasama mo?",
+     "en": "Who's with you?"
+    },
+    {
+     "who": "You",
+     "tl": "Kasama ko po ang asawa ko at si {child}.",
+     "en": "My wife and {child} are with me."
+    },
+    {
+     "who": "Lola",
+     "tl": "Nandito na rin ang mga pamangkin mo.",
+     "en": "Your nieces and nephews are here too."
+    },
+    {
+     "who": "You",
+     "tl": "Talaga po? Nasaan po sila?",
+     "en": "Really? Where are they?"
+    },
+    {
+     "who": "Lola",
+     "tl": "Nasa sala, kasama ng mga pinsan nila.",
+     "en": "In the living room, with their cousins."
+    },
+    {
+     "who": "You",
+     "tl": "Sige po, pupuntahan ko sila.",
+     "en": "Okay, I'll go and see them."
+    }
+   ],
+   "grammar": {
+    "title": "Kasama ko si ...: who's with you",
+    "explain": "Kasama isn't a verb here: it works like 'my companion'. So it takes the ko/mo/niya/namin pronouns, and the person who's with you comes after, with ang or si: Kasama ko ang asawa ko. Kasama ko si {child}. Don't add nag- (not 'nagkasama ako') and don't use ako (not 'kasama ako ang ...'): it's kasama KO, kasama MO, kasama NAMIN.",
+    "examples": [
+     {
+      "tl": "Kasama ko ang asawa ko.",
+      "en": "My wife is with me."
+     },
+     {
+      "tl": "Kasama namin si Lola.",
+      "en": "Lola is with us."
+     },
+     {
+      "tl": "Sino ang kasama mo?",
+      "en": "Who's with you?"
+     },
+     {
+      "tl": "Kasama niya ang mga pinsan niya.",
+      "en": "She's with her cousins."
+     }
+    ]
+   },
+   "culture": "Children call almost every older relative or family friend Tito or Tita, and older cousins Kuya (for a man) or Ate (for a woman). If you're not sure of someone's exact relation, Tito or Tita for anyone a generation up is always safe and polite.",
+   "exercises": [
+    {
+     "type": "type",
+     "prompt": "My wife is with me.",
+     "answer": "Kasama ko ang asawa ko.",
+     "accept": [
+      "kasama ko ang asawa ko",
+      "kasama ko po ang asawa ko",
+      "kasama ko yung asawa ko",
+      "kasama ko ang misis ko",
+      "kasama ko si misis",
+      "kasama ko ang wife ko"
+     ]
+    },
+    {
+     "type": "mc",
+     "prompt": "'hipag' is your:",
+     "options": [
+      "sister-in-law",
+      "brother-in-law",
+      "niece or nephew",
+      "cousin"
+     ],
+     "answer": "sister-in-law"
+    },
+    {
+     "type": "listen",
+     "say": "Nandito na rin ang mga pamangkin mo.",
+     "options": [
+      "Your nieces and nephews are here too.",
+      "Your cousins are leaving now.",
+      "Your in-laws are coming later.",
+      "Your children are sleeping now."
+     ],
+     "answer": "Your nieces and nephews are here too."
+    },
+    {
+     "type": "build",
+     "prompt": "Who's with you?",
+     "words": [
+      "Sino",
+      "ang",
+      "kasama",
+      "mo?"
+     ],
+     "answer": "Sino ang kasama mo?"
+    },
+    {
+     "type": "mc",
+     "prompt": "'My cousin is with me.'",
+     "options": [
+      "Kasama ko ang pinsan ko.",
+      "Nagkasama ako ang pinsan ko.",
+      "Kasama ako ang pinsan ko.",
+      "Kasama ko ako ng pinsan."
+     ],
+     "answer": "Kasama ko ang pinsan ko."
+    },
+    {
+     "type": "type",
+     "prompt": "niece or nephew (one word)",
+     "answer": "pamangkin",
+     "accept": [
+      "pamangkin",
+      "pamangkin ko"
+     ]
+    }
+   ]
+  },
+  {
+   "day": 5,
+   "title": "Para sa iyo: Christmas gifts",
+   "intro": "Christmas morning means gifts. Give one, say who it's for, and thank someone for one, with para sa and para kay.",
+   "words": [
+    {
+     "tl": "regalo",
+     "en": "gift"
+    },
+    {
+     "tl": "Para sa iyo ito.",
+     "en": "This is for you."
+    },
+    {
+     "tl": "Para kay Lola ito.",
+     "en": "This is for Lola."
+    },
+    {
+     "tl": "Salamat po sa regalo!",
+     "en": "Thank you for the gift!"
+    },
+    {
+     "tl": "Ang ganda!",
+     "en": "So beautiful!"
+    },
+    {
+     "tl": "Walang anuman.",
+     "en": "You're welcome."
+    },
+    {
+     "tl": "ninong / ninang",
+     "en": "godfather / godmother"
+    }
+   ],
+   "dialogue": [
+    {
+     "who": "You",
+     "tl": "Maligayang Pasko po! Para sa inyo po ito.",
+     "en": "Merry Christmas! This is for you."
+    },
+    {
+     "who": "Lola",
+     "tl": "Naku, salamat! Ano ito?",
+     "en": "Oh my, thank you! What's this?"
+    },
+    {
+     "who": "You",
+     "tl": "Buksan na po ninyo!",
+     "en": "Open it now!"
+    },
+    {
+     "who": "Lola",
+     "tl": "Ang ganda! Salamat, anak.",
+     "en": "It's beautiful! Thank you, dear."
+    },
+    {
+     "who": "You",
+     "tl": "Walang anuman po.",
+     "en": "You're welcome."
+    }
+   ],
+   "grammar": {
+    "title": "Para sa, para kay: who it's for",
+    "explain": "Para means 'for'. Before a name, or a title used as a name, it's para kay: para kay Lola, para kay {child}. Before a pronoun, use the sa-set: para sa akin, para sa iyo, para sa kanya, para sa inyo (polite, or more than one). Before other nouns: para sa mga bata. Kay is only for names: for 'for me' say para sa akin, never para kay ako.",
+    "examples": [
+     {
+      "tl": "Para sa iyo ito.",
+      "en": "This is for you."
+     },
+     {
+      "tl": "Para kay Lola ito.",
+      "en": "This is for Lola."
+     },
+     {
+      "tl": "Para sa inyo po ito.",
+      "en": "This is for you. (polite)"
+     },
+     {
+      "tl": "Para sa mga bata ang mga regalo.",
+      "en": "The gifts are for the kids."
+     }
+    ]
+   },
+   "culture": "Ninongs and ninangs (godparents) are expected to give their inaanak (godchildren) a gift or a little money in an envelope at Christmas. Kids visit relatives' homes to greet them and receive gifts: that's called mamasko.",
+   "exercises": [
+    {
+     "type": "build",
+     "prompt": "This is for you.",
+     "words": [
+      "Para",
+      "sa",
+      "iyo",
+      "ito."
+     ],
+     "answer": "Para sa iyo ito."
+    },
+    {
+     "type": "mc",
+     "prompt": "'This is for Lola.'",
+     "options": [
+      "Para kay Lola ito.",
+      "Para si Lola ito.",
+      "Para ni Lola ito.",
+      "Para ng Lola ito."
+     ],
+     "answer": "Para kay Lola ito."
+    },
+    {
+     "type": "type",
+     "prompt": "Thank you for the gift! (to an elder)",
+     "answer": "Salamat po sa regalo!",
+     "accept": [
+      "salamat po sa regalo",
+      "maraming salamat po sa regalo",
+      "salamat po sa regalo ninyo",
+      "salamat po sa regalo niyo",
+      "salamat po sa regalo nyo"
+     ]
+    },
+    {
+     "type": "listen",
+     "say": "Buksan na po ninyo!",
+     "options": [
+      "Open it now!",
+      "Close the door!",
+      "Wrap it up!",
+      "Give it to me!"
+     ],
+     "answer": "Open it now!"
+    },
+    {
+     "type": "type",
+     "prompt": "You're welcome.",
+     "answer": "Walang anuman.",
+     "accept": [
+      "walang anuman",
+      "walang anuman po",
+      "wala pong anuman",
+      "wala yun",
+      "wala po yun",
+      "walang problema"
+     ]
+    },
+    {
+     "type": "mc",
+     "prompt": "'Is this for me?'",
+     "options": [
+      "Para sa akin ba ito?",
+      "Para kay ako ba ito?",
+      "Para ako ba ito?",
+      "Para ko ba ito?"
+     ],
+     "answer": "Para sa akin ba ito?"
+    }
+   ]
+  },
+  {
+   "day": 6,
+   "title": "Holiday plans: will do, want to do",
+   "intro": "What are you doing over the holidays? Two ways to say it: the will-do form (Magsisimba kami) and gusto + the base form (Gusto naming magsimba).",
+   "words": [
+    {
+     "tl": "Magsisimba kami.",
+     "en": "We'll go to Mass."
+    },
+    {
+     "tl": "Gusto naming magsimba.",
+     "en": "We want to go to Mass."
+    },
+    {
+     "tl": "Bisperas ng Pasko",
+     "en": "Christmas Eve"
+    },
+    {
+     "tl": "uuwi",
+     "en": "will go home"
+    },
+    {
+     "tl": "bukas",
+     "en": "tomorrow"
+    },
+    {
+     "tl": "Gusto kong matulog.",
+     "en": "I want to sleep."
+    },
+    {
+     "tl": "pagkatapos",
+     "en": "after that / afterwards"
+    }
+   ],
+   "dialogue": [
+    {
+     "who": "Tita",
+     "tl": "Ano ang gagawin ninyo sa Pasko?",
+     "en": "What will you do at Christmas?"
+    },
+    {
+     "who": "You",
+     "tl": "Magsisimba po kami sa Bisperas ng Pasko.",
+     "en": "We'll go to Mass on Christmas Eve."
+    },
+    {
+     "who": "Tita",
+     "tl": "Sasama ba si {child}?",
+     "en": "Is {child} coming too?"
+    },
+    {
+     "who": "You",
+     "tl": "Opo, kasama po namin siya.",
+     "en": "Yes, she's coming with us."
+    },
+    {
+     "who": "Tita",
+     "tl": "At pagkatapos?",
+     "en": "And after that?"
+    },
+    {
+     "who": "You",
+     "tl": "Gusto ko pong matulog!",
+     "en": "I want to sleep!"
+    }
+   ],
+   "grammar": {
+    "title": "Will do vs want to do",
+    "explain": "The will-do form repeats the first syllable of the root: magsimba becomes magsisimba, umuwi becomes uuwi, matulog becomes matutulog. Use it on its own: Magsisimba kami. After gusto, ayaw, kailangan or puwede, the verb goes back to its base form, because gusto already carries the time: Gusto naming magsimba (not 'gusto naming magsisimba'). And keep the linker: gusto ko + ng = gusto kong; gusto namin + g = gusto naming.",
+    "examples": [
+     {
+      "tl": "Magsisimba kami bukas.",
+      "en": "We'll go to Mass tomorrow."
+     },
+     {
+      "tl": "Gusto naming magsimba.",
+      "en": "We want to go to Mass."
+     },
+     {
+      "tl": "Uuwi kami pagkatapos.",
+      "en": "We'll go home afterwards."
+     },
+     {
+      "tl": "Gusto kong matulog.",
+      "en": "I want to sleep."
+     }
+    ]
+   },
+   "culture": "Simbang Gabi is nine Masses on the nine nights (or dawns) before Christmas. Many say that if you go to all nine, your wish comes true. Filipino communities abroad usually hold it in the evening, so the whole family can go together.",
+   "exercises": [
+    {
+     "type": "type",
+     "prompt": "I want to sleep.",
+     "answer": "Gusto kong matulog.",
+     "accept": [
+      "gusto kong matulog",
+      "gusto ko pong matulog",
+      "gusto ko nang matulog",
+      "gusto ko ng matulog"
+     ]
+    },
+    {
+     "type": "mc",
+     "prompt": "'We want to go to Mass.'",
+     "options": [
+      "Gusto naming magsimba.",
+      "Gusto naming magsisimba.",
+      "Gusto namin nagsimba.",
+      "Gusto kami magsimba."
+     ],
+     "answer": "Gusto naming magsimba."
+    },
+    {
+     "type": "build",
+     "prompt": "We'll go to Mass tomorrow.",
+     "words": [
+      "Magsisimba",
+      "kami",
+      "bukas."
+     ],
+     "answer": "Magsisimba kami bukas."
+    },
+    {
+     "type": "listen",
+     "say": "Uuwi kami pagkatapos.",
+     "options": [
+      "We'll go home afterwards.",
+      "We went home afterwards.",
+      "We're at home now.",
+      "We want to go home now."
+     ],
+     "answer": "We'll go home afterwards."
+    },
+    {
+     "type": "type",
+     "prompt": "I want to study Tagalog.",
+     "answer": "Gusto kong mag-aral ng Tagalog.",
+     "accept": [
+      "gusto kong mag-aral ng tagalog",
+      "gusto kong mag aral ng tagalog",
+      "gusto kong magaral ng tagalog",
+      "gusto kong matuto ng tagalog",
+      "gusto ko pong mag-aral ng tagalog",
+      "gusto ko talagang mag-aral ng tagalog"
+     ]
+    },
+    {
+     "type": "mc",
+     "prompt": "'Bisperas ng Pasko' is:",
+     "options": [
+      "Christmas Eve",
+      "Christmas Day",
+      "New Year's Eve",
+      "Christmas Mass"
+     ],
+     "answer": "Christmas Eve"
+    }
+   ]
+  },
+  {
+   "day": 7,
+   "title": "A long day, a happy day",
+   "intro": "Last lesson of the week: a calm review of lines that slipped before, put together the way you'd talk about the baby's day at home.",
+   "words": [
+    {
+     "tl": "Umiinom ng gatas ang baby.",
+     "en": "The baby is drinking milk."
+    },
+    {
+     "tl": "Hindi pa siya natutulog.",
+     "en": "She hasn't slept yet."
+    },
+    {
+     "tl": "Bakit siya umiiyak?",
+     "en": "Why is she crying?"
+    },
+    {
+     "tl": "baka",
+     "en": "maybe / might"
+    },
+    {
+     "tl": "inaantok",
+     "en": "sleepy"
+    },
+    {
+     "tl": "Ayoko na.",
+     "en": "I don't want any more."
+    },
+    {
+     "tl": "Pagod pero masaya.",
+     "en": "Tired but happy."
+    }
+   ],
+   "dialogue": [
+    {
+     "who": "Wife",
+     "tl": "Bakit siya umiiyak?",
+     "en": "Why is she crying?"
+    },
+    {
+     "who": "You",
+     "tl": "Baka inaantok na siya. Hindi pa siya natutulog.",
+     "en": "Maybe she's sleepy. She hasn't slept yet."
+    },
+    {
+     "who": "Wife",
+     "tl": "Gutom na ba siya?",
+     "en": "Is she hungry already?"
+    },
+    {
+     "who": "You",
+     "tl": "Hindi, umiinom na siya ng gatas.",
+     "en": "No, she's drinking milk now."
+    },
+    {
+     "who": "Wife",
+     "tl": "Pagod ka na ba?",
+     "en": "Are you tired?"
+    },
+    {
+     "who": "You",
+     "tl": "Pagod pero masaya.",
+     "en": "Tired but happy."
+    }
+   ],
+   "grammar": {
+    "title": "Baka: a guess",
+    "explain": "Baka means 'maybe' or 'might' when you're guessing: Baka inaantok na siya (Maybe she's sleepy). Put baka first and say the rest as normal, with the little words in their usual queue: na or pa before siya, so Baka gutom na siya, Hindi pa siya natutulog. For something that might happen later, use the base form after baka: Baka umulan bukas (It might rain tomorrow).",
+    "examples": [
+     {
+      "tl": "Baka inaantok na siya.",
+      "en": "Maybe she's sleepy."
+     },
+     {
+      "tl": "Baka gutom na siya.",
+      "en": "Maybe she's hungry."
+     },
+     {
+      "tl": "Baka umulan bukas.",
+      "en": "It might rain tomorrow."
+     },
+     {
+      "tl": "Umiinom na siya ng gatas.",
+      "en": "She's drinking milk now."
+     }
+    ]
+   },
+   "culture": "When family asks 'Kumusta ang baby?', a short, real answer is perfect: 'Okay naman po, pero hindi pa siya natutulog!' Lolas and titas love the little details, and they'll be glad you said it in Tagalog.",
+   "exercises": [
+    {
+     "type": "type",
+     "prompt": "The baby is drinking milk.",
+     "answer": "Umiinom ng gatas ang baby.",
+     "accept": [
+      "umiinom ng gatas ang baby",
+      "umiinom ang baby ng gatas",
+      "umiinom ng gatas ang bata",
+      "umiinom ng gatas ang sanggol",
+      "umiinom ng gatas yung baby",
+      "ang baby ay umiinom ng gatas"
+     ]
+    },
+    {
+     "type": "type",
+     "prompt": "She hasn't slept yet.",
+     "answer": "Hindi pa siya natutulog.",
+     "accept": [
+      "hindi pa siya natutulog",
+      "hindi pa po siya natutulog",
+      "di pa siya natutulog",
+      "hindi pa siya tulog",
+      "hindi pa siya natulog",
+      "hindi pa siya nakakatulog",
+      "hindi pa po siya nakakatulog"
+     ]
+    },
+    {
+     "type": "build",
+     "prompt": "Maybe she's sleepy.",
+     "words": [
+      "Baka",
+      "inaantok",
+      "na",
+      "siya."
+     ],
+     "answer": "Baka inaantok na siya."
+    },
+    {
+     "type": "listen",
+     "say": "Ayoko na.",
+     "options": [
+      "I don't want any more.",
+      "I want more.",
+      "I'm not sleepy.",
+      "Not yet."
+     ],
+     "answer": "I don't want any more."
+    },
+    {
+     "type": "mc",
+     "prompt": "'Why is she crying?'",
+     "options": [
+      "Bakit siya umiiyak?",
+      "Bakit siya kumakain?",
+      "Saan siya umiiyak?",
+      "Umiiyak ba siya?"
+     ],
+     "answer": "Bakit siya umiiyak?"
+    },
+    {
+     "type": "type",
+     "prompt": "Tired but happy.",
+     "answer": "Pagod pero masaya.",
+     "accept": [
+      "pagod pero masaya",
+      "pagod pero masaya ako",
+      "pagod ako pero masaya",
+      "pagod na pero masaya",
+      "pagod pero masaya po"
+     ]
+    }
+   ]
+  }
+ ]
+}
