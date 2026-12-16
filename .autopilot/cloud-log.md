@@ -787,3 +787,5 @@
 - 10:28 AST: APK 0.1.20261216.1427 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 838 part 1. Full suite 166/166 + privacy with his private words.
 - 10:45 AST: done 838 part 2 (Week page "Bringing a dish": his Filipino recipes as chips, one tap sets the note to the dish (keeps " to <place>"); P.bringRecipe matches the note to a recipe (every word in its title, or its id; Filipino first) and shoppingList adds its ingredients at 2x the family batch, labelled "<title> (to bring)", only for days from today on). unit-plan + e2e-planner 838 (320 px 1.3x night audit incl. the new chips).
 - 10:46 AST: APK 0.1.20261216.1437 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 838 part 2. Full suite 166/166 + privacy with his private words.
+- 10:55 AST: done 834 (portions that learn: K.dishSmaller, no stored flag; shoppingList + recipeDetailsHtml scale x0.75 for that meal only; Week note). unit-plan + e2e-planner 834.
+- 10:56 AST: APK 0.1.20261216.1447 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 834. Full suite 166/166 + privacy with his private words.
