@@ -171,7 +171,9 @@
     return out.length ? out : (/\S/.test(subject) && !/^\s*(?:just|then|also|so)?\s*$/.test(subject) && !me && !child && /\s(?:mama|my wife|mom|she|he|they)\s/.test(s) ? [] : ['me']);
   }
 
-  function mealFor(seg, now) { return namedMeal(seg) || timeMeal(now); }
+  // 835: "milk before bed", "a shake after my workout", "a snack after daycare": a snack whatever the clock says
+  var SNACK_CTX_RE = /\b(?:before|after)\s+(?:bed(?:time)?|(?:her|his|my|the|a)\s+nap|nap(?:time)?|(?:my|his|her|the|a)\s+(?:workout|run|walk|gym\s+session)|the\s+gym)\b|\bafter\s+(?:school|daycare|day\s*care|preschool)\b/;
+  function mealFor(seg, now) { return namedMeal(seg) || (SNACK_CTX_RE.test(seg) ? 'snack' : null) || timeMeal(now); }
   /* the meal he named ("for lunch", "we had dinner", "this morning"), or null */
   function namedMeal(seg) {
     var m = /\b(?:for|at|with|during)\s+(breakfast|brunch|lunch|dinner|supper|a snack|snack)\b|\b(breakfast|brunch|lunch|dinner|supper)\s+(?:was|is)\b/.exec(seg);
@@ -418,7 +420,7 @@
           if (pl) { act.made = pl; act.markMade = true; if (!mealSaid) act.meal = pl.meal; }
           // 826: an earlier day with no meal said ("we had adobo yesterday"): that day's planned meal of the dish, else a
           // dish it knows is dinner (not the meal of the clock now)
-          else if (!mealSaid && act.date < K().iso(now)) {
+          else if (!mealSaid && act.date < K().iso(now) && !SNACK_CTX_RE.test(seg)) {
             var pdy = ctx.plan && ctx.plan[act.date], pastPl = pdy ? plannedFor(foods, ['breakfast', 'lunch', 'dinner'].map(function (ml) {
               var x = pdy[ml]; return x && x.title && x.status !== 'skipped' && x.status !== 'out' ? { meal: ml, title: String(x.title).replace(/^Leftovers:\s*/i, '') } : null;
             }).filter(Boolean), 'dinner', said) : null;
