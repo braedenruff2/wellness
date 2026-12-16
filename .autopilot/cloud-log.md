@@ -794,3 +794,5 @@
 - 11:10 AST: cook-chat prompt: the Christmas week rules (`holiday` on a week day; 27-30 Dec light). Added 839-844.
 - 11:25 AST: done 841. bug: "the pancit smells off" / "the tinola spoiled" / "the milk expired yesterday" did nothing; "we threw out the expired yogurt" looked for "expired yogurt" / fixed: BAD_RE + the gone item's prefix words / test: unit-voice 841.
 - 11:26 AST: APK 0.1.20261216.1522 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 841. Full suite 166/166 + privacy with his private words.
+- 11:33 AST: done 839 (Media Noche feast mark). unit-plan + unit-voice 839.
+- 11:34 AST: APK 0.1.20261216.1531 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 839. Full suite 166/166 + privacy with his private words.
