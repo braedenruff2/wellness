@@ -979,6 +979,31 @@
           WL.toast(on ? 'Out all day: left out of the nutrition and shopping list' : 'Back to cooking that day');
         };
       });
+      // 833: the Christmas feast's Holiday mark (tap it again to clear)
+      $$('[data-wk-hol]', view).forEach(function (b) {
+        b.onclick = function () {
+          var date = b.dataset.wkHol, pd = P.get(S).days[date], was = pd && pd.holiday && pd.holiday.kind, kind = was === b.dataset.hol ? null : b.dataset.hol;
+          P.setHoliday(S, date, kind, kind && pd && pd.holiday ? pd.holiday.note : '', d); save();
+          rerenderWeek('[data-wk-hol="' + date + '"][data-hol="' + b.dataset.hol + '"]');
+          WL.toast(!kind ? 'Holiday mark cleared' : kind === 'home' ? 'Feast at home: on the plan' : 'Dinner out: left out of the nutrition and shopping list');
+        };
+      });
+      $$('[data-wk-feast]', view).forEach(function (b) {
+        b.onclick = function () {
+          var date = b.dataset.wkFeast, sl = K.swapSlot(S, date, 'dinner', b.dataset.recipe, d); save();
+          rerenderWeek('[data-wk-feast="' + date + '"][data-recipe="' + b.dataset.recipe + '"]');
+          if (sl) WL.toast('The feast: ' + sl.title);
+        };
+      });
+      $$('[data-wk-holform]', view).forEach(function (f) {
+        f.onsubmit = function (e) {
+          e.preventDefault();
+          var date = f.dataset.wkHolform, pd = P.get(S).days[date], inp = $('[data-wk-holnote="' + date + '"]', f);
+          if (!pd || !pd.holiday) return;
+          P.setHoliday(S, date, pd.holiday.kind, inp ? inp.value : '', d); save();
+          rerenderWeek('[data-wk-holnote="' + date + '"]'); WL.toast('Saved');
+        };
+      });
       $$('[data-wk-guest],[data-wk-unguest]', view).forEach(function (b) {
         b.onclick = function () {
           var add = b.hasAttribute('data-wk-guest'), key = add ? b.dataset.wkGuest : b.dataset.wkUnguest, p = key.split('|');

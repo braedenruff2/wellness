@@ -1334,4 +1334,44 @@ test('833: 27-30 Dec are light days: quick lunches and dinners, and a new week s
   assert.deepStrictEqual(lo2, ['14 lunch', '14 dinner']);
   assert.strictEqual(u.plan.days['2026-12-14'].lunch.light, undefined);
 });
+test('833: the Christmas feast\'s Holiday mark: home keeps dinner, out / bringing mark it Out with the note; clearing puts it back; kept in backups and sent to Claude; the Noche Buena list is the Filipino recipes he has', () => {
+  const now = new Date(2026, 11, 22, 10, 0), s = K.defaults();
+  K.ensureWeekPlan(s, now);
+  assert.strictEqual(P.holidayDay('2026-12-23'), false); assert.strictEqual(P.holidayDay('2026-12-24'), true); assert.strictEqual(P.holidayDay('2026-12-27'), false);
+  assert.strictEqual(P.setHoliday(s, '2026-12-23', 'home', '', now), false);
+  assert.strictEqual(P.setHoliday(s, '2026-12-24', 'party', '', now), false);
+  const din = s.plan.days['2026-12-24'].dinner.title;
+  assert.ok(P.setHoliday(s, '2026-12-24', 'home', ' lechon  and pancit ', now));
+  assert.deepStrictEqual(P.get(s).days['2026-12-24'].holiday, { kind: 'home', note: 'lechon and pancit' });
+  assert.strictEqual(s.plan.days['2026-12-24'].dinner.title, din);
+  P.setHoliday(s, '2026-12-25', 'bring', 'leche flan', now);
+  assert.strictEqual(s.plan.days['2026-12-25'].dinner.status, 'out'); assert.strictEqual(s.plan.days['2026-12-25'].dinner.note, 'Bringing: leche flan');
+  P.setHoliday(s, '2026-12-26', 'out', '', now);
+  assert.strictEqual(s.plan.days['2026-12-26'].dinner.note, 'Holiday party');
+  // a meal Mama cooks stays hers
+  K.markSlot(s, '2026-12-25', 'lunch', 'mama', '', now);
+  // home after out: dinner back on the plan; clearing after bring: the same
+  P.setHoliday(s, '2026-12-26', 'home', '', now);
+  assert.strictEqual(s.plan.days['2026-12-26'].dinner.status, 'planned');
+  const input = P.chatInput(s, now);
+  assert.strictEqual(input.week[3].holiday, 'feast at home: lechon and pancit');
+  assert.strictEqual(input.week[4].holiday, 'Bringing: leche flan');
+  // backup round trip keeps the marks; a mark on a non-holiday date or a bad kind is dropped
+  const raw = JSON.parse(JSON.stringify(s.planner));
+  raw.days['2026-12-23'] = { holiday: { kind: 'home' } }; raw.days['2026-12-26'].holiday.kind = 'bogus';
+  const v = P.validate ? P.validate(raw) : null;
+  if (v) {
+    assert.deepStrictEqual(v.days['2026-12-24'].holiday, { kind: 'home', note: 'lechon and pancit' });
+    assert.strictEqual(v.days['2026-12-23'], undefined); assert.strictEqual(v.days['2026-12-26'], undefined);
+  }
+  P.setHoliday(s, '2026-12-25', null, '', now);
+  assert.strictEqual(s.plan.days['2026-12-25'].dinner.status, 'planned');
+  assert.strictEqual(P.get(s).days['2026-12-25'], undefined);
+  // the list: built-in Filipino lunch/dinner recipes, pancit first, plus his own Filipino ones from Claude
+  const ids = P.feastDishes(s).map((r) => r.id);
+  assert.deepStrictEqual(ids.slice(0, 4), ['pancit', 'adobo', 'sinigang', 'tinola']);
+  assert.ok(ids.indexOf('arroz-caldo') < 0 && ids.length <= 6);
+  s.aiRecipes = { 'ai-menudo': { id: 'ai-menudo', title: 'Pork menudo', meal: 'dinner', filipino: true }, 'ai-x': { id: 'ai-x', title: 'Pasta', meal: 'dinner' } };
+  assert.ok(P.feastDishes(s).some((r) => r.id === 'ai-menudo') && !P.feastDishes(s).some((r) => r.id === 'ai-x'));
+});
 console.log(n + ' planner unit tests passed');

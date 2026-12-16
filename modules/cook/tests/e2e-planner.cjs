@@ -868,5 +868,54 @@ const FAKE = `
     assert.deepStrictEqual(t.errors, []);
   });
 
+  await t.step('833: Week: 24-26 Dec have the feast\'s Holiday mark (home / someone\'s place / bringing a dish, with a note); at home shows the Noche Buena list from the recipes; 27 Dec is a light day', async () => {
+    await page.clock.setFixedTime(new Date(2026, 11, 22, 10, 0)); // Tue 22 Dec 2026
+    await page.evaluate(() => { localStorage.setItem('wl.cook.v1', JSON.stringify(CookCore.defaults())); WL.modules.cook.reload(); });
+    await page.goto(base + '#cook'); await page.goto(base + '#cook/week');
+    await page.waitForSelector('[data-wk-hol="2026-12-24"]');
+    const days = await page.$$eval('.ck-holiday', (els) => els.map((e) => e.closest('[data-wk-day]').dataset.wkDay));
+    assert.deepStrictEqual(days, ['2026-12-24', '2026-12-25', '2026-12-26']);
+    assert.ok(/Light day after Christmas/.test(await page.textContent('[data-wk-day="2026-12-27"]')));
+    assert.strictEqual(await page.$('[data-wk-day="2026-12-26"] .ck-light'), null);
+    await page.click('[data-wk-hol="2026-12-24"][data-hol="home"]');
+    await page.waitForSelector('[data-wk-feast="2026-12-24"]');
+    assert.ok(await page.evaluate(() => document.activeElement && document.activeElement.matches('[data-wk-hol="2026-12-24"][data-hol="home"][aria-pressed="true"]')), 'focus stays on the mark');
+    const feast = await page.$$eval('[data-wk-feast="2026-12-24"]', (els) => els.map((e) => e.dataset.recipe));
+    assert.strictEqual(feast[0], 'pancit'); assert.ok(feast.indexOf('adobo') > 0 && feast.indexOf('arroz-caldo') < 0, feast.join());
+    await page.click('[data-wk-feast="2026-12-24"][data-recipe="pancit"]');
+    await page.waitForSelector('[data-wk-feast="2026-12-24"][data-recipe="pancit"][aria-pressed="true"]');
+    let st = await cook();
+    assert.strictEqual(st.plan.days['2026-12-24'].dinner.recipeId, 'pancit');
+    assert.deepStrictEqual(st.planner.days['2026-12-24'].holiday, { kind: 'home' });
+    // at someone's place on Christmas Day, with a note; tap again clears it and dinner comes back
+    await page.click('[data-wk-hol="2026-12-25"][data-hol="out"]');
+    await page.waitForSelector('[data-wk-holnote="2026-12-25"]');
+    assert.strictEqual(await page.getAttribute('[data-wk-out="2026-12-25|dinner"]', 'aria-pressed'), 'true');
+    await page.fill('[data-wk-holnote="2026-12-25"]', 'Tita’s house');
+    await page.click('[data-wk-holform="2026-12-25"] button[type="submit"]');
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('wl.cook.v1')).plan.days['2026-12-25'].dinner.note === 'Tita’s house');
+    st = await cook();
+    assert.deepStrictEqual(st.planner.days['2026-12-25'].holiday, { kind: 'out', note: 'Tita’s house' });
+    await page.click('[data-wk-hol="2026-12-26"][data-hol="bring"]');
+    await page.waitForSelector('[data-wk-holnote="2026-12-26"]');
+    await page.fill('[data-wk-holnote="2026-12-26"]', 'leche flan');
+    await page.click('[data-wk-holform="2026-12-26"] button[type="submit"]');
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('wl.cook.v1')).plan.days['2026-12-26'].dinner.note === 'Bringing: leche flan');
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'night', textSize: 1.3 })); WL.applyLook(); });
+    const r = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth,
+      small: Array.from(document.querySelectorAll('[data-wk-hol],[data-wk-feast],[data-wk-holform] button,[data-wk-holnote]')).map((e) => { const b = e.getBoundingClientRect(); return { t: e.textContent || e.placeholder, w: b.width, h: b.height, right: b.right }; }).filter((x) => x.w < 44 || x.h < 44 || x.right > window.innerWidth + 1) }));
+    assert.deepStrictEqual(r, { over: 0, small: [] });
+    await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1 })); WL.applyLook(); });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.click('[data-wk-hol="2026-12-25"][data-hol="out"]');
+    await page.waitForSelector('[data-wk-hol="2026-12-25"][data-hol="out"][aria-pressed="false"]');
+    st = await cook();
+    assert.strictEqual(st.plan.days['2026-12-25'].dinner.status, 'planned');
+    assert.strictEqual((st.planner.days['2026-12-25'] || {}).holiday, undefined);
+    assert.strictEqual(await page.$('[data-wk-holnote="2026-12-25"]'), null);
+    assert.deepStrictEqual(t.errors, []);
+  });
+
   await t.close('cooking planner');
 })().catch((e) => { console.error(e); process.exit(1); });
