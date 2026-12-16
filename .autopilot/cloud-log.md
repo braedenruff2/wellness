@@ -789,3 +789,5 @@
 - 10:46 AST: APK 0.1.20261216.1437 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 838 part 2. Full suite 166/166 + privacy with his private words.
 - 10:55 AST: done 834 (portions that learn: K.dishSmaller, no stored flag; shoppingList + recipeDetailsHtml scale x0.75 for that meal only; Week note). unit-plan + e2e-planner 834.
 - 10:56 AST: APK 0.1.20261216.1447 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 834. Full suite 166/166 + privacy with his private words.
+- 11:05 AST: done 836 (waste count; see the plan line). unit-plan + unit-voice + e2e-cooked 836.
+- 11:06 AST: APK 0.1.20261216.1456 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 836. Full suite 166/166 + privacy with his private words.
