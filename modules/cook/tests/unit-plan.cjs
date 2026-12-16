@@ -1374,4 +1374,24 @@ test('833: the Christmas feast\'s Holiday mark: home keeps dinner, out / bringin
   s.aiRecipes = { 'ai-menudo': { id: 'ai-menudo', title: 'Pork menudo', meal: 'dinner', filipino: true }, 'ai-x': { id: 'ai-x', title: 'Pasta', meal: 'dinner' } };
   assert.ok(P.feastDishes(s).some((r) => r.id === 'ai-menudo') && !P.feastDishes(s).some((r) => r.id === 'ai-x'));
 });
+test('838: bringing one of the recipes to the feast puts its shopping on the list, party-size (2x), labelled "(to bring)"; a dish that is no recipe adds nothing', () => {
+  const now = new Date(2026, 11, 22, 10, 0), s = K.defaults();
+  K.ensureWeekPlan(s, now);
+  assert.strictEqual(P.bringRecipe(s, "pancit to Lola's").id, 'pancit');
+  assert.strictEqual(P.bringRecipe(s, 'Chicken adobo').id, 'adobo');
+  assert.strictEqual(P.bringRecipe(s, 'lumpia'), null);
+  assert.strictEqual(P.bringRecipe(s, ''), null);
+  assert.strictEqual(P.shortTitle(K.recipeById(s, 'pancit')), 'Pancit bihon');
+  P.setHoliday(s, '2026-12-24', 'bring', 'lumpia to Lola\'s', now);
+  const base = K.shoppingList(s, now);
+  assert.ok(!base.some((x) => x.meals.some((m) => /to bring/.test(m))), 'not a recipe: nothing added');
+  P.setHoliday(s, '2026-12-24', 'bring', 'Pancit bihon to Lola\'s', now);
+  const list = K.shoppingList(s, now), noodles = list.find((x) => /rice noodles/.test(x.name));
+  const pan = K.recipeById(s, 'pancit').ingredients.find((i) => /rice noodles/.test(i.name));
+  const before = (base.find((x) => /rice noodles/.test(x.name)) || { qty: 0 }).qty;
+  assert.strictEqual(noodles.qty, before + pan.qty * 2 * K.servingScale(s));
+  assert.ok(noodles.meals.indexOf('Pancit bihon (rice noodles with chicken & vegetables) (to bring)') >= 0, JSON.stringify(noodles.meals));
+  // a day already past: not bought for any more
+  assert.ok(!K.shoppingList(s, new Date(2026, 11, 25, 10, 0)).some((x) => x.meals.some((m) => /to bring/.test(m))));
+});
 console.log(n + ' planner unit tests passed');

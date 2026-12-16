@@ -901,10 +901,19 @@ const FAKE = `
     await page.fill('[data-wk-holnote="2026-12-26"]', 'leche flan');
     await page.click('[data-wk-holform="2026-12-26"] button[type="submit"]');
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('wl.cook.v1')).plan.days['2026-12-26'].dinner.note === 'Bringing: leche flan');
+    // 838: one of his recipes to bring: one tap, where it goes is kept, its shopping is on the list
+    assert.strictEqual(await page.$('[data-wk-day="2026-12-26"] .ck-bring-shop'), null, 'leche flan is no recipe');
+    await page.click('[data-wk-bring="2026-12-26"][data-recipe="pancit"]');
+    await page.waitForSelector('[data-wk-bring="2026-12-26"][data-recipe="pancit"][aria-pressed="true"]');
+    assert.ok(/Pancit bihon: its shopping is on the list/.test(await page.textContent('[data-wk-day="2026-12-26"] .ck-bring-shop')));
+    st = await cook();
+    assert.deepStrictEqual(st.planner.days['2026-12-26'].holiday, { kind: 'bring', note: 'Pancit bihon' });
+    assert.strictEqual(st.plan.days['2026-12-26'].dinner.note, 'Bringing: Pancit bihon');
+    assert.ok(await page.evaluate(() => CookCore.shoppingList(JSON.parse(localStorage.getItem('wl.cook.v1')), new Date()).some((x) => x.meals.some((m) => /Pancit bihon.*\(to bring\)/.test(m)))));
     await page.setViewportSize({ width: 320, height: 640 });
     await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'night', textSize: 1.3 })); WL.applyLook(); });
     const r = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth,
-      small: Array.from(document.querySelectorAll('[data-wk-hol],[data-wk-feast],[data-wk-holform] button,[data-wk-holnote]')).map((e) => { const b = e.getBoundingClientRect(); return { t: e.textContent || e.placeholder, w: b.width, h: b.height, right: b.right }; }).filter((x) => x.w < 44 || x.h < 44 || x.right > window.innerWidth + 1) }));
+      small: Array.from(document.querySelectorAll('[data-wk-hol],[data-wk-feast],[data-wk-bring],[data-wk-holform] button,[data-wk-holnote]')).map((e) => { const b = e.getBoundingClientRect(); return { t: e.textContent || e.placeholder, w: b.width, h: b.height, right: b.right }; }).filter((x) => x.w < 44 || x.h < 44 || x.right > window.innerWidth + 1) }));
     assert.deepStrictEqual(r, { over: 0, small: [] });
     await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1 })); WL.applyLook(); });
     await page.setViewportSize({ width: 390, height: 844 });

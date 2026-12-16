@@ -168,6 +168,14 @@
           return '<button class="chip" type="button" data-wk-feast="' + iso + '" data-recipe="' + esc(r.id) + '" aria-pressed="' + on + '">' + esc(ctx.pers(r.title)) + '</button>';
         }).join('') + '</div>';
     }
+    // 838: bringing a dish: one of his recipes is one tap (its shopping goes on the list, party-size)
+    function bringHtml(iso, note) {
+      var list = P.feastDishes ? P.feastDishes(S) : [], br = P.bringRecipe ? P.bringRecipe(S, note) : null;
+      return (br ? '<p class="meta ck-bring-shop" style="margin:.4em 0 2px">' + esc(ctx.pers(P.shortTitle(br))) + ': its shopping is on the list (party-size)</p>' : '') +
+        (list.length ? '<p class="meta" style="margin:.4em 0 2px">Bring one of your recipes?</p><div class="chips" role="group" aria-label="Dishes to bring">' + list.map(function (r) {
+          return '<button class="chip" type="button" data-wk-bring="' + iso + '" data-recipe="' + esc(r.id) + '" aria-pressed="' + !!(br && br.id === r.id) + '">' + esc(ctx.pers(P.shortTitle(r))) + '</button>';
+        }).join('') + '</div>' : '');
+    }
     function holidayHtml(iso, dd) {
       if (!P.holidayDay || !P.holidayDay(iso) || dd.out) return '';
       var hk = dd.holiday && dd.holiday.kind, cur = HOL.filter(function (x) { return x[0] === hk; })[0];
@@ -176,7 +184,7 @@
         '<div class="chips" role="group" aria-label="' + esc(lbl + ', the feast') + '">' + HOL.map(function (x) {
           return '<button class="chip" type="button" data-wk-hol="' + iso + '" data-hol="' + x[0] + '" aria-pressed="' + (hk === x[0] ? 'true' : 'false') + '">' + esc(x[1]) + '</button>';
         }).join('') + '</div>' +
-        (hk === 'home' ? feastHtml(iso) : '') +
+        (hk === 'home' ? feastHtml(iso) : hk === 'bring' ? bringHtml(iso, dd.holiday.note) : '') +
         (cur ? '<form class="row" data-wk-holform="' + iso + '" style="gap:8px;margin-top:6px"><input class="grow" type="text" maxlength="120" value="' + esc(dd.holiday.note || '') + '" placeholder="' + esc(cur[2]) + '" aria-label="' + esc(cur[1] + ': note') + '" data-wk-holnote="' + iso + '"><button type="submit">Save</button></form>' : '') +
         '</div>';
     }

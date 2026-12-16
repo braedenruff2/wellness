@@ -1430,6 +1430,10 @@
           add(ing, mult, extraOf.indexOf(ing) >= 0 ? snackLabel(d) : r.title); // 647/648: the day's snack food Claude put under a meal
         });
       });
+      // 838: a dish we bring to the feast (Holiday mark "Bringing a dish") that is one of the recipes: its shopping, made
+      // party-size (twice a family batch)
+      var hol = pd && pd.holiday, CPb = hol && hol.kind === 'bring' && hol.note ? planMod() : null, brR = CPb && CPb.bringRecipe ? CPb.bringRecipe(state, hol.note) : null;
+      if (brR) (brR.ingredients || []).forEach(function (ing) { add(ing, 2 * scale, brR.title + ' (to bring)'); });
       // 647: the day's snacks Claude planned with their own shopping (for {child}: as given, not scaled for the adults)
       if (sn && Array.isArray(sn.ingredients)) sn.ingredients.forEach(function (ing) { add(ing, 1, snackLabel(d)); });
     });

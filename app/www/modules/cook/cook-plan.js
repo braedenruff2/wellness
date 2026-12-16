@@ -544,6 +544,24 @@
     return (Kc.RECIPES || []).concat(own).filter(function (r) { return r && r.id && r.title && r.filipino && r.meal !== 'breakfast' && r.meal !== 'snack'; })
       .sort(function (a, b) { return rank(a) - rank(b); }).slice(0, 6);
   }
+  /* 838: the recipe a "Bringing a dish" note names ("pancit to Lola's", "Chicken adobo"): every word of the dish (before
+     " to <place>") is in a recipe's title, or it is the recipe's id; Filipino family dishes first. null when none. */
+  var BRING_STOP = ['a', 'an', 'the', 'some', 'our', 'my', 'of', 'and', 'with', 'big', 'tray', 'pot', 'batch'];
+  function bringRecipe(state, note) {
+    var dish = String(note || '').toLowerCase().replace(/\s+(?:to|for|at)\s+.*$/, '').replace(/[^a-z\s]/g, ' ');
+    var words = dish.split(/\s+/).filter(function (w) { return w.length >= 3 && BRING_STOP.indexOf(w) < 0; });
+    if (!words.length) return null;
+    var own = state && state.aiRecipes && typeof state.aiRecipes === 'object' ? Object.keys(state.aiRecipes).map(function (k) { return state.aiRecipes[k]; }) : [];
+    var hits = (K().RECIPES || []).concat(own).filter(function (r) {
+      if (!r || !r.title || !Array.isArray(r.ingredients) || r.meal === 'breakfast' || r.meal === 'snack') return false;
+      if (r.id === words.join('-')) return true;
+      var tw = r.title.toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/);
+      return words.every(function (w) { return tw.indexOf(w) >= 0 || tw.indexOf(w.replace(/s$/, '')) >= 0; });
+    });
+    hits.sort(function (a, b) { return (b.filipino ? 1 : 0) - (a.filipino ? 1 : 0); });
+    return hits[0] || null;
+  }
+  function shortTitle(r) { return String(r && r.title || '').replace(/\s*\([^)]*\)\s*$/, '').trim(); }
   function setHoliday(state, date, kind, note, now) {
     var Kc = K(), p = get(state);
     if (!holidayDay(date) || (kind && HOLIDAY_KINDS.indexOf(kind) < 0)) return false;
@@ -902,7 +920,7 @@
     slotEstimate: slotEstimate, targetsFor: targetsFor, pastSlotConfirmed: pastSlotConfirmed, weekNutrition: weekNutrition, gaps: gaps,
     addMessage: addMessage, chatInput: chatInput, applyChat: applyChat, prune: prune,
     COOKED_DAYS: COOKED_DAYS, setCooked: setCooked, freezeCooked: freezeCooked, thawCooked: thawCooked, madeFromFreezer: madeFromFreezer, unmadeFromFreezer: unmadeFromFreezer, freezerDish: freezerDish, isCookedFrozen: isCookedFrozen, freezerItemFor: freezerItemFor, cookedAsked: cookedAsked, eatCooked: eatCooked, cookedList: cookedList,
-    clearTakenFrom: clearTakenFrom, dropCooked: dropCooked, planCookedFirst: planCookedFirst, holidayDay: holidayDay, setHoliday: setHoliday, feastDishes: feastDishes, HOLIDAY_KINDS: HOLIDAY_KINDS, suggestSmaller: suggestSmaller, hideSmaller: hideSmaller, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot, fromFridge: fromFridge, goneCooked: goneCooked
+    clearTakenFrom: clearTakenFrom, dropCooked: dropCooked, planCookedFirst: planCookedFirst, holidayDay: holidayDay, setHoliday: setHoliday, feastDishes: feastDishes, bringRecipe: bringRecipe, shortTitle: shortTitle, HOLIDAY_KINDS: HOLIDAY_KINDS, suggestSmaller: suggestSmaller, hideSmaller: hideSmaller, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot, fromFridge: fromFridge, goneCooked: goneCooked
   };
   root.CookPlan = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

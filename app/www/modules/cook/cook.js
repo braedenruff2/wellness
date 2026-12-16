@@ -995,6 +995,16 @@
           if (sl) WL.toast('The feast: ' + sl.title);
         };
       });
+      $$('[data-wk-bring]', view).forEach(function (b) {
+        b.onclick = function () {
+          // 838: the dish we bring is this recipe ("Pancit bihon to Lola's" keeps where it goes)
+          var date = b.dataset.wkBring, pd = P.get(S).days[date], r = K.recipeById(S, b.dataset.recipe); if (!r) return;
+          var where = /\s+to\s+.+$/.exec((pd && pd.holiday && pd.holiday.note) || '');
+          P.setHoliday(S, date, 'bring', P.shortTitle(r) + (where ? where[0] : ''), d); save();
+          rerenderWeek('[data-wk-bring="' + date + '"][data-recipe="' + b.dataset.recipe + '"]');
+          WL.toast('Bringing ' + P.shortTitle(r) + ': its shopping is on the list');
+        };
+      });
       $$('[data-wk-holform]', view).forEach(function (f) {
         f.onsubmit = function (e) {
           e.preventDefault();
