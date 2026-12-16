@@ -880,6 +880,13 @@ const FAKE = `
     await page.click('[data-wk-hol="2026-12-24"][data-hol="home"]');
     await page.waitForSelector('[data-wk-feast="2026-12-24"]');
     assert.ok(await page.evaluate(() => document.activeElement && document.activeElement.matches('[data-wk-hol="2026-12-24"][data-hol="home"][aria-pressed="true"]')), 'focus stays on the mark');
+    // 843: guests for the feast right under the mark (the dinner's guests: the shopping scales)
+    assert.ok(/Guests for the feast\?/.test(await page.textContent('[data-wk-day="2026-12-24"] .ck-feast-guests')));
+    await page.click('[data-wk-day="2026-12-24"] .ck-feast-guests [data-wk-guest="2026-12-24|dinner"]');
+    await page.waitForFunction(() => /Guests for the feast: 1/.test((document.querySelector('[data-wk-day="2026-12-24"] .ck-feast-guests') || {}).textContent || ''));
+    await page.click('[data-wk-day="2026-12-24"] .ck-feast-guests [data-wk-guest="2026-12-24|dinner"]');
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('wl.cook.v1')).planner.guests['2026-12-24|dinner'] === 2);
+    assert.ok(/\+2 guests/.test(await page.textContent('[data-wk-slot="2026-12-24|dinner"]')), 'the dinner says so too');
     const feast = await page.$$eval('[data-wk-feast="2026-12-24"]', (els) => els.map((e) => e.dataset.recipe));
     assert.strictEqual(feast[0], 'pancit'); assert.ok(feast.indexOf('adobo') > 0 && feast.indexOf('arroz-caldo') < 0, feast.join());
     await page.click('[data-wk-feast="2026-12-24"][data-recipe="pancit"]');
@@ -913,7 +920,7 @@ const FAKE = `
     await page.setViewportSize({ width: 320, height: 640 });
     await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'night', textSize: 1.3 })); WL.applyLook(); });
     const r = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth,
-      small: Array.from(document.querySelectorAll('[data-wk-hol],[data-wk-feast],[data-wk-bring],[data-wk-holform] button,[data-wk-holnote]')).map((e) => { const b = e.getBoundingClientRect(); return { t: e.textContent || e.placeholder, w: b.width, h: b.height, right: b.right }; }).filter((x) => x.w < 44 || x.h < 44 || x.right > window.innerWidth + 1) }));
+      small: Array.from(document.querySelectorAll('[data-wk-hol],[data-wk-feast],[data-wk-bring],.ck-feast-guests button,[data-wk-holform] button,[data-wk-holnote]')).map((e) => { const b = e.getBoundingClientRect(); return { t: e.textContent || e.placeholder, w: b.width, h: b.height, right: b.right }; }).filter((x) => x.w < 44 || x.h < 44 || x.right > window.innerWidth + 1) }));
     assert.deepStrictEqual(r, { over: 0, small: [] });
     await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1 })); WL.applyLook(); });
     await page.setViewportSize({ width: 390, height: 844 });

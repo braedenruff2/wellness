@@ -168,6 +168,15 @@
           return '<button class="chip" type="button" data-wk-feast="' + iso + '" data-recipe="' + esc(r.id) + '" aria-pressed="' + on + '">' + esc(ctx.pers(r.title)) + '</button>';
         }).join('') + '</div>';
     }
+    // 843: the feast at home: how many guests, right under the mark (the dinner's own guest count: the shopping scales)
+    function guestsHtml(iso) {
+      var din = S.plan && S.plan.days && S.plan.days[iso] && S.plan.days[iso].dinner, key = iso + '|dinner';
+      if (!din || ['planned', 'made', 'custom'].indexOf(din.status) < 0 || din.leftover) return '';
+      var g = p.guests[key] || 0;
+      return '<div class="row ck-feast-guests" style="margin-top:6px;flex-wrap:wrap"><span class="meta grow">' + (g ? 'Guests for the feast: ' + g : 'Guests for the feast?') + '</span>' +
+        (g ? '<button class="link" type="button" data-wk-unguest="' + key + '" aria-label="One guest fewer for the feast">−</button>' : '') +
+        '<button class="link" type="button" data-wk-guest="' + key + '" aria-label="Add a guest for the feast">+ guest</button></div>';
+    }
     // 838: bringing a dish: one of his recipes is one tap (its shopping goes on the list, party-size)
     function bringHtml(iso, note) {
       var list = P.feastDishes ? P.feastDishes(S) : [], br = P.bringRecipe ? P.bringRecipe(S, note) : null;
@@ -184,7 +193,7 @@
         '<div class="chips" role="group" aria-label="' + esc(lbl + ', the feast') + '">' + HOL.map(function (x) {
           return '<button class="chip" type="button" data-wk-hol="' + iso + '" data-hol="' + x[0] + '" aria-pressed="' + (hk === x[0] ? 'true' : 'false') + '">' + esc(x[1]) + '</button>';
         }).join('') + '</div>' +
-        (hk === 'home' ? feastHtml(iso) : hk === 'bring' ? bringHtml(iso, dd.holiday.note) : '') +
+        (hk === 'home' ? guestsHtml(iso) + feastHtml(iso) : hk === 'bring' ? bringHtml(iso, dd.holiday.note) : '') +
         (cur ? '<form class="row" data-wk-holform="' + iso + '" style="gap:8px;margin-top:6px"><input class="grow" type="text" maxlength="120" value="' + esc(dd.holiday.note || '') + '" placeholder="' + esc(cur[2]) + '" aria-label="' + esc(cur[1] + ': note') + '" data-wk-holnote="' + iso + '"><button type="submit">Save</button></form>' : '') +
         '</div>';
     }
