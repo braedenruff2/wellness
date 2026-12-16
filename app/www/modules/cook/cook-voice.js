@@ -31,6 +31,7 @@
   var SOON_RE = /\b(?:(?:that|which|it|they|these|those|both|all of (?:it|them))\s+)?(?:needs?|has|have|got)\s+(?:to\s+be\s+|to\s+get\s+|got\s+to\s+be\s+)?us(?:ed|ing)(?:\s+up)?\b|\buse\s+(?:(?:it|them|these|those|that)\s+)?up\b|\bus(?:e|ing)\s+(?:it|them)?\s*soon\b|\bgoing\s+(?:bad|off)\b|\babout\s+to\s+(?:go\s+bad|go\s+off|expire|turn)\b|\bexpir(?:e|es|ing)\s+soon\b|\bbefore\s+(?:it|they)\s+go(?:es)?\s+bad\b/;
   // 747: "we're out of milk", "we ran out of eggs", "we're all out of rice", "we've run out of oil", "no more bread"
   var OUT_RE = /\b(?:(?:we|i)(?:'re|'m| are| am)\s+(?:all\s+|completely\s+|totally\s+|almost\s+|nearly\s+|about\s+)?out\s+of|(?:(?:we|i)(?:'re|'m| are| am)\s+(?:getting\s+|kind\s+of\s+|kinda\s+|a\s+bit\s+|pretty\s+)?|^(?:getting\s+)?)low\s+on|(?:(?:we|i)(?:'ve| have|'re| are|'m| am)?\s+)?(?:just\s+)?(?:ran|run|running)\s+(?:out\s+of|low\s+on)|(?:we|i)\s+used\s+up\s+(?:all\s+)?(?:the|our|my)|(?:there's|there is)\s+no\s+more|^(?:no\s+more|out\s+of)|(?:we|i)\s+(?:have|'ve\s+got|have\s+got)\s+no\s+more|(?:we|i)\s+(?:don't|do\s+not)\s+have\s+any\s+more)\b/;
+  var MEAL_WAS_RE = /^(?:(?:and|so|then|also)\s+)?(?:(our|my|her|the)\s+)?(breakfast|brunch|lunch|dinner|supper)\s+(?:was|is)\s+(?!(?:good|great|late|early|fine|ok|okay|nice|delicious|amazing|yummy|tasty|ready|done|over|at|out|skipped|cancelled|canceled|a\s+(?:mess|disaster|success|hit)|so|really|very|not|too|on|in|from|mama's)\b)(.+)$/;
   // 829: "we finished the milk", "I just finished off the eggs and the bread" (a fridge item, not a dish)
   var FINISHED_RE = /^(?:(?:and|so|then|also|oh)\s+)?(?:we|i|she|he)\s+(?:just\s+|already\s+)?(?:finished|used\s+the\s+last\s+of)\s+(?:off\s+)?(?:the|our|my|all\s+(?:of\s+)?the)\s+(.+)$/;
   // 828: where a second "out of" / "low on" starts in the same part ("out of eggs and low on milk")
@@ -212,6 +213,7 @@
       .replace(/\b(?:(?:on\s+)?the\s+day\s+before\s+yesterday|as a snack|this morning|last night|tonight|today|yesterday|just now|earlier|together|for (?:her|him|us|me))\b/gi, '')
       .replace(/(\S)\s+(?:at|over\s+at)\s+(?:a|an|the|my|our|his|her|their|[a-z]+'s|home|work|school|daycare|church)\b.*$/i, '$1') // "pizza at a party": where, not what
       .replace(/\s+(?:before|after)\s+(?:bed(?:time)?|(?:her|his|my|the|a)\s+nap|nap(?:time)?|school|daycare|work|church|(?:my|his|the|a)\s+(?:workout|run|walk|gym\s+session)|the\s+gym)\b.*$/i, '') // "a bottle of milk before bed"
+      .replace(/\s+each\b/gi, '') // 830: "2 eggs each": each one's portion
       .replace(/^\s*(?:just|some of the|some)\s+/i, function (x) { return /some/.test(x) ? '' : ''; }).replace(/[\s,.;:!?]+$/, '').trim();
     // "half a pear dipped in yogurt" / "a pear with yogurt" -> two foods
     var parts = [];
@@ -377,6 +379,9 @@
       return acc;
     }, []);
     segs.forEach(function (seg) {
+      // 830: "dinner was sinigang and rice", "her lunch was a pear": the same as "we had sinigang and rice for dinner"
+      var mw = MEAL_WAS_RE.exec(seg);
+      if (mw && !EAT_RE.test(seg)) seg = (mw[1] === 'her' ? 'she' : mw[1] === 'my' ? 'i' : 'we') + ' had ' + mw[3] + ' for ' + mw[2];
       // 762: "...and she ate most of it", "but she barely touched it": how much she ate of what came just before
       var amt = childAte(seg), childSubj = CHILD_SUBJ_RE.test(seg) || (c.childName && seg.indexOf(c.childName.toLowerCase()) === 0);
       /* one eaten line (744) with its offers: today's planned meal (748), cooked food (746/752/756), how much she ate (762);
@@ -670,6 +675,9 @@
           if (ca) { res.actions.push(ca); lastHave = null; lastAte = null; return; }
           res.unplaced.push(justAte ? seg + ' (the ' + justAte + ')' : seg); return;
         }
+        // 830: "milk, eggs and bread at costco today": where and when they were bought aren't part of the last item
+        after = after.replace(/\s+(?:today|yesterday|this\s+morning|this\s+afternoon|earlier|just\s+now)\s*$/i, '')
+          .replace(/\s+(?:at|from)\s+(?!(?:the\s+)?(?:freezer|fridge|pantry|garden)\b)(?:the\s+)?(?:costco|walmart|sobeys|superstore|no\s*frills|atlantic\s+superstore|seafood\s+city|[a-z' &]{2,30}?\s+(?:store|market|grocery|shop|mart|bakery)|store|market|bakery|grocery\s+store|farmers\s+market)(?:\s+(?:today|yesterday|this\s+morning|earlier))?\s*$/i, '');
         var items = splitList(after).slice(0, MAX_ITEMS).map(function (p) {
           var soon = SOON_RE.test(p) ? soonDays(p + ' ' + seg) : /\b(?:over-?ripe|really\s+ripe|very\s+ripe|that\s+(?:are|is)\s+ripe|ripe)\b/.test(p) ? 2 : null; // 801: ripe: use soon
           var an = amountName(stripSoon(p));

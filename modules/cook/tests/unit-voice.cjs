@@ -1402,4 +1402,16 @@ test('829: "we finished the milk" / "used the last of the spinach" with that ite
   assert.deepStrictEqual(g('we finished the milk and the chocolate').map((x) => x[0]), ['ate'], 'not all in the fridge');
   assert.deepStrictEqual(parse('we finished the milk').actions.map((a) => a.kind), ['ate'], 'no fridge list given: as before');
 });
+test('830: "dinner was sinigang and rice" / "her lunch was a pear" are eaten lines; "milk, eggs and bread at costco today" -> bread (not "bread at costco today"); "2 eggs each" -> 2 eggs; "dinner was great" stays the chat', () => {
+  const EVE = new Date(2026, 11, 16, 18, 30);
+  const g = (t) => V.parse(t, { now: EVE }).actions.map((a) => [a.kind, a.who ? a.who.join('+') : '', a.meal || '', a.text || a.items.map((i) => i.name).join('|')]);
+  assert.deepStrictEqual(g('dinner was sinigang and rice'), [['ate', 'me+child', 'dinner', 'sinigang, rice']]);
+  assert.deepStrictEqual(g('her lunch was a pear'), [['ate', 'child', 'lunch', 'a pear']]);
+  assert.deepStrictEqual(g('we bought milk, eggs and bread at costco today'), [['have', '', '', 'milk|eggs|bread']]);
+  assert.deepStrictEqual(g('we got salmon from the seafood market'), [['have', '', '', 'salmon']]);
+  assert.deepStrictEqual(g('we bought apples at the store'), [['have', '', '', 'apples']]);
+  assert.deepStrictEqual(g('we got chicken from the freezer').map((x) => x[0]), ['thaw'], 'the freezer is 786');
+  assert.deepStrictEqual(g('we had 2 eggs each'), [['ate', 'me+child', 'dinner', '2 eggs']]);
+  for (const t of ['dinner was great', "dinner was mama's sinigang", 'lunch was late']) assert.deepStrictEqual(V.parse(t, { now: EVE }).actions.filter((a) => a.kind === 'ate'), [], t);
+});
 console.log(n + ' tests passed');
