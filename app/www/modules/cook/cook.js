@@ -825,7 +825,7 @@
         };
       });
       $$('[data-ck-cooked-gone]', view).forEach(function (b) {
-        b.onclick = function () { var g = P.goneCooked(S, b.dataset.ckCookedGone, d); save(); render(); WL.toast(goneToast(g, K.iso(d))); };
+        b.onclick = function () { var g = P.goneCooked(S, b.dataset.ckCookedGone, d, true); save(); render(); WL.toast(goneToast(g, K.iso(d))); };
       });
       $$('[data-ck-mama]', view).forEach(function (b) {
         b.onclick = function () {
@@ -1370,7 +1370,7 @@
       var ce = e.target.closest && e.target.closest('[data-ck-home-eat],[data-ck-home-gone]');
       if (ce) {
         var eat = !!ce.dataset.ckHomeEat, ckey = eat ? ce.dataset.ckHomeEat : ce.dataset.ckHomeGone;
-        var g = eat ? null : P.goneCooked(S, ckey, realNow()), left = eat ? P.eatCooked(S, ckey, 1) : g && g.servings;
+        var g = eat ? null : P.goneCooked(S, ckey, realNow(), true), left = eat ? P.eatCooked(S, ckey, 1) : g && g.servings;
         if (left == null) return;
         save(); el.innerHTML = card();
         WL.toast(eat ? (left ? left + ' left' : 'All eaten') : goneToast(g, K.iso(realNow())));
@@ -1425,6 +1425,7 @@
     leave: function () { closeFoodModal(true); },
     card: card,
     wireCard: wireCard,
+    week: function () { return P.wasteLine ? P.wasteLine(S, realNow()) : ''; }, // 836: Sunday's "Your week"
     validate: function (k, raw) { try { var s = K.validate(JSON.parse(raw)); return s ? JSON.stringify(s) : null; } catch (e) { return null; } },
     reload: function () { S = store.load(); }
   });

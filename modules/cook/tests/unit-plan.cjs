@@ -1418,4 +1418,25 @@ test('834: a dish that left 2+ servings the last two times it was cooked is plan
   P.setCooked(s, '2026-12-14', 'dinner', ad.title, 1, now);
   assert.strictEqual(K.dishSmaller(s, slot), false, 'the last time left little: full size again');
 });
+test('836: waste: Gone on cooked food still there (and servings saved for meals ahead) counts per week, eating it all does not; use-soon fridge items past their day this week; the line for Sunday\'s Your week; kept in backups', () => {
+  const now = new Date(2026, 11, 16, 19, 0), s = K.defaults();
+  K.ensureWeekPlan(s, now);
+  assert.strictEqual(P.wasteLine(s, now), '');
+  P.setCooked(s, '2026-12-09', 'dinner', 'Tinola', 3, new Date(2026, 11, 9, 19, 0));
+  P.goneCooked(s, '2026-12-09|dinner', new Date(2026, 11, 11, 9, 0), true); // last week
+  P.setCooked(s, '2026-12-14', 'dinner', 'Adobo', 4, new Date(2026, 11, 14, 19, 0));
+  P.eatCooked(s, '2026-12-14|dinner', 1);
+  P.goneCooked(s, '2026-12-14|dinner', now, true); // 3 this week
+  P.setCooked(s, '2026-12-15', 'dinner', 'Sinigang', 2, new Date(2026, 11, 15, 19, 0));
+  P.goneCooked(s, '2026-12-15|dinner', now); // eaten the rest: not waste
+  assert.deepStrictEqual(P.wasteCount(s, now), { servings: 3, lastWeek: 3, items: 0 });
+  K.addPantryItem(s, { name: 'spinach', cat: 'produce', expires: '2026-12-15' }, now);
+  K.addPantryItem(s, { name: 'yogurt', cat: 'dairy', expires: '2026-12-13' }, now); // last week: not this week's
+  K.addPantryItem(s, { name: 'peas', cat: 'frozen', expires: '2026-12-15' }, now);
+  K.addPantryItem(s, { name: 'milk', cat: 'dairy', expires: '2026-12-17' }, now);
+  assert.deepStrictEqual(P.wasteCount(s, now), { servings: 3, lastWeek: 3, items: 1 });
+  assert.strictEqual(P.wasteLine(s, now), '3 servings of cooked food thrown out (3 last week), 1 fridge item past their day');
+  const v = P.validate(JSON.parse(JSON.stringify(s.planner)));
+  assert.deepStrictEqual(v.cooked.filter((c) => c.wasted).map((c) => [c.title, c.wasted, c.goneOn]).sort(), [['Adobo', 3, '2026-12-16'], ['Tinola', 3, '2026-12-11']]);
+});
 console.log(n + ' planner unit tests passed');

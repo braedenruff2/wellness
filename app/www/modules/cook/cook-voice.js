@@ -925,7 +925,7 @@
           var P = Pl(), ck = P && P.cookedList ? cookedFor([{ text: name }], P.cookedList(state, now), 'the') : null;
           if (ck && P.goneCooked) {
             var cb = { key: ck.key, before: ck.servings, days: JSON.parse(JSON.stringify(state.plan && state.plan.days || {})) };
-            P.goneCooked(state, ck.key, now); done.cooked.push(cb);
+            P.goneCooked(state, ck.key, now, true); done.cooked.push(cb); // 836: went bad: waste
           }
         });
       } else if (a.kind === 'freeze') {
@@ -1102,6 +1102,7 @@
     (done.cooked || []).slice().reverse().forEach(function (x) {
       var c = P && (P.get(state).cooked || []).filter(function (y) { return y && y.key === x.key; })[0];
       if (c && c.servings !== x.before) { c.servings = x.before; changed = true; }
+      if (c && x.before > 0 && c.wasted && c.goneOn) { delete c.wasted; delete c.goneOn; changed = true; } // 836: not thrown out after all
       if (x.days && state.plan) { state.plan.days = x.days; changed = true; }
     });
     return changed;

@@ -216,6 +216,7 @@
       if (out.some(function (o) { return o.key === key; })) return;
       var rec = { key: key, title: cleanText(c.title, 120) || 'Cooked food', servings: n, made: c.made };
       var l0 = Math.round(+c.left0); if (l0 >= 0 && l0 <= 20) rec.left0 = l0; // 684: what he said was left at first
+      var wn = Math.round(+c.wasted); if (wn >= 1 && wn <= 20 && isDate(c.goneOn)) { rec.wasted = wn; rec.goneOn = c.goneOn; } // 836
       out.push(rec);
     });
     return capCooked(out);
@@ -258,9 +259,29 @@
     if (n === 'all') clearTakenFrom(state, key);
     return c.servings;
   }
+  /* 836: the week's waste: cooked servings tapped Gone uneaten this week (Mon-Sun) and last week, and use-soon fridge
+     items (not frozen, not out) whose day passed this week and are still listed. {servings, lastWeek, items} */
+  function wasteCount(state, now) {
+    var Kc = K(), wk = Kc.weekDays(now)[0], prev = addDays(wk, -7), next = addDays(wk, 7), today = iso(now), out = { servings: 0, lastWeek: 0, items: 0 };
+    get(state).cooked.forEach(function (c) {
+      if (!(c.wasted > 0) || !isDate(c.goneOn)) return;
+      if (c.goneOn >= wk && c.goneOn < next) out.servings += c.wasted;
+      else if (c.goneOn >= prev && c.goneOn < wk) out.lastWeek += c.wasted;
+    });
+    (state.pantry || []).forEach(function (x) {
+      if (x && x.status !== 'out' && x.cat !== 'frozen' && isDate(x.expires) && x.expires >= wk && x.expires < today) out.items++;
+    });
+    return out;
+  }
+  function wasteLine(state, now) {
+    var w = wasteCount(state, now), bits = [];
+    if (w.servings || w.lastWeek) bits.push(w.servings + ' serving' + (w.servings === 1 ? '' : 's') + ' of cooked food thrown out (' + w.lastWeek + ' last week)');
+    if (w.items) bits.push(w.items + ' fridge item' + (w.items === 1 ? '' : 's') + ' past their day');
+    return bits.join(', ');
+  }
   // 705: all of it gone: Leftovers meals still ahead that were to eat it go back to what was planned before
   // (so it gets cooked and bought again); returns {servings, back: [{date, meal, title}]} or null
-  function goneCooked(state, key, now) {
+  function goneCooked(state, key, now, waste) {
     var back = [], days = state && state.plan && state.plan.days, today = iso(now), h = now.getHours();
     if (days) Object.keys(days).sort().forEach(function (d) {
       if (d < today || !days[d]) return;
@@ -272,6 +293,10 @@
         back.push({ date: d, meal: m, title: x.was.title || '' });
       });
     });
+    // 836: Gone on what was still there (not eaten: it went bad or was thrown out), with the servings saved for meals
+    // ahead, counts as waste that week
+    var wc = waste && get(state).cooked.filter(function (x) { return x.key === key; })[0], wn = wc ? (wc.servings > 0 ? wc.servings : 0) + back.length : 0;
+    if (wn > 0) { wc.wasted = Math.min(20, (wc.wasted || 0) + wn); wc.goneOn = iso(now); }
     var left = eatCooked(state, key, 'all');
     return left == null && !back.length ? null : { servings: left || 0, back: back };
   }
@@ -920,7 +945,7 @@
     slotEstimate: slotEstimate, targetsFor: targetsFor, pastSlotConfirmed: pastSlotConfirmed, weekNutrition: weekNutrition, gaps: gaps,
     addMessage: addMessage, chatInput: chatInput, applyChat: applyChat, prune: prune,
     COOKED_DAYS: COOKED_DAYS, setCooked: setCooked, freezeCooked: freezeCooked, thawCooked: thawCooked, madeFromFreezer: madeFromFreezer, unmadeFromFreezer: unmadeFromFreezer, freezerDish: freezerDish, isCookedFrozen: isCookedFrozen, freezerItemFor: freezerItemFor, cookedAsked: cookedAsked, eatCooked: eatCooked, cookedList: cookedList,
-    clearTakenFrom: clearTakenFrom, dropCooked: dropCooked, planCookedFirst: planCookedFirst, holidayDay: holidayDay, setHoliday: setHoliday, feastDishes: feastDishes, bringRecipe: bringRecipe, shortTitle: shortTitle, HOLIDAY_KINDS: HOLIDAY_KINDS, suggestSmaller: suggestSmaller, hideSmaller: hideSmaller, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot, fromFridge: fromFridge, goneCooked: goneCooked
+    clearTakenFrom: clearTakenFrom, dropCooked: dropCooked, planCookedFirst: planCookedFirst, holidayDay: holidayDay, setHoliday: setHoliday, feastDishes: feastDishes, bringRecipe: bringRecipe, shortTitle: shortTitle, HOLIDAY_KINDS: HOLIDAY_KINDS, suggestSmaller: suggestSmaller, hideSmaller: hideSmaller, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot, fromFridge: fromFridge, goneCooked: goneCooked, wasteCount: wasteCount, wasteLine: wasteLine
   };
   root.CookPlan = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

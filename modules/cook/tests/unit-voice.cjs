@@ -1499,4 +1499,15 @@ test('838: "we\'re bringing pancit to lola\'s on Christmas Eve" / "I\'ll bring a
   assert.strictEqual(s.plan.days['2026-12-23'].dinner.status, 'out');
   assert.strictEqual((P.get(s).days['2026-12-23'] || {}).holiday, undefined);
 });
+test('836: "the adobo went bad" (a cooked dish) counts as waste this week; undo takes the count back', () => {
+  const now = new Date(2026, 11, 16, 19, 0);
+  const P = require('../../../app/www/modules/cook/cook-plan.js');
+  const s = K.defaults(); K.ensureWeekPlan(s, now);
+  P.setCooked(s, '2026-12-14', 'dinner', 'Adobo', 3, new Date(2026, 11, 14, 19, 0));
+  const done = V.apply(s, V.parse('the adobo went bad', { now }), now);
+  assert.deepStrictEqual(P.wasteCount(s, now), { servings: 3, lastWeek: 0, items: 0 });
+  assert.strictEqual(V.undo(s, done), true);
+  assert.deepStrictEqual(P.wasteCount(s, now), { servings: 0, lastWeek: 0, items: 0 });
+  assert.strictEqual(P.get(s).cooked[0].servings, 3);
+});
 console.log(n + ' tests passed');
