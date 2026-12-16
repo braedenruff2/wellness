@@ -1532,4 +1532,13 @@ test('841: waste phrasings: "the pancit smells off", "the tinola spoiled", "the 
   assert.deepStrictEqual(run('we finished the adobo'), ['ate:', 0]);
   assert.strictEqual(run('the chicken expires on the 20th')[0].split(':')[0], 'have');
 });
+test('839: "we\'ll be at lola\'s for media noche" -> Out / party on 31 Dec with the feast mark', () => {
+  const now = new Date(2026, 11, 29, 10, 0);
+  const P = require('../../../app/www/modules/cook/cook-plan.js');
+  const s = K.defaults(); K.ensureWeekPlan(s, now);
+  const r = V.parse("we'll be at lola's for media noche", { now, plan: s.plan.days });
+  assert.deepStrictEqual(r.actions.map((a) => [a.status, a.date, a.meal]), [['out', '2026-12-31', 'dinner']]);
+  V.apply(s, r, now);
+  assert.deepStrictEqual(P.get(s).days['2026-12-31'].holiday, { kind: 'out', note: "Lola's" });
+});
 console.log(n + ' tests passed');

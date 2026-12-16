@@ -1439,4 +1439,15 @@ test('836: waste: Gone on cooked food still there (and servings saved for meals 
   const v = P.validate(JSON.parse(JSON.stringify(s.planner)));
   assert.deepStrictEqual(v.cooked.filter((c) => c.wasted).map((c) => [c.title, c.wasted, c.goneOn]).sort(), [['Adobo', 3, '2026-12-16'], ['Tinola', 3, '2026-12-11']]);
 });
+test('839: New Year\'s Eve (Media Noche) has the feast mark too; 1 Jan and 27-30 Dec do not', () => {
+  const now = new Date(2026, 11, 29, 10, 0), s = K.defaults();
+  K.ensureWeekPlan(s, now);
+  assert.strictEqual(P.holidayDay('2026-12-31'), true); assert.strictEqual(P.holidayDay('2027-01-01'), false); assert.strictEqual(P.holidayDay('2026-12-29'), false);
+  assert.ok(P.setHoliday(s, '2026-12-31', 'bring', 'Pancit bihon to Lola\'s', now));
+  assert.strictEqual(s.plan.days['2026-12-31'].dinner.status, 'out');
+  assert.ok(K.shoppingList(s, now).some((x) => x.meals.some((m) => /\(to bring\)/.test(m))));
+  const v = P.validate(JSON.parse(JSON.stringify(s.planner)));
+  assert.deepStrictEqual(v.days['2026-12-31'].holiday, { kind: 'bring', note: 'Pancit bihon to Lola\'s' });
+  assert.strictEqual(P.setHoliday(s, '2027-01-01', 'home', '', now), false);
+});
 console.log(n + ' planner unit tests passed');

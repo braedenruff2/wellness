@@ -162,7 +162,7 @@
       var din = S.plan && S.plan.days && S.plan.days[iso] && S.plan.days[iso].dinner;
       var list = P.feastDishes ? P.feastDishes(S) : [];
       if (!list.length) return '';
-      return '<p class="meta" style="margin:.4em 0 2px">' + (iso.slice(5) === '12-24' ? 'Noche Buena' : 'The feast') + ' from your recipes: tap one to cook it that night</p>' +
+      return '<p class="meta" style="margin:.4em 0 2px">' + (iso.slice(5) === '12-24' ? 'Noche Buena' : iso.slice(5) === '12-31' ? 'Media Noche' : 'The feast') + ' from your recipes: tap one to cook it that night</p>' +
         '<div class="chips" role="group" aria-label="Dishes for the feast">' + list.map(function (r) {
           var on = !!(din && din.status !== 'out' && din.recipeId === r.id);
           return '<button class="chip" type="button" data-wk-feast="' + iso + '" data-recipe="' + esc(r.id) + '" aria-pressed="' + on + '">' + esc(ctx.pers(r.title)) + '</button>';
@@ -179,7 +179,7 @@
     function holidayHtml(iso, dd) {
       if (!P.holidayDay || !P.holidayDay(iso) || dd.out) return '';
       var hk = dd.holiday && dd.holiday.kind, cur = HOL.filter(function (x) { return x[0] === hk; })[0];
-      var lbl = iso.slice(5) === '12-24' ? 'Christmas Eve (Noche Buena)' : iso.slice(5) === '12-25' ? 'Christmas Day' : 'Boxing Day';
+      var lbl = iso.slice(5) === '12-24' ? 'Christmas Eve (Noche Buena)' : iso.slice(5) === '12-25' ? 'Christmas Day' : iso.slice(5) === '12-31' ? 'New Year’s Eve (Media Noche)' : 'Boxing Day';
       return '<div class="ck-holiday" style="margin-top:6px"><span class="meta">' + lbl + ': the feast</span>' +
         '<div class="chips" role="group" aria-label="' + esc(lbl + ', the feast') + '">' + HOL.map(function (x) {
           return '<button class="chip" type="button" data-wk-hol="' + iso + '" data-hol="' + x[0] + '" aria-pressed="' + (hk === x[0] ? 'true' : 'false') + '">' + esc(x[1]) + '</button>';
