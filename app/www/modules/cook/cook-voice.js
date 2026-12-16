@@ -393,6 +393,17 @@
       /* one eaten line (744) with its offers: today's planned meal (748), cooked food (746/752/756), how much she ate (762);
          false when it went to the chat. forced: the meal a two-meal sentence named for it (772) */
       function ateLine(foods, who, said, forced) {
+          // 832: "...and I had 2 bowls" / "I had the same" / "I had seconds": the food of the part before
+          if (lastAte && foods.length === 1 && lastAte.foods && lastAte.foods.length) {
+            var only = String(foods[0].text || '').trim().toLowerCase(), base = lastAte.foods.map(function (f) {
+              return String(f.text || '').replace(/^(?:(?:a\s+(?:few\s+)?bites?|most|half|all|a\s+little(?:\s+bit)?|a\s+bit|some|\d+(?:\.\d+)?|an?|one|two|three)\s+(?:of\s+)?(?:the\s+|her\s+|my\s+)?)/i, '');
+            }).filter(Boolean);
+            var am = /^((?:\d+|an?|one|two|three|four|a\s+couple(?:\s+of)?|a\s+few|more)\s+(?:bowls?|plates?|servings?|helpings?|portions?|plates?ful|cups?))$/.exec(only);
+            if (base.length && am) foods = [{ text: am[1].replace(/\s+of$/, '') + ' of ' + base.join(' and '), dip: false, known: lastAte.foods[0].known }];
+            else if (base.length && /^(?:the\s+same(?:\s+thing)?|same|seconds|more|another\s+(?:bowl|plate|helping|serving))$/.test(only)) {
+              foods = lastAte.foods.map(function (f, k) { return { text: /^seconds$|^more$|^another/.test(only) ? base[k] : f.text, dip: f.dip, known: f.known }; });
+            }
+          }
           var act = { kind: 'ate', who: who, meal: mealFor(seg, now), date: dateFor(seg, now), foods: foods,
             text: foods.map(function (f) { return f.text; }).join(', ') };
           var ownDay = /\b(?:yesterday|last night|today|this morning|tonight)\b/.test(seg);
