@@ -1510,4 +1510,26 @@ test('836: "the adobo went bad" (a cooked dish) counts as waste this week; undo 
   assert.deepStrictEqual(P.wasteCount(s, now), { servings: 0, lastWeek: 0, items: 0 });
   assert.strictEqual(P.get(s).cooked[0].servings, 3);
 });
+test('841: waste phrasings: "the pancit smells off", "the tinola spoiled", "the milk expired yesterday", "we threw out the expired yogurt", "binned the leftover tinola" -> gone (a cooked dish counts as waste); "we finished the adobo" / "the chicken expires on the 20th" never do', () => {
+  const now = new Date(2026, 11, 16, 19, 0);
+  const P = require('../../../app/www/modules/cook/cook-plan.js');
+  const run = (t) => {
+    const s = K.defaults(); K.ensureWeekPlan(s, now);
+    P.setCooked(s, '2026-12-14', 'dinner', 'Adobo', 3, new Date(2026, 11, 14, 19, 0));
+    P.setCooked(s, '2026-12-15', 'dinner', 'Tinola', 2, new Date(2026, 11, 15, 19, 0));
+    P.setCooked(s, '2026-12-16', 'lunch', 'Pancit', 2, new Date(2026, 11, 16, 12, 0));
+    const r = V.parse(t, { now, cooked: P.cookedList(s, now) });
+    V.apply(s, r, now);
+    return [r.actions.map((a) => a.kind + ':' + (a.items || []).map((i) => i.name).join('/')).join(' '), P.wasteCount(s, now).servings];
+  };
+  assert.deepStrictEqual(run('the pancit smells off'), ['gone:pancit', 2]);
+  assert.deepStrictEqual(run('the tinola spoiled'), ['gone:tinola', 2]);
+  assert.deepStrictEqual(run('the pancit has spoiled'), ['gone:pancit', 2]);
+  assert.deepStrictEqual(run('binned the leftover tinola'), ['gone:leftover tinola', 2]);
+  assert.deepStrictEqual(run('the milk expired yesterday'), ['gone:milk', 0]);
+  assert.deepStrictEqual(run('we threw out the expired yogurt'), ['gone:yogurt', 0]);
+  assert.deepStrictEqual(run('the sinigang tastes funny so we threw it out')[0], 'gone:sinigang');
+  assert.deepStrictEqual(run('we finished the adobo'), ['ate:', 0]);
+  assert.strictEqual(run('the chicken expires on the 20th')[0].split(':')[0], 'have');
+});
 console.log(n + ' tests passed');
