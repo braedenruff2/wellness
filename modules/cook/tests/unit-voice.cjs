@@ -1259,4 +1259,30 @@ test('819: "we have guests" / "we\'re having people over" with no day: today\'s 
   assert.deepStrictEqual(g('we have guests', 22), []);
   assert.deepStrictEqual(g('we had guests yesterday', 11), []);
 });
+test('821: "we\'re having 4 guests for dinner tomorrow and making adobo": a Guests card and a Plan a meal card, the day and meal said once go to both; fun / next week / vague dishes are not a meal', () => {
+  const MON = new Date(2026, 11, 14, 10, 0); // Monday 14 Dec, 10 am
+  const s = K.defaults(); K.ensureWeekPlan(s, MON);
+  const g = (t) => V.parse(t, { now: MON, plan: s.plan.days });
+  const sum = (r) => r.actions.map((a) => [a.status || a.kind, a.date, a.meal, a.status === 'guests' ? a.guests : a.recipeId || a.title]);
+  assert.deepStrictEqual(sum(g("we're having 4 guests for dinner tomorrow and making adobo")), [['guests', '2026-12-15', 'dinner', 4], ['plan', '2026-12-15', 'dinner', 'adobo']]);
+  assert.deepStrictEqual(sum(g("we're having guests tomorrow and making pancit for lunch")).map((x) => x.slice(0, 3)), [['guests', '2026-12-15', 'lunch'], ['plan', '2026-12-15', 'lunch']], 'the meal said in the dish part goes to the guests too');
+  assert.deepStrictEqual(sum(g("my parents are coming for lunch on sunday and we'll cook sinigang")).map((x) => x.slice(0, 3)), [['guests', '2026-12-20', 'lunch'], ['plan', '2026-12-20', 'lunch']]);
+  assert.deepStrictEqual(sum(g("we're having people over friday, let's make pancit")).map((x) => x.slice(0, 3)), [['guests', '2026-12-18', 'dinner'], ['plan', '2026-12-18', 'dinner']]);
+  assert.deepStrictEqual(sum(g('we have guests tomorrow and we are making adobo')).map((x) => x[0]), ['guests', 'plan'], 'a separate "we are making" part joins the guests part');
+  const r = g("we're having 4 guests for dinner tomorrow and making adobo");
+  assert.strictEqual(r.actions[0].slotTitle, r.actions[1].title, 'the guests line names the new dish ("<dish> for more")');
+  assert.deepStrictEqual(r.unplaced, []);
+  for (const t of ["we're having 4 guests tomorrow and having fun", "we're having guests for dinner tomorrow and having a party", "we're having guests for dinner tomorrow and making something nice"]) {
+    const x = g(t);
+    assert.deepStrictEqual([x.actions.map((a) => a.status || a.kind), x.unplaced], [['guests'], []], t);
+  }
+  for (const t of ["we're having guests for dinner next tuesday and making adobo", "we're having guests next friday", 'make adobo next friday']) {
+    assert.ok(!g(t).actions.some((a) => a.kind === 'plan'), t + ': next week is the chat');
+  }
+  const slot0 = JSON.parse(JSON.stringify(s.plan.days['2026-12-15'].dinner)), g0 = P.get(s).guests['2026-12-15|dinner'] || 0;
+  const done = V.apply(s, r, MON);
+  assert.deepStrictEqual([P.get(s).guests['2026-12-15|dinner'], s.plan.days['2026-12-15'].dinner.recipeId], [4, 'adobo']);
+  V.undo(s, done);
+  assert.deepStrictEqual([P.get(s).guests['2026-12-15|dinner'] || 0, s.plan.days['2026-12-15'].dinner], [g0, slot0], 'Undo takes both back');
+});
 console.log(n + ' tests passed');
