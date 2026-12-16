@@ -1394,4 +1394,28 @@ test('838: bringing one of the recipes to the feast puts its shopping on the lis
   // a day already past: not bought for any more
   assert.ok(!K.shoppingList(s, new Date(2026, 11, 25, 10, 0)).some((x) => x.meals.some((m) => /to bring/.test(m))));
 });
+test('834: a dish that left 2+ servings the last two times it was cooked is planned at 3/4 (that meal only): shopping and recipe scale, a note on the Week page; full size again after a time with little left, or when the whole plan is already smaller', () => {
+  const now = new Date(2026, 11, 16, 10, 0), s = K.defaults();
+  K.ensureWeekPlan(s, now);
+  const ad = K.recipeById(s, 'adobo');
+  K.swapSlot(s, '2026-12-18', 'dinner', 'adobo', now);
+  const slot = s.plan.days['2026-12-18'].dinner;
+  const chick = () => K.shoppingList(s, now).filter((x) => x.meals.indexOf(ad.title) >= 0).map((x) => [x.name, x.qty]).find((x) => /chicken/.test(x[0]));
+  const full = chick();
+  assert.strictEqual(K.dishSmaller(s, slot), false);
+  P.setCooked(s, '2026-12-01', 'dinner', ad.title, 3, now);
+  assert.strictEqual(K.dishSmaller(s, slot), false, 'once is not enough');
+  P.setCooked(s, '2026-12-08', 'dinner', ad.title, 2, now);
+  assert.strictEqual(K.dishSmaller(s, slot), true);
+  const small = chick();
+  const q = ad.ingredients.find((i) => i.name === full[0]).qty;
+  assert.strictEqual(Math.round((full[1] - small[1]) * 100) / 100, q * (1 - K.SMALLER) * K.servingScale(s), JSON.stringify([full, small, q]));
+  assert.strictEqual(K.dishSmaller(s, s.plan.days['2026-12-17'].dinner), false, 'other dishes stay full size');
+  assert.strictEqual(K.dishSmaller(s, { title: 'Leftovers: ' + ad.title, status: 'planned', leftover: true }), false);
+  K.setPrefs(s, { smaller: true });
+  assert.strictEqual(K.dishSmaller(s, slot), false, 'the whole plan is already at 3/4: not twice');
+  K.setPrefs(s, { smaller: false });
+  P.setCooked(s, '2026-12-14', 'dinner', ad.title, 1, now);
+  assert.strictEqual(K.dishSmaller(s, slot), false, 'the last time left little: full size again');
+});
 console.log(n + ' planner unit tests passed');

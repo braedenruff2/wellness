@@ -62,7 +62,8 @@
     var cookDays = slot && slot.cookDays > 1 ? slot.cookDays : 1;
     // 635: guests for this meal cook a bit more (once, not every batch day)
     var kp = typeof key === 'string' ? key.split('|') : [], guests = kp.length === 2 && ctx.state && K.guestsFor ? K.guestsFor(ctx.state, kp[0], kp[1]) : 0;
-    var mult = baseScale * cookDays + (guests ? K.GUEST_SHARE * guests : 0);
+    var dSmall = !!(ctx.state && K.dishSmaller && K.dishSmaller(ctx.state, slot)); // 834
+    var mult = baseScale * cookDays * (dSmall ? K.SMALLER : 1) + (guests ? K.GUEST_SHARE * guests : 0);
     // 647/648: food Claude listed for the day's snacks isn't part of the dish (or only a splash is): shown on its own line
     var pd = kp.length === 2 && ctx.state && ctx.state.planner && ctx.state.planner.days && ctx.state.planner.days[kp[0]];
     var snTitle = pd && pd.snack && pd.snack.title || '';
@@ -72,7 +73,7 @@
     var ing = split.dish.map(fmtDish), extraIng = split.extra.map(fmt);
     var scaleNote = [];
     if (servMode === '3+baby') scaleNote.push('3 adults + baby');
-    if (ctx.state && K.cookSmaller && K.cookSmaller(ctx.state)) scaleNote.push('¾ size');
+    if ((ctx.state && K.cookSmaller && K.cookSmaller(ctx.state)) || dSmall) scaleNote.push('¾ size');
     if (cookDays > 1) scaleNote.push('batch for ' + cookDays + ' days');
     if (guests) scaleNote.push('+' + guests + ' guest' + (guests === 1 ? '' : 's'));
     return '<details class="ui" style="margin-top:6px"><summary class="meta">How to make it (' + r.mins + ' min' + (r.protein ? ' · ' + esc(r.protein) : '') + ')</summary>' +

@@ -212,6 +212,7 @@
             return '<button class="chip" type="button" data-' + c[2] + '="' + key + '" aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(c[3]) + '"' + (m.status === 'made' && c[0] !== 'planned' && past ? ' disabled' : '') + '>' + esc(c[1]) + '</button>';
           }).join('') + '</div>' +
           (m.status === 'mama' || m.status === 'out' ? '<form class="row ck-slot-note" data-wk-noteform="' + key + '" style="gap:8px;margin-top:6px"><input class="grow" type="text" maxlength="120" value="' + esc(m.note || '') + '" placeholder="' + (m.status === 'mama' ? 'What she’s making (optional)' : 'Where / what (optional)') + '" aria-label="Note" data-wk-note="' + key + '"><button type="submit">Save</button></form>' : '') +
+          (iso >= tIso && K.dishSmaller && K.dishSmaller(S, m) ? '<p class="meta ck-smaller-dish" style="margin:.3em 0 0">Made smaller (¾): had leftovers the last 2 times</p>' : '') + // 834
           freezerNote(m, iso, key) +
           V().recipeDetailsHtml(r, ctx, m, key) + '</div>';
       });

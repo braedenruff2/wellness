@@ -926,5 +926,21 @@ const FAKE = `
     assert.deepStrictEqual(t.errors, []);
   });
 
+  await t.step('834: Week: a dish that left 2+ servings the last two times says "Made smaller (¾)" and its recipe is scaled to ¾ size', async () => {
+    await page.clock.setFixedTime(new Date(2026, 11, 16, 10, 0));
+    await page.evaluate(() => {
+      const s = CookCore.defaults(), now = new Date(2026, 11, 16, 10, 0), ad = CookCore.recipeById(s, 'adobo');
+      CookCore.ensureWeekPlan(s, now); CookCore.swapSlot(s, '2026-12-18', 'dinner', 'adobo', now);
+      CookPlan.setCooked(s, '2026-12-01', 'dinner', ad.title, 3, now); CookPlan.setCooked(s, '2026-12-08', 'dinner', ad.title, 2, now);
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s)); WL.modules.cook.reload();
+    });
+    await page.goto(base + '#cook'); await page.goto(base + '#cook/week');
+    await page.waitForSelector('[data-wk-slot="2026-12-18|dinner"] .ck-smaller-dish');
+    assert.ok(/Made smaller \(¾\): had leftovers the last 2 times/.test(await page.textContent('[data-wk-slot="2026-12-18|dinner"] .ck-smaller-dish')));
+    assert.ok(/¾ size \(×0\.75\)/.test(await page.textContent('[data-wk-slot="2026-12-18|dinner"] details')), await page.textContent('[data-wk-slot="2026-12-18|dinner"] details'));
+    assert.strictEqual(await page.$('[data-wk-slot="2026-12-17|dinner"] .ck-smaller-dish'), null);
+    assert.deepStrictEqual(t.errors, []);
+  });
+
   await t.close('cooking planner');
 })().catch((e) => { console.error(e); process.exit(1); });
