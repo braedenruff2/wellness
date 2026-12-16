@@ -796,3 +796,5 @@
 - 11:26 AST: APK 0.1.20261216.1522 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 841. Full suite 166/166 + privacy with his private words.
 - 11:33 AST: done 839 (Media Noche feast mark). unit-plan + unit-voice 839.
 - 11:34 AST: APK 0.1.20261216.1531 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 839. Full suite 166/166 + privacy with his private words.
+- 11:42 AST: done 843 (Feast at home: "Guests for the feast" +/- under the mark; the dinner's own guest count). e2e-planner 843 (320 px audit incl. the new buttons).
+- 11:43 AST: APK 0.1.20261216.1540 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 843. Full suite 166/166 + privacy with his private words.
