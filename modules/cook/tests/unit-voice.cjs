@@ -1424,4 +1424,13 @@ test('831: "lunch was at daycare" -> her "Lunch at daycare" (808; "my lunch was 
   assert.deepStrictEqual(g("lunch was lola's pancit").map((x) => x[1]), ['mama']);
   for (const t of ['dinner was at a restaurant', 'dinner was at 8']) assert.deepStrictEqual(g(t), [], t);
 });
+test('832: a part that is only an amount ("and I had 2 bowls", "I had the same") takes the food of the part before; alone it stays as said', () => {
+  const EVE = new Date(2026, 11, 16, 18, 30);
+  const g = (t) => V.parse(t, { now: EVE }).actions.map((a) => [a.who.join('+'), a.text]);
+  assert.deepStrictEqual(g('she had a few bites of rice and I had 2 bowls'), [['child', 'rice'], ['me', '2 bowls of rice']]);
+  assert.deepStrictEqual(g('she had pancit and I had the same'), [['child', 'pancit'], ['me', 'pancit']]);
+  assert.deepStrictEqual(g('I ate rice and she had a couple of bowls'), [['me', 'rice'], ['child', 'a couple of bowls of rice']]);
+  assert.deepStrictEqual(g('I had 2 bowls'), [['me', '2 bowls']], 'nothing before: as said');
+  assert.deepStrictEqual(g('I had adobo and rice and she had seconds'), [['me+child', 'adobo, rice']], '762 unchanged');
+});
 console.log(n + ' tests passed');

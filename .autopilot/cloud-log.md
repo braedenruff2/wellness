@@ -772,3 +772,4 @@
 - 06:27 AST: APK 0.1.20261216.1026 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 826-829.
 - 06:27 AST: bug hunt (830). bug: "dinner was sinigang and rice" went to the chat; "we bought milk, eggs and bread at costco today" added "bread at costco today"; "we had 2 eggs each" logged "2 eggs each" / fixed: "<meal> was X" is an eaten line; the store and the day come off the last item; "each" dropped / test: unit-voice 830. Added 831, 832.
 - 06:37 AST: done 831 (Tell Cooking "lunch was at daycare" -> her Lunch at daycare line; "dinner was mama's sinigang" -> Mama cooked). unit-voice 831.
+- 06:37 AST: done 832. bug: "she had a few bites of rice and I had 2 bowls" logged a food called "2 bowls" / fixed: an amount-only part takes the food before ("2 bowls of rice"; "I had the same" -> the same food) / test: unit-voice 832.
