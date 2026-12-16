@@ -1414,4 +1414,14 @@ test('830: "dinner was sinigang and rice" / "her lunch was a pear" are eaten lin
   assert.deepStrictEqual(g('we had 2 eggs each'), [['ate', 'me+child', 'dinner', '2 eggs']]);
   for (const t of ['dinner was great', "dinner was mama's sinigang", 'lunch was late']) assert.deepStrictEqual(V.parse(t, { now: EVE }).actions.filter((a) => a.kind === 'ate'), [], t);
 });
+test('831: "lunch was at daycare" -> her "Lunch at daycare" (808; "my lunch was at work" -> mine); "dinner was mama\'s sinigang" -> Mama cooked (811); "dinner was at a restaurant" stays the chat', () => {
+  const EVE = new Date(2026, 11, 16, 18, 30);
+  const s = K.defaults(); K.ensureWeekPlan(s, EVE);
+  const g = (t) => V.parse(t, { now: EVE, plan: s.plan.days }).actions.map((a) => [a.kind, a.status || (a.who || []).join('+'), a.meal, a.title || a.text]);
+  assert.deepStrictEqual(g('lunch was at daycare'), [['ate', 'child', 'lunch', 'Lunch at daycare']]);
+  assert.deepStrictEqual(g('my lunch was at work'), [['ate', 'me', 'lunch', 'Lunch at work']]);
+  assert.deepStrictEqual(g("dinner was mama's sinigang"), [['plan', 'mama', 'dinner', 'Mama cooked: Sinigang']]);
+  assert.deepStrictEqual(g("lunch was lola's pancit").map((x) => x[1]), ['mama']);
+  for (const t of ['dinner was at a restaurant', 'dinner was at 8']) assert.deepStrictEqual(g(t), [], t);
+});
 console.log(n + ' tests passed');
