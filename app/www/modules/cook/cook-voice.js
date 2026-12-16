@@ -383,7 +383,8 @@
   }
   /* the day and meal a plan sentence means: {today, wk, date, meal}; null for the past or next week (no plan yet) */
   function planWhen(seg, now) {
-    if (!PLAN_WHEN_RE.test(seg) || /\b(?:yesterday|last\s+night|ago)\b/.test(seg)) return null;
+    // 821: "next Tuesday" / "next week" is next week's plan (not made yet): the chat, not this week's Tuesday
+    if (!PLAN_WHEN_RE.test(seg) || /\b(?:yesterday|last\s+night|ago)\b|\bnext\s+(?:week|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/.test(seg)) return null;
     var Kc = K(), D = root.WLDates || (typeof require === 'function' ? require('../../lib/dates.js') : null);
     var today = Kc.iso(now), wk = Kc.weekDays(now), date = today, h = now.getHours();
     var meal = /\bbreakfast\b|\bthis\s+morning\b/.test(seg) ? 'breakfast' : /\blunch\b/.test(seg) && !/\b(?:dinner|supper|night)\b/.test(seg) ? 'lunch' : 'dinner';
@@ -424,13 +425,15 @@
      over Friday": that meal's guests (the shopping list scales). {kind: 'plan', status: 'guests', guests: n or null} */
   var GUEST_NUM = "(\\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a\\s+couple(?:\\s+of)?|a\\s+few|some)";
   var GUESTS_RE = new RegExp("\\b(?:(?:we're|we\\s+are|we'll\\s+be|we\\s+will\\s+be|i'm|i\\s+am)\\s+(?:having|hosting)|(?:we\\s+have|we've\\s+got)|hosting)\\s+(?:" + GUEST_NUM + "\\s+)?(?:(?:extra|more)\\s+)?(guests?|people|friends|visitors|company|relatives|family)(?:\\s+over)?\\b|\\b" + GUEST_NUM + "?\\s*(guests?|people|friends|visitors|relatives)\\s+(?:are|will\\s+be|is)\\s+(?:coming|joining)\\b|\\b(?:my|our|his|her)\\s+(parents|in-?laws|mom\\s+and\\s+dad|grandparents|lola\\s+and\\s+lolo|sister|brother|lola|lolo|tita|tito|cousins?|friends?|boss)\\s+(?:is|are|will\\s+be)\\s+(?:coming|joining)\\b");
+  // 821: "<guests ...> and making adobo" / ", let's make pancit": the guests part, then the dish after the cooking verb
+  var GUEST_DISH_RE = /^(.+?)(?:\s*,\s*(?:and\s+|so\s+)?|\s+(?:and|so)\s+(?:then\s+)?)(?:(?:we're|we\s+are|we'll|we\s+will|i'm|i\s+am|i'll|i\s+will)\s+(?:(?:going\s+to|gonna)\s+)?|let'?s\s+)?(?:making|cooking|serving|having|make|cook|serve|have)\s+(.+)$/;
   var GUEST_WHO = { parents: 2, 'in-laws': 2, inlaws: 2, grandparents: 2, sister: 1, brother: 1, lola: 1, lolo: 1, tita: 1, tito: 1, cousin: 1, friend: 1, boss: 1 };
   function guestsFor(seg, now, ctx) {
     var g = GUESTS_RE.exec(seg);
     if (!g) return null;
     var w = planWhen(seg, now);
     // 819: no day said ("we're having people over"): today's next lunch or dinner (dinner from 1 pm on)
-    if (!w && !/\b(?:yesterday|last\s+night|ago|last\s+week|next\s+week)\b/.test(seg)) {
+    if (!w && !/\b(?:yesterday|last\s+night|ago|last\s+week|next\s+(?:week|(?:mon|tues|wednes|thurs|fri|satur|sun)day))\b/.test(seg)) {
       var Kn = K();
       w = { today: Kn.iso(now), wk: Kn.weekDays(now), date: Kn.iso(now), meal: now.getHours() < 13 ? 'lunch' : 'dinner' };
       if (now.getHours() >= 21) return null; // too late for a meal today: the chat
@@ -650,6 +653,8 @@
     // 797: "no dinner tomorrow, we are at a party": the reason is its own part; it goes with the meal and day before it
     var segs = segments(t).reduce(function (acc, sg) {
       var prev = acc[acc.length - 1];
+      // 821: "we have guests tomorrow and we are making adobo": the dish part goes with the guests part
+      if (prev && GUESTS_RE.test(prev) && !GUESTS_RE.test(sg) && /^(?:(?:and|so)\s+)?(?:we|i)\s+(?:are|am|will)\s+(?:(?:going\s+to|gonna)\s+)?(?:making|cooking|serving|having|make|cook|serve|have)\s/.test(sg)) { acc[acc.length - 1] = prev + ' and ' + sg; return acc; }
       if (prev && /^(?:no|skip(?:ping)?|not\s+making)\s+(?:breakfast|lunch|dinner|supper)\b/.test(prev) && PLAN_WHEN_RE.test(prev) && !PLAN_WHEN_RE.test(sg) &&
         (OUT_EVENT_RE.test(sg) || EAT_OUT_RE.test(sg))) acc[acc.length - 1] = prev + ', ' + sg;
       else acc.push(sg);
@@ -719,6 +724,27 @@
         if (!restFood) {
           if (lastAte.who.indexOf('child') < 0) lastAte.who.push('child');
           lastAte.ate = amt;
+          return;
+        }
+      }
+      // 821: "we're having 4 guests for dinner tomorrow and making adobo": a Guests card and a Plan a meal card (the
+      // day and meal said once go to both halves)
+      var gsp = GUESTS_RE.test(seg) && GUEST_DISH_RE.exec(seg);
+      if (gsp && GUESTS_RE.test(gsp[1]) && !GUESTS_RE.test(gsp[2])) {
+        var gDay = /\b(?:tomorrow|tonight|today|this\s+(?:morning|evening)|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/, gMeal = /\b(?:breakfast|lunch|dinner|supper)\b/;
+        var gHead = gsp[1], gTail = gsp[2];
+        if (!gDay.test(gHead) && gDay.test(gTail)) gHead += ' ' + gDay.exec(gTail)[0];
+        if (!gMeal.test(gHead) && gMeal.test(gTail)) gHead += ' for ' + gMeal.exec(gTail)[0];
+        var ga = guestsFor(gHead, now, ctx);
+        if (ga) {
+          if (!gDay.test(gTail) && gDay.test(gHead)) gTail += ' ' + gDay.exec(gHead)[0];
+          if (!gMeal.test(gTail)) gTail += ' for ' + ga.meal;
+          if (!PLAN_WHEN_RE.test(gTail)) gTail += ' today';
+          var gFun = /^(?:something|anything|food|fun|a\s+(?:good|great|nice|fun)\s+time|a\s+blast|a\s+(?:party|celebration|get-?together)|drinks|games|a\s+game\s+night)\b/.test(gsp[2]);
+          var gp = gFun ? null : planFor("let's have " + gTail, now, ctx);
+          res.actions.push(ga); lastHave = null; lastAte = null; lastCooked = null;
+          if (gp && gp.date === ga.date && gp.meal === ga.meal && !gp.status) { ga.slotTitle = gp.title; res.actions.push(gp); }
+          else if (!gFun && /\b(?:making|cooking|make|cook)\s+\S+$/.test(seg.slice(0, seg.length - gsp[2].length) + gsp[2].split(' ')[0])) res.unplaced.push(gsp[2]);
           return;
         }
       }

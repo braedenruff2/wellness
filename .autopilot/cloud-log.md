@@ -755,3 +755,7 @@
 - 08:08 AST: checked 817 (Recent for every new card kind + Undo for each): already worked; e2e-voice 817 pins it. No app change.
 - 08:17 AST: checked 820 (Mama cooked + Ate out / takeout cards at 320 px 1.3x light/dark/night: 44 px taps, contrast, no sideways scroll): pass; e2e-voice 820 pins it.
 - 08:25 AST: stopped on pace SKIP (weekly 25% left vs 25.5% continue, 5-hour 67%). Open for anyone: 738, 742, 774, 785, 814, 821, 822; 750 [drive] waits for him to use Tell Cooking; 652 [drive, PC]. Latest APK 0.1.20261215.1207.
+
+## 2026-12-16 (cloud, Claude)
+- Pace RUN (final burn window: weekly 15% left, expected 0%, 5-hour 97-100%; reset 16:00Z). Drive: new phone export (15 Dec 14:18Z, APK 0.1.20261215.1207): no queued requests, no new notes; Tell Cooking not used yet (750 waits); the phone still reports the answers sheet as PDF-only (known, 553/666). No new [gemini] commits; gemini-work has nothing new for main. Baseline full suite 166/166.
+- 04:55 AST: done 821 (Tell Cooking "we're having 4 guests for dinner tomorrow and making adobo" -> a Guests card + a Plan a meal card; the day/meal said once goes to both; Undo takes both back). bug: "make adobo next Friday" / "guests for dinner next Tuesday" planned this week's day / cause: planWhen ignored "next" / fixed: next <weekday> / next week -> the chat (next week's plan isn't made yet) / test: unit-voice 821.
