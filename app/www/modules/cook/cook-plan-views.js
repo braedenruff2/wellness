@@ -160,7 +160,8 @@
       h += '<div class="card ui ck-day' + (dd.out ? ' ck-day-out' : '') + '" data-wk-day="' + iso + '"><div class="row"><h3 class="grow" style="margin:0">' + esc(V().dayHeading(iso, d)) + '</h3>' +
         '<button class="chip" type="button" data-wk-dayout="' + iso + '" aria-pressed="' + (dd.out ? 'true' : 'false') + '">' + (dd.out ? 'Out all day ✓' : 'Out all day') + '</button></div>' +
         (iso <= tIso ? '<button class="link" type="button" data-wk-logday="' + iso + '">Log what we ate</button>' : '') +
-        (dd.out && dd.note ? '<p class="meta" style="margin:.3em 0 0">' + esc(dd.note) + '</p>' : '');
+        (dd.out && dd.note ? '<p class="meta" style="margin:.3em 0 0">' + esc(dd.note) + '</p>' : '') +
+        (!dd.out && K.lightDay && K.lightDay(iso) ? '<p class="meta ck-light" style="margin:.3em 0 0">Light day after Christmas: leftovers first, then quick meals.</p>' : '');
       K.MEALS.forEach(function (meal) {
         var m = slot[meal] || { title: '', status: 'planned', note: '' };
         var r = m.status === 'planned' || m.status === 'made' || m.status === 'leftovers' ? K.recipeById(S, m.recipeId) : null;

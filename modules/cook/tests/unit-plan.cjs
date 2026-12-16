@@ -1302,4 +1302,36 @@ test('793: a made "From the freezer: <dish>" meal goes in the food log as the di
   assert.strictEqual(K.dishTitle({ title: 'Tinola' }), 'Tinola');
   assert.strictEqual(K.dishTitle({ title: 'From the freezer: Beef stew (cooked)' }), 'Beef stew');
 });
+test('833: 27-30 Dec are light days: quick lunches and dinners, and a new week starts with the fridge\'s cooked food on every meal there', () => {
+  assert.strictEqual(K.lightDay('2026-12-27'), true); assert.strictEqual(K.lightDay('2026-12-30'), true);
+  assert.strictEqual(K.lightDay('2026-12-26'), false); assert.strictEqual(K.lightDay('2026-12-31'), false); assert.strictEqual(K.lightDay(''), false);
+  const mon = new Date(2026, 11, 28, 9, 0), s = K.defaults();
+  K.ensureWeekPlan(s, mon);
+  ['2026-12-28', '2026-12-29', '2026-12-30'].forEach((d) => ['lunch', 'dinner'].forEach((m) => {
+    const sl = s.plan.days[d][m], r = K.recipeById(s, sl.recipeId);
+    assert.ok(r.mins <= 30, d + ' ' + m + ' ' + r.id + ' ' + r.mins);
+    assert.strictEqual(sl.light, true);
+  }));
+  assert.strictEqual(s.plan.days['2026-12-28'].breakfast.light, undefined);
+  assert.strictEqual(s.plan.days['2026-12-31'].dinner.light, undefined, 'New Year\'s Eve is not a light day');
+  // the week before: Sunday 27 Dec dinner was the feast, 5 servings left; Monday's new week puts them on 28-30 Dec
+  const sun = new Date(2026, 11, 27, 20, 0), t = K.defaults();
+  K.ensureWeekPlan(t, sun);
+  K.markSlot(t, '2026-12-27', 'dinner', 'made', '', sun);
+  P.setCooked(t, '2026-12-27', 'dinner', 'Lechon', 5, sun);
+  assert.deepStrictEqual(P.planCookedFirst(t, sun), [], 'nothing left this week after Sunday dinner');
+  K.ensureWeekPlan(t, mon);
+  const lo = [];
+  Object.keys(t.plan.days).sort().forEach((d) => ['lunch', 'dinner'].forEach((m) => { const x = t.plan.days[d][m]; if (x.status === 'leftovers') lo.push(d.slice(8) + ' ' + m + ' ' + x.title); }));
+  assert.deepStrictEqual(lo, ['28 lunch Lechon', '28 dinner Lechon', '29 lunch Lechon', '29 dinner Lechon', '30 lunch Lechon'], 'every serving on the light days, up to its eat-by');
+  assert.strictEqual(P.get(t).cooked[0].servings, 0);
+  // an ordinary week: Sunday's dinner leftovers go on Monday too, but only one or two meals as before
+  const u = K.defaults(), sun2 = new Date(2026, 11, 13, 20, 0);
+  K.ensureWeekPlan(u, sun2); K.markSlot(u, '2026-12-13', 'dinner', 'made', '', sun2);
+  P.setCooked(u, '2026-12-13', 'dinner', 'Adobo', 5, sun2);
+  K.ensureWeekPlan(u, new Date(2026, 11, 14, 9, 0));
+  const lo2 = Object.keys(u.plan.days).sort().reduce((a, d) => a.concat(['lunch', 'dinner'].filter((m) => u.plan.days[d][m].status === 'leftovers').map((m) => d.slice(8) + ' ' + m)), []);
+  assert.deepStrictEqual(lo2, ['14 lunch', '14 dinner']);
+  assert.strictEqual(u.plan.days['2026-12-14'].lunch.light, undefined);
+});
 console.log(n + ' planner unit tests passed');
