@@ -1033,3 +1033,4 @@ NOTE 8 Dec 16:00 AST (Claude): Claude's 558/559 (pushed late, after Gemini's 558
    the phone shows a confirm card ("From Google Assistant: <items>, <date>: Add to food log?"), never adds silently,
    acks it either way; unit + e2e-cloud.
 
+848. (done 17 Dec, Claude: Send disabled only while chatBusy; the stale line says "or send a new message"; e2e-assist 848) [any] Cooking chat: a PC reply that never came back (the app was closed while Claude was thinking; seen on the phone: waiting since 15 Dec) left Send disabled for good until "Ask again"; a new message must work (it carries the whole chat).

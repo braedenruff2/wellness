@@ -123,6 +123,26 @@ const FAKE = `
     assert.strictEqual(s.assist, undefined);
   });
 
+  await t.step('848: a Cooking chat reply that never came back from the PC (app closed) leaves Send usable; a new message goes out', async () => {
+    await page.evaluate(() => {
+      const c = JSON.parse(localStorage.getItem('wl.cook.v1') || '{}');
+      c.planner = Object.assign(c.planner || {}, { chat: [{ id: 'm1', who: 'me', text: 'What can I make with papaya and daikon?', at: '2026-12-15T13:03:43.400Z' }],
+        waiting: { id: 'pc', at: '2026-12-15T13:03:43.404Z', text: '' } });
+      localStorage.setItem('wl.cook.v1', JSON.stringify(c));
+    });
+    await page.goto(base + '#home'); await page.reload();
+    await page.goto(base + '#cook/chat');
+    await page.waitForSelector('#ck-chat-wait');
+    assert.match(await page.textContent('#ck-chat-wait'), /didn’t come back.*send a new message/);
+    assert.strictEqual(await page.isDisabled('#ck-chat-send'), false, 'Send is not locked');
+    await page.fill('#ck-chat-in', 'Any idea for the papaya?');
+    await page.click('#ck-chat-send');
+    await page.waitForFunction(() => (JSON.parse(window.__drive.content || '{}').requests || []).some((r) => r.task === 'cook-chat'));
+    const pl = (await cook()).planner;
+    assert.ok(pl.waiting && pl.waiting.id !== 'pc', 'queued for the cloud: ' + JSON.stringify(pl.waiting));
+    assert.deepStrictEqual(pl.chat.map((m) => m.who), ['me', 'me']);
+  });
+
   assert.deepStrictEqual(t.errors, []);
   await t.close('assist');
 })().catch((e) => { console.error(e); process.exit(1); });
