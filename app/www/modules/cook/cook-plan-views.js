@@ -266,14 +266,15 @@
     if (w) {
       h += '<div class="gentle ui" id="ck-chat-wait" style="margin-bottom:10px">' +
         (w.id === 'pc' ? (ctx.chatBusy ? 'Claude is thinking' + (ctx.chatWait ? ' (' + ctx.chatWait + ' s)' : '') + '… usually under a minute.'
-          : 'Claude’s reply didn’t come back (the app was closed or the PC stopped). <button class="link" type="button" id="ck-chat-retry">Ask again</button>')
+          : 'Claude’s reply didn’t come back (the app was closed or the PC stopped). <button class="link" type="button" id="ck-chat-retry">Ask again</button> or send a new message.')
           : (w.text ? esc(w.text) + ' ' + esc(String(ctx.queuedChatText).replace(/^Your PC isn’t answering, so this/, 'This')) : esc(ctx.queuedChatText)) + ' <button class="link" type="button" id="ck-chat-check">Check now</button> ' + (WL.pc && WL.pc.cancelHtml ? WL.pc.cancelHtml(w.id) : '')) + '</div>';
     }
     var chips = !w && last && last.who === 'claude' && last.chips ? last.chips : (!msgs.length ? STARTERS : []);
     if (chips.length) h += '<div class="chips ui" id="ck-chat-chips" style="margin-bottom:8px">' + chips.map(function (c) { return '<button class="chip" type="button" data-chat-chip="' + esc(ctx.pers(c)) + '">' + esc(ctx.pers(c)) + '</button>'; }).join('') + '</div>';
     if (!ctx.askable()) h += '<p class="no ui">To chat with Claude, pair the PC link (Settings › PC link) or turn on Settings › Sync with Google Drive.</p>';
     h += '<form id="ck-chat-form" class="ui"><label class="sr" for="ck-chat-in">Message to Claude</label><textarea id="ck-chat-in" rows="3" maxlength="1500" placeholder="E.g. It’s me, Mama and the baby. Mama cooks Tuesday and Thursday, party Saturday…">' + esc(ctx.chatDraft || '') + '</textarea>' +
-      '<div class="row" style="margin-top:6px"><button class="primary" type="submit" id="ck-chat-send"' + ((w && w.id === 'pc') || !ctx.askable() ? ' disabled' : '') + '>Send</button>' +
+      // 848: only while the PC is answering; a reply that didn't come back (app closed) must not lock Send for good
+      '<div class="row" style="margin-top:6px"><button class="primary" type="submit" id="ck-chat-send"' + ((w && w.id === 'pc' && ctx.chatBusy) || !ctx.askable() ? ' disabled' : '') + '>Send</button>' +
       (msgs.length ? '<button class="link" type="button" id="ck-chat-clear">Start a new chat</button>' : '') + '</div></form>' +
       '<p class="meta ui" style="margin-top:10px">General everyday family nutrition, not medical or paediatric advice. At home Claude answers through your PC in about a minute; away from home the next cloud run answers.</p>';
     return h;
