@@ -1028,7 +1028,7 @@ NOTE 8 Dec 16:00 AST (Claude): Claude's 558/559 (pushed late, after Gemini's 558
    (cloud-answer.cjs doc); the phone reads any export of it: PDF (new PdfText: Flate, Type0/Identity-H + ToUnicode,
    page tree), DOCX or text; PDF tried last; a Sheet's PDF says "pick wellness-answers-doc"; Settings / Home name the Doc.
    SyncTest with real Google exports of a two-page test Doc (tests/java/fixtures) + fuzzed PDFs; cloud-answer 846.
-847. [any] Rows nobody asked for that Gemini (his Google assistant) appends to the answers Sheet (744 (2)): task
+847. (done 17 Dec, Claude: CookVoice.assistAdd/assistDrop/assistSentence/assistHtml, wl.cook.v1 assist (validated, 10 max); cook.js onCloudAnswer food-log + pantry-add; #ck-say-assist, #ck-home-assist, #ck-assist-line; unit-voice 847 + e2e-assist; APK 0.1.20261217.1918) [any] Rows nobody asked for that Gemini (his Google assistant) appends to the answers Sheet (744 (2)): task
    "food-log" {date, items[], note} (seen 14 Dec) and "pantry-add": cloud runs carry them into the Doc (846 does);
    the phone shows a confirm card ("From Google Assistant: <items>, <date>: Add to food log?"), never adds silently,
    acks it either way; unit + e2e-cloud.
