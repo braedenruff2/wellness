@@ -1,0 +1,128 @@
+/* 847: rows his Google assistant (Gemini) adds to the answers sheet on its own ("food-log" {date, items, note},
+   "pantry-add" {items}) reach the phone like cloud answers. Nothing is saved by itself: Home and Cooking say there is
+   something to check; Tell Cooking lists it; "Check it" opens the usual card with the row's day; Add saves and clears
+   it; "Not this" drops it. Also: 44 px taps, contrast and no sideways scroll at 320 px with big text, light/dark/night. */
+'use strict';
+const assert = require('assert');
+const W = require('../../../tests/lib/web.cjs');
+
+const FAKE = `
+  (function () {
+    function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+    var d = window.__drive = { configured: true, content: ls('test.drive.content') || '', writes: 0 };
+    window.FCAndroid = {
+      pcStatus: function () { return '{"paired":false}'; },
+      pcRequest: function (id) { Promise.resolve().then(function () { window.FCPcDone(id, false, 'not paired'); }); },
+      syncStatus: function () { return JSON.stringify({ configured: d.configured, name: 'wellness-sync.json', lastSync: 0, error: '', busy: false }); },
+      syncRead: function (id) { Promise.resolve().then(function () { window.FCSyncDone(id, true, d.content); }); },
+      syncWrite: function (id, text) { d.writes++; Promise.resolve().then(function () { d.content = text; ls('test.drive.content', text); window.FCSyncDone(id, true, ''); }); }
+    };
+  })();
+`;
+
+(async () => {
+  const t = await W.open({ time: new Date(2026, 11, 17, 15, 0) }); // Thu 17 Dec, 3 pm
+  const { page, base } = t;
+  await page.addInitScript(FAKE);
+  await page.goto(base + '#home');
+  const cook = () => page.evaluate(() => JSON.parse(localStorage.getItem('wl.cook.v1') || '{}'));
+  const arrive = (answers) => page.evaluate((a) => {
+    const f = JSON.parse(window.__drive.content || '{}'); f.answers = Object.assign(f.answers || {}, a); window.__drive.content = JSON.stringify(f);
+    return WL.driveSync.sync().then(() => WL.pc.deliver && WL.pc.deliver());
+  }, answers);
+
+  await t.step('a food-log row from the assistant: held, not logged; Home and Cooking say there is one to check', async () => {
+    await page.evaluate(() => WL.driveSync.sync());
+    await arrive({
+      'food-log-20261214090400': { task: 'food-log', answer: { task: 'food-log', date: '2026-12-14', items: ['pan de sal', 'Eden cheese'], note: 'Recorded via assistant: had pan de sal and Eden cheese.' }, at: '2026-12-14T13:04:00.000Z' },
+      'food-log-bad': { task: 'food-log', answer: { task: 'food-log', date: '2026-12-15', items: [] }, at: '2026-12-15T13:04:00.000Z' }
+    });
+    await page.waitForFunction(() => (JSON.parse(localStorage.getItem('wl.cook.v1') || '{}').assist || []).length === 1);
+    const s = await cook();
+    assert.deepStrictEqual(s.assist.map((x) => [x.id, x.kind, x.date, x.items.join('|')]), [['food-log-20261214090400', 'food-log', '2026-12-14', 'pan de sal|Eden cheese']]);
+    assert.strictEqual((s.logs || []).length, 0, 'nothing logged by itself');
+    await page.goto(base + '#cook'); await page.goto(base + '#home');
+    await page.waitForSelector('#ck-home-assist');
+    assert.match(await page.textContent('#ck-home-assist'), /1 thing from your Google assistant to check/);
+    await page.goto(base + '#cook');
+    await page.waitForSelector('#ck-assist-line');
+    await page.click('#ck-assist-line a');
+    await page.waitForSelector('#ck-say-assist');
+    const txt = await page.textContent('#ck-say-assist');
+    assert.match(txt, /Food log, Mon 14 Dec:\s*pan de sal and Eden cheese/);
+  });
+
+  await t.step('the same row again (next sync) is not added twice', async () => {
+    await page.evaluate(() => WL.driveSync.sync().then(() => WL.pc.deliver()));
+    assert.strictEqual((await cook()).assist.length, 1);
+  });
+
+  await t.step('a11y: taps 44 px, contrast, no sideways scroll at 320 px / 1.3x text in light, dark and night', async () => {
+    for (const theme of ['light', 'dark', 'night']) {
+      await page.setViewportSize({ width: 320, height: 700 });
+      await page.evaluate((th) => { document.documentElement.dataset.theme = th; document.documentElement.style.fontSize = '130%'; }, theme);
+      const r = await page.evaluate(() => {
+        const parse = (c) => { const m = c && c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/); return m ? [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]] : null; };
+        const lum = (c) => c.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const bgOf = (el) => { const layers = []; for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) { layers.push(c); if (c[3] >= 0.99) break; } }
+          let out = [255, 255, 255]; for (let i = layers.length - 1; i >= 0; i--) { const a = layers[i][3]; out = [0, 1, 2].map((k) => layers[i][k] * a + out[k] * (1 - a)); } return out; };
+        const min = document.documentElement.dataset.theme === 'night' ? 3 : 4.5, small = [], low = [];
+        document.querySelectorAll('#ck-say-assist button').forEach((el) => { const b = el.getBoundingClientRect(); if (b.height < 43.5 || b.width < 43.5) small.push(el.textContent.trim() + ' ' + Math.round(b.width) + 'x' + Math.round(b.height)); });
+        document.querySelectorAll('#ck-say-assist *').forEach((el) => {
+          if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) return;
+          const fg = parse(getComputedStyle(el).color), bg = bgOf(el), la = lum(fg), lb = lum(bg);
+          const ratio = (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05); if (ratio < min) low.push(el.tagName + ' ' + ratio.toFixed(2));
+        });
+        return { small, low, over: document.documentElement.scrollWidth - innerWidth };
+      });
+      assert.deepStrictEqual(r, { small: [], low: [], over: 0 }, theme + ': ' + JSON.stringify(r));
+    }
+    await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; document.documentElement.style.fontSize = ''; });
+    await page.setViewportSize({ width: 412, height: 900 });
+  });
+
+  await t.step('Check it: the card for him on Mon 14 Dec; Add logs it there and clears it', async () => {
+    await page.click('[data-assist-check="food-log-20261214090400"]');
+    await page.waitForSelector('#ck-say-card');
+    assert.strictEqual(await page.inputValue('#ck-say-text'), 'I had pan de sal and Eden cheese');
+    assert.match(await page.textContent('#ck-say-card'), /2026-12-14/);
+    assert.strictEqual(await page.isChecked('#ck-say-0-me'), true);
+    assert.strictEqual((await cook()).assist.length, 1, 'still held until Add');
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    const s = await cook();
+    assert.ok((s.logs || []).some((l) => l.who === 'me' && l.date === '2026-12-14' && /pan de sal/.test(l.text)), JSON.stringify(s.logs));
+    assert.strictEqual(s.assist, undefined, 'cleared once added');
+    assert.strictEqual(await page.$('#ck-say-assist'), null);
+    await page.goto(base + '#home');
+    await page.waitForSelector('#ck-home-say');
+    assert.strictEqual(await page.$('#ck-home-assist'), null);
+  });
+
+  await t.step('pantry-add: "we have ..." to the fridge; Not this drops a row without saving anything', async () => {
+    await arrive({
+      'pantry-add-1': { task: 'pantry-add', answer: { task: 'pantry-add', items: ['2 bags of spinach', 'a daikon radish'] }, at: '2026-12-17T18:00:00.000Z' },
+      'food-log-2': { task: 'food-log', answer: { task: 'food-log', date: '2026-12-30', items: 'banana, yogurt' }, at: '2026-12-17T18:01:00.000Z' }
+    });
+    await page.waitForFunction(() => (JSON.parse(localStorage.getItem('wl.cook.v1') || '{}').assist || []).length === 2);
+    const s0 = await cook();
+    assert.strictEqual(s0.assist.filter((x) => x.id === 'food-log-2')[0].date, '2026-12-17', 'a day ahead becomes today');
+    await page.goto(base + '#cook/say');
+    await page.waitForSelector('#ck-say-assist');
+    const logs0 = (s0.logs || []).length, pantry0 = (s0.pantry || []).length;
+    await page.click('[data-assist-drop="food-log-2"]');
+    await page.waitForFunction(() => (JSON.parse(localStorage.getItem('wl.cook.v1')).assist || []).length === 1);
+    assert.strictEqual(((await cook()).logs || []).length, logs0);
+    await page.click('[data-assist-check="pantry-add-1"]');
+    await page.waitForSelector('#ck-say-card');
+    assert.strictEqual(await page.inputValue('#ck-say-text'), 'we have 2 bags of spinach and a daikon radish');
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    const s = await cook();
+    assert.ok((s.pantry || []).length > pantry0 && s.pantry.some((p) => /spinach/.test(p.name)) && s.pantry.some((p) => /daikon/.test(p.name)), JSON.stringify(s.pantry.map((p) => p.name)));
+    assert.strictEqual(s.assist, undefined);
+  });
+
+  assert.deepStrictEqual(t.errors, []);
+  await t.close('assist');
+})().catch((e) => { console.error(e); process.exit(1); });

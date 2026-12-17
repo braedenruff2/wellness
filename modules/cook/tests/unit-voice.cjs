@@ -1541,4 +1541,26 @@ test('839: "we\'ll be at lola\'s for media noche" -> Out / party on 31 Dec with 
   V.apply(s, r, now);
   assert.deepStrictEqual(P.get(s).days['2026-12-31'].holiday, { kind: 'out', note: "Lola's" });
 });
+test('847: rows from his Google assistant: held for checking, cleaned, kept through validate, the sentence Tell Cooking checks', () => {
+  const s = K.validate({}), now = new Date(2026, 11, 17, 15, 0);
+  const x = V.assistAdd(s, 'food-log', { date: '2026-12-14', items: ['  pan de sal ', 'Eden cheese', ''], note: 'Recorded via assistant' }, 'food-log-1', now);
+  assert.deepStrictEqual([x.kind, x.date, x.items], ['food-log', '2026-12-14', ['pan de sal', 'Eden cheese']]);
+  assert.strictEqual(V.assistAdd(s, 'food-log', { date: '2026-12-14', items: ['x'] }, 'food-log-1', now), null, 'same id twice: once');
+  assert.strictEqual(V.assistAdd(s, 'food-log', { items: [] }, 'e', now), null, 'no items: nothing');
+  assert.strictEqual(V.assistAdd(s, 'other', { items: ['a'] }, 'o', now), null, 'only food-log / pantry-add');
+  assert.strictEqual(V.assistAdd(s, 'food-log', { date: '2027-01-02', items: 'banana, yogurt and toast' }, 'f2', now).date, '2026-12-17', 'a future day is today');
+  assert.deepStrictEqual(s.assist[1].items, ['banana', 'yogurt', 'toast'], 'a string list is split');
+  assert.strictEqual(V.assistAdd(s, 'pantry-add', { date: 'soon', items: [{ name: 'spinach' }] }, 'p1', now).date, '2026-12-17', 'no day: today');
+  assert.strictEqual(V.assistSentence(s.assist[0]), 'I had pan de sal and Eden cheese');
+  assert.strictEqual(V.assistSentence(s.assist[1]), 'I had banana, yogurt and toast');
+  assert.strictEqual(V.assistSentence(s.assist[2]), 'we have spinach');
+  const r = parse(V.assistSentence(s.assist[0]), { now });
+  assert.ok(r.actions.length === 1 && r.actions[0].kind === 'ate' && r.actions[0].who.join() === 'me', JSON.stringify(r.actions));
+  const v = K.validate(JSON.parse(JSON.stringify(Object.assign({}, s, { assist: s.assist.concat([{ id: 'bad', kind: 'food-log', date: 'x', items: ['a'] }, null]) }))));
+  assert.deepStrictEqual(v.assist.map((y) => y.id), ['food-log-1', 'f2', 'p1'], 'kept through validate; bad ones dropped');
+  for (let i = 0; i < 14; i++) V.assistAdd(s, 'food-log', { items: ['x' + i] }, 'many' + i, now);
+  assert.strictEqual(s.assist.length, 10, 'at most 10 held');
+  assert.ok(V.assistDrop(s, 'many13') && !V.assistDrop(s, 'many13'));
+  assert.match(V.assistHtml(s.assist.slice(0, 1).concat([{ id: 'q"<', kind: 'pantry-add', date: '2026-12-16', items: ['<b>'] }]), '2026-12-17'), /Fridge, yesterday:/);
+});
 console.log(n + ' tests passed');
