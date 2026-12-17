@@ -308,15 +308,15 @@
       // 545: a plain file next to the sheet (wellness-answers.csv) reads fine but never gets an answer
       if (!waiting && SH.syncLater && now.getTime() - Date.parse(SH.syncLater) < 7 * 864e5 && now.getTime() >= Date.parse(SH.syncLater)) return '';
       return '<div class="card ui" id="wl-sync-nudge"><p><b>Answers: wrong file chosen.</b> This phone reads <b>' + esc(st.answersName) +
-        '</b>, a plain file that never gets answers. Cloud answers go to the Google Sheet <b>wellness-answers</b> (no .csv, green sheet icon)' +
+        '</b>, a plain file that never gets answers. Cloud answers go to the Google Doc <b>wellness-answers-doc</b> (blue doc icon)' +
         (waiting ? ', and ' + waiting + (waiting === 1 ? ' question is' : ' questions are') + ' waiting for it' : '') + '.</p>' +
         '<div class="row"><a class="btn primary" href="#settings/sync" id="wl-sync-nudge-go">Fix it</a>' + (waiting ? '' : '<button class="link" id="wl-sync-later">Not now</button>') + '</div></div>';
     }
     if (!waiting && SH.syncLater && now.getTime() - Date.parse(SH.syncLater) < 7 * 864e5 && now.getTime() >= Date.parse(SH.syncLater)) return '';
     return '<div class="card ui" id="wl-sync-nudge"><p>' + (step === 'file'
       ? 'Let Claude answer from the cloud when your PC isn’t around, and keep a live backup: turn on <b>Sync with Google Drive</b> and pick your private Wellness folder.'
-      : waiting ? '<b>Answers sheet: not set.</b> ' + waiting + (waiting === 1 ? ' question is' : ' questions are') + ' waiting for the cloud, and the answers can’t reach this phone until you choose the <b>wellness-answers</b> sheet in Sync with Google Drive.'
-      : '<b>Answers sheet: not set.</b> One more step for cloud answers: choose the <b>wellness-answers</b> sheet in Sync with Google Drive.') + '</p>' +
+      : waiting ? '<b>Answers sheet: not set.</b> ' + waiting + (waiting === 1 ? ' question is' : ' questions are') + ' waiting for the cloud, and the answers can’t reach this phone until you choose the <b>wellness-answers-doc</b> Google Doc in Sync with Google Drive.'
+      : '<b>Answers sheet: not set.</b> One more step for cloud answers: choose the <b>wellness-answers-doc</b> Google Doc in Sync with Google Drive.') + '</p>' +
       '<div class="row"><a class="btn primary" href="#settings/sync" id="wl-sync-nudge-go">Set it up</a>' + (waiting ? '' : '<button class="link" id="wl-sync-later">Not now</button>') + '</div></div>';
   }
   /* An app update downloaded but not installed for a day (Android didn't install it when he left the app, or updates
@@ -563,13 +563,13 @@
       (s.restoreSupported ? '<button id="wl-sync-restore">Restore from Drive</button>' : '') + '</div>';
     if (s.answersSupported) {
       if (!s.answersConfigured) {
-        h += '<p class="meta" id="wl-sync-ans" style="margin-top:10px">Answers sheet: <b>not set</b>. Choose your <b>wellness-answers</b> Google Sheet in Drive so answers from cloud runs show up here' +
+        h += '<p class="meta" id="wl-sync-ans" style="margin-top:10px">Answers sheet: <b>not set</b>. Choose the Google Doc <b>wellness-answers-doc</b> (blue doc icon) in your Wellness folder in Drive so answers from cloud runs show up here' +
           (s.pendingRequests ? ' (' + s.pendingRequests + ' waiting)' : '') + '.</p>';
         if (s.answersError) h += '<p class="no" id="wl-sync-ans-err">' + esc(s.answersError) + '</p>';
         h += '<div class="row"><button id="wl-sync-ans-pick">Choose answers sheet</button></div>';
       } else {
         h += '<p class="meta" id="wl-sync-ans" style="margin-top:10px">Answers sheet: <b>' + esc(s.answersName) + '</b> (checked on each sync).</p>';
-        if (s.answersPlain) h += '<p class="no" id="wl-sync-ans-plain">That’s a plain file, not the Google Sheet, so no answers will come through it. Tap Change answers sheet and pick <b>wellness-answers</b> (the green sheet icon, no .csv at the end).</p>';
+        if (s.answersPlain) h += '<p class="no" id="wl-sync-ans-plain">That’s a plain file, not the answers Doc, so no answers will come through it. Tap Change answers sheet and pick <b>wellness-answers-doc</b> (the blue doc icon).</p>';
         if (s.answersError) h += '<p class="no" id="wl-sync-ans-err">' + esc(s.answersError) + '</p>';
         h += '<div class="row"><button id="wl-sync-ans-pick">Change answers sheet</button><button class="link" id="wl-sync-ans-forget">Remove sheet</button></div>';
       }

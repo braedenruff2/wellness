@@ -317,4 +317,37 @@ test('665: syncAnswerFile / sync-file merges unacked answers into sync JSON, kee
   assert.match(cliTxt, /0 answer\(s\) merged/);
   assert.strictEqual('answers' in JSON.parse(fs.readFileSync(cliOut, 'utf8')), false, 'empty answers key removed');
 });
+const { execFileSync: execDoc } = require('child_process');
+test('846: doc: the same rows as text for the answers Google Doc, which reads back from its PDF / DOCX / text exports', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cloud-doc-'));
+  const tricky = 'Café ñ — “quotes” ✓ 10 lb; back\\slash \\ end, tab\there, line\nbreak, emoji 🍲, <b>&amp;</b>';
+  const rowsArr = [T.HEADER,
+    ['cc-1', 'cook-chat', JSON.stringify({ task: 'cook-chat', answer: { reply: tricky } }), '2026-12-17T19:00:00Z'],
+    ['', '', '', ''],
+    ['food-log-1', 'food-log', JSON.stringify({ task: 'food-log', date: '2026-12-14', items: ['pan de sal'] }), '2026-12-14T13:04:00Z']];
+  fs.writeFileSync(path.join(dir, 'rows.json'), JSON.stringify(rowsArr));
+  const r = T.doc(dir);
+  assert.deepStrictEqual(r.problems, []); assert.strictEqual(r.count, 2);
+  const text = fs.readFileSync(r.file, 'utf8');
+  const lines = text.split('\n');
+  assert.ok(!/WLA1/.test(lines[0]), 'a plain first line says what the page is');
+  assert.ok(lines.slice(1).every((l) => l.length <= 60 && /^[\x21-\x7e]+$/.test(l)), 'payload: ASCII, no spaces, 60-character lines');
+  // what Drive's exports do to it: page breaks, line breaks, non-breaking spaces
+  const json = T.wlaDecode(text.replace(/\n/g, '\r\n \u00a0').replace(/(.{37})/g, '$1\n'));
+  const st = { requests: [], acked: [] };
+  C.mergeRemote(st, json);
+  assert.strictEqual(st.answers['cc-1'].answer.reply, tricky, 'every character comes back');
+  assert.ok(st.answers['food-log-1'], 'rows nobody asked for (Gemini food-log) are carried too');
+  assert.strictEqual(T.wlaDecode(text.slice(0, -10)), null, 'cut off: nothing');
+  assert.strictEqual(T.wlaDecode(text.replace('cc-1', 'cc-11')), null, 'length mismatch: nothing');
+  // the Java reader's fixture (a real Google Docs export of text this function wrote) decodes the same way here
+  const fx = fs.readFileSync(path.join(__dirname, 'java', 'fixtures', 'answers-doc.txt'), 'utf8');
+  const st2 = { requests: [], acked: [] }; C.mergeRemote(st2, T.wlaDecode(fx));
+  assert.deepStrictEqual(Object.keys(st2.answers).sort(), ['test-ack-2', 'test-cc-1']);
+  assert.match(st2.answers['test-cc-1'].answer.reply, /— and “quotes”/);
+  // CLI
+  const out = execDoc(process.execPath, [path.join(__dirname, '..', 'tools', 'cloud-answer.cjs'), 'doc', dir], { encoding: 'utf8' });
+  assert.match(out, /2 answer\(s\), \d+ chars, for the Google Doc wellness-answers-doc/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
 console.log(n + ' cloud-answer tests passed');

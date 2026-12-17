@@ -11,6 +11,55 @@ import java.util.List;
 public class SyncTest {
     static void ok(boolean b, String what) { if (!b) throw new AssertionError(what); }
 
+    static byte[] fixture(String name) throws IOException {
+        return java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(System.getProperty("fc.root", "."), "tests", "java", "fixtures", name));
+    }
+
+    /** 846: the answers Google Doc, read from the exports Drive really makes of it (fixtures: a two-page test Doc
+     *  written by tools/cloud-answer.cjs doc through the Docs connector, exported as PDF / DOCX / text). */
+    static void answersDoc() throws Exception {
+        String fromPdf = Sync.answersFromExport("application/pdf", fixture("answers-doc.pdf"));
+        ok(fromPdf.startsWith("{\"rows\":[{\"id\":\"test-cc-1\"") && fromPdf.contains("\"id\":\"test-ack-2\"") && fromPdf.endsWith("]}"), "PDF of the two-page answers Doc reads back: " + fromPdf.substring(0, Math.min(120, fromPdf.length())));
+        ok(fromPdf.contains("Test\\u0020week") && fromPdf.contains("\\u2014") && fromPdf.contains("Sun"), "page 2 and the escapes are there");
+        ok(fromPdf.equals(Sync.answersFromExport("", fixture("answers-doc.pdf"))), "PDF recognised by its header");
+        ok(fromPdf.equals(Sync.answersFromExport(Sync.DOCX, fixture("answers-doc.docx"))), "the DOCX export gives the same JSON");
+        ok(fromPdf.equals(Sync.answersFromExport("", fixture("answers-doc.docx"))), "DOCX recognised inside the zip");
+        ok(fromPdf.equals(Sync.answersFromExport("text/plain", fixture("answers-doc.txt"))), "the text export (BOM, CRLF) gives the same JSON");
+        String txt = new String(fixture("answers-doc.txt"), StandardCharsets.UTF_8);
+        ok(Sync.wlaPayload(txt.replace("\n", "\n \u00A0\t")) != null, "any whitespace is ignored");
+        ok(Sync.wlaPayload(txt.replace(":END", "")) == null, "no end marker: refused");
+        ok(Sync.wlaPayload(txt.substring(0, txt.length() / 2)) == null, "cut in half: refused");
+        ok(Sync.wlaPayload(txt.replace("test-ack-2", "test-ack-22")) == null, "length doesn't match: refused");
+        ok(Sync.wlaPayload("WLA1:x:{\"rows\":[]}:END") == null && Sync.wlaPayload("WLA1:11:{\"rows\":[]}:END") != null, "length must be a number");
+        ok(Sync.wlaPayload("WLA1:12:{\"other\":[]}:END") == null, "only a rows object");
+        // a PDF that isn't the answers Doc (a Sheet's PDF cuts the cells): a plain message, never rows from it
+        String plain = "BT /F1 12 Tf 72 700 Td (id task answer-json at) Tj ET";
+        String pdf = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
+            + "3 0 obj\n<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n"
+            + "4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n"
+            + "5 0 obj\n<< /Length " + plain.length() + " >>\nstream\n" + plain + "\nendstream\nendobj\ntrailer << /Root 1 0 R >>\n%%EOF\n";
+        ok(PdfText.text(pdf.getBytes(StandardCharsets.ISO_8859_1)).contains("id task answer-json at"), "a simple-font PDF (uncompressed, Latin-1) reads");
+        String why = null;
+        try { Sync.answersFromExport("application/pdf", pdf.getBytes(StandardCharsets.ISO_8859_1)); } catch (IOException e) { why = e.getMessage(); }
+        ok(why != null && why.equals(Sync.NOT_ANSWERS_DOC) && why.contains("wellness-answers-doc"), "a PDF without answers says which file to pick: " + why);
+        ok(Sync.friendlyAnswersError(new IOException(Sync.pdfNotDocError())).equals(Sync.pdfNotDocError()), "the Sheet-as-PDF message is shown as it is");
+        boolean bad = false;
+        try { PdfText.text("not a pdf".getBytes(StandardCharsets.UTF_8)); } catch (IOException e) { bad = true; }
+        ok(bad, "not a PDF: an error, not empty text");
+        // a mangled PDF never hangs or throws something unexpected
+        byte[] real = fixture("answers-doc.pdf");
+        java.util.Random rnd = new java.util.Random(7);
+        for (int k = 0; k < 40; k++) {
+            byte[] m = real.clone();
+            for (int j = 0; j < 30; j++) m[8 + rnd.nextInt(m.length - 8)] = (byte) rnd.nextInt(256);
+            try { Sync.answersFromExport("application/pdf", m); } catch (IOException e) { /* fine */ }
+        }
+        byte[] cut = java.util.Arrays.copyOf(real, real.length / 2);
+        try { String p = Sync.answersFromExport("application/pdf", cut); ok(false, "half a PDF gave rows: " + p); } catch (IOException e) { ok(true, ""); }
+        ok(Sync.answersTryTypes(new String[]{ "application/pdf" }).indexOf("application/pdf") == Sync.answersTryTypes(new String[]{ "application/pdf" }).size() - 1, "PDF is tried last");
+        ok(Sync.answersTypes(new String[]{ Sync.DOCX, "application/pdf" }).contains(Sync.DOCX), "an offered DOCX is tried");
+    }
+
     public static void main(String[] args) throws Exception {
         long t0 = 1_700_000_000_000L;
         ok(Sync.shouldAutoSync(0, t0), "never synced: due");
@@ -154,12 +203,13 @@ public class SyncTest {
         ok(!Sync.isPdfOnly(new String[]{ "application/pdf", Sync.XLSX }), "pdf+xlsx is not pdf-only");
         ok(!Sync.isPdfOnly(null) && !Sync.isPdfOnly(new String[0]), "empty is not pdf-only");
         String ee = Sync.exportError(new String[]{ "application/pdf" }, new java.io.FileNotFoundException("x"));
-        ok(ee.contains("Drive offered: application/pdf") && ee.contains("Change answers sheet") && ee.contains("Remove sheet") && ee.contains("PC link"), "export error names offered types and gives actionable pdf-only guidance: " + ee);
+        ok(ee.contains("Drive offered: application/pdf") && ee.contains("Change answers sheet") && ee.contains("wellness-answers-doc"), "export error names offered types and points to the answers Doc: " + ee);
         ok(Sync.friendlyAnswersError(new IOException(ee)).equals(ee), "that message is shown as it is");
         String eeSecPdf = Sync.exportError(new String[]{ "application/pdf" }, new SecurityException("only pdf"), true);
-        ok(!eeSecPdf.contains("refused permission") && eeSecPdf.contains("Remove sheet") && eeSecPdf.contains("PC link"), "SecurityException on unoffered CSV/XLSX when PDF is readable gives pdf-only guidance: " + eeSecPdf);
+        ok(!eeSecPdf.contains("refused permission") && eeSecPdf.contains("wellness-answers-doc"), "SecurityException on unoffered CSV/XLSX when PDF is readable gives pdf-only guidance: " + eeSecPdf);
         String eeSecDenied = Sync.exportError(new String[]{ "application/pdf" }, new SecurityException("revoked"), false);
-        ok(eeSecDenied.contains("refused permission") && !eeSecDenied.contains("PC link"), "true permission refusal keeps permission message: " + eeSecDenied);
+        ok(eeSecDenied.contains("refused permission") && !eeSecDenied.contains("answers-doc"), "true permission refusal keeps permission message: " + eeSecDenied);
+        answersDoc();
 
         String stAns = Sync.statusJson(true, "wellness-sync.json", 10L, "", false, true, "wellness-answers", "Drive refused");
         ok(stAns.contains("\"answersConfigured\":true") && stAns.contains("\"answersName\":\"wellness-answers\"")

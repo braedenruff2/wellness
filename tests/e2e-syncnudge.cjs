@@ -154,11 +154,11 @@ const FAKE_DRIVE = `
     await page.evaluate(() => WL.driveSync.sync({ auto: false }));
     await page.goto(base + '#settings'); await page.goto(base + '#home');
     const w = await page.textContent('#wl-sync-nudge');
-    assert.ok(/wrong file chosen/.test(w) && w.includes('wellness-answers.csv') && /Google Sheet wellness-answers/.test(w) && /1 question is waiting/.test(w), w);
+    assert.ok(/wrong file chosen/.test(w) && w.includes('wellness-answers.csv') && /Google Doc wellness-answers-doc/.test(w) && /1 question is waiting/.test(w), w);
     assert.strictEqual(await page.$('#wl-sync-later'), null, 'a question waits: no Not now');
     await page.click('#wl-sync-nudge-go');
     await page.waitForSelector('#wl-sync-ans-plain');
-    assert.ok(/plain file, not the Google Sheet/.test(await page.textContent('#wl-sync-ans-plain')));
+    assert.ok(/plain file, not the answers Doc/.test(await page.textContent('#wl-sync-ans-plain')));
     const dv = await page.evaluate(() => WL.driveSync.deviceInfo());
     assert.strictEqual(dv.answersName, 'wellness-answers.csv'); assert.strictEqual(dv.answersPlain, true); assert.strictEqual(dv.answersRows, 0);
     const synced = await page.evaluate(() => JSON.parse(window.__drive.content).device);
