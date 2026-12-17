@@ -373,6 +373,14 @@
         }
       }
     });
+    // 847: rows his Google assistant adds to the answers sheet (nobody asked from the phone): held for him to check
+    Object.keys(VO() ? VO().ASSIST_KINDS : { 'food-log': 1, 'pantry-add': 1 }).forEach(function (kind) {
+      WL.pc.onCloudAnswer(kind, function (e, ans, meta, info) {
+        if (e || !VO() || !VO().assistAdd(S, kind, ans, info && info.id, realNow())) return;
+        save(); WL.toast('From your Google assistant: check it in Tell Cooking');
+        redrawCookBg('say', '');
+      });
+    });
     WL.pc.onCloudAnswer('cook-plan', function (e, ans, meta, info) {
       var errToast = '';
       if (!e && K.applyAiPlan(S, ans, realNow(), info && info.at)) { planErr = ''; save(); WL.toast('Your cloud meal plan arrived'); }
@@ -623,7 +631,7 @@
   function micOk() { return !!(window.FCAndroid && typeof FCAndroid.listen === 'function'); }
   function sayCtx() {
     return { text: say.text, res: say.res, done: say.done, mic: micOk(), listening: say.listening, error: say.error,
-      childLabel: childLabel, today: K.iso(sayNow()), recent: S.sayRecent || [] };
+      childLabel: childLabel, today: K.iso(sayNow()), recent: S.sayRecent || [], assist: S.assist || [] };
   }
   function sayNow() { return WL.logNow ? WL.logNow() : new Date(); }
   function sayParse(text) {
@@ -700,11 +708,12 @@
       // 763: the Food log button opens the day the lines went in ("yesterday")
       var ateDay = (res.actions.filter(function (a) { return a.kind === 'ate' && a.who.length; })[0] || {}).date;
       var recentAt = VO().addRecent(S, res.text || say.text, lines, d); save(); // 764
+      if (say.assistId) { VO().assistDrop(S, say.assistId); say.assistId = null; save(); } // 847: checked and added
       say.done = { undo: done, lines: lines, date: ateDay || null, recentAt: recentAt }; say.res = null; say.text = '';
       if (WL.refreshToday) WL.refreshToday();
       render(); WL.toast('Added'); var u = $('#ck-say-undo', view); if (u) try { u.focus(); } catch (e) {}
     };
-    var cancel = $('#ck-say-cancel', view); if (cancel) cancel.onclick = function () { say.res = null; render(); var t = $('#ck-say-text', view); if (t) try { t.focus(); } catch (e) {} };
+    var cancel = $('#ck-say-cancel', view); if (cancel) cancel.onclick = function () { say.res = null; say.assistId = null; render(); var t = $('#ck-say-text', view); if (t) try { t.focus(); } catch (e) {} };
     var undo = $('#ck-say-undo', view);
     if (undo) undo.onclick = function () {
       if (say.done && say.done.recentAt) VO().dropRecent(S, say.done.recentAt); // 764
@@ -712,6 +721,23 @@
       if (ok) { save(); if (WL.refreshToday) WL.refreshToday(); }
       render(); WL.toast(ok ? 'Undone' : 'Nothing to undo'); var t = $('#ck-say-text', view); if (t) try { t.focus(); } catch (e) {}
     };
+    // 847: something his Google assistant logged: check it like a sentence (its day kept), or drop it
+    $$('[data-assist-check]', view).forEach(function (b) {
+      b.onclick = function () {
+        var x = (S.assist || []).filter(function (y) { return y.id === b.dataset.assistCheck; })[0];
+        if (!x) return;
+        say.done = null; sayParse(VO().assistSentence(x)); say.assistId = x.id;
+        if (say.res) say.res.actions.forEach(function (a) { if (a.kind === 'ate') a.date = x.date; });
+        render();
+        var f = $('#ck-say-card', view) ? ($('#ck-say-add', view) || $('#ck-say-chat', view)) : $('#ck-say-text', view); if (f) try { f.focus(); } catch (e) {}
+      };
+    });
+    $$('[data-assist-drop]', view).forEach(function (b) {
+      b.onclick = function () {
+        VO().assistDrop(S, b.dataset.assistDrop); save(); render(); WL.toast('Left out');
+        var t = $('[data-assist-check]', view) || $('#ck-say-text', view); if (t) try { t.focus(); } catch (e) {}
+      };
+    });
     // 764: say a recent sentence again: it fills the box and is checked (nothing is saved before Add)
     $$('[data-say-again]', view).forEach(function (b) {
       b.onclick = function () {

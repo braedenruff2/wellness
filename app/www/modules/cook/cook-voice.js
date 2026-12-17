@@ -1199,6 +1199,63 @@
       }).join('') + '</ul></div>';
   }
 
+  /* 847: rows his Google assistant (Gemini) adds to the answers sheet on its own: task "food-log" {date, items[], note}
+     and "pantry-add" {items[], note}. They arrive like cloud answers; nothing is saved until he checks one on Tell
+     Cooking (the usual confirm card, its day set to the row's date) and taps Add, or drops it. */
+  var ASSIST_KINDS = { 'food-log': 1, 'pantry-add': 1 };
+  function assistItems(ans) {
+    var it = ans && Array.isArray(ans.items) ? ans.items : ans && typeof ans.items === 'string' ? ans.items.split(/,|;| and /) : [];
+    return it.map(function (x) { return typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, 80) : x && typeof x.name === 'string' ? x.name.trim().slice(0, 80) : ''; })
+      .filter(Boolean).slice(0, 12);
+  }
+  function assistAdd(state, kind, ans, id, now) {
+    if (!state || !ASSIST_KINDS[kind] || !ans || typeof ans !== 'object') return null;
+    now = now || new Date();
+    var items = assistItems(ans);
+    if (!items.length) return null;
+    var today = isoDay(now), date = typeof ans.date === 'string' && /^\d{4}-\d\d-\d\d$/.test(ans.date) && !isNaN(Date.parse(ans.date + 'T12:00:00')) ? ans.date : today;
+    if (date > today) date = today;
+    var list = Array.isArray(state.assist) ? state.assist : [];
+    id = String(id || kind + '-' + now.getTime()).slice(0, 80);
+    if (list.some(function (x) { return x && x.id === id; })) return null;
+    var x = { id: id, kind: kind, date: date, items: items, note: typeof ans.note === 'string' ? ans.note.replace(/\s+/g, ' ').trim().slice(0, 200) : '', at: now.toISOString() };
+    list.push(x);
+    state.assist = list.slice(-10);
+    return x;
+  }
+  function assistDrop(state, id) {
+    if (!state || !Array.isArray(state.assist) || !id) return false;
+    var n = state.assist.length;
+    state.assist = state.assist.filter(function (x) { return x && x.id !== id; });
+    if (!state.assist.length) delete state.assist;
+    return n !== (state.assist ? state.assist.length : 0);
+  }
+  function listWords(items) {
+    return items.length < 2 ? items.join('') : items.slice(0, -1).join(', ') + ' and ' + items[items.length - 1];
+  }
+  /* the sentence Tell Cooking checks for it ("I had pan de sal and cheese" / "we have spinach and daikon") */
+  function assistSentence(x) {
+    return x ? (x.kind === 'pantry-add' ? 'we have ' : 'I had ') + listWords(x.items || []) : '';
+  }
+  function isoDay(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function dayLabel(date, today) {
+    if (date === today) return 'today';
+    var t = new Date(today + 'T12:00:00'); t.setDate(t.getDate() - 1);
+    if (date === isoDay(t)) return 'yesterday';
+    var d = new Date(date + 'T12:00:00');
+    return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ' ' + d.getDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()];
+  }
+  function assistHtml(list, today) {
+    if (!Array.isArray(list) || !list.length) return '';
+    return '<div class="card ui" id="ck-say-assist"><h2 style="margin:0 0 6px;font-size:1.05em">From your Google assistant</h2>' +
+      '<p class="meta" style="margin:0 0 8px">Nothing is saved until you check it and tap Add.</p><ul class="plain" style="list-style:none;margin:0;padding:0">' +
+      list.map(function (x) {
+        return '<li style="margin:0 0 10px" data-assist="' + esc(x.id) + '"><div><b>' + (x.kind === 'pantry-add' ? 'Fridge' : 'Food log') + ', ' + esc(dayLabel(x.date, today)) + ':</b> ' + esc(listWords(x.items)) + '</div>' +
+          '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:4px"><button type="button" class="btn" data-assist-check="' + esc(x.id) + '">Check it</button>' +
+          '<button type="button" class="link" data-assist-drop="' + esc(x.id) + '">Not this</button></div></li>';
+      }).join('') + '</ul></div>';
+  }
+
   /* 810: the Day and meal selects of a plan card (#ck-say-<i>-day / -slot); withAll: an "All day" choice (797) */
   /* 814: why a guests meal isn't being cooked now ("Tomorrow's dinner is Mama's (sinigang).") */
   function blockedText(a) {
@@ -1237,7 +1294,7 @@
       '<button type="submit" class="btn' + (ctx.mic ? '' : ' primary') + '" id="ck-say-check">Check</button></div>' +
       (ctx.error ? '<p class="meta" id="ck-say-err" role="alert" style="margin:6px 0 0">' + esc(ctx.error) + '</p>' : '') + '</form>';
     var res = ctx.res;
-    if (!res) return h + recentHtml(ctx.recent);
+    if (!res) return h + assistHtml(ctx.assist, ctx.today) + recentHtml(ctx.recent);
     var child = ctx.childLabel ? ctx.childLabel() : 'your daughter';
     h += '<div class="card ui" id="ck-say-card" aria-labelledby="ck-say-card-h"><h2 id="ck-say-card-h" style="margin-top:0">Check before saving</h2>';
     res.actions.forEach(function (a, i) {
@@ -1459,7 +1516,8 @@
   }
 
   var api = { parse: parse, apply: apply, undo: undo, describe: describe, added: added, amountName: amountName, guessCat: guessCat, segments: segments,
-    sayHtml: sayHtml, readCard: readCard, addRecent: addRecent, dropRecent: dropRecent };
+    sayHtml: sayHtml, readCard: readCard, addRecent: addRecent, dropRecent: dropRecent,
+    assistAdd: assistAdd, assistDrop: assistDrop, assistSentence: assistSentence, assistHtml: assistHtml, ASSIST_KINDS: ASSIST_KINDS };
   root.CookVoice = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : this);

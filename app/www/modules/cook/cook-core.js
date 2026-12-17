@@ -1947,6 +1947,17 @@
       });
       if (sr.length) d.sayRecent = sr;
     }
+    // 847: what his Google assistant logged, waiting for him to check it on Tell Cooking
+    if (Array.isArray(s.assist)) {
+      var as = [];
+      s.assist.forEach(function (x) {
+        if (as.length >= 10 || !x || typeof x.id !== 'string' || !x.id || (x.kind !== 'food-log' && x.kind !== 'pantry-add') || typeof x.date !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(x.date)) return;
+        var its = (Array.isArray(x.items) ? x.items : []).filter(function (t) { return typeof t === 'string' && t.trim(); }).slice(0, 12).map(function (t) { return t.trim().slice(0, 80); });
+        if (!its.length) return;
+        as.push({ id: x.id.slice(0, 80), kind: x.kind, date: x.date, items: its, note: typeof x.note === 'string' ? x.note.slice(0, 200) : '', at: typeof x.at === 'string' && !isNaN(Date.parse(x.at)) ? x.at : new Date().toISOString() });
+      });
+      if (as.length) d.assist = as;
+    }
     if (CN && Array.isArray(s.customFoods)) {
       var cfs = [];
       s.customFoods.slice(0, 60).forEach(function (cf) {
