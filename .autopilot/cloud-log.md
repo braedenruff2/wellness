@@ -810,3 +810,4 @@
 - 15:19 AST: APK 0.1.20261217.1918 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 847.
 - Drive: wrote this run's notes-ack (reply to his 16 Dec note) to the Sheet (row 5) and all 4 current rows to the Doc wellness-answers-doc; its PDF export reads back through Sync.answersFromExport (4 answers).
 - Check on the phone: after picking wellness-answers-doc, Cooking shows "1 thing from your Google assistant to check" (the 14 Dec pan de sal row) and the notes show "Autopilot: ..." replies.
+- 15:40 AST: done 848 (Cooking chat: Send was disabled whenever waiting.id was 'pc', also after the app was closed mid-answer (his phone: waiting since 15 Dec) / fixed: disabled only while chatBusy; the line says 'or send a new message' / test: e2e-assist 848, fails without the fix). Full suite 167/167, none skipped, + privacy. APK 0.1.20261217.1930 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted).
