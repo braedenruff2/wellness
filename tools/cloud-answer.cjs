@@ -220,6 +220,9 @@ function phoneLine(sync) {
   // 545: a plain file next to the sheet (wellness-answers.csv) reads fine and never changes: answers can't arrive
   if (d.answersSheet && (d.answersPlain || C.plainAnswersFile(d.answersName))) bits.push('WRONG ANSWERS FILE: the phone reads the plain file ' + JSON.stringify(d.answersName) + ', not the Google Sheet wellness-answers (Settings > Sync with Google Drive > Change answers sheet)');
   if (d.answersError) bits.push('answers error: ' + d.answersError);
+  // 846: the Sheet reaches the phone only as a cut-off PDF; the Doc wellness-answers-doc is the channel that works
+  if (d.answersSheet && d.answersName && !/answers-doc/i.test(d.answersName) && !(d.answersPlain || C.plainAnswersFile(d.answersName)))
+    bits.push('NOT THE DOC: the phone reads ' + JSON.stringify(d.answersName) + '; answers reach it only through the Google Doc wellness-answers-doc (he picks it in Settings > Sync with Google Drive > Change answers sheet; app 0.1.20261217.1905+)');
   if (d.waiting) bits.push(d.waiting + ' request(s) waiting on the phone');
   const u = d.update;
   if (u && typeof u === 'object') {

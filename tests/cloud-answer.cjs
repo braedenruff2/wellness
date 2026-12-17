@@ -200,6 +200,9 @@ test('545: phoneLine and stuckLines say when the phone reads a plain file (welln
   assert.match(T.phoneLine({ device: Object.assign({}, dv, { answersPlain: false }) }), /WRONG ANSWERS FILE/);
   const ok = T.phoneLine({ device: Object.assign({}, dv, { answersName: 'wellness-answers', answersPlain: false, answersRows: 3 }) });
   assert.doesNotMatch(ok, /WRONG/); assert.match(ok, /\(wellness-answers\), last read 2026-11-28, 3 answer row/);
+  assert.match(ok, /NOT THE DOC: the phone reads "wellness-answers"/, '846: the Sheet only reaches the phone as a cut-off PDF');
+  const doc = T.phoneLine({ device: Object.assign({}, dv, { answersName: 'wellness-answers-doc', answersPlain: false, answersRows: 4 }) });
+  assert.doesNotMatch(doc, /WRONG|NOT THE DOC/);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plain-')), csv = path.join(dir, 's.csv');
   fs.writeFileSync(csv, 'id,task,answer-json,at\r\nr-old,weekly-plan,"{}",2026-11-26T10:00:00Z\r\n');
   const s = T.stuckLines({ app: 'wellness', stores: {}, acked: [], device: dv }, csv, new Date(2026, 10, 28, 12, 0));
