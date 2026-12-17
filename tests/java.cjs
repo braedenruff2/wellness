@@ -26,7 +26,7 @@ execFileSync('java', ['-cp', path.join(out, 'c') + path.delimiter + jar, 'app.fa
 execFileSync('java', ['-cp', path.join(out, 'c') + path.delimiter + jar, 'app.faithcompanion.CalmAlarmTest'], { stdio: 'inherit' });
 execFileSync('java', ['-cp', path.join(out, 'c') + path.delimiter + jar, 'app.faithcompanion.SpeechTest'], { stdio: 'inherit' });
 execFileSync('java', ['-cp', path.join(out, 'c') + path.delimiter + jar, 'app.faithcompanion.TodoAlarmTest'], { stdio: 'inherit' });
-execFileSync('java', ['-cp', path.join(out, 'c') + path.delimiter + jar, 'app.faithcompanion.SyncTest'], { stdio: 'inherit' });
+execFileSync('java', ['-Dfc.root=' + ROOT, '-cp', path.join(out, 'c') + path.delimiter + jar, 'app.faithcompanion.SyncTest'], { stdio: 'inherit' });
 execFileSync('java', ['-cp', path.join(out, 'c') + path.delimiter + jar, 'app.faithcompanion.UpdaterTest'], { stdio: 'inherit' });
 execFileSync('java', ['-cp', path.join(out, 'c') + path.delimiter + jar, 'app.faithcompanion.FridgePhotoTest'], { stdio: 'inherit' });
 execFileSync('java', ['-cp', path.join(out, 'c') + path.delimiter + jar, 'app.faithcompanion.HeardTest'], { stdio: 'inherit' });

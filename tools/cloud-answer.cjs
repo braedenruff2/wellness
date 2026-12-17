@@ -17,7 +17,9 @@
    Notes he left for the autopilot (wl.notes.v1): after reading them,
       node tools/cloud-answer.cjs ack-notes <wellness-sync.json> <work> [<replies.json>]
    adds a notes-ack answer (before step 3) so the phone shows "Read by the autopilot" on each; replies.json
-   ({noteId: "one line: what was done"}) shows that line under the note ("Autopilot: ..."). */
+   ({noteId: "one line: what was done"}) shows that line under the note ("Autopilot: ...").
+   6. node tools/cloud-answer.cjs doc <work>  (after 3): <work>/answers-doc.txt, the same rows as text for the Google Doc
+      wellness-answers-doc (846: the phone reads that Doc's PDF; Drive gives it nothing else for Google files). */
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -246,7 +248,49 @@ function stuckLines(sync, csvFile, now) {
       : ': the phone reads the sheet (last ' + d.answersReadDay + ') but has not taken it'));
 }
 
-module.exports = { prepare, rows, pcFile, syncAnswerFile, cookWeekly, ackNotes, pending, phoneLine, stuckLines, HEADER };
+/* 846: Drive on his phone gives Google files only as PDF (from Dec 2026), and a Sheet's PDF cuts the answer cells off.
+   So the same rows also go into the Google Doc "wellness-answers-doc" as text that survives a PDF: the {"rows":[...]}
+   JSON the phone's Sync.java builds, ASCII only and with no spaces (\u0020 / \uXXXX escapes inside strings), between
+   "WLA1:<length>:" and ":END", in 60-character lines. Whitespace anywhere is ignored when it is read back
+   (Sync.wlaPayload), so PDF line breaks and page breaks don't matter, and the length catches a cut-off copy. */
+const WLA = 'WLA1:';
+const DOC_HEAD = 'Wellness answers for the app (the autopilot writes this page; the app reads it through Drive). Please don\'t edit.';
+function wlaEncode(rowsArr) {
+  const data = rowsArr.filter((r, i) => r && r[0] && !(i === 0 && String(r[0]).trim().toLowerCase() === 'id' && String(r[1]).trim().toLowerCase() === 'task'))
+    .map((r) => ({ id: String(r[0]).trim(), task: String(r[1] || '').trim(), raw: String(r[2] || '').trim(), at: String(r[3] || '').trim() }))
+    .filter((r) => r.id && r.raw);
+  const json = JSON.stringify({ rows: data }).replace(/[^\x21-\x7e]/g, (ch) => '\\u' + ch.charCodeAt(0).toString(16).padStart(4, '0'));
+  const body = WLA + json.length + ':' + json + ':END';
+  const lines = [];
+  for (let i = 0; i < body.length; i += 60) lines.push(body.slice(i, i + 60));
+  return DOC_HEAD + '\n' + lines.join('\n');
+}
+/* The reader (same rules as Sync.wlaPayload): the JSON text, or null. */
+function wlaDecode(text) {
+  const s = String(text || '').replace(/[\s\u00a0\u200b\ufeff]+/g, '');
+  const a = s.indexOf(WLA); if (a < 0) return null;
+  const c = s.indexOf(':', a + WLA.length); if (c < 0) return null;
+  const n = Number(s.slice(a + WLA.length, c)); if (!Number.isInteger(n) || n < 2) return null;
+  const json = s.slice(c + 1, c + 1 + n);
+  if (s.slice(c + 1 + n, c + 5 + n) !== ':END' || !json.startsWith('{"rows":[') || !json.endsWith(']}')) return null;
+  return json;
+}
+function doc(work) {
+  const rowsFile = path.join(work, 'rows.json');
+  if (!fs.existsSync(rowsFile)) throw new Error('run rows first (no ' + rowsFile + ')');
+  const out = JSON.parse(fs.readFileSync(rowsFile, 'utf8'));
+  const text = wlaEncode(out), problems = [];
+  const back = wlaDecode(text);
+  const state = { requests: [], acked: [] };
+  const merged = back ? C.mergeRemote(state, back) : null;
+  const want = out.filter((r, i) => i > 0 && r[0] && r[2]).map((r) => String(r[0]).trim());
+  if (!merged || merged.badRemote) problems.push('the doc text does not read back');
+  else for (const id of want) if (!state.answers[id]) problems.push(id + ': not in the doc read back');
+  fs.writeFileSync(path.join(work, 'answers-doc.txt'), text);
+  return { file: path.join(work, 'answers-doc.txt'), count: want.length, chars: text.length, problems };
+}
+
+module.exports = { wlaEncode, wlaDecode, doc, prepare, rows, pcFile, syncAnswerFile, cookWeekly, ackNotes, pending, phoneLine, stuckLines, HEADER };
 
 if (require.main === module) {
   const [cmd, syncFile, work, csv, extra] = process.argv.slice(2); // ack-notes: 4th is replies JSON; sync-file: 5th is optional outFile
@@ -262,6 +306,12 @@ if (require.main === module) {
   } else if (cmd === 'rows' && syncFile && work) {
     const r = rows(syncFile, work, csv);
     console.log('rows.json: ' + r.rows.length + ' rows (kept ' + r.kept + ', added ' + r.added + ', dropped ' + r.dropped + '); range Sheet1!A1:D' + r.rows.length);
+    for (const p of r.problems) console.log('PROBLEM ' + p);
+    if (r.problems.length) process.exitCode = 1;
+  } else if (cmd === 'doc' && syncFile) {
+    // 846: after rows: node tools/cloud-answer.cjs doc <work>  (the work dir is the only argument)
+    const r = doc(syncFile);
+    console.log(r.file + ': ' + r.count + ' answer(s), ' + r.chars + ' chars, for the Google Doc wellness-answers-doc');
     for (const p of r.problems) console.log('PROBLEM ' + p);
     if (r.problems.length) process.exitCode = 1;
   } else if (cmd === 'cook-weekly' && syncFile && work) {

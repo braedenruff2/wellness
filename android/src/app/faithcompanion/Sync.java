@@ -587,6 +587,7 @@ final class Sync {
         String text = chooseAnswersMime(offered);
         if (text != null) out.add(text);
         if (offered != null) for (String t : offered) if (t != null && XLSX.equalsIgnoreCase(t.trim())) out.add(XLSX);
+        if (offered != null) for (String t : offered) if (t != null && DOCX.equalsIgnoreCase(t.trim())) out.add(DOCX);
         return new ArrayList<>(out);
     }
 
@@ -598,6 +599,8 @@ final class Sync {
         out.add(XLSX);
         out.add("text/csv");
         out.add("text/plain");
+        out.add(DOCX);
+        out.add("application/pdf"); // last: the answers Doc's PDF (Drive on his phone offers nothing else for Google files)
         return new ArrayList<>(out);
     }
 
@@ -615,12 +618,81 @@ final class Sync {
         return sawPdf;
     }
 
-    /** One export of the sheet as {"rows":[...]} (or JSON passed through). */
+    /** One export of the sheet as {"rows":[...]} (or JSON passed through). A Google Doc written by the cloud runs
+     *  (tools/cloud-answer.cjs doc) carries the same JSON between "WLA1:<length>:" and ":END" with no spaces, so it
+     *  reads back from any export Drive offers: PDF (the only one Drive on his phone gives since Dec 2026), DOCX or text. */
     static String answersFromExport(String mime, byte[] data) throws IOException {
-        if (XLSX.equalsIgnoreCase(mime) || (data.length > 3 && data[0] == 'P' && data[1] == 'K' && data[2] == 3 && data[3] == 4)) {
+        boolean zip = data.length > 3 && data[0] == 'P' && data[1] == 'K' && data[2] == 3 && data[3] == 4;
+        if (data.length > 4 && data[0] == '%' && data[1] == 'P' && data[2] == 'D' && data[3] == 'F') {
+            String p = wlaPayload(PdfText.text(data));
+            if (p == null) throw new IOException(NOT_ANSWERS_DOC);
+            return p;
+        }
+        if (zip && (DOCX.equalsIgnoreCase(mime) || zipHas(data, "word/document.xml"))) {
+            String p = wlaPayload(docxText(data));
+            if (p == null) throw new IOException(NOT_ANSWERS_DOC);
+            return p;
+        }
+        if (XLSX.equalsIgnoreCase(mime) || zip) {
             return rowsJson(parseXlsx(data));
         }
-        return answersFromCsv(new String(data, StandardCharsets.UTF_8));
+        String text = new String(data, StandardCharsets.UTF_8);
+        if (text.contains(WLA)) {
+            String p = wlaPayload(text);
+            if (p == null) throw new IOException(NOT_ANSWERS_DOC);
+            return p;
+        }
+        return answersFromCsv(text);
+    }
+
+    static final String DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    static final String WLA = "WLA1:";
+    static final String NOT_ANSWERS_DOC = "This file doesn't hold Wellness answers (or only part of them). Tap Change answers sheet and pick the Google Doc wellness-answers-doc.";
+
+    /** The answers JSON inside "WLA1:<n>:{...}:END" (whitespace anywhere is dropped: PDF/Docs line breaks), or null
+     *  when the marker is missing, the length doesn't match (cut short) or it isn't a {"rows":[...]} object. */
+    static String wlaPayload(String text) {
+        if (text == null) return null;
+        StringBuilder sb = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            if (!Character.isWhitespace(ch) && ch != '\u00A0' && ch != '\u200B' && ch != '\uFEFF') sb.append(ch);
+        }
+        String s = sb.toString();
+        int a = s.indexOf(WLA);
+        if (a < 0) return null;
+        int c = s.indexOf(':', a + WLA.length());
+        if (c < 0) return null;
+        int n;
+        try { n = Integer.parseInt(s.substring(a + WLA.length(), c)); } catch (NumberFormatException e) { return null; }
+        int start = c + 1, end = start + n;
+        if (n < 2 || end + 4 > s.length() || !s.startsWith(":END", end)) return null;
+        String json = s.substring(start, end);
+        if (!json.startsWith("{\"rows\":[") || !json.endsWith("]}")) return null;
+        return json;
+    }
+
+    private static boolean zipHas(byte[] data, String name) {
+        try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(data))) {
+            ZipEntry e;
+            while ((e = z.getNextEntry()) != null) if (name.equals(e.getName())) return true;
+        } catch (IOException ignored) { }
+        return false;
+    }
+
+    /** The text runs (w:t) of a .docx's main document, entities decoded. */
+    static String docxText(byte[] data) throws IOException {
+        byte[] doc = null;
+        try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(data))) {
+            ZipEntry e;
+            while ((e = z.getNextEntry()) != null) if ("word/document.xml".equals(e.getName())) { doc = readBytes(z, MAX_READ_BYTES); break; }
+        }
+        if (doc == null) throw new IOException(NOT_ANSWERS_DOC);
+        String x = new String(doc, StandardCharsets.UTF_8);
+        StringBuilder out = new StringBuilder();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("<w:t(?:\\s[^>]*)?>([^<]*)</w:t>").matcher(x);
+        while (m.find()) out.append(m.group(1)).append(' ');
+        return out.toString().replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&");
     }
 
     /** Reads the answers sheet: a Google Sheet is a virtual document Drive exports (as XLSX/PDF, CSV only sometimes),
@@ -642,6 +714,7 @@ final class Sync {
         String[] offered = offSet.isEmpty() ? null : offSet.toArray(new String[0]);
         List<String> tries = answersTryTypes(offered);
         Throwable last = null;
+        boolean pdfNotDoc = false;
         for (String mime : tries) {
             try (AssetFileDescriptor afd = cr.openTypedAssetFileDescriptor(u, mime, null)) {
                 if (afd != null) {
@@ -650,11 +723,13 @@ final class Sync {
                     }
                 }
             } catch (FileNotFoundException | UnsupportedOperationException | IllegalArgumentException | SecurityException e) {
-                last = e;
+                if (last == null || !NOT_ANSWERS_DOC.equals(last.getMessage())) last = e;
             } catch (IOException e) {
-                last = e;
+                if ("application/pdf".equals(mime) && NOT_ANSWERS_DOC.equals(e.getMessage())) pdfNotDoc = true;
+                else last = e;
             }
         }
+        if (pdfNotDoc) throw new IOException(pdfNotDocError());
         try (InputStream in = cr.openInputStream(u)) {
             if (in != null) return answersFromExport("", readBytes(in, MAX_READ_BYTES));
         } catch (Exception e) {
@@ -667,6 +742,11 @@ final class Sync {
             } catch (Exception ignored) { }
         }
         throw new IOException(exportError(offered, last, pdfReadable), last);
+    }
+
+    /** Drive gave the chosen file only as a PDF and it isn't the answers Doc (a Google Sheet's PDF cuts cells off). */
+    static String pdfNotDocError() {
+        return "Google Drive on this phone gives Google files only as PDF, and the answers sheet's PDF cuts the answers off. Tap Change answers sheet and pick the Google Doc wellness-answers-doc instead (the autopilot writes your answers there too).";
     }
 
     /** The message when no export of the answers sheet could be read: plain, with what Drive offered (to fix it). */
@@ -682,7 +762,7 @@ final class Sync {
             ? "Google Drive refused permission to read the answers sheet."
             : "Google Drive wouldn't give the answers sheet in a form the app can read.";
         if (pdfOnly) {
-            return why + " Drive offered: " + types + ". Drive on this phone only exports that Google Sheet as PDF (not spreadsheet data). Use the PC link at home, or tap Remove sheet (or Change answers sheet to try another file).";
+            return why + " Drive offered: " + types + ". Drive on this phone only gives Google files as PDF: tap Change answers sheet and pick the Google Doc wellness-answers-doc (its PDF carries the answers).";
         }
         return why + " Drive offered: " + (types.length() > 0 ? types : "nothing") + ". Tap Change answers sheet to pick it again.";
     }

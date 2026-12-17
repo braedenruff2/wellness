@@ -26,6 +26,13 @@ Scratch dir OUTSIDE the repo (his data). Download wellness-sync.json and the `we
 If the PHONE line says WRONG ANSWERS FILE (545) the phone reads a plain file (an old wellness-answers.csv) instead of the Sheet: still write the sheet, and tell the owner (notification) to pick the Google Sheet wellness-answers. With an app older than 0.1.20261129, check Drive by hand: if wellness-answers.csv's viewedByMeTime matches the sync file's `exported`, that's the file the phone reads.
 `node tools/cloud-answer.cjs rows <sync.json> <work> <sheet.csv>` -> <work>/rows.json; write it with Sheets update_values
 on `Sheet1!A1:D<n>` (it prunes acked rows and blanks old ones). No PROBLEM lines allowed.
+Then (846) `node tools/cloud-answer.cjs doc <work>` -> <work>/answers-doc.txt and put it in the Google Doc
+`wellness-answers-doc` (same Drive folder, made by the connector on 17 Dec 2026, id 1S9go1SMQXLyVmY3PYrqIoNg_43bUtUbhsf-m-ujBEog):
+Docs read_doc (_save_result_to_file) -> the body's last endIndex E -> update_doc [deleteContentRange {1, E-1} (skip when
+E <= 2), insertText {index 1, text: sha256:<hash>:<path of answers-doc.txt>}] (the file reference works; the text has no
+base64). Why: Drive on his phone gives Google files only as PDF, and the Sheet's PDF cuts the answer cells off; the
+phone (Sync.answersFromExport + PdfText) reads the Doc's PDF/DOCX/text. Keep writing the Sheet too (Gemini adds rows
+to it, and older app versions read it). Check: download the Doc as PDF and `pdftotext` it: it starts with the plain line.
 After reading his notes for the autopilot (wl.notes.v1 in the sync file), run `node tools/cloud-answer.cjs ack-notes <sync.json> <work>`
 BEFORE `rows`: the phone then shows "Read by the autopilot" on each note.
 To answer a note, pass a replies file: `ack-notes <sync.json> <work> <replies.json>` with {"<note id>": "one line: what was done"} (from APK 0.1.20261128 the phone shows "Autopilot: ..." under it; a reply can also go to a note read earlier).
@@ -1015,3 +1022,14 @@ NOTE 8 Dec 16:00 AST (Claude): Claude's 558/559 (pushed late, after Gemini's 558
 794. (checked 15 Dec, Claude: already worked: estimateEntry finds the recipe title / food words anywhere in the text, so "From the freezer: <dish>", "Leftovers: From the freezer: ..." and "... (cooked)" estimate the same as the dish for him and {child}; unit 794 pins it) [any] Food log: an entry "From the freezer: <dish>" logged before 793 (older APKs) shows as-is; when the nutrition estimate is looked up, strip "From the freezer: " so the dish is matched; unit.
 796. (done 15 Dec, Claude: CookVoice slotStatusFor (MAMA_PLAN_RE: Mama/Nanay/Lola/my mom + is/'s/will/is going to/said she'll + cook/make/do/bring; future only, this week, never over a made meal) -> {kind: 'plan', status: 'mama', note}; card "Mama cooks" (what she's making, day, meal, Instead of ...); apply = markSlot mama (a Leftovers meal gives its serving back); undo; planWhen/planDish/weekLeft shared with planFor; unit-voice + e2e-voice incl. 320 px 1.3x light/dark/night audit) [any] Tell Cooking plan (769): "Mama is cooking tomorrow night" / "Mama will cook lunch on Friday" -> that slot Mama cooked (markSlot mama, the note if a dish is named); undo; unit-voice + e2e-voice.
 797. (done 15 Dec, Claude: slotStatusFor also takes OUT_EVENT_RE (at/to a party, birthday, wedding, potluck, christening, reunion, fiesta, bbq...) and EAT_OUT_RE (eat out, going out to eat / for dinner, dinner out, eating at <place>'s); the past (ate/went/were/was/had) isn't a plan; note = the event ("Birthday party", "My cousin's wedding") or "eating out at <place>"; "all day" -> allDay: P.markDayOut (made/Mama meals kept), undo restores each meal and the planner day; "no dinner tomorrow, we are at a party" split by segments is joined back; card "Out or a party" with For = All day; a Mama meal on a day out all day clears the day's out (as the Week page does), undo restores; bug (found while testing): "we ate out yesterday" logged a food called "out" / fixed: an eaten line whose food is "out" / "at <place>" goes to the chat; unit-voice + e2e-voice) [any] Tell Cooking plan (769): "we're eating out on Friday" / "no dinner tomorrow, we're at a party" -> that slot (or the whole day with "all day") Out / party with the note; undo; unit-voice + e2e-voice.
+846. [any] (owner's Bug note, 16 Dec: the answers-sheet error) Cloud answers never reach the phone: Drive on it gives the
+   Google Sheet only as PDF (since ~6 Dec) and a Sheet's PDF cuts the cells off. Fix: cloud runs also write the rows as
+   whitespace-proof text (WLA1:<len>:<ASCII JSON, no spaces>:END) into the Google Doc wellness-answers-doc
+   (cloud-answer.cjs doc); the phone reads any export of it: PDF (new PdfText: Flate, Type0/Identity-H + ToUnicode,
+   page tree), DOCX or text; PDF tried last; a Sheet's PDF says "pick wellness-answers-doc"; Settings / Home name the Doc.
+   SyncTest with real Google exports of a two-page test Doc (tests/java/fixtures) + fuzzed PDFs; cloud-answer 846.
+847. [any] Rows nobody asked for that Gemini (his Google assistant) appends to the answers Sheet (744 (2)): task
+   "food-log" {date, items[], note} (seen 14 Dec) and "pantry-add": cloud runs carry them into the Doc (846 does);
+   the phone shows a confirm card ("From Google Assistant: <items>, <date>: Add to food log?"), never adds silently,
+   acks it either way; unit + e2e-cloud.
+
