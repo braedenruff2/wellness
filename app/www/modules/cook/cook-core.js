@@ -669,12 +669,19 @@
     if (++namesCount > 3000) { namesCache = {}; namesCount = 1; }
     return (namesCache[str] = foodNamesOf(str));
   }
+  // 851: the same food under another name (from his fridge list: "daikon" is sinigang's radish, "spaghetti" is pasta)
+  var FOOD_ALIAS = { daikon: 'radish', 'daikon radish': 'radish', labanos: 'radish', 'white radish': 'radish',
+    spaghetti: 'pasta', spaghettini: 'pasta', penne: 'pasta', macaroni: 'pasta', 'elbow macaroni': 'pasta', fusilli: 'pasta',
+    rotini: 'pasta', linguine: 'pasta', fettuccine: 'pasta', rigatoni: 'pasta', sayote: 'chayote', pechay: 'bok choy' };
   function foodNamesOf(str) {
     // "onion, diced" / "garlic (minced)" / "tomatoes - diced" / "salmon fillets x2" are onion, garlic, tomato, salmon
     var head = str.split(/[,(]|\s[-–—]\s/)[0].replace(/\s+[x×]\s*\d+\s*$/i, '');
     var main = head.split('/').map(function (w) { return w.trim(); }).filter(Boolean);
     var br = []; str.replace(/\(([^()]*)\)/g, function (_, w) { w.split('/').forEach(function (v) { if (v.trim()) br.push(v.trim()); }); return ''; });
-    return { main: main.length ? main : [head], other: br };
+    if (!main.length) main = [head];
+    // 851: an alias counts like a name in brackets ("daikon" is also "radish"), so it matches the other's main name only
+    main.forEach(function (m) { var al = FOOD_ALIAS[norm(m)] || FOOD_ALIAS[stem(m)]; if (al && br.indexOf(al) < 0) br.push(al); });
+    return { main: main, other: br };
   }
   function sameFood(a, b) {
     var fa = foodNames(a), fb = foodNames(b);
