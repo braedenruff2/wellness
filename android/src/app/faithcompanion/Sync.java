@@ -175,13 +175,13 @@ final class Sync {
     static String friendlyAnswersError(Throwable t) {
         if (t == null) return "Could not read the answers sheet.";
         if (t instanceof SecurityException) {
-            return "Google Drive refused permission to read the answers sheet. Tap Change answers sheet to pick it again.";
+            return "Google Drive refused permission to read the answers sheet. " + PICK_DOC;
         }
         if (t instanceof UnsupportedOperationException) {
-            return "Google Drive refused to export the answers sheet as CSV. Try picking it again or use a different file.";
+            return "Google Drive refused to export the answers sheet as CSV. " + PICK_DOC;
         }
         if (t instanceof FileNotFoundException) {
-            return "The answers sheet could not be opened (it may have been moved, deleted, or Drive refused CSV export). Tap Change answers sheet to pick it again.";
+            return "The answers sheet could not be opened (it may have been moved, deleted, or Drive refused CSV export). " + PICK_DOC;
         }
         String raw = t.getMessage() == null ? "" : t.getMessage().trim();
         if (raw.startsWith("Google Drive") || raw.startsWith("This file")) return raw.length() > 400 ? raw.substring(0, 400) : raw;
@@ -195,7 +195,7 @@ final class Sync {
         }
         if (low.contains("permission") || low.contains("denied")) {
             return "Google Drive refused access to the answers sheet" + (raw.isEmpty() ? "." : " (" + raw + ").")
-                + " Tap Change answers sheet to pick it again.";
+                + " " + PICK_DOC;
         }
         return raw.isEmpty() ? "Could not read the answers sheet." : "Could not read the answers sheet: " + raw;
     }
@@ -764,8 +764,12 @@ final class Sync {
         if (pdfOnly) {
             return why + " Drive offered: " + types + ". Drive on this phone only gives Google files as PDF: tap Change answers sheet and pick the Google Doc wellness-answers-doc (its PDF carries the answers).";
         }
-        return why + " Drive offered: " + (types.length() > 0 ? types : "nothing") + ". Tap Change answers sheet to pick it again.";
+        return why + " Drive offered: " + (types.length() > 0 ? types : "nothing") + ". " + PICK_DOC;
     }
+
+    /** 854: whatever went wrong reading the answers file, the fix is the same: pick the answers Doc (cloud runs write
+     *  answers there; a Sheet's PDF cuts them off). Picking the Doc again also renews a permission Drive dropped. */
+    static final String PICK_DOC = "Tap Change answers sheet and pick the Google Doc wellness-answers-doc (blue doc icon, in your Wellness folder).";
 
     /** Reads the whole sync file as UTF-8 text (empty string if the file is brand new / 0 bytes). */
     static String read(Context c) throws IOException {

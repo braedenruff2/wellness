@@ -208,7 +208,10 @@ public class SyncTest {
         String eeSecPdf = Sync.exportError(new String[]{ "application/pdf" }, new SecurityException("only pdf"), true);
         ok(!eeSecPdf.contains("refused permission") && eeSecPdf.contains("wellness-answers-doc"), "SecurityException on unoffered CSV/XLSX when PDF is readable gives pdf-only guidance: " + eeSecPdf);
         String eeSecDenied = Sync.exportError(new String[]{ "application/pdf" }, new SecurityException("revoked"), false);
-        ok(eeSecDenied.contains("refused permission") && !eeSecDenied.contains("answers-doc"), "true permission refusal keeps permission message: " + eeSecDenied);
+        ok(eeSecDenied.contains("refused permission") && eeSecDenied.contains("pick the Google Doc wellness-answers-doc"), "true permission refusal keeps the permission message and points to the answers Doc (854): " + eeSecDenied);
+        ok(eeSecDenied.equals("Google Drive refused permission to read the answers sheet. Drive offered: application/pdf. " + Sync.PICK_DOC), "854: the owner's phone message now names the Doc: " + eeSecDenied);
+        ok(Sync.friendlyAnswersError(new SecurityException("revoked")).contains("wellness-answers-doc"), "854: a SecurityException reading answers names the Doc");
+        ok(Sync.exportError(null, new java.io.FileNotFoundException("gone")).contains("wellness-answers-doc"), "854: nothing offered still names the Doc");
         answersDoc();
 
         String stAns = Sync.statusJson(true, "wellness-sync.json", 10L, "", false, true, "wellness-answers", "Drive refused");

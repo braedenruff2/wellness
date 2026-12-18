@@ -182,6 +182,51 @@ const FAKE_DRIVE = `
     assert.ok(await page.$('#wl-sync-later'), 'nothing waiting: Not now offered');
     await page.evaluate(() => { window.__drive.answersName = 'wellness-answers'; });
   });
+  await t.step('854: the old answers Sheet can no longer be read (his phone): Home says the Doc is the fix; Settings too', async () => {
+    const OLD = 'Google Drive refused permission to read the answers sheet. Drive offered: application/pdf. Tap Change answers sheet to pick it again.';
+    await page.evaluate((m) => { window.__drive.failAnswers = m; }, OLD);
+    await page.evaluate(() => WL.driveSync.sync({ auto: false }).catch(() => {}));
+    await page.goto(base + '#settings'); await page.goto(base + '#home');
+    const w = await page.textContent('#wl-sync-nudge');
+    assert.ok(/can’t reach this phone/.test(w) && w.includes('wellness-answers') && /Google Doc wellness-answers-doc/.test(w), w);
+    assert.ok(await page.$('#wl-sync-later'), 'nothing waiting: Not now offered');
+    assert.strictEqual(await page.$('#wl-backup'), null, 'one card, not two');
+    await page.click('#wl-sync-nudge-go');
+    await page.waitForSelector('#wl-sync-ans-doc');
+    assert.ok(/only through the Google Doc wellness-answers-doc/.test(await page.textContent('#wl-sync-ans-doc')));
+    // a question waiting: no Not now, and the card counts it
+    await page.evaluate(() => WL.driveSync.enqueue('advice', { note: 'x' }));
+    await page.goto(base + '#home');
+    assert.ok(/1 question is waiting/.test(await page.textContent('#wl-sync-nudge')));
+    assert.strictEqual(await page.$('#wl-sync-later'), null);
+    await page.evaluate(() => WL.driveSync.requests().forEach((r) => WL.driveSync.cancelRequest(r.id)));
+    // the new error text (APK with 854) names the Doc itself: no second line in Settings
+    await page.evaluate(() => { window.__drive.failAnswers = 'Google Drive refused permission to read the answers sheet. Drive offered: application/pdf. Tap Change answers sheet and pick the Google Doc wellness-answers-doc (blue doc icon, in your Wellness folder).'; });
+    await page.evaluate(() => WL.driveSync.sync({ auto: false }).catch(() => {}));
+    await page.goto(base + '#settings');
+    await page.waitForSelector('#wl-sync-ans-err');
+    assert.strictEqual(await page.$('#wl-sync-ans-doc'), null);
+    // the Doc itself failing once (offline): not this card
+    await page.evaluate(() => { window.__drive.answersName = 'wellness-answers-doc'; window.__drive.failAnswers = 'Could not read the answers sheet: timeout'; });
+    await page.evaluate(() => WL.driveSync.sync({ auto: false }).catch(() => {}));
+    await page.goto(base + '#home');
+    assert.strictEqual(await page.$('#wl-sync-nudge'), null, 'the Doc is chosen: no Doc card');
+    // the Doc read fine: nothing
+    await page.evaluate(() => { window.__drive.failAnswers = null; });
+    await page.evaluate(() => WL.driveSync.sync({ auto: false }));
+    await page.goto(base + '#settings'); await page.goto(base + '#home');
+    assert.strictEqual(await page.$('#wl-sync-nudge'), null);
+    // a backup overdue (sync stopped 20 days ago) comes before the Doc card
+    await page.evaluate(() => { window.__drive.answersName = 'wellness-answers'; window.__drive.failAnswers = 'Google Drive refused permission to read the answers sheet.'; window.__drive.failWrite = 'Offline'; });
+    await page.evaluate(() => WL.driveSync.sync({ auto: false }).catch(() => {}));
+    await page.clock.fastForward(20 * 864e5);
+    await page.goto(base + '#settings'); await page.goto(base + '#home');
+    assert.ok(await page.$('#wl-backup'), 'backup overdue: the backup card');
+    assert.strictEqual(await page.$('#wl-sync-nudge'), null, 'not both');
+    await page.evaluate(() => { window.__drive.failWrite = null; window.__drive.failAnswers = null; return WL.driveSync.sync({ auto: false }); });
+    await page.goto(base + '#settings'); await page.goto(base + '#home');
+    assert.strictEqual(await page.$('#wl-backup'), null); assert.strictEqual(await page.$('#wl-sync-nudge'), null);
+  });
   await t.step('a recent Drive sync counts as a backup: no backup nudge 20 days on while it syncs', async () => {
     await page.clock.fastForward(20 * 864e5);
     await page.evaluate(() => WL.driveSync.sync());
