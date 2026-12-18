@@ -1388,23 +1388,6 @@
     Object.keys(state.aiRecipes).forEach(function (k) { if (!keep[k]) delete state.aiRecipes[k]; });
   }
 
-  /* ---- Shopping list for the remaining planned meals this week ---- */
-  /* What kind of amount a unit is, so amounts of one food add up only with their own kind: pieces (pcs / piece /
-     none), a counted unit (clove, can...), a spoon or cup, grams (g, kg), millilitres (ml, L), or anything else. */
-  function unitClass(unit) {
-    var lu = String(unit || '').trim().toLowerCase();
-    if (Object.prototype.hasOwnProperty.call(COUNT_UNITS, lu)) return { cls: 'n:' + COUNT_UNITS[lu], unit: COUNT_UNITS[lu] ? plural(COUNT_UNITS[lu]) : '', factor: 1 };
-    if (SPOON_UNITS[lu] && SPOON_UNITS[lu] !== 'cup') return { cls: 's:tsp', unit: 'tsp', factor: SPOON_TSP[SPOON_UNITS[lu]] };
-    if (SPOON_UNITS[lu]) return { cls: 's:cup', unit: 'cups', factor: 1 };
-    if (lu === 'g' || lu === 'gram' || lu === 'grams') return { cls: 'g', unit: 'g', factor: 1 };
-    if (lu === 'kg') return { cls: 'g', unit: 'g', factor: 1000 };
-    if (lu === 'ml') return { cls: 'ml', unit: 'ml', factor: 1 };
-    // 630/634: lb and oz add up as ounces; tbsp and tsp as teaspoons (fmtQty shows them as lb / tbsp again)
-    if (LB_UNITS[lu]) return { cls: 'oz', unit: 'oz', factor: 16 };
-    if (OZ_UNITS[lu]) return { cls: 'oz', unit: 'oz', factor: 1 };
-    if (lu === 'l' || lu === 'litre' || lu === 'liter' || lu === 'litres' || lu === 'liters') return { cls: 'ml', unit: 'ml', factor: 1000 };
-    return { cls: 'x:' + stem(lu), unit: String(unit || '').trim(), factor: 1 };
-  }
   // 647: Claude sometimes lists the day's other food (the toddler's snacks: cheese, pear, avocado, milk) under a meal's
   // ingredients. In a Claude recipe, an ingredient the dish never names (title, steps, notes) is kept apart as "for the
   // day's snacks": still bought, but not shown as part of the dish. Built-in recipes are left as written.
@@ -1472,177 +1455,21 @@
     splitCache[r.id] = { k: ck, v: v };
     return v;
   }
-  // 641: a shopping-list line: a spoonful of something (under 1 tbsp: salt, cumin, baking soda) is just its name, since
-  // you buy the jar, not the teaspoon; everything else as fmtQty says it
-  function shopText(item) {
-    if (!item || !(item.qty > 0)) return item ? item.name : '';
-    var lu = String(item.unit || '').trim().toLowerCase(), su = SPOON_UNITS[lu];
-    if (su && su !== 'cup' && item.qty * SPOON_TSP[su] < 3 - 1e-9) return item.name;
-    return fmtQty(item.qty, item.unit, item.name).text;
-  }
   // 635: a guest for one meal (Week > "+ guest") eats like one more adult: recipes are for 2 adults + baby (3 + baby
   // is x1.5), so a guest adds half a recipe, once (not for every day of a batch)
   var GUEST_SHARE = 0.5;
-  var DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   function guestsFor(state, date, meal) {
     var slot = state && state.plan && state.plan.days && state.plan.days[date] && state.plan.days[date][meal];
     if (slot && (slot.leftover || slot.status === 'leftovers' || slot.status === 'mama' || slot.status === 'out' || slot.status === 'skipped')) return 0;
     var g = state && state.planner && state.planner.guests, n = g && typeof g === 'object' ? Math.round(+g[date + '|' + meal]) : 0;
     return n > 0 && n <= 30 ? n : 0;
   }
-  function shoppingList(state, now) {
-    now = now || new Date();
-    ensureWeekPlan(state, now);
-    var days = weekDays(now), todayIso = iso(now), wk = days[0];
-    var boughtMap = (state.bought && state.bought[wk]) || {};
-    var need = {}, alias = {};
-    var scale = servingScale(state);
-    days.forEach(function (d) {
-      if (d < todayIso) return;
-      var slot = state.plan.days[d]; if (!slot) return;
-      var pd = state.planner && state.planner.days && state.planner.days[d], sn = pd && pd.snack;
-      var snTitle = sn && sn.title || '';
-      MEALS.forEach(function (meal) {
-        var m = slot[meal];
-        if (!m || m.status !== 'planned' || m.leftover || !m.recipeId) return;
-        var r = recipeById(state, m.recipeId); if (!r) return;
-        var mult = scale * (m.cookDays > 1 ? m.cookDays : 1) * (dishSmaller(state, m) ? SMALLER : 1) + GUEST_SHARE * guestsFor(state, d, meal);
-        var extraOf = dishSplit(r, snTitle).extra;
-        (r.ingredients || []).forEach(function (ing) {
-          add(ing, mult, extraOf.indexOf(ing) >= 0 ? snackLabel(d) : r.title); // 647/648: the day's snack food Claude put under a meal
-        });
-      });
-      // 838: a dish we bring to the feast (Holiday mark "Bringing a dish") that is one of the recipes: its shopping, made
-      // party-size (twice a family batch)
-      var hol = pd && pd.holiday, CPb = hol && hol.kind === 'bring' && hol.note ? planMod() : null, brR = CPb && CPb.bringRecipe ? CPb.bringRecipe(state, hol.note) : null;
-      if (brR) (brR.ingredients || []).forEach(function (ing) { add(ing, 2 * scale, brR.title + ' (to bring)'); });
-      // 647: the day's snacks Claude planned with their own shopping (for {child}: as given, not scaled for the adults)
-      if (sn && Array.isArray(sn.ingredients)) sn.ingredients.forEach(function (ing) { add(ing, 1, snackLabel(d)); });
-    });
-    var keys = Object.keys(need), lines = new Array(keys.length);
-    for (var ki = 0; ki < keys.length; ki++) lines[ki] = need[keys[ki]];
-    var pantry = state.pantry || [];
-    // 747: what he said he ran out of ("we're out of milk") is bought again, planned for or not (it stays, ticked,
-    // once bought this week so the tick can be undone)
-    for (var pi = 0; pi < pantry.length; pi++) {
-      var p = pantry[pi];
-      if (!p || !p.name) continue;
-      var bf = p.boughtFor, boughtNow = bf && bf.wk === wk && bf.before && bf.before.rebuy;
-      if (!(p.rebuy && (p.status === 'out' || p.status === 'low')) && !boughtNow) continue;
-      var hit = null;
-      for (var li = 0; li < lines.length; li++) if (sameFood(lines[li].name, p.name)) { hit = lines[li]; break; }
-      if (hit) { hit.out = true; continue; }
-      var nm = foodNames(p.name).main.map(function (n) { return nameWords(n).w.join(' '); }).filter(Boolean);
-      var okKey = 'out|' + norm(p.name);
-      var outLine = { key: norm(p.name), name: p.name, qty: 0, unit: '', cat: CATS.indexOf(p.cat) >= 0 ? p.cat : 'pantry',
-        shelfDays: guessShelfDays(p.name, p.cat), meals: [], names: nm.slice(0, 1), out: true };
-      if (!need[okKey]) lines.push(outLine);
-      else lines[lines.indexOf(need[okKey])] = outLine;
-      need[okKey] = outLine;
-    }
-    function snackLabel(d) { return 'snacks ' + DAY_SHORT[new Date(d + 'T12:00:00').getDay()]; }
-    function add(ing, mult, forWhat) {
-          var base = norm(ing.name); if (!base) return;
-          // 599: one food written differently by two recipes ("onions (medium)" / "onion", "eggs" / "egg", "sitaw / long
-          // beans" / "long beans") is one line: lines are found by the food's names, singular, without brackets
-          var names = foodNames(ing.name).main.map(function (n) { return nameWords(n).w.join(' '); }).filter(Boolean);
-          var canon = names[0] || base;
-          for (var ni = 0; ni < names.length; ni++) if (need[names[ni]] || alias[names[ni]]) { canon = alias[names[ni]] || names[ni]; break; }
-          names.forEach(function (n) { if (n !== canon && !need[n]) alias[n] = canon; });
-          // 566: one food in "pcs" in one recipe and no unit in another, cup/cups, 500 g + 1 kg: one line; a different
-          // kind of amount (2 cups spinach + 300 g spinach) gets its own line instead of being dropped or mixed in
-          var u = unitClass(ing.unit), key = canon;
-          if (need[key] && need[key].uclass !== u.cls) key = canon + '|' + u.cls;
-          if (!need[key]) need[key] = { key: base, name: ing.name, qty: 0, unit: u.unit, uclass: u.cls, cat: ing.cat || 'pantry', shelfDays: ing.shelfDays || guessShelfDays(ing.name, ing.cat), meals: [], names: [] };
-          // 607: every name this line goes by, so a tick stays whichever recipe's name comes first
-          names.forEach(function (n) { if (need[key].names.indexOf(n) < 0) need[key].names.push(n); });
-          if (ing.qty > 0) need[key].qty = Math.round((need[key].qty + ing.qty * u.factor * mult) * 100) / 100;
-          if (need[key].meals.indexOf(forWhat) < 0) need[key].meals.push(forWhat);
-    }
-    var out = [];
-    for (var oi = 0; oi < lines.length; oi++) {
-      var x = lines[oi]; delete x.uclass;
-      var k = x.key, have = null;
-      for (var pj = 0; pj < pantry.length; pj++) {
-        var px = pantry[pj];
-        if (px && sameFood(px.name, x.name)) { have = px; break; }
-      }
-      x.haveStatus = have ? have.status : 'none';
-      if (x.out && !x.meals.length) x.onlyOut = true;
-      x.bought = !!boughtMap[k];
-      if (!x.bought) for (var xi = 0; xi < x.names.length; xi++) if (boughtMap['=' + x.names[xi]]) { x.bought = true; break; }
-      // skip items already plenty in pantry (unless he just ticked them bought this week so he can undo)
-      if (x.haveStatus !== 'plenty' || x.bought) out.push(x);
-    }
-    return out.sort(function (a, b) {
-      return (a.bought ? 1 : 0) - (b.bought ? 1 : 0) || CATS.indexOf(a.cat) - CATS.indexOf(b.cat) || (a.name < b.name ? -1 : 1);
-    });
-  }
-
-  // 640: plain-text shopping list grouped by aisle/category (unbought items only) for pasting anywhere
-  function shoppingListText(list) {
-    var todo = (Array.isArray(list) ? list : []).filter(function (x) { return x && !x.bought; });
-    if (!todo.length) return '';
-    var groups = {}, order = [];
-    CATS.forEach(function (c) { groups[c] = []; });
-    todo.forEach(function (x) {
-      var c = x.cat && Object.prototype.hasOwnProperty.call(groups, x.cat) ? x.cat : (x.cat || 'pantry');
-      if (!groups[c]) { groups[c] = []; order.push(c); }
-      var qtyTxt = shopText(x);
-      groups[c].push('- ' + qtyTxt + (x.haveStatus === 'low' ? ' (running low)' : x.onlyOut ? ' (ran out)' : ''));
-    });
-    return CATS.concat(order).filter(function (c) { return groups[c] && groups[c].length; }).map(function (c) {
-      return (CAT_LABEL[c] || c) + '\n' + groups[c].join('\n');
-    }).join('\n\n');
-  }
-
-  function toggleBought(state, item, now) {
-    now = now || new Date();
-    var wk = weekDays(now)[0];
-    if (!state.bought || typeof state.bought !== 'object') state.bought = {};
-    var m = state.bought[wk] = state.bought[wk] || {};
-    var key = norm(item.name);
-    // 607: ticked by the food's names ('=onion'), so the tick stays when another recipe's spelling comes first;
-    // older ticks (by the exact name) still count and are cleared with it
-    var names = Array.isArray(item.names) && item.names.length ? item.names : [foodNames(item.name).main[0]].map(function (n) { return nameWords(n).w.join(' '); }).filter(Boolean);
-    var on = !!m[key] || names.some(function (n) { return !!m['=' + n]; });
-    if (on) {
-      delete m[key]; names.forEach(function (n) { delete m['=' + n]; });
-      // 613/627: unticking also undoes what the tick put in the fridge (even if another recipe's spelling now comes
-      // first, while leaving a fridge item he renamed himself untouched)
-      var p = (state.pantry || []).filter(function (x) {
-        if (!x || !x.boughtFor || x.boughtFor.wk !== wk) return false;
-        if (x.boughtFor.name && norm(x.name) !== norm(x.boughtFor.name)) return false;
-        return norm(x.name) === key || (Array.isArray(x.boughtFor.names) && x.boughtFor.names.some(function (n) { return names.indexOf(n) >= 0; }));
-      })[0];
-      // ...unless he changed that fridge item since (then it's his)
-      if (p && p.boughtFor.at && p.updated !== p.boughtFor.at) { delete p.boughtFor; p = null; }
-      if (p) {
-        var b = p.boughtFor.before;
-        if (!b) state.pantry.splice(state.pantry.indexOf(p), 1);
-        else { p.status = b.status; p.qty = b.qty; p.unit = b.unit; p.expires = b.expires; if (b.rebuy) p.rebuy = true; delete p.boughtFor; }
-      }
-      return false;
-    }
-    var was = (state.pantry || []).filter(function (x) { return x && norm(x.name) === key; })[0]
-      || (state.pantry || []).filter(function (x) { return x && sameFood(x.name, item.name); })[0];
-    var before = was ? { status: was.status, qty: was.qty, unit: was.unit, expires: was.expires } : null;
-    if (before && was.rebuy) before.rebuy = true;
-    if (names.length) names.forEach(function (n) { m['=' + n] = true; }); else m[key] = true;
-    var wks = Object.keys(state.bought).sort();
-    while (wks.length > 4) delete state.bought[wks.shift()];
-    // Automatically add/replenish in fridge/pantry with smart default shelf life so tracking is zero extra work
-    var added = addPantryItem(state, {
-      name: was ? was.name : item.name,
-      qty: item.qty > 0 ? item.qty : null,
-      unit: item.unit || '',
-      status: 'plenty',
-      cat: item.cat || 'produce',
-      expiresInDays: item.shelfDays <= 30 ? item.shelfDays : undefined
-    }, now);
-    if (added) added.boughtFor = { wk: wk, at: added.updated, name: added.name, names: names.slice(0, 6), before: before };
-    return true;
-  }
+  // 738: shopping-list helpers live in cook-shop.js alongside store pricing; thin delegators keep callers seamless
+  function shopMod() { return root.CookShop || (typeof require === 'function' ? (function () { try { return require('./cook-shop.js'); } catch (e) { return null; } })() : null); }
+  function shopText(item) { var CS = shopMod(); return CS && CS.shopText ? CS.shopText(item) : (item ? item.name : ''); }
+  function shoppingList(state, now) { var CS = shopMod(); return CS && CS.shoppingList ? CS.shoppingList(state, now) : []; }
+  function shoppingListText(list) { var CS = shopMod(); return CS && CS.shoppingListText ? CS.shoppingListText(list) : ''; }
+  function toggleBought(state, item, now) { var CS = shopMod(); return CS && CS.toggleBought ? CS.toggleBought(state, item, now) : false; }
 
   /* ---- Food logs (Me & {child}) ---- */
   function insertLog(state, rec) {
@@ -2119,7 +1946,9 @@
     logMe: logMe, logChild: logChild, updateLogNutri: updateLogNutri, removeLog: removeLog, dayLogs: dayLogs, childSummary: childSummary,
     addCustomFood: addCustomFood, removeCustomFood: removeCustomFood, setTargets: setTargets, resetTargets: resetTargets,
     dailyNutrition: dailyNutrition, nutri: CN, slotFood: slotFood, dishTitle: dishTitle, slotLogged: slotLogged,
-    sameFood: sameFood, fmtQty: fmtQty, cleanPhotoItems: cleanPhotoItems, validate: validate
+    sameFood: sameFood, fmtQty: fmtQty, cleanPhotoItems: cleanPhotoItems, validate: validate,
+    _shop: { norm: norm, stem: stem, plural: plural, foodNames: foodNames, nameWords: nameWords,
+      COUNT_UNITS: COUNT_UNITS, SPOON_UNITS: SPOON_UNITS, SPOON_TSP: SPOON_TSP, LB_UNITS: LB_UNITS, OZ_UNITS: OZ_UNITS }
   };
   root.CookCore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
