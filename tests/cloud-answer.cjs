@@ -353,4 +353,21 @@ test('846: doc: the same rows as text for the answers Google Doc, which reads ba
   assert.match(out, /2 answer\(s\), \d+ chars, for the Google Doc wellness-answers-doc/);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+test('858: rows: answers/guide-<slug>.json becomes a coach-guide row, and a guide row stays past 8 days until acked', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guide-')), csv = path.join(dir, 's.csv'), sf = path.join(dir, 'sync.json');
+  fs.writeFileSync(sf, JSON.stringify({ app: 'wellness', stores: {}, requests: [], acked: ['guide-acked'] }));
+  fs.writeFileSync(csv, 'id,task,answer-json,at\r\nguide-old,coach-guide,"{""task"":""coach-guide"",""answer"":{""title"":""T""}}",2026-11-01T09:00:00Z\r\n' +
+    'guide-acked,coach-guide,"{}",2026-11-01T09:00:00Z\r\nr-9d,advice,"{}",2026-11-19T09:00:00Z\r\n');
+  fs.mkdirSync(path.join(dir, 'answers'));
+  const g = { id: 'sleep-and-cups', title: 'Cups and sleep', sections: [{ heading: 'Sleep', items: [{ name: 'Same every time', text: 'Do the same thing at 1 AM too.' }] }] };
+  fs.writeFileSync(path.join(dir, 'answers', 'guide-sleep-and-cups.json'), JSON.stringify(g));
+  fs.writeFileSync(path.join(dir, 'answers', 'Guide-Bad.json'), '{}'); // not a guide name: not a request either
+  const r = T.rows(sf, dir, csv, new Date('2026-11-28T12:00:00Z'));
+  assert.deepStrictEqual(r.rows.slice(1).filter((x) => x[0]).map((x) => x[0]), ['guide-old', 'guide-sleep-and-cups']);
+  assert.deepStrictEqual(r.problems, ['Guide-Bad: not a request in the sync file']);
+  const back = C.rowsToAnswers(r.rows);
+  assert.strictEqual(back['guide-sleep-and-cups'].task, 'coach-guide');
+  assert.deepStrictEqual(back['guide-sleep-and-cups'].answer, g);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
 console.log(n + ' cloud-answer tests passed');
