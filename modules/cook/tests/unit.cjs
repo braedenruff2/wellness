@@ -1313,4 +1313,16 @@ t('851: the same food under another name: daikon / labanos are radish, spaghetti
   const ids = K.matchExpiring(s, now, 3).map((m) => m.recipe.id);
   assert.ok(ids.indexOf('sinigang') >= 0 && ids.indexOf('pasta-meat') >= 0, ids.join(','));
 });
+t('852: sameFood/sameName lookup parity across cuts, OTHER_FOOD exclusions, berries, and duplicate rebuy entries', () => {
+  const yes = [['chicken', 'chicken thighs boneless'], ['broccoli', 'broccoli florets'], ['blueberries', 'berries'], ['patis (fish sauce)', 'fish sauce']];
+  const no = [['butter', 'peanut butter'], ['potato', 'sweet potato'], ['onion', 'green onions'], ['salt (optional)', 'pepper (optional)'], ['rice', 'rice flour']];
+  for (const [a, b] of yes) { assert.strictEqual(K.sameFood(a, b), true, a + ' ~ ' + b); assert.strictEqual(K.sameFood(b, a), true, b + ' ~ ' + a); }
+  for (const [a, b] of no) { assert.strictEqual(K.sameFood(a, b), false, a + ' !~ ' + b); assert.strictEqual(K.sameFood(b, a), false, b + ' !~ ' + a); }
+  const s = K.defaults(), mon = new Date(2026, 11, 14, 9, 0);
+  K.ensureWeekPlan(s, mon);
+  const p1 = K.addPantryItem(s, { name: 'oat milk', cat: 'dairy', status: 'out' }, mon); p1.rebuy = true;
+  const p2 = K.addPantryItem(s, { name: 'Oat Milk', cat: 'dairy', status: 'out' }, mon); p2.rebuy = true;
+  const list = K.shoppingList(s, mon);
+  assert.strictEqual(list.filter((x) => /oat milk/i.test(x.name)).length, 1, 'duplicate rebuy items collapse to one line');
+});
 console.log(n + ' cook unit tests passed');
