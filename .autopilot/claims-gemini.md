@@ -1,1 +1,1 @@
-- 853 | 2026-12-18T13:18:30Z
+# Gemini claims (see agents.md)
