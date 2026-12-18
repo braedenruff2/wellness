@@ -1538,6 +1538,13 @@ test('842: "Light day" on any day ahead: quick lunch and dinner (marked ones sta
   K.ensureWeekPlan(t, new Date(2026, 11, 21, 9, 0));
   ['lunch', 'dinner'].forEach((m) => assert.ok(K.recipeById(t, t.plan.days['2026-12-22'][m].recipeId).mins <= 30, m));
 });
+test('849: tooMuchFood: his ways of saying meals leave too much, not other talk about leftovers', () => {
+  ['Also don\'t make so many leftovers, it\'s just the three of us and we don\'t eat that much.', 'Everytime there\'s so much leftovers', 'too much food every night', 'smaller portions please',
+    'we have leftovers every time', 'cook less this week', 'you\'re making too much', 'not so many leftovers', 'there is so much left over', 'We don’t eat that much', 'fewer leftovers'
+  ].forEach((t) => assert.strictEqual(P.tooMuchFood(t), true, t));
+  ['we love leftovers', 'make extra for leftovers tomorrow', 'not enough food', 'Plan this week for us', 'so many vegetables', 'Mama cooks some nights', 'there was too much salt', '', null
+  ].forEach((t) => assert.strictEqual(P.tooMuchFood(t), false, String(t)));
+});
 test('844: every field chatInput can send is named in the cook-chat prompt (a new field fails here until the prompt says what it means)', () => {
   const fs = require('fs'), path = require('path');
   const prompt = fs.readFileSync(path.join(__dirname, '../../../pc/prompts/cook-chat.md'), 'utf8');
