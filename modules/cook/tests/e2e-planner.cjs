@@ -4,6 +4,7 @@
 'use strict';
 const assert = require('assert');
 const W = require('../../../tests/lib/web.cjs');
+const A = require('../../../tests/lib/a11y.cjs');
 
 const FAKE = `
   (function () {
@@ -197,11 +198,7 @@ const FAKE = `
     await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'dark', textSize: 1.3 })); WL.applyLook(); });
     for (const h of ['#cook/week', '#cook/chat']) {
       await page.goto(base + h); await page.waitForTimeout(50);
-      const r = await page.evaluate(() => ({
-        over: document.documentElement.scrollWidth - window.innerWidth,
-        small: Array.from(document.querySelectorAll('#view button, #view .chip, #view .btn, #view .subnav a')).filter((e) => e.offsetParent !== null)
-          .map((e) => ({ t: e.textContent.trim().slice(0, 20), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width) })).filter((x) => x.h < 44 || x.w < 44)
-      }));
+      const r = { over: await A.overflow(page), small: await A.smallTargets(page, '#view button, #view .chip, #view .btn, #view .subnav a', { maxLen: 20, labelFallback: false }) };
       assert.strictEqual(r.over, 0, h + ' overflows ' + r.over);
       assert.deepStrictEqual(r.small, [], h + ' ' + JSON.stringify(r.small));
     }
@@ -852,8 +849,7 @@ const FAKE = `
     // 320 px, 1.3x text, night: no overflow, 44 px targets
     await page.setViewportSize({ width: 320, height: 640 });
     await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'night', textSize: 1.3 })); WL.applyLook(); });
-    const r = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth,
-      small: Array.from(document.querySelectorAll('[data-wk-thaw]')).map((e) => { const b = e.getBoundingClientRect(); return { w: b.width, h: b.height, right: b.right }; }).filter((x) => x.w < 44 || x.h < 44 || x.right > window.innerWidth + 1) }));
+    const r = { over: await A.overflow(page), small: await A.smallTargets(page, '[data-wk-thaw]', { hidden: 'none', round: false, maxRight: 1 }) };
     assert.deepStrictEqual(r, { over: 0, small: [] });
     await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1 })); WL.applyLook(); });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -919,8 +915,7 @@ const FAKE = `
     assert.ok(await page.evaluate(() => CookCore.shoppingList(JSON.parse(localStorage.getItem('wl.cook.v1')), new Date()).some((x) => x.meals.some((m) => /Pancit bihon.*\(to bring\)/.test(m)))));
     await page.setViewportSize({ width: 320, height: 640 });
     await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'night', textSize: 1.3 })); WL.applyLook(); });
-    const r = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth,
-      small: Array.from(document.querySelectorAll('[data-wk-hol],[data-wk-feast],[data-wk-bring],.ck-feast-guests button,[data-wk-holform] button,[data-wk-holnote]')).map((e) => { const b = e.getBoundingClientRect(); return { t: e.textContent || e.placeholder, w: b.width, h: b.height, right: b.right }; }).filter((x) => x.w < 44 || x.h < 44 || x.right > window.innerWidth + 1) }));
+    const r = { over: await A.overflow(page), small: await A.smallTargets(page, '[data-wk-hol],[data-wk-feast],[data-wk-bring],.ck-feast-guests button,[data-wk-holform] button,[data-wk-holnote]', { hidden: 'none', round: false, maxRight: 1 }) };
     assert.deepStrictEqual(r, { over: 0, small: [] });
     await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1 })); WL.applyLook(); });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -975,8 +970,7 @@ const FAKE = `
     await page.setViewportSize({ width: 320, height: 640 });
     for (const theme of ['light', 'night']) {
       await page.evaluate((th) => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: th, textSize: 1.3 })); WL.applyLook(); }, theme);
-      const r = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth,
-        small: Array.from(document.querySelectorAll('[data-wk-light],[data-wk-dayout]')).map((e) => { const b = e.getBoundingClientRect(); return { t: e.textContent, w: b.width, h: b.height, right: b.right }; }).filter((x) => x.w < 44 || x.h < 44 || x.right > window.innerWidth + 1) }));
+      const r = { over: await A.overflow(page), small: await A.smallTargets(page, '[data-wk-light],[data-wk-dayout]', { hidden: 'none', round: false, maxRight: 1 }) };
       assert.deepStrictEqual(r, { over: 0, small: [] }, theme);
     }
     await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1 })); WL.applyLook(); });

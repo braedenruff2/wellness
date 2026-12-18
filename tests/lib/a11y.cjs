@@ -55,6 +55,10 @@ const BROWSER_COLOR_HELPERS = `
   }
 `;
 
+function overflow(page) {
+  return page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+}
+
 function smallTargets(page, sel, opts = {}) {
   const min = opts.min == null ? 44 : opts.min;
   const hidden = opts.hidden || 'offsetParent';
@@ -62,6 +66,10 @@ function smallTargets(page, sel, opts = {}) {
   const maxLen = opts.maxLen || 30;
   const requirePositive = !!opts.requirePositive;
   const labelFallback = opts.labelFallback !== false;
+  const round = opts.round !== false;
+  const idFirst = !!opts.idFirst;
+  const maxRight = opts.maxRight;
+  const clipped = !!opts.clipped;
   return page.$$eval(sel, (els, cfg) => els.filter((e) => {
     if (cfg.ignore && e.matches(cfg.ignore)) return false;
     if (cfg.hidden === 'offsetParent') return e.offsetParent !== null;
@@ -73,16 +81,26 @@ function smallTargets(page, sel, opts = {}) {
     return true;
   }).map((e) => {
     const r = e.getBoundingClientRect();
-    const label = cfg.labelFallback
-      ? (e.textContent || e.getAttribute('aria-label') || e.placeholder || e.id || '')
-      : (e.textContent || e.getAttribute('aria-label') || e.id || '');
-    return {
+    const label = cfg.idFirst
+      ? (e.id || e.textContent || '')
+      : cfg.labelFallback
+        ? (e.textContent || e.getAttribute('aria-label') || e.placeholder || e.id || '')
+        : (e.textContent || e.getAttribute('aria-label') || e.id || '');
+    const out = {
       t: label.trim().slice(0, cfg.maxLen),
-      w: Math.round(r.width),
-      h: Math.round(r.height)
+      w: cfg.round ? Math.round(r.width) : r.width,
+      h: cfg.round ? Math.round(r.height) : r.height
     };
-  }).filter((x) => (!cfg.requirePositive || x.h > 0) && (x.h < cfg.min || x.w < cfg.min)),
-  { min, hidden, ignore, maxLen, requirePositive, labelFallback });
+    if (cfg.maxRight !== undefined) out.right = cfg.round ? Math.round(r.right) : r.right;
+    if (cfg.clipped) out.clipped = e.scrollWidth > e.clientWidth + 1;
+    return out;
+  }).filter((x) => {
+    if (cfg.requirePositive && !(x.h > 0)) return false;
+    if (x.h < cfg.min || x.w < cfg.min) return true;
+    if (cfg.maxRight !== undefined && x.right > window.innerWidth + cfg.maxRight) return true;
+    if (cfg.clipped && x.clipped) return true;
+    return false;
+  }), { min, hidden, ignore, maxLen, requirePositive, labelFallback, round, idFirst, maxRight, clipped });
 }
 
 function contrast(page, root = '#view', opts = {}) {
@@ -170,6 +188,7 @@ async function auditContainers(page, theme, ts, selectors) {
 
 module.exports = {
   DEFAULT_CONTRAST_SELS,
+  overflow,
   smallTargets,
   contrast,
   svgContrast,

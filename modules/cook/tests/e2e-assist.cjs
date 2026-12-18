@@ -5,6 +5,7 @@
 'use strict';
 const assert = require('assert');
 const W = require('../../../tests/lib/web.cjs');
+const A = require('../../../tests/lib/a11y.cjs');
 
 const FAKE = `
   (function () {
@@ -197,8 +198,7 @@ const FAKE = `
       await page.evaluate(([th, z]) => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: th, textSize: z })); WL.applyLook(); }, [theme, ts]);
       for (const h of ['#cook/week', '#cook/chat']) {
         await page.goto(base + h); await page.waitForSelector(h === '#cook/week' ? '#ck-week-setup [data-ck-smaller="1"]' : '#ck-chat-smaller');
-        const r = await page.evaluate((sel) => ({ over: document.documentElement.scrollWidth - window.innerWidth,
-          small: Array.from(document.querySelectorAll(sel)).map((e) => { const q = e.getBoundingClientRect(); return { t: e.textContent, w: q.width, h: q.height }; }).filter((x) => x.w < 44 || x.h < 44) }), h === '#cook/week' ? '#ck-week-setup button' : '#ck-chat-smaller button');
+        const r = { over: await A.overflow(page), small: await A.smallTargets(page, h === '#cook/week' ? '#ck-week-setup button' : '#ck-chat-smaller button', { hidden: 'none', round: false }) };
         assert.deepStrictEqual(r, { over: 0, small: [] }, theme + ' ' + h);
       }
     }

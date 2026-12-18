@@ -4,6 +4,7 @@
 'use strict';
 const assert = require('assert');
 const W = require('./lib/web.cjs');
+const A = require('./lib/a11y.cjs');
 
 (async () => {
   const t = await W.open({ time: new Date(2026, 10, 28, 9, 0) });
@@ -26,19 +27,9 @@ const W = require('./lib/web.cjs');
     w.archive = { days: ['2026-01-15'], bests: { 'Pike Pushups': { val: 14, w: null, date: '2026-01-15' } } };
     localStorage.setItem('wl.workout.v1', JSON.stringify(w));
   });
-  const small = (sel) => page.$$eval(sel, (els) => els.filter((e) => e.offsetParent !== null)
-    .map((e) => ({ t: (e.textContent || e.getAttribute('aria-label') || e.id || '').trim().slice(0, 30), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width) })).filter((x) => x.h < 44 || x.w < 44));
-  const contrast = (root) => page.evaluate((rootSel) => {
-    const rgb = (s) => (s.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
-    const lum = (c) => { c = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
-    const bg = (e) => { while (e) { const b = getComputedStyle(e).backgroundColor; if (b && !/rgba\(0, 0, 0, 0\)|transparent/.test(b)) return rgb(b); e = e.parentElement; } return [255, 255, 255]; };
-    const sels = ['p', '.meta', 'b', 'a', 'button', 'h3', 'span'].map((s) => rootSel + ' ' + s).join(', ');
-    return Array.from(document.querySelectorAll(sels)).filter((e) => e.offsetParent !== null && e.textContent.trim() && !e.children.length).map((e) => {
-      const a = lum(rgb(getComputedStyle(e).color)), b = lum(bg(e));
-      return { t: e.textContent.trim().slice(0, 25), r: +((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toFixed(2) };
-    });
-  }, root);
-  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const small = (sel) => A.smallTargets(page, sel, { labelFallback: false });
+  const contrast = (root) => A.contrast(page, root, { selectors: ['p', '.meta', 'b', 'a', 'button', 'h3', 'span'], leafOnly: true, includeInputs: false });
+  const overflow = () => A.overflow(page);
   const SICK = '#me-still-unwell [data-me-unwell], #wo-rough-rest, #ck-sick-soup, #ck-home-mama, #ck-home-skip, #tl-card-listen, .home-card[data-module="coach"] [data-co-daily], #ck-sick-undo, #ck-sick-card [data-sick-soup], .home-card[data-module="calm"] a.btn';
 
   await page.goto(base + '#home');

@@ -3,6 +3,7 @@
 'use strict';
 const assert = require('assert');
 const W = require('./lib/web.cjs');
+const A = require('./lib/a11y.cjs');
 const SCREENS = ['#home', '#faith/today', '#faith/day/3', '#faith/pray', '#faith/prayers', '#faith/journal', '#faith/settings', '#journal', '#calm', '#calm/s/body',
   '#workout', '#workout/history', '#workout/settings', '#tagalog', '#tagalog/l/2026-11-18/1', '#tagalog/review', '#tagalog/words', '#tagalog/settings', '#coach', '#todo', '#me', '#settings', '#link'];
 (async () => {
@@ -15,10 +16,7 @@ const SCREENS = ['#home', '#faith/today', '#faith/day/3', '#faith/pray', '#faith
     const small = [];
     for (const h of SCREENS) {
       await page.goto(base + h); await page.waitForTimeout(50);
-      const s = await page.evaluate(() => Array.from(document.querySelectorAll('#view button, #view .btn, #view .chip, #view .subnav a, #wl-today a'))
-        .filter((e) => e.offsetParent !== null)
-        .map((e) => ({ t: (e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 30), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width) }))
-        .filter((x) => x.h > 0 && (x.h < 44 || x.w < 44))); // 784: width too
+      const s = await A.smallTargets(page, '#view button, #view .btn, #view .chip, #view .subnav a, #wl-today a', { requirePositive: true, labelFallback: false });
       s.forEach((x) => small.push(label + ' ' + h + ' "' + x.t + '" ' + x.w + 'x' + x.h + 'px'));
     }
     assert.deepStrictEqual(small, []);

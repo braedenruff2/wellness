@@ -3,6 +3,7 @@
 'use strict';
 const assert = require('assert');
 const W = require('../../../tests/lib/web.cjs');
+const A = require('../../../tests/lib/a11y.cjs');
 const ANSWER = { checked: '2026-12-14', stores: [{ name: 'Store B', items: [{ item: 'chicken thighs', buy: 'Family pack, about 1 kg', price: 11, sale: true }, { item: 'garlic', buy: '3 bulbs', price: 3.5 }] }],
   total: 14.5, options: [{ label: 'all at Store B', total: 14.5 }, { label: 'all at Store A', total: 18 }], why: 'Store B is cheaper and you go anyway.' };
 // the phone's PC link and Drive sync (as in e2e-planner): test.pc.down makes the PC unreachable, so requests queue
@@ -102,7 +103,7 @@ const FAKE = `
     await page.reload(); await page.waitForSelector('#ck-stores');
     const ov = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(ov <= 2, 'overflow ' + ov);
-    const small = await page.$$eval('#ck-stores button', (bs) => bs.filter((b) => b.offsetParent && (b.getBoundingClientRect().height < 44 || b.getBoundingClientRect().width < 44)).map((b) => b.id || b.textContent));
+    const small = await A.smallTargets(page, '#ck-stores button', { round: false, idFirst: true });
     assert.deepStrictEqual(small, []);
     await page.click('#ck-stores-edit');
     await page.waitForSelector('#ck-stores-form');

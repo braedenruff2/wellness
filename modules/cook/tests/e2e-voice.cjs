@@ -4,6 +4,7 @@
 'use strict';
 const assert = require('assert');
 const Wb = require('../../../tests/lib/web.cjs');
+const A = require('../../../tests/lib/a11y.cjs');
 
 (async () => {
   const t = await Wb.open({ time: new Date(2026, 11, 12, 15, 20) }); // Sat 12 Dec, 3:20 pm
@@ -564,8 +565,7 @@ const Wb = require('../../../tests/lib/web.cjs');
     // 320 px, 1.3x text: no overflow, 44 px targets
     await page.setViewportSize({ width: 320, height: 640 });
     await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'night', textSize: 1.3 })); WL.applyLook(); });
-    const r = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth,
-      small: Array.from(document.querySelectorAll('[data-ck-thawmeal]')).map((e) => { const b = e.getBoundingClientRect(); return { w: b.width, h: b.height, right: b.right }; }).filter((x) => x.w < 44 || x.h < 44 || x.right > window.innerWidth + 1) }));
+    const r = { over: await A.overflow(page), small: await A.smallTargets(page, '[data-ck-thawmeal]', { hidden: 'none', round: false, maxRight: 1 }) };
     assert.deepStrictEqual(r, { over: 0, small: [] });
     await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1 })); WL.applyLook(); });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -988,8 +988,7 @@ const Wb = require('../../../tests/lib/web.cjs');
     // 320 px, 1.3x text, night: no overflow, 44 px targets
     await page.setViewportSize({ width: 320, height: 640 });
     await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'night', textSize: 1.3 })); WL.applyLook(); });
-    const r = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth,
-      small: Array.from(document.querySelectorAll('[data-say-again]')).map((e) => { const b = e.getBoundingClientRect(); return { w: b.width, h: b.height, right: b.right }; }).filter((x) => x.w < 44 || x.h < 44 || x.right > window.innerWidth + 1) }));
+    const r = { over: await A.overflow(page), small: await A.smallTargets(page, '[data-say-again]', { hidden: 'none', round: false, maxRight: 1 }) };
     assert.deepStrictEqual(r, { over: 0, small: [] });
     await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1 })); WL.applyLook(); });
     await page.setViewportSize({ width: 390, height: 844 });

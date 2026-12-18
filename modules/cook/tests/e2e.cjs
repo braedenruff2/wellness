@@ -2,6 +2,7 @@
 'use strict';
 const assert = require('assert');
 const Wb = require('../../../tests/lib/web.cjs');
+const A = require('../../../tests/lib/a11y.cjs');
 
 (async () => {
   const t = await Wb.open({ time: new Date(2026, 10, 26, 17, 0) }); // Thu 5pm
@@ -200,15 +201,10 @@ const Wb = require('../../../tests/lib/web.cjs');
     for (const h of ['#cook', '#cook/week', '#cook/log', '#cook/pantry']) {
       await page.goto(base + h);
       await page.waitForTimeout(40);
-      const r = await page.evaluate(() => {
-        const over = document.documentElement.scrollWidth - window.innerWidth;
-        const small = Array.from(document.querySelectorAll('#view button, #view a.btn, #view label.btn')).filter((e) => e.offsetParent !== null)
-          .map((e) => ({ t: e.textContent.trim().slice(0, 25), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width), right: Math.round(e.getBoundingClientRect().right) }))
-          .filter((x) => x.h < 44 || x.w < 44 || x.right > window.innerWidth + 1);
-        return { over, small };
-      });
-      assert.strictEqual(r.over, 0, h + ' overflow: ' + r.over);
-      assert.deepStrictEqual(r.small, [], h + ' small/cut buttons: ' + JSON.stringify(r.small));
+      const over = await A.overflow(page);
+      const small = await A.smallTargets(page, '#view button, #view a.btn, #view label.btn', { maxLen: 25, labelFallback: false, maxRight: 1 });
+      assert.strictEqual(over, 0, h + ' overflow: ' + over);
+      assert.deepStrictEqual(small, [], h + ' small/cut buttons: ' + JSON.stringify(small));
     }
   });
 
@@ -279,15 +275,10 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.evaluate(() => { window.__said = []; WL.speech.speak = (text, done, o) => { window.__said.push([text, o && o.lang]); }; });
     await page.click(slotSel + ' [data-tl-say="manok"]');
     assert.deepStrictEqual(await page.evaluate(() => window.__said), [['manok', 'fil-PH']]);
-    const check320 = await page.evaluate((sel) => {
-      const over = document.documentElement.scrollWidth - window.innerWidth;
-      const small = Array.from(document.querySelectorAll(sel + ' summary, ' + sel + ' button')).filter((e) => e.offsetParent !== null)
-        .map((e) => ({ t: (e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 25), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width), right: Math.round(e.getBoundingClientRect().right) }))
-        .filter((x) => x.h < 44 || x.w < 44 || x.right > window.innerWidth + 1);
-      return { over, small };
-    }, slotSel);
-    assert.strictEqual(check320.over, 0, '#cook/week expanded overflow: ' + check320.over);
-    assert.deepStrictEqual(check320.small, [], '#cook/week expanded small/cut targets: ' + JSON.stringify(check320.small));
+    const over = await A.overflow(page);
+    const small = await A.smallTargets(page, slotSel + ' summary, ' + slotSel + ' button', { maxLen: 25, labelFallback: false, maxRight: 1 });
+    assert.strictEqual(over, 0, '#cook/week expanded overflow: ' + over);
+    assert.deepStrictEqual(small, [], '#cook/week expanded small/cut targets: ' + JSON.stringify(small));
     // Expand another slot's preview and verify Swap / Mama / Skip preserve open <details> & restore focus
     const otherSel = '[data-wk-slot="2026-11-26|lunch"]';
     if (await page.$(otherSel + ' summary')) await page.click(otherSel + ' summary');
@@ -364,15 +355,10 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.click('#ck-pantry-cats [data-pcat="all"]');
     await page.setViewportSize({ width: 320, height: 640 });
     await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'night', textSize: 1.3 })); WL.applyLook(); });
-    const a11y = await page.evaluate(() => {
-      const over = document.documentElement.scrollWidth - window.innerWidth;
-      const small = Array.from(document.querySelectorAll('#ck-pantry-cats button')).map((e) => ({
-        t: e.textContent.trim(), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width), right: Math.round(e.getBoundingClientRect().right)
-      })).filter((x) => x.h < 44 || x.w < 44 || x.right > window.innerWidth + 1);
-      return { over, small };
-    });
-    assert.strictEqual(a11y.over, 0, 'overflow: ' + a11y.over);
-    assert.deepStrictEqual(a11y.small, [], 'chip targets: ' + JSON.stringify(a11y.small));
+    const over = await A.overflow(page);
+    const small = await A.smallTargets(page, '#ck-pantry-cats button', { hidden: 'none', maxRight: 1, labelFallback: false });
+    assert.strictEqual(over, 0, 'overflow: ' + over);
+    assert.deepStrictEqual(small, [], 'chip targets: ' + JSON.stringify(small));
 
     // Removing one item drops below 10 -> filter hides cleanly and all 9 items show
     await page.click('#ck-pantry-cats [data-pcat="meat"]');
@@ -932,12 +918,10 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.setViewportSize({ width: 320, height: 640 });
     for (const theme of ['light', 'night']) {
       await page.evaluate((th) => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: th, textSize: 1.3 })); WL.applyLook(); }, theme);
-      const r = await page.evaluate(() => ({
-        over: document.documentElement.scrollWidth - window.innerWidth,
-        small: Array.from(document.querySelectorAll('#ck-pantry-list [data-pthaw], #ck-pantry-list [data-prefreeze], #ck-pantry-list [data-pdel]'))
-          .map((e) => ({ t: e.textContent.trim(), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width), right: Math.round(e.getBoundingClientRect().right) }))
-          .filter((x) => x.h < 44 || x.w < 44 || x.right > window.innerWidth + 1)
-      }));
+      const r = {
+        over: await A.overflow(page),
+        small: await A.smallTargets(page, '#ck-pantry-list [data-pthaw], #ck-pantry-list [data-prefreeze], #ck-pantry-list [data-pdel]', { hidden: 'none', maxRight: 1, labelFallback: false })
+      };
       assert.strictEqual(r.over, 0, theme + ' overflow');
       assert.deepStrictEqual(r.small, [], theme + ' targets');
     }
