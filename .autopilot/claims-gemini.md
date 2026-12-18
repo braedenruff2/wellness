@@ -1,1 +1,1 @@
-- 728 | 2026-12-18T13:29:00Z
+# Gemini claims (see agents.md)
