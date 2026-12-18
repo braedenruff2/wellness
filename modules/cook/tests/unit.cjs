@@ -1301,4 +1301,16 @@ t('794: a food log entry "From the freezer: <dish>" from an older APK is estimat
   // a food named like it elsewhere in the text is untouched
   assert.strictEqual(CN.estimateEntry({ who: 'me', text: 'rice from the freezer', portion: 'Regular' }).matched, CN.estimateEntry({ who: 'me', text: 'rice', portion: 'Regular' }).matched);
 });
+t('851: the same food under another name: daikon / labanos are radish, spaghetti / penne are pasta (both ways); Use soon offers sinigang and the pasta dish for them', () => {
+  const yes = [['daikon', 'radish'], ['daikon radish', 'radish'], ['Daikon radishes', 'radish'], ['labanos', 'radish'], ['spaghetti', 'pasta'], ['penne', 'pasta'], ['sayote', 'chayote']];
+  const no = [['spaghetti sauce', 'pasta'], ['spaghetti', 'pasta sauce'], ['radish', 'horseradish'], ['daikon', 'carrot'], ['pasta', 'macaroni salad dressing']];
+  for (const [a, b] of yes) { assert.strictEqual(K.sameFood(a, b), true, a + ' ~ ' + b); assert.strictEqual(K.sameFood(b, a), true, b + ' ~ ' + a); }
+  for (const [a, b] of no) { assert.strictEqual(K.sameFood(a, b), false, a + ' !~ ' + b); assert.strictEqual(K.sameFood(b, a), false, b + ' !~ ' + a); }
+  const s = K.defaults(), now = new Date(2026, 11, 17, 10, 0);
+  K.ensureWeekPlan(s, now);
+  K.addPantryItem(s, { name: 'daikon', cat: 'produce', expires: '2026-12-18' }, now);
+  K.addPantryItem(s, { name: 'spaghetti', cat: 'pantry', expires: '2026-12-18' }, now);
+  const ids = K.matchExpiring(s, now, 3).map((m) => m.recipe.id);
+  assert.ok(ids.indexOf('sinigang') >= 0 && ids.indexOf('pasta-meat') >= 0, ids.join(','));
+});
 console.log(n + ' cook unit tests passed');
