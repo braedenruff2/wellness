@@ -2,6 +2,7 @@
 'use strict';
 const assert = require('assert');
 const W = require('./lib/web.cjs');
+const A = require('./lib/a11y.cjs');
 
 const FAKE_DRIVE = `
   (function () {
@@ -356,10 +357,7 @@ const FAKE_DRIVE = `
     await page.clock.runFor(2000);
     await page.waitForFunction(() => window.__drive.writes === 1);
     await t.noOverflow(['#settings']);
-    const small = await page.evaluate(() => Array.from(document.querySelectorAll('#wl-sync button'))
-      .filter((e) => e.offsetParent !== null && !e.classList.contains('link'))
-      .map((e) => ({ t: e.textContent.trim(), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width) }))
-      .filter((x) => x.h < 44 || x.w < 44));
+    const small = await A.smallTargets(page, '#wl-sync button', { ignore: '.link' });
     assert.deepStrictEqual(small, []);
   });
 

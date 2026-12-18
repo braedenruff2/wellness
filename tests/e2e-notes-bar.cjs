@@ -6,6 +6,7 @@
 'use strict';
 const assert = require('assert');
 const W = require('./lib/web.cjs');
+const A = require('./lib/a11y.cjs');
 
 (async () => {
   const t = await W.open({ time: new Date(2026, 10, 27, 10, 0) });
@@ -124,10 +125,7 @@ const W = require('./lib/web.cjs');
       return out;
     }, rootSel);
 
-    const checkTargets = (sel) => page.evaluate((s) => Array.from(document.querySelectorAll(s))
-      .filter((e) => e.offsetParent !== null)
-      .map((e) => ({ t: (e.id || e.textContent.trim()).slice(0, 25), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width), right: Math.round(e.getBoundingClientRect().right) }))
-      .filter((x) => x.h < 44 || x.w < 44 || x.right > window.innerWidth + 1), sel);
+    const checkTargets = (sel) => A.smallTargets(page, sel, { idFirst: true, maxLen: 25, maxRight: 1 });
 
     for (const theme of ['light', 'dark', 'night']) {
       const min = theme === 'night' ? 3 : 4.5;

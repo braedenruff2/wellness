@@ -3,6 +3,7 @@
 'use strict';
 const assert = require('assert');
 const W = require('../../../tests/lib/web.cjs');
+const A = require('../../../tests/lib/a11y.cjs');
 
 (async () => {
   const t = await W.open({ time: new Date(2026, 10, 21, 15, 0) });
@@ -65,7 +66,7 @@ const W = require('../../../tests/lib/web.cjs');
     assert.strictEqual(await page.locator('#me-hidden li:not([hidden])').count(), 50);
     await page.click('#me-hidden-all');
     assert.strictEqual(await page.locator('#me-hidden li:not([hidden])').count(), n);
-    const small = await page.$$eval('#me-hidden [data-me-unfit]', (bs) => bs.filter((b) => b.getBoundingClientRect().height < 44 || b.getBoundingClientRect().width < 44).length);
+    const small = (await A.smallTargets(page, '#me-hidden [data-me-unfit]', { hidden: 'none', round: false })).length;
     assert.strictEqual(small, 0, 'Bring back buttons 44 px');
     await page.focus('#me-hidden li:last-child [data-me-unfit]'); await page.keyboard.press('Enter');
     assert.strictEqual(await page.locator('#me-hidden li').count(), n - 1);
@@ -113,7 +114,7 @@ const W = require('../../../tests/lib/web.cjs');
         await page.evaluate(([ts, theme]) => localStorage.setItem('wl.shell.v1', JSON.stringify({ theme, textSize: ts, since: '2026-10-01T12:00:00.000Z' })), [ts, theme]);
         await page.goto(base + '#settings'); await page.reload(); await page.waitForSelector('#me-hidden');
         await page.click('#me-hidden summary');
-        const small = await page.$$eval('#me-hidden summary, #me-hidden button', (els) => els.filter((e) => e.offsetParent !== null).map((e) => ({ t: e.textContent.trim().slice(0, 20), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width) })).filter((x) => x.h < 44 || x.w < 44));
+        const small = await A.smallTargets(page, '#me-hidden summary, #me-hidden button', { maxLen: 20 });
         assert.deepStrictEqual(small, [], 'tap targets');
         const low = await page.evaluate(() => {
           const rgb = (s) => (s.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);

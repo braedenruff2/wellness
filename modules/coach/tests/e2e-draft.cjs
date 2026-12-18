@@ -4,6 +4,7 @@
 'use strict';
 const assert = require('assert');
 const W = require('../../../tests/lib/web.cjs');
+const A = require('../../../tests/lib/a11y.cjs');
 
 const DRAFT = 'She cries every time I put her down in the crib unless she is already deeply asleep.';
 
@@ -107,7 +108,7 @@ const DRAFT = 'She cries every time I put her down in the crib unless she is alr
     await page.goto(base + '#coach'); await page.goto(base + '#home'); await page.reload();
     await page.waitForSelector('.home-card[data-module="coach"] #co-draft-line');
     const card = '.home-card[data-module="coach"]';
-    const small = await page.$$eval(card + ' a.btn, ' + card + ' button', (els) => els.filter((e) => e.offsetParent).map((e) => ({ t: e.textContent.trim(), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width) })).filter((x) => x.h < 44 || x.w < 44));
+    const small = await A.smallTargets(page, card + ' a.btn, ' + card + ' button');
     assert.deepStrictEqual(small, []);
     const cut = await page.$$eval(card + ' *', (els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible').map((e) => e.id || e.className));
     assert.deepStrictEqual(cut, []);
@@ -152,17 +153,9 @@ const DRAFT = 'She cries every time I put her down in the crib unless she is alr
       const card = '.home-card[data-module="coach"]';
       await page.waitForSelector(card + ' #co-advice-step');
       await page.waitForSelector(card + ' #co-draft-line');
-      const small = await page.$$eval(card + ' a.btn, ' + card + ' button', (els) => els.filter((e) => e.offsetParent).map((e) => ({ t: e.textContent.trim(), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width) })).filter((x) => x.h < 44 || x.w < 44));
+      const small = await A.smallTargets(page, card + ' a.btn, ' + card + ' button');
       assert.deepStrictEqual(small, []);
-      const low = await page.evaluate((sel) => {
-        const rgb = (s) => (s.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
-        const lum = (c) => { c = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
-        const bg = (e) => { while (e) { const b = getComputedStyle(e).backgroundColor; if (b && !/rgba\(0, 0, 0, 0\)|transparent/.test(b)) return rgb(b); e = e.parentElement; } return [255, 255, 255]; };
-        return Array.from(document.querySelectorAll(sel + ' p, ' + sel + ' b, ' + sel + ' a, ' + sel + ' span, ' + sel + ' h3')).filter((e) => e.offsetParent && e.textContent.trim()).map((e) => {
-          const a = lum(rgb(getComputedStyle(e).color)), b = lum(bg(e));
-          return { t: e.textContent.trim().slice(0, 20), r: +((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toFixed(2) };
-        });
-      }, card);
+      const low = await A.contrast(page, card, { selectors: ['p', 'b', 'a', 'span', 'h3'], includeInputs: false, slice: 20 });
       assert.deepStrictEqual(low.filter((x) => x.r < (theme === 'night' ? 3 : 4.5)), [], theme);
       await page.evaluate(() => localStorage.removeItem('wl.shell.v1'));
     });

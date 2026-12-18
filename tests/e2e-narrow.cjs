@@ -5,6 +5,7 @@
 'use strict';
 const assert = require('assert');
 const W = require('./lib/web.cjs');
+const A = require('./lib/a11y.cjs');
 (async () => {
   const t = await W.open({ time: new Date(2026, 10, 26, 13, 0) });
   const { page, base } = t;
@@ -44,17 +45,7 @@ const W = require('./lib/web.cjs');
       assert.ok(/Call the pharmacy/.test(await page.textContent('.home-card[data-module="todo"]')), 'to-do card names the task');
       const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       assert.strictEqual(over, 0, theme + ': Home overflows by ' + over + 'px');
-      const bad = await page.$$eval('#view button, #view a.btn, #view .chips [data-aim], #view summary', (els) => els
-        .filter((e) => e.offsetParent !== null)
-        .map((e) => {
-          const r = e.getBoundingClientRect();
-          return {
-            t: (e.textContent || e.getAttribute('aria-label') || e.id || '').trim().slice(0, 40),
-            right: Math.round(r.right), h: Math.round(r.height), w: Math.round(r.width),
-            clipped: e.scrollWidth > e.clientWidth + 1
-          };
-        })
-        .filter((x) => x.right > window.innerWidth || x.clipped || x.h < 44 || x.w < 44));
+      const bad = await A.smallTargets(page, '#view button, #view a.btn, #view .chips [data-aim], #view summary', { maxRight: 0, clipped: true, maxLen: 40, labelFallback: false });
       assert.deepStrictEqual(bad, [], theme + ': cut-off, clipped or small buttons');
       // every card's own content stays inside the card
       const spill = await page.$$eval('.home-card', (els) => els.map((c) => {
