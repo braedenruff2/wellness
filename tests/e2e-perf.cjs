@@ -78,30 +78,41 @@ const { simulate } = require('./lib/year.cjs');
   await t.step('each part opens in under 500 ms', async () => {
     const times = {};
     for (const h of ['#calm', '#workout', '#workout/history', '#tagalog', '#tagalog/words', '#faith', '#faith/journal', '#faith/pray', '#todo', '#coach', '#me', '#journal', '#journal/wisdom', '#journal/awe', '#journal/gratitude', '#cook', '#cook/week', '#cook/log', '#cook/pantry', '#settings']) {
-      times[h] = await page.evaluate((h) => {
+      // the median of 3 opens (one sample swung 2x on a shared 2-CPU runner with no code change)
+      times[h] = await page.evaluate((h) => [0, 1, 2].map(() => {
         history.replaceState(null, '', '#home'); window.dispatchEvent(new HashChangeEvent('hashchange'));
         history.replaceState(null, '', h);
         const t0 = performance.now(); window.dispatchEvent(new HashChangeEvent('hashchange'));
         return performance.now() - t0;
-      }, h);
+      }).sort((a, b) => a - b)[1], h);
     }
     console.log('   pages (ms): ' + Object.entries(times).map(([k, v]) => k + ' ' + v.toFixed(0)).join(', '));
     const slow = Object.entries(times).filter(([, v]) => v > 500);
     assert.deepStrictEqual(slow, [], 'slow pages');
   });
   await t.step('511: Journal > Your words with quick answers > Show all, with a year of own words: 100 at a time, each under 300 ms', async () => {
-    await page.goto(base + '#journal'); await page.waitForSelector('#j-words');
-    const r = await page.evaluate(() => {
-      document.getElementById('j-words').open = true;
-      const b = document.getElementById('j-words-all'); if (!b) return null;
-      const label = b.textContent;
-      const t0 = performance.now(); b.click();
-      const ms = performance.now() - t0, rows = document.querySelectorAll('#j-words-list li').length;
+    // the median of 3 first taps, each on a fresh draw of the page (30 rows) left to settle first; one sample swung
+    // 180-430 ms on a busy 2-CPU runner with no code change
+    const taps = [];
+    for (let i = 0; i < 3; i++) {
+      await page.goto(base + '#home'); await page.goto(base + '#journal'); await page.waitForSelector('#j-words');
+      await page.waitForTimeout(150);
+      taps.push(await page.evaluate(() => {
+        document.getElementById('j-words').open = true;
+        const b = document.getElementById('j-words-all'); if (!b) return null;
+        const label = b.textContent, before = document.querySelectorAll('#j-words-list li').length;
+        const t0 = performance.now(); b.click();
+        return { ms: performance.now() - t0, label, before, rows: document.querySelectorAll('#j-words-list li').length };
+      }));
+    }
+    const r = taps.some((x) => !x) ? null : taps.some((x) => x.before !== 30 || x.rows !== taps[0].rows) ? { bad: taps } : await page.evaluate((m) => {
+      const ms = m.ms, rows = m.rows, label = m.label;
       let clicks = 1;
       while (document.getElementById('j-words-all') && clicks < 50) { document.getElementById('j-words-all').click(); clicks++; }
       return { ms, rows, clicks, label, all: document.querySelectorAll('#j-words-list li').length };
-    });
+    }, Object.assign({}, taps[2], { ms: taps.map((x) => x.ms).sort((a, b) => a - b)[1] }));
     assert.ok(r, 'a year of own words has more than 30 (Show all is there)');
+    assert.ok(!r.bad, 'each tap starts from 30 rows: ' + JSON.stringify(r.bad));
     console.log('   Journal Show all: ' + r.ms.toFixed(0) + ' ms for ' + r.rows + ' rows; all ' + r.all + ' after ' + r.clicks + ' taps');
     assert.strictEqual(r.rows, 130, '100 more per tap');
     assert.ok(/^Show more \(\d+ left\)$/.test(r.label), r.label);
@@ -327,15 +338,15 @@ const { simulate } = require('./lib/year.cjs');
     // Home's first draw must not be blocked by Drive sync (autoSync is deferred 1.5s after start)
     const beforeSync = await p2.evaluate(() => ({
       writes: window.__drivePerf.writes,
-      // the median of 3 draws (one sample on a busy 2-CPU runner swung 150-270 ms with no code change)
-      all: [0, 1, 2].map(() => {
+      // a warm-up draw, then the median of 3 (one sample on a busy 2-CPU runner swung 150-350 ms with no code change)
+      all: [0, 1, 2, 3].map(() => {
         history.replaceState(null, '', '#settings'); window.dispatchEvent(new HashChangeEvent('hashchange'));
         history.replaceState(null, '', '#home');
         const t0 = performance.now(); window.dispatchEvent(new HashChangeEvent('hashchange'));
         return performance.now() - t0;
       })
     }));
-    beforeSync.drawMs = beforeSync.all.slice().sort((a, b) => a - b)[1];
+    beforeSync.drawMs = beforeSync.all.slice(1).sort((a, b) => a - b)[1]; // the first is a warm-up (as the Settings step)
     console.log('   Home draw with Drive sync configured: median ' + beforeSync.drawMs.toFixed(0) + ' ms (all: ' + beforeSync.all.map((x) => x.toFixed(0)).join(', ') + ')');
     assert.strictEqual(beforeSync.writes, 0, 'Drive sync deferred past initial Home draw');
     assert.ok(beforeSync.drawMs < 200, 'Home draw with Drive sync configured took ' + beforeSync.drawMs.toFixed(0) + ' ms');
@@ -348,9 +359,14 @@ const { simulate } = require('./lib/year.cjs');
       const t1 = performance.now();
       const skipped = await WL.driveSync.sync({ auto: true });
       const skipMs = performance.now() - t1;
-      return { syncMs, skipMs, skipped: !!(skipped && skipped.skipped), writes: window.__drivePerf.writes, bytes: window.__drivePerf.bytes };
+      const writes = window.__drivePerf.writes, bytes = window.__drivePerf.bytes;
+      // two more (manual) syncs: the median of 3 build + dispatch times (one sample swung 150-220 ms on a busy runner)
+      const more = [];
+      for (let i = 0; i < 2; i++) { const t2 = performance.now(); await WL.driveSync.sync({}); more.push(performance.now() - t2); }
+      const all = [syncMs].concat(more);
+      return { syncMs: all.slice().sort((a, b) => a - b)[1], all, skipMs, skipped: !!(skipped && skipped.skipped), writes, bytes };
     });
-    console.log('   Drive sync (year, CPU 4x): Home ' + beforeSync.drawMs.toFixed(0) + ' ms, sync ' + syncTiming.syncMs.toFixed(0) + ' ms (' + (syncTiming.bytes / 1e6).toFixed(2) + ' MB), throttled skip ' + syncTiming.skipMs.toFixed(1) + ' ms');
+    console.log('   Drive sync (year, CPU 4x): Home ' + beforeSync.drawMs.toFixed(0) + ' ms, sync median ' + syncTiming.syncMs.toFixed(0) + ' ms (all: ' + syncTiming.all.map((x) => x.toFixed(0)).join(', ') + '; ' + (syncTiming.bytes / 1e6).toFixed(2) + ' MB), throttled skip ' + syncTiming.skipMs.toFixed(1) + ' ms');
     assert.strictEqual(syncTiming.writes, 1, 'wrote once, second autoSync throttled');
     assert.strictEqual(syncTiming.skipped, true, '30-min throttle skipped repeat write');
     assert.ok(syncTiming.bytes > 1000000, 'heavy year sync payload built: ' + syncTiming.bytes);
