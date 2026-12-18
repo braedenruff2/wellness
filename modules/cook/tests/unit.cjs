@@ -1325,4 +1325,45 @@ t('852: sameFood/sameName lookup parity across cuts, OTHER_FOOD exclusions, berr
   const list = K.shoppingList(s, mon);
   assert.strictEqual(list.filter((x) => /oat milk/i.test(x.name)).length, 1, 'duplicate rebuy items collapse to one line');
 });
+t('855: a bought bottle, can or frozen pack is not "use soon" because of a food word in its name; old auto dates repaired, typed ones kept', () => {
+  // from his fridge list: fish sauce had 2 days (fish), frozen salmon 2 days (salmon), canned crushed tomatoes 5 (tomato)
+  const g = (n, c) => K.guessShelfDays(n, c);
+  assert.ok(g('fish sauce (patis)', 'pantry') > 30 && g('soy sauce', 'pantry') > 30 && g('patis', 'produce') > 30);
+  assert.ok(g('frozen salmon or haddock', 'frozen') > 30 && g('salmon', 'frozen') > 30 && g('frozen berries', 'produce') > 30);
+  assert.ok(g('crushed tomatoes, no salt added (796 ml)', 'pantry') > 30 && g('coconut milk', 'pantry') > 30 && g('dried mung beans (monggo)', 'pantry') > 30);
+  // fresh food keeps its short guess; a word only counts as shelf-stable in the pantry aisle ("salad mix" is fresh)
+  assert.strictEqual(g('salmon fillets', 'meat'), 2); assert.strictEqual(g('Roma tomatoes', 'produce'), 5); assert.strictEqual(g('salad mix', 'produce'), 5);
+  assert.strictEqual(g('chicken thighs (bone-in)', 'meat'), 3); assert.strictEqual(g('whole milk', 'dairy'), 7); assert.strictEqual(g('whole-grain bread', 'pantry'), 5);
+  assert.ok(g('lemons', 'produce') >= 14 && g('ginger', 'produce') >= 14 && g('apples', 'produce') >= 14 && g('daikon radish', 'produce') >= 14);
+  // buying them from the shopping list: no "use by" for the keepers, a longer one for lemons
+  const now = new Date(2026, 11, 9, 8, 55);
+  const s = K.defaults();
+  const fs = K.addPantryItem(s, { name: 'fish sauce (patis)', cat: 'pantry' }, now);
+  const fz = K.addPantryItem(s, { name: 'frozen salmon or haddock', cat: 'frozen' }, now);
+  const le = K.addPantryItem(s, { name: 'lemons', cat: 'produce' }, now);
+  assert.strictEqual(fs.expires, null); assert.strictEqual(fz.expires, null); assert.strictEqual(le.expires, '2026-12-30');
+  // a saved fridge list from before (his phone): dates the old guess set on the day added are set again on load
+  const at = new Date(2026, 11, 9, 8, 55).toISOString(), later = new Date(2026, 11, 11, 20, 0).toISOString();
+  const old = { pantry: [
+    { id: 'a', name: 'fish sauce (patis)', qty: 9, unit: 'tsp', status: 'low', expires: '2026-12-11', cat: 'pantry', added: at, updated: later },
+    { id: 'b', name: 'frozen salmon or haddock', qty: 800, unit: 'g', status: 'plenty', expires: '2026-12-11', cat: 'frozen', added: at, updated: at },
+    { id: 'c', name: 'crushed tomatoes, no salt added (796 ml)', qty: 2, unit: 'cans', status: 'plenty', expires: '2026-12-14', cat: 'pantry', added: at, updated: at },
+    { id: 'd', name: 'lemons', qty: 1, unit: '', status: 'plenty', expires: '2026-12-14', cat: 'produce', added: at, updated: later },
+    { id: 'e', name: 'ginger', qty: 60, unit: 'g', status: 'plenty', expires: '2026-12-14', cat: 'produce', added: '2026-12-01T12:00:00.000Z', updated: at, boughtFor: { wk: '2026-12-07', at: at } },
+    // typed by him (not added + old guess): kept
+    { id: 'f', name: 'fish sauce', qty: 1, unit: '', status: 'plenty', expires: '2026-12-20', cat: 'pantry', added: at, updated: at },
+    { id: 'g', name: 'apples', qty: 3, unit: '', status: 'plenty', expires: '2026-12-12', cat: 'produce', added: at, updated: at },
+    // unchanged guesses stay as they are
+    { id: 'h', name: 'spinach', qty: 300, unit: 'g', status: 'plenty', expires: '2026-12-13', cat: 'produce', added: at, updated: at },
+    { id: 'i', name: 'salmon fillets', qty: 800, unit: 'g', status: 'plenty', expires: '2026-12-11', cat: 'meat', added: at, updated: at }
+  ] };
+  const v = K.validate(JSON.parse(JSON.stringify(old)));
+  const ex = {}; v.pantry.forEach((p) => { ex[p.id] = p.expires; });
+  assert.deepStrictEqual(ex, { a: null, b: null, c: null, d: '2026-12-30', e: '2026-12-30', f: '2026-12-20', g: '2026-12-12', h: '2026-12-13', i: '2026-12-11' });
+  // loading again changes nothing
+  assert.deepStrictEqual(K.validate(JSON.parse(JSON.stringify(v))).pantry.map((p) => p.expires), v.pantry.map((p) => p.expires));
+  // and the keepers leave Use soon
+  const names = K.expiringSoon(v, new Date(2026, 11, 18, 10, 0), 3).map((x) => x.item.name);
+  assert.ok(!names.some((x) => /fish sauce \(patis\)|frozen salmon|crushed tomatoes/.test(x)) && names.indexOf('salmon fillets') >= 0, names.join(','));
+});
 console.log(n + ' cook unit tests passed');

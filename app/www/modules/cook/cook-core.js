@@ -29,11 +29,42 @@
     milk: 7, yogurt: 10, cheese: 14, eggs: 21, butter: 30, bread: 5, tortilla: 14
   };
   var CAT_SHELF = { produce: 5, meat: 3, dairy: 10, pantry: 90, frozen: 90 };
-
-  function guessShelfDays(name, cat) {
+  // 855: fresh foods that keep longer than the produce default (5 days); checked after DEFAULT_SHELF
+  var MORE_SHELF = { apple: 30, lemon: 21, lime: 21, ginger: 21, mandarin: 14, orange: 14, clementine: 14, cabbage: 14,
+    radish: 14, daikon: 14, celery: 14, squash: 30, kalabasa: 30, beet: 14, turnip: 14 };
+  // 855: kept frozen, or shelf-stable (a bottle, a can, a dried or boxed food): not "use soon" because of a word in it
+  // ("fish sauce (patis)" isn't fish, "frozen salmon" isn't fresh salmon, "crushed tomatoes" in a can aren't tomatoes)
+  var STABLE_RE = /\b(sauce|patis|bagoong|ketchup|vinegar|canned|tinned|dried)\b/; // whatever the aisle
+  var STABLE_PANTRY_RE = /\b(paste|oil|cans?|tins?|crushed tomato(es)?|dry|powder|mix|stock|bouillon|broth|jam|honey|coconut milk|evaporated|condensed|noodles?|pasta|spaghetti|macaroni|rice|flour|sugar|salt)\b/;
+  function legacyShelfDays(name, cat) { // before 855: the first word match decided (kept to repair dates it set)
     var s = String(name || '').toLowerCase();
     for (var k in DEFAULT_SHELF) if (s.indexOf(k) >= 0) return DEFAULT_SHELF[k];
     return CAT_SHELF[cat] || 14;
+  }
+
+  function guessShelfDays(name, cat) {
+    var s = String(name || '').toLowerCase();
+    if (cat === 'frozen' || /\bfrozen\b/.test(s)) return 90;
+    if (cat !== 'meat' && cat !== 'dairy' && (STABLE_RE.test(s) || cat !== 'produce' && STABLE_PANTRY_RE.test(s))) return 180;
+    for (var k in DEFAULT_SHELF) if (s.indexOf(k) >= 0) return DEFAULT_SHELF[k];
+    for (var m in MORE_SHELF) if (s.indexOf(m) >= 0) return MORE_SHELF[m];
+    return CAT_SHELF[cat] || 14;
+  }
+  /* 855: a "use by" date the old guess set (on the day it was added or bought: added + old guess) is set again from
+     the new guess; a date he typed himself (any other day) stays. Long keepers (over 30 days) get no date, as when added. */
+  function fixShelfGuess(p) {
+    if (!p || !isDate(p.expires) || p.thawed) return;
+    var oldD = legacyShelfDays(p.name, p.cat), newD = guessShelfDays(p.name, p.cat);
+    if (oldD === newD || oldD > 30) return;
+    var bases = [p.added, p.boughtFor && p.boughtFor.at, p.updated];
+    for (var i = 0; i < bases.length; i++) {
+      var t = typeof bases[i] === 'string' ? Date.parse(bases[i]) : NaN;
+      if (isNaN(t)) continue;
+      var day = iso(new Date(t));
+      if (addDays(day, oldD) !== p.expires) continue;
+      p.expires = newD > 30 ? null : addDays(day, newD);
+      return;
+    }
   }
 
   /* Beginner-friendly everyday recipes (general nutrition only, no medical claims).
@@ -1736,6 +1767,7 @@
         }
         d.pantry[d.pantry.length - 1].boughtFor = bfo;
       }
+      fixShelfGuess(d.pantry[d.pantry.length - 1]); // 855
     });
     if (s.plan && typeof s.plan === 'object' && isDate(s.plan.week)) {
       d.plan.week = s.plan.week;
