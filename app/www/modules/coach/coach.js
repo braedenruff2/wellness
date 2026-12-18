@@ -71,6 +71,39 @@
   }
   function refreshWorked() { var wrap = $('#co-worked-wrap'); if (wrap) wrap.innerHTML = workedHtml(); }
 
+  /* 858: guides Claude sent him (cloud answer "coach-guide"), kept on the phone: a list on #coach, each at #coach/g/<id>. */
+  function guidesHtml() {
+    var gs = K.guides(S);
+    if (!gs.length) return '';
+    return '<div class="card ui" id="co-guides"><h3>Your guides</h3><ul class="list">' + gs.map(function (g) {
+      return '<li class="row"><a class="grow" href="#coach/g/' + esc(g.id) + '">' + esc(g.title) + '</a>' + (g.read ? '' : '<span class="meta">new</span>') + '</li>';
+    }).join('') + '</ul></div>';
+  }
+  function guideHtml(g) {
+    return '<div class="card" id="co-guide" data-guide="' + esc(g.id) + '"><div class="meta ui">Guide · ' + esc(new Date(g.at).toLocaleDateString([], { month: 'short', day: 'numeric' })) + '</div>' +
+      '<h2>' + esc(g.title) + '</h2>' + (g.intro ? '<p>' + esc(g.intro) + '</p>' : '') +
+      g.sections.map(function (sec) {
+        var named = sec.items.some(function (x) { return x.name; }), tag = named ? 'ol' : 'ul';
+        return (sec.heading ? '<h3>' + esc(sec.heading) + '</h3>' : '') + (sec.intro ? '<p>' + esc(sec.intro) + '</p>' : '') +
+          (sec.items.length ? '<' + tag + '>' + sec.items.map(function (x) {
+            return '<li>' + (x.name ? '<b>' + esc(x.name) + (x.text ? ':' : '') + '</b> ' : '') + esc(x.text) + '</li>';
+          }).join('') + '</' + tag + '>' : '');
+      }).join('') +
+      '<p class="meta ui">General guidance, not medical advice. For health worries, call your doctor or 811; in an emergency, 911.</p>' +
+      '<div class="row ui"><a class="btn" href="#coach">Back</a><button class="link" id="co-guide-del">Remove this guide</button></div></div>';
+  }
+  function renderGuide(id) {
+    var g = K.guide(S, id);
+    if (!g) { view.innerHTML = '<p class="ui">That guide isn’t on this phone. <a class="link" href="#coach">Back</a></p>'; return; }
+    if (K.markGuideRead(S, id)) save();
+    view.innerHTML = guideHtml(g);
+    var del = $('#co-guide-del');
+    if (del) del.onclick = function () {
+      if (window.confirm && !window.confirm('Remove “' + g.title + '” from this phone?')) return;
+      K.removeGuide(S, id); save(); WL.toast('Guide removed'); location.hash = '#coach';
+    };
+  }
+
   var teachKeyFn = null, teachTrigger = null;
   function teachItemHtml(x, badge) {
     return '<li data-teach-item="' + esc(x.id) + '"><div class="row"><b class="grow">' + esc(x.title) + '</b>' +
@@ -244,6 +277,7 @@
         [''].concat(K.SKILLS).map(function (s) { return '<button class="chip" data-skill="' + esc(s) + '" aria-pressed="' + (pickSkill === s) + '">' + esc(s || 'Suggested') + '</button>'; }).join('') +
         '</div><div class="row" style="margin-top:10px"><button class="primary" id="co-new"' + (askable() ? '' : ' disabled') + '>New scenario</button></div></div>';
     }
+    h += guidesHtml();
     if (window.WLMe) h += WLMe.planLine('coach');
     var tips = K.tips(S, null, 50).filter(function (x) { return !tipFlagged(x.id); }).slice(0, 3);
     if (tips.length) h += '<div class="card ui" id="co-tips"><h3>This week, try</h3><ul class="list">' + tips.map(function (x) {
@@ -270,7 +304,8 @@
 
   function render(parts) {
     parts = parts || []; stale = false;
-    if (!S.child.birth || parts[0] === 'setup') { view.innerHTML = '<h1>Parenting practice</h1>' + setupHtml(); wireSetup(); return; }
+    if (parts[0] === 'g') { renderGuide(parts[1] || ''); return; }
+    if (!S.child.birth || parts[0] === 'setup') { view.innerHTML = '<h1>Parenting practice</h1>' + setupHtml() + (S.child.birth ? '' : guidesHtml()); wireSetup(); return; }
     if (parts[0] === 'h') {
       var h = S.history.filter(function (x) { return x.id === parts[1]; })[0];
       view.innerHTML = h ? (h.kind === 'real' ? adviceHtml(h) : resultHtml(h)) + '<p class="ui"><a class="link" href="#coach">Back</a></p>' : '<p class="ui">Not found. <a class="link" href="#coach">Back</a></p>';
@@ -510,6 +545,14 @@
       var scn = m && m.scn; if (!scn || S.history.some(function (h) { return h.id === scn.id; })) return cloudDone();
       applyAnswer('coach-grade', a, { cloud: true, answer: m.answer || scn.answer || '', scn: scn });
     });
+    // 858: a guide nobody asked for (a cloud run sends it); kept on the phone, shown under Your guides
+    pc.onCloudAnswer('coach-guide', function (e, a) {
+      if (e || !a) return;
+      var g; try { g = K.addGuide(S, a); } catch (x) { return; }
+      save();
+      if (here()) { if (!typingHere()) render([]); } else refreshCard();
+      WL.toast('New parenting guide: ' + g.title);
+    });
     pc.onCloudAnswer('coach-advice', function (e, a, m) {
       if (e) return cloudDone(e);
       if (!m || !m.answer) return cloudDone();
@@ -550,7 +593,7 @@
       '<p class="meta ui">General guidance, not medical advice. Call 811 if you’re unsure; in an emergency, 911.</p>';
   }
   function card() {
-    if (!S.child.birth && !askable()) return '';
+    if (!S.child.birth && !askable() && !K.newGuide(S, new Date())) return '';
     var st = K.skillStats(S).filter(function (s) { return s.n; }), last = null;
     for (var i = S.history.length - 1; i >= 0; i--) { if (S.history[i].result && S.history[i].result.score != null) { last = S.history[i]; break; } }
     var done = K.doneToday(S), queued = hasQueuedScenario(), sick = !S.current && !done && !waiting && !queued && sickDay();
@@ -567,6 +610,7 @@
         return ra ? '<p class="ui" id="co-advice-step">From your question: <b>' + esc(ra.step.slice(0, 200)) + '</b></p><div class="row ui"><a class="btn" href="#coach/h/' + esc(ra.id) + '">See the advice</a></div>' : '';
       })() +
       (sick ? '<p class="ui" id="co-sick">A sick day: no practice scenario today. Comfort and rest come first; it can wait.</p>' + sickTipsHtml() : '') +
+      (function () { var ng = K.newGuide(S, new Date()); return ng ? '<div class="row ui" id="co-guide-line"><span class="grow">New guide: <b>' + esc(ng.title) + '</b></span><a class="btn" href="#coach/g/' + esc(ng.id) + '">Read it</a></div>' : ''; })() +
       (draftWaiting() ? '<div class="row ui" id="co-draft-line"><span class="grow">Your question is saved, not sent yet.</span><a class="btn" href="#coach/real">Finish and send</a></div>' : '') +
       (function () { var ts = K.tips(S, null, 50).filter(function (x) { return !tipFlagged(x.id); }); return ts[0] && !S.current && !K.recentAdvice(S, new Date()) ? '<p class="ui" id="co-tip">Try this week: ' + esc(ts[0].text) + '</p>' : ''; })() +
       '<div class="row ui">' + actions + '</div>';

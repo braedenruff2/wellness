@@ -189,7 +189,8 @@
       var task = (c && c.task) || (typeof a.task === 'string' ? a.task : '');
       // an answer this phone isn't waiting for and that is over a week old (a sheet row seen again after a restore
       // or once its id left the acked list) is dropped, not shown again
-      if (!c && a.at && Date.parse(a.at) < old) { d.takeAnswer(id); return; }
+      // (858: a guide is kept content, not a reply: it is taken whenever it comes)
+      if (!c && a.at && Date.parse(a.at) < old && task !== 'coach-guide') { d.takeAnswer(id); return; }
       // he cancelled it before the cloud's answer came in
       if (!c && Array.isArray(P.cancelled) && P.cancelled.indexOf(id) >= 0) { d.takeAnswer(id); return; }
       var h = handlers[task]; if (!h || (!c && !a.task)) return;

@@ -14,6 +14,8 @@
       "Wellness (private)/wellness-progress"); the phone takes it through the PC link.
    5. node tools/cloud-answer.cjs cook-weekly <wellness-sync.json> <work>: the Cooking planner's Monday message
       (<work>/cc-<monday>.prompt.md); answer it into <work>/answers/cc-<monday>.json before step 3/4.
+   A parenting guide nobody asked for (858): <work>/answers/guide-<slug>.json ({id, title, intro, sections}) before step 3;
+      it shows under Parenting > Your guides and its row stays until the phone takes it.
    Notes he left for the autopilot (wl.notes.v1): after reading them,
       node tools/cloud-answer.cjs ack-notes <wellness-sync.json> <work> [<replies.json>]
    adds a notes-ack answer (before step 3) so the phone shows "Read by the autopilot" on each; replies.json
@@ -106,6 +108,8 @@ function rows(syncFile, work, csvFile, now) {
   for (const f of fs.existsSync(dir0) ? fs.readdirSync(dir0) : []) if (/^notes-ack-\d+\.json$/.test(f)) tasks[f.slice(0, -5)] = 'notes-ack';
   // the Cooking planner's weekly message (cook-weekly): an answer nobody asked for, shown in the chat
   for (const f of fs.existsSync(dir0) ? fs.readdirSync(dir0) : []) if (/^cc-\d{4}-\d\d-\d\d\.json$/.test(f)) tasks[f.slice(0, -5)] = 'cook-chat';
+  // 858: a parenting guide for the Parenting page (nobody asked for it): answers/guide-<slug>.json, {id, title, intro, sections}
+  for (const f of fs.existsSync(dir0) ? fs.readdirSync(dir0) : []) if (/^guide-[a-z0-9-]{1,40}\.json$/.test(f)) tasks[f.slice(0, -5)] = 'coach-guide';
   const old = csvFile && fs.existsSync(csvFile) ? C.parseCsv(fs.readFileSync(csvFile, 'utf8')) : [];
   const oldData = old.filter((r, i) => !(i === 0 && String(r[0]).trim().toLowerCase() === 'id'));
   const dir = path.join(work, 'answers'), fresh = [], problems = [];
@@ -124,7 +128,7 @@ function rows(syncFile, work, csvFile, now) {
   // 499: rows over 8 days old go even if never acked: the phone drops answers over a week old that it isn't waiting
   // for (pc.js deliver; a request itself expires after 7 days), so they could only pile up while the sheet isn't chosen
   const tooOld = (now || new Date()).getTime() - 8 * 864e5;
-  const kept = oldData.filter((r) => r[0] && !acked.has(String(r[0]).trim()) && !freshIds.has(String(r[0]).trim()) && !(Date.parse(r[3]) < tooOld))
+  const kept = oldData.filter((r) => r[0] && !acked.has(String(r[0]).trim()) && !freshIds.has(String(r[0]).trim()) && (String(r[1]).trim() === 'coach-guide' || !(Date.parse(r[3]) < tooOld))) // 858: a guide waits until the phone takes it
     .map((r) => [0, 1, 2, 3].map((i) => String(r[i] == null ? '' : r[i])));
   const out = [HEADER].concat(kept, fresh);
   while (out.length < oldData.length + 1) out.push(['', '', '', '']);
