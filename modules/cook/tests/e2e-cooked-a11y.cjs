@@ -223,5 +223,20 @@ async function auditContainers(page, theme, ts, selectors, opts) {
     assert.deepStrictEqual(t.errors, []);
   });
 
+  await t.step('853: Today Mama cooked on a made meal clears its stale planner.cooked entry', async () => {
+    await page.goto(base + '#cook');
+    await page.waitForSelector('[data-ck-reset="dinner"]', { timeout: 3000 });
+    await page.click('[data-ck-reset="dinner"]');
+    await page.waitForSelector('[data-ck-made="dinner"]', { timeout: 3000 });
+    await page.click('[data-ck-made="dinner"]');
+    await page.waitForSelector('[data-ck-left="dinner|2"]', { timeout: 3000 });
+    await page.click('[data-ck-left="dinner|2"]');
+    await page.waitForFunction(() => (JSON.parse(localStorage.getItem('wl.cook.v1')).planner.cooked || []).some((c) => c.key === '2026-12-11|dinner'));
+    await page.click('[data-ck-mama="dinner"]');
+    const afterTodayMama = await page.evaluate(() => (JSON.parse(localStorage.getItem('wl.cook.v1')).planner.cooked || []).map((c) => c.key));
+    assert.ok(!afterTodayMama.includes('2026-12-11|dinner'), '2026-12-11|dinner removed from planner.cooked: ' + JSON.stringify(afterTodayMama));
+    assert.deepStrictEqual(t.errors, []);
+  });
+
   await t.close('cook cooked a11y + cleanup');
 })().catch((e) => { console.error(e); process.exit(1); });

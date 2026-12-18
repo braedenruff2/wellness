@@ -231,6 +231,8 @@
     // chatRender() puts focus and the caret back, so a reply arriving while he types the next message shows at once
     if (a && view.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.id !== 'ck-chat-in') return true;
     if (document.getElementById('ck-food-modal') || view.querySelector('.ck-log-ed:not([hidden])')) return true;
+    // 853: keep open Tell Cooking confirm/done cards intact when a background Google Assistant row arrives
+    if (curTab === 'say' && (say.res || say.done || document.getElementById('ck-say-card') || document.getElementById('ck-say-done'))) return true;
     var els = view.querySelectorAll('input:not([type="file"]):not([type="checkbox"]):not([type="radio"]), textarea');
     for (var i = 0; i < els.length; i++) {
       if (els[i].id === 'ck-chat-in' && els[i].value === chatDraft) continue;
@@ -635,7 +637,7 @@
   }
   function sayNow() { return WL.logNow ? WL.logNow() : new Date(); }
   function sayParse(text) {
-    say.text = String(text || '').slice(0, 400); say.error = '';
+    say.text = String(text || '').slice(0, 400); say.error = ''; say.assistId = null;
     if (!say.text.trim()) { say.res = null; say.error = 'Say or type one sentence first.'; return; }
     say.res = VO().parse(say.text, { now: sayNow(), people: P.get(S).people, childName: childName(), cooked: P.cookedList ? P.cookedList(S, realNow()) : [],
       planned: sayPlanned(K.iso(sayNow())), made: sayMade(sayNow()),
@@ -883,7 +885,10 @@
       $$('[data-ck-mama]', view).forEach(function (b) {
         b.onclick = function () {
           var meal = b.dataset.ckMama;
+          var cur = S.plan && S.plan.days && S.plan.days[tIso] && S.plan.days[tIso][meal];
+          var wasMade = cur && cur.status === 'made';
           K.markSlot(S, tIso, meal, 'mama', '', d);
+          if (wasMade) P.dropCooked(S, tIso + '|' + meal);
           save(); render(); WL.toast('Marked Mama cooked — shopping list updated');
           var inp = $('#ck-mama-' + meal, view); if (inp) inp.focus();
         };

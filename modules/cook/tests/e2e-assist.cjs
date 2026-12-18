@@ -206,6 +206,27 @@ const FAKE = `
     await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1 })); WL.applyLook(); });
   });
 
+  await t.step('853: background assist keeps #ck-say-card checkbox edits intact, and re-checking another sentence does not drop the queued assist row', async () => {
+    await arrive({ 'food-log-853': { task: 'food-log', answer: { task: 'food-log', date: '2026-12-17', items: ['mango'] }, at: '2026-12-17T19:01:00.000Z' } });
+    await page.waitForFunction(() => (JSON.parse(localStorage.getItem('wl.cook.v1') || '{}').assist || []).some((x) => x.id === 'food-log-853'));
+    await page.goto(base + '#cook/say');
+    await page.click('[data-assist-check="food-log-853"]');
+    await page.waitForSelector('#ck-say-card');
+    await page.uncheck('#ck-say-0-child');
+    await page.focus('#ck-say-add');
+    const beforeCount = (await cook()).assist.length;
+    await arrive({ 'pantry-add-853': { task: 'pantry-add', answer: { task: 'pantry-add', items: ['avocado'] }, at: '2026-12-17T19:02:00.000Z' } });
+    await page.waitForFunction((n) => (JSON.parse(localStorage.getItem('wl.cook.v1') || '{}').assist || []).length === n + 1, beforeCount);
+    assert.strictEqual(await page.isChecked('#ck-say-0-child'), false, 'unchecked checkbox kept across background assist arrival');
+    await page.fill('#ck-say-text', 'I had oats for breakfast');
+    await page.click('#ck-say-check');
+    await page.waitForFunction(() => /oats/i.test((document.getElementById('ck-say-0-text') || {}).value || ''));
+    await page.click('#ck-say-add');
+    await page.waitForSelector('#ck-say-done');
+    const assistIds = ((await cook()).assist || []).map((x) => x.id);
+    assert.ok(assistIds.includes('food-log-853'), 'untouched assist row kept when adding a manually typed sentence: ' + JSON.stringify(assistIds));
+  });
+
   assert.deepStrictEqual(t.errors, []);
   await t.close('assist');
 })().catch((e) => { console.error(e); process.exit(1); });
