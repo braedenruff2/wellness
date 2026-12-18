@@ -654,12 +654,19 @@
     return { amount: amount, name: nm + note, text: amount + ' ' + nm + note };
   }
   var CUTS = ['thighs', 'breasts', 'drumsticks', 'wings', 'legs', 'fillets', 'mince', 'strips', 'pieces', 'chunks', 'cubes', 'florets', 'leaves', 'slices', 'steaks', 'boneless', 'skinless', 'cloves', 'bulbs', 'heads', 'cans', 'tins', 'jars', 'packs', 'bags', 'bunches', 'shoulder', 'belly', 'loin', 'tenderloin', 'chops', 'ribs'].map(stem);
+  var CUT_SET = {};
+  CUTS.forEach(function (w) { CUT_SET[w] = true; });
   // a word before a food that makes it a different food: peanut butter, sweet potato, oat milk, cream cheese, bell
   // pepper, egg noodles (but "sweet onion", "corn tortillas", "baking potatoes" are still onion, tortilla, potato)
   var OTHER_FOOD = { butter: ['peanut', 'almond', 'cashew', 'nut', 'apple', 'cocoa', 'shea'], milk: ['oat', 'soy', 'rice', 'almond', 'coconut', 'cashew'],
     potato: ['sweet'], cheese: ['cream'], cream: ['sour', 'ice'], pepper: ['bell', 'chili', 'chilli', 'hot', 'sweet'], noodle: ['egg', 'rice'],
     onion: ['green', 'spring'], water: ['coconut'],
     flour: ['corn', 'rice', 'almond', 'coconut'], sugar: ['icing'], sauce: ['fish', 'soy', 'oyster', 'hot', 'tomato'] };
+  var OTHER_FOOD_SET = {};
+  Object.keys(OTHER_FOOD).forEach(function (k) {
+    var m = OTHER_FOOD_SET[k] = {};
+    OTHER_FOOD[k].forEach(function (w) { m[w] = true; });
+  });
   // the names a food goes by: "sitaw / long beans" is either; "patis (fish sauce)" is also fish sauce (585)
   // 593: the shopping list compares every ingredient with every fridge item: names are worked out once per text
   var namesCache = {}, namesCount = 0;
@@ -677,17 +684,31 @@
     // "onion, diced" / "garlic (minced)" / "tomatoes - diced" / "salmon fillets x2" are onion, garlic, tomato, salmon
     var head = str.split(/[,(]|\s[-–—]\s/)[0].replace(/\s+[x×]\s*\d+\s*$/i, '');
     var main = head.split('/').map(function (w) { return w.trim(); }).filter(Boolean);
-    var br = []; str.replace(/\(([^()]*)\)/g, function (_, w) { w.split('/').forEach(function (v) { if (v.trim()) br.push(v.trim()); }); return ''; });
+    var br = [];
+    if (str.indexOf('(') >= 0) str.replace(/\(([^()]*)\)/g, function (_, w) { w.split('/').forEach(function (v) { if (v.trim()) br.push(v.trim()); }); return ''; });
     if (!main.length) main = [head];
     // 851: an alias counts like a name in brackets ("daikon" is also "radish"), so it matches the other's main name only
-    main.forEach(function (m) { var al = FOOD_ALIAS[norm(m)] || FOOD_ALIAS[stem(m)]; if (al && br.indexOf(al) < 0) br.push(al); });
+    for (var mi = 0; mi < main.length; mi++) {
+      var nw = nameWords(main[mi]);
+      var al = FOOD_ALIAS[nw.n] || FOOD_ALIAS[nw.s];
+      if (al && br.indexOf(al) < 0) br.push(al);
+    }
     return { main: main, other: br };
   }
   function sameFood(a, b) {
-    var fa = foodNames(a), fb = foodNames(b);
+    if (a === b) return true;
+    var fa = foodNames(a), fb = foodNames(b), am = fa.main, ao = fa.other, bm = fb.main, bo = fb.other;
     // a name in brackets only matches the other's main name, so "salt (optional)" and "pepper (optional)" stay apart
-    return fa.main.some(function (x) { return fb.main.concat(fb.other).some(function (y) { return sameName(x, y); }); }) ||
-      fa.other.some(function (x) { return fb.main.some(function (y) { return sameName(x, y); }); });
+    for (var i = 0; i < am.length; i++) {
+      var x = am[i];
+      for (var j = 0; j < bm.length; j++) if (sameName(x, bm[j])) return true;
+      for (var k = 0; k < bo.length; k++) if (sameName(x, bo[k])) return true;
+    }
+    for (var m = 0; m < ao.length; m++) {
+      var y = ao[m];
+      for (var n = 0; n < bm.length; n++) if (sameName(y, bm[n])) return true;
+    }
+    return false;
   }
   var wordCache = {}, wordCount = 0;
   function nameWords(x) { // {n: normalised, s: its stem, w: its words' stems}, once per text
@@ -697,6 +718,7 @@
     return (wordCache[x] = { n: n, s: stem(n), w: n ? n.split(' ').map(stem) : [] });
   }
   function sameName(a, b) {
+    if (a === b) return true;
     var A = nameWords(a), B = nameWords(b), na = A.n, nb = B.n;
     if (!na || !nb) return false;
     if (na === nb || A.s === B.s) return true;
@@ -708,12 +730,19 @@
     // blueberries, strawberries ... are berries
     if (n === 1 && (sht[0] === 'berry' && /berry$/.test(lng[lng.length - 1]) || lng.length === 1 && lng[0] === 'berry' && /berry$/.test(sht[0]))) return true;
     if (lng.length === n) return false;
+    var head = sht[n - 1], other = OTHER_FOOD_SET[head];
     for (var i = 0; i + n <= lng.length; i++) {
-      if (lng.slice(i, i + n).join(' ') !== sht.join(' ')) continue;
-      var before = lng.slice(0, i), after = lng.slice(i + n);
-      var head = sht[n - 1], other = OTHER_FOOD[head] || [];
-      if (before.some(function (w) { return other.indexOf(w) >= 0; })) continue;
-      if (after.every(function (w) { return CUTS.indexOf(w) >= 0; })) return true;
+      var eq = true;
+      for (var k = 0; k < n; k++) if (lng[i + k] !== sht[k]) { eq = false; break; }
+      if (!eq) continue;
+      if (other) {
+        var bad = false;
+        for (var bi = 0; bi < i; bi++) if (other[lng[bi]]) { bad = true; break; }
+        if (bad) continue;
+      }
+      var cutsOk = true;
+      for (var ai = i + n; ai < lng.length; ai++) if (!CUT_SET[lng[ai]]) { cutsOk = false; break; }
+      if (cutsOk) return true;
     }
     return false;
   }
@@ -1490,19 +1519,27 @@
       // 647: the day's snacks Claude planned with their own shopping (for {child}: as given, not scaled for the adults)
       if (sn && Array.isArray(sn.ingredients)) sn.ingredients.forEach(function (ing) { add(ing, 1, snackLabel(d)); });
     });
+    var keys = Object.keys(need), lines = new Array(keys.length);
+    for (var ki = 0; ki < keys.length; ki++) lines[ki] = need[keys[ki]];
+    var pantry = state.pantry || [];
     // 747: what he said he ran out of ("we're out of milk") is bought again, planned for or not (it stays, ticked,
     // once bought this week so the tick can be undone)
-    (state.pantry || []).forEach(function (p) {
-      if (!p || !p.name) return;
+    for (var pi = 0; pi < pantry.length; pi++) {
+      var p = pantry[pi];
+      if (!p || !p.name) continue;
       var bf = p.boughtFor, boughtNow = bf && bf.wk === wk && bf.before && bf.before.rebuy;
-      if (!(p.rebuy && (p.status === 'out' || p.status === 'low')) && !boughtNow) return;
-      var lines = Object.keys(need).map(function (k) { return need[k]; });
-      var hit = lines.filter(function (x) { return sameFood(x.name, p.name); })[0];
-      if (hit) { hit.out = true; return; }
+      if (!(p.rebuy && (p.status === 'out' || p.status === 'low')) && !boughtNow) continue;
+      var hit = null;
+      for (var li = 0; li < lines.length; li++) if (sameFood(lines[li].name, p.name)) { hit = lines[li]; break; }
+      if (hit) { hit.out = true; continue; }
       var nm = foodNames(p.name).main.map(function (n) { return nameWords(n).w.join(' '); }).filter(Boolean);
-      need['out|' + norm(p.name)] = { key: norm(p.name), name: p.name, qty: 0, unit: '', cat: CATS.indexOf(p.cat) >= 0 ? p.cat : 'pantry',
+      var okKey = 'out|' + norm(p.name);
+      var outLine = { key: norm(p.name), name: p.name, qty: 0, unit: '', cat: CATS.indexOf(p.cat) >= 0 ? p.cat : 'pantry',
         shelfDays: guessShelfDays(p.name, p.cat), meals: [], names: nm.slice(0, 1), out: true };
-    });
+      if (!need[okKey]) lines.push(outLine);
+      else lines[lines.indexOf(need[okKey])] = outLine;
+      need[okKey] = outLine;
+    }
     function snackLabel(d) { return 'snacks ' + DAY_SHORT[new Date(d + 'T12:00:00').getDay()]; }
     function add(ing, mult, forWhat) {
           var base = norm(ing.name); if (!base) return;
@@ -1522,18 +1559,22 @@
           if (ing.qty > 0) need[key].qty = Math.round((need[key].qty + ing.qty * u.factor * mult) * 100) / 100;
           if (need[key].meals.indexOf(forWhat) < 0) need[key].meals.push(forWhat);
     }
-    return Object.keys(need).map(function (k) {
-      var x = need[k]; delete x.uclass;
-      k = x.key;
-      var have = (state.pantry || []).filter(function (p) { return p && sameFood(p.name, x.name); })[0];
+    var out = [];
+    for (var oi = 0; oi < lines.length; oi++) {
+      var x = lines[oi]; delete x.uclass;
+      var k = x.key, have = null;
+      for (var pj = 0; pj < pantry.length; pj++) {
+        var px = pantry[pj];
+        if (px && sameFood(px.name, x.name)) { have = px; break; }
+      }
       x.haveStatus = have ? have.status : 'none';
       if (x.out && !x.meals.length) x.onlyOut = true;
-      x.bought = !!boughtMap[k] || x.names.some(function (n) { return !!boughtMap['=' + n]; });
-      return x;
-    }).filter(function (x) {
+      x.bought = !!boughtMap[k];
+      if (!x.bought) for (var xi = 0; xi < x.names.length; xi++) if (boughtMap['=' + x.names[xi]]) { x.bought = true; break; }
       // skip items already plenty in pantry (unless he just ticked them bought this week so he can undo)
-      return x.haveStatus !== 'plenty' || x.bought;
-    }).sort(function (a, b) {
+      if (x.haveStatus !== 'plenty' || x.bought) out.push(x);
+    }
+    return out.sort(function (a, b) {
       return (a.bought ? 1 : 0) - (b.bought ? 1 : 0) || CATS.indexOf(a.cat) - CATS.indexOf(b.cat) || (a.name < b.name ? -1 : 1);
     });
   }
