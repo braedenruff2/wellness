@@ -143,6 +143,61 @@ const FAKE = `
     assert.deepStrictEqual(pl.chat.map((m) => m.who), ['me', 'me']);
   });
 
+  await t.step('849: he says meals leave too much: the chat offers Cook ¾ size at once (offline); a row arriving in the background never locks Send on a stale PC wait; the Week page always has it', async () => {
+    await page.evaluate(() => {
+      const c = JSON.parse(localStorage.getItem('wl.cook.v1') || '{}');
+      delete c.prefs;
+      c.planner = Object.assign(c.planner || {}, { chat: [{ id: 'm1', who: 'me', text: 'Also don\'t make so many leftovers, we don\'t eat that much. Every time there\'s so much leftovers', at: '2026-12-15T13:03:43.400Z' }],
+        waiting: { id: 'pc', at: '2026-12-15T13:03:43.404Z', text: '' } });
+      localStorage.setItem('wl.cook.v1', JSON.stringify(c));
+    });
+    await page.goto(base + '#home'); await page.reload();
+    await page.goto(base + '#cook/chat');
+    await page.waitForSelector('#ck-chat-smaller [data-ck-smaller="1"]');
+    // a row from his assistant arrives while he types: the chat isn't redrawn, and Send must stay usable
+    await page.fill('#ck-chat-in', 'and less rice');
+    await page.focus('#ck-chat-in');
+    await arrive({ 'pantry-add-20261217150000': { task: 'pantry-add', answer: { task: 'pantry-add', items: ['calamansi'] }, at: '2026-12-17T19:00:00.000Z' } });
+    await page.waitForFunction(() => (JSON.parse(localStorage.getItem('wl.cook.v1') || '{}').assist || []).some((x) => x.id === 'pantry-add-20261217150000'));
+    assert.strictEqual(await page.inputValue('#ck-chat-in'), 'and less rice', 'draft kept');
+    assert.strictEqual(await page.isDisabled('#ck-chat-send'), false, 'Send not locked by the background redraw');
+    await page.fill('#ck-chat-in', '');
+    const b = await page.$eval('#ck-chat-smaller [data-ck-smaller="1"]', (e) => [e.getBoundingClientRect().width, e.getBoundingClientRect().height].map(Math.round));
+    assert.ok(b[0] >= 44 && b[1] >= 44, 'tap ' + b);
+    await page.click('#ck-chat-smaller [data-ck-smaller="1"]');
+    await page.waitForSelector('#ck-chat-smaller [data-ck-smaller="0"]');
+    assert.strictEqual((await cook()).prefs.smaller, true);
+    assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.closest('#ck-chat-smaller') && document.activeElement.dataset.ckSmaller), '0', 'focus on the undo');
+    assert.match(await page.textContent('#toast'), /Cooking ¾ size/);
+    await page.click('#ck-chat-smaller [data-ck-smaller="0"]');
+    await page.waitForSelector('#ck-chat-smaller [data-ck-smaller="1"]');
+    assert.strictEqual((await cook()).prefs, undefined);
+    // not for other messages
+    assert.strictEqual(await page.evaluate(() => CookPlan.tooMuchFood('We love leftovers, make extra for lunch')), false);
+    // the Week page: within reach even when 684 isn't suggesting it
+    await page.goto(base + '#cook/week');
+    await page.waitForSelector('#ck-week-setup [data-ck-smaller="1"]');
+    assert.match(await page.textContent('#ck-week-setup [data-ck-smaller="1"]'), /Too much food\? Cook ¾ size/);
+    await page.click('#ck-week-setup [data-ck-smaller="1"]');
+    await page.waitForSelector('#ck-week-setup [data-ck-smaller="0"]');
+    assert.strictEqual(await page.$('#ck-week-setup [data-ck-smaller="1"]'), null, 'only the way back once it is on');
+    assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.dataset.ckSmaller), '0');
+    await page.click('#ck-week-setup [data-ck-smaller="0"]');
+    await page.waitForSelector('#ck-week-setup [data-ck-smaller="1"]');
+    for (const [theme, ts] of [['light', 1.3], ['dark', 1.3], ['night', 1.3]]) {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await page.evaluate(([th, z]) => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: th, textSize: z })); WL.applyLook(); }, [theme, ts]);
+      for (const h of ['#cook/week', '#cook/chat']) {
+        await page.goto(base + h); await page.waitForSelector(h === '#cook/week' ? '#ck-week-setup [data-ck-smaller="1"]' : '#ck-chat-smaller');
+        const r = await page.evaluate((sel) => ({ over: document.documentElement.scrollWidth - window.innerWidth,
+          small: Array.from(document.querySelectorAll(sel)).map((e) => { const q = e.getBoundingClientRect(); return { t: e.textContent, w: q.width, h: q.height }; }).filter((x) => x.w < 44 || x.h < 44) }), h === '#cook/week' ? '#ck-week-setup button' : '#ck-chat-smaller button');
+        assert.deepStrictEqual(r, { over: 0, small: [] }, theme + ' ' + h);
+      }
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1 })); WL.applyLook(); });
+  });
+
   assert.deepStrictEqual(t.errors, []);
   await t.close('assist');
 })().catch((e) => { console.error(e); process.exit(1); });

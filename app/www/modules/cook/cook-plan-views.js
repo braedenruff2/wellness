@@ -136,6 +136,8 @@
       '<button class="chip" type="button" data-ck-batch="1" aria-pressed="' + batch + '">Cook every 2–3 days</button></div>' +
       '<p class="meta" style="margin:.5em 0 0">Recipes and the shopping list are scaled for ' + esc(K.servingMode && K.servingMode(S) === '3+baby' ? '3 adults + baby' : '2 adults + baby') + ' (from who’s eating)' +
         (K.cookSmaller && K.cookSmaller(S) ? ', cooked at ¾ size.</p><div class="row" style="margin-top:6px"><button type="button" data-ck-smaller="0">Back to full size</button></div>' : '.</p>') +
+      // 849: always within reach (Claude's replies point here), quietly when 684 isn't suggesting it
+      (!(K.cookSmaller && K.cookSmaller(S)) && !(P.suggestSmaller && P.suggestSmaller(S, d)) ? '<div class="row" style="margin-top:4px"><button class="link" type="button" data-ck-smaller="1">Too much food? Cook ¾ size</button></div>' : '') +
       // 684: dinners keep leaving 2+ servings: offer to cook smaller (one tap, undoable; Not now hides it 14 days)
       (P.suggestSmaller && P.suggestSmaller(S, d)
         ? '<div id="ck-smaller-ask" style="margin-top:8px"><p class="meta ck-soon" style="margin:0 0 4px">Your dinners often leave 2 or more servings in the fridge. Cook smaller?</p>' +
@@ -258,6 +260,14 @@
     }).join('') + '</ul>';
     var last = msgs[msgs.length - 1];
     if (last && last.err && !p.waiting && !ctx.chatBusy) h += '<div class="row ui" id="ck-chat-again-row" style="margin-bottom:8px"><button class="primary" type="button" id="ck-chat-again">Ask again</button></div>';
+    // 849: he said meals leave too much: cook ¾ size in one tap, right here and offline (no need to wait for the reply)
+    var lastMine = -1; msgs.forEach(function (m, i) { if (m.who === 'me') lastMine = i; });
+    if (lastMine >= 0 && lastMine >= msgs.length - 2 && P.tooMuchFood && P.tooMuchFood(msgs[lastMine].text) && root.CookCore && root.CookCore.setPrefs) {
+      var small = !!(root.CookCore.cookSmaller && root.CookCore.cookSmaller(S));
+      h += '<div class="gentle ui" id="ck-chat-smaller" style="margin-bottom:8px">' + (small
+        ? 'Every meal is cooked at ¾ size now (recipes and the shopping list). <button class="link" type="button" data-ck-smaller="0">Back to full size</button>'
+        : 'Too much food? Every meal can be cooked at ¾ size: recipes and the shopping list get smaller. <button type="button" data-ck-smaller="1">Cook ¾ size</button>') + '</div>';
+    }
     if (ctx.chatResult) h += '<p class="meta ck-chat-did" id="ck-chat-did">' + esc(ctx.chatResult) + ' <a href="#cook/week">See the week</a></p>';
     var w = p.waiting;
     // 650: after Claude plans a new week and stores are set, offer one-tap price checking right under the reply

@@ -287,7 +287,7 @@
       wireChatCheck(cw);
     }
     var cs = document.getElementById('ck-chat-send');
-    if (cs) cs.disabled = !askable() || !!(w && w.id === 'pc');
+    if (cs) cs.disabled = !askable() || !!(w && w.id === 'pc' && chatBusy); // 849: as 848's render: a stale 'pc' wait never locks Send
   }
   function wireChatCheck(root) {
     var ck = (root || view || document).querySelector('#ck-chat-check');
@@ -781,6 +781,19 @@
       if (WL.modules && WL.modules.tagalog && WL.modules.tagalog.reload) WL.modules.tagalog.reload();
       render(); WL.toast(n ? n + ' word' + (n === 1 ? '' : 's') + ' added to Tagalog review (from tomorrow)' : 'Already in your review');
     }; });
+    // 684: cook smaller (¾ size) or back to full size (Week page; 849: also the chat, after he says meals leave too much)
+    $$('[data-ck-smaller]', view).forEach(function (b) {
+      b.onclick = function () {
+        var on = b.dataset.ckSmaller === '1', box = b.parentElement && b.parentElement.closest('[id]'), want = '[data-ck-smaller="' + (on ? '0' : '1') + '"]';
+        K.setPrefs(S, { smaller: on }); save();
+        var openSlots = $$('[data-wk-slot]', view).filter(function (el) { var det = el.querySelector('details'); return det && det.open; }).map(function (el) { return el.dataset.wkSlot; });
+        render();
+        openSlots.forEach(function (key) { var det = $('[data-wk-slot="' + key + '"] details', view); if (det) det.open = true; });
+        var f = (box && box.id && $('#' + box.id + ' ' + want, view)) || $(want, view) || $('#ck-regen', view);
+        if (f) try { f.focus(); } catch (e) {}
+        WL.toast(on ? 'Cooking ¾ size: recipes and the shopping list are smaller' : 'Back to full-size meals');
+      };
+    });
     // 840: one dish at 3/4 (the fridge card's "Cook it smaller", or Full size again there / on the Week page)
     $$('[data-ck-dish-smaller]', view).forEach(function (b) {
       b.onclick = function () {
@@ -935,15 +948,7 @@
           if (target && target.focus) try { target.focus(); } catch (e) {}
         }
       }
-      // 684: cook smaller (¾ size) or back to full size; "Not now" hides the suggestion for 14 days
-      $$('[data-ck-smaller]', view).forEach(function (b) {
-        b.onclick = function () {
-          var on = b.dataset.ckSmaller === '1';
-          K.setPrefs(S, { smaller: on }); save();
-          rerenderWeek(on ? '[data-ck-smaller="0"]' : '#ck-regen');
-          WL.toast(on ? 'Cooking ¾ size: recipes and the shopping list are smaller' : 'Back to full-size meals');
-        };
-      });
+      // 684: "Not now" hides the cook-smaller suggestion for 14 days (the ¾ size buttons are wired for every tab above)
       var sh = $('[data-ck-smaller-hide]', view);
       if (sh) sh.onclick = function () { P.hideSmaller(S, realNow()); save(); rerenderWeek('#ck-regen'); };
       $$('[data-ck-batch]', view).forEach(function (b) {

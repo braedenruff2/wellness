@@ -261,6 +261,9 @@
     if (n === 'all') clearTakenFrom(state, key);
     return c.servings;
   }
+  /* 849: his chat message says meals leave too much ("so many leftovers", "we don't eat that much", "smaller portions") */
+  var TOO_MUCH_RE = /\b(?:so|too) (?:many|much) (?:left ?overs?|food left)\b|\btoo much food\b|\b(?:so|too) much (?:is )?left(?: ?over)?\b|\bdon[\u2019']?t eat (?:that|so|as) much\b|\b(?:smaller|less|fewer) (?:portions?|servings|meals|leftovers)\b|\bcook (?:less|smaller)\b|\b(?:make|making|cook|cooking) (?:too|so) much\b|\bnot (?:so|as) many leftovers\b|\bleftovers? every ?time\b/i;
+  function tooMuchFood(text) { return TOO_MUCH_RE.test(String(text || '').replace(/\s+/g, ' ')); }
   /* 836: the week's waste: cooked servings tapped Gone uneaten this week (Mon-Sun) and last week, and use-soon fridge
      items (not frozen, not out) whose day passed this week and are still listed. {servings, lastWeek, items} */
   function wasteCount(state, now) {
@@ -1008,7 +1011,7 @@
     slotEstimate: slotEstimate, targetsFor: targetsFor, pastSlotConfirmed: pastSlotConfirmed, weekNutrition: weekNutrition, gaps: gaps,
     addMessage: addMessage, chatInput: chatInput, applyChat: applyChat, prune: prune,
     COOKED_DAYS: COOKED_DAYS, setCooked: setCooked, freezeCooked: freezeCooked, thawCooked: thawCooked, madeFromFreezer: madeFromFreezer, unmadeFromFreezer: unmadeFromFreezer, freezerDish: freezerDish, isCookedFrozen: isCookedFrozen, freezerItemFor: freezerItemFor, cookedAsked: cookedAsked, eatCooked: eatCooked, cookedList: cookedList,
-    clearTakenFrom: clearTakenFrom, dropCooked: dropCooked, planCookedFirst: planCookedFirst, holidayDay: holidayDay, setHoliday: setHoliday, setLightDay: setLightDay, feastDishes: feastDishes, bringRecipe: bringRecipe, shortTitle: shortTitle, HOLIDAY_KINDS: HOLIDAY_KINDS, suggestSmaller: suggestSmaller, hideSmaller: hideSmaller, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot, fromFridge: fromFridge, goneCooked: goneCooked, wasteCount: wasteCount, wasteLine: wasteLine, mostWasted: mostWasted, setDishSmaller: setDishSmaller
+    clearTakenFrom: clearTakenFrom, dropCooked: dropCooked, planCookedFirst: planCookedFirst, holidayDay: holidayDay, setHoliday: setHoliday, setLightDay: setLightDay, feastDishes: feastDishes, bringRecipe: bringRecipe, shortTitle: shortTitle, HOLIDAY_KINDS: HOLIDAY_KINDS, suggestSmaller: suggestSmaller, hideSmaller: hideSmaller, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot, fromFridge: fromFridge, goneCooked: goneCooked, wasteCount: wasteCount, wasteLine: wasteLine, tooMuchFood: tooMuchFood, mostWasted: mostWasted, setDishSmaller: setDishSmaller
   };
   root.CookPlan = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
