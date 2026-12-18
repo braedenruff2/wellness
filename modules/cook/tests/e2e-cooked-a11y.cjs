@@ -110,7 +110,10 @@ async function auditContainers(page, theme, ts, selectors, opts) {
       };
       s.planner.cooked.push(
         makeOld('2026-12-08|dinner', 'Baked salmon', '2026-12-08'),
-        makeOld('2026-12-07|dinner', 'Beef nilaga', '2026-12-07')
+        makeOld('2026-12-07|dinner', 'Beef nilaga', '2026-12-07'),
+        // 840: thrown out twice lately: the waste line and "Cook it smaller" in the card
+        { key: '2026-12-01|dinner', title: 'Tinola', servings: 0, made: '2026-12-01', left0: 2, wasted: 2, goneOn: '2026-12-04' },
+        { key: '2026-12-08|lunch', title: 'Tinola', servings: 0, made: '2026-12-08', left0: 2, wasted: 1, goneOn: '2026-12-10' }
       );
       const v = CookCore.validate(s);
       CookCore.markSlot(v, '2026-12-11', 'dinner', 'made', undefined, new Date('2026-12-11T12:00:00'));
@@ -118,13 +121,17 @@ async function auditContainers(page, theme, ts, selectors, opts) {
       WL.modules.cook.reload();
       return v.planner.cooked;
     });
-    assert.strictEqual(seeded.length, 3, 'seeded 3 cooked items: ' + JSON.stringify(seeded));
+    assert.strictEqual(seeded.length, 5, 'seeded 3 cooked items + 2 thrown out: ' + JSON.stringify(seeded));
     await page.reload();
     await page.waitForSelector('#ck-cooked', { timeout: 3000 });
     await page.waitForSelector('.ck-left-ask', { timeout: 3000 });
+    await page.waitForSelector('#ck-waste-dish [data-ck-dish-smaller="1"]', { timeout: 3000 });
     for (const [theme, ts] of [['light', 1], ['light', 1.3], ['dark', 1.3], ['night', 1.3]]) {
-      await auditContainers(page, theme, ts, ['#ck-cooked', '.ck-left-ask']);
+      await auditContainers(page, theme, ts, ['#ck-cooked', '.ck-left-ask', '#ck-waste-dish', '#ck-waste']);
     }
+    await page.click('#ck-waste-dish [data-ck-dish-smaller="1"]'); // 840: and its undo
+    await page.waitForSelector('#ck-waste-dish [data-ck-dish-smaller="0"]', { timeout: 3000 });
+    for (const [theme, ts] of [['light', 1.3], ['night', 1.3]]) await auditContainers(page, theme, ts, ['#ck-waste-dish']);
     assert.deepStrictEqual(t.errors, []);
   });
 

@@ -223,8 +223,18 @@
     }
     // 655: cooked food in the fridge, oldest first (eat it before cooking more)
     var CP = root.CookPlan, cooked = CP && CP.cookedList ? CP.cookedList(S, d, { withSaved: true }) : [];
+    // 840: this week's waste so far, and the dish thrown out most lately with a one-tap "Cook it smaller"
+    var wasteNow = CP && CP.wasteLine ? CP.wasteLine(S, d) : '', wasteDish = CP && CP.mostWasted ? CP.mostWasted(S, d) : null;
+    var wasteHtml = (wasteNow ? '<p class="meta" id="ck-waste" style="margin:.3em 0 0">This week so far: ' + esc(wasteNow) + '</p>' : '') +
+      (wasteDish ? '<div class="row" id="ck-waste-dish" style="margin-top:6px;gap:8px;flex-wrap:wrap"><span class="meta grow">Thrown out most lately: ' + esc(wasteDish.title) + ' (' + wasteDish.times + ' times in 3 weeks)' +
+        (wasteDish.chosen ? '. Cooked at ¾ size now.' : '') + '</span>' +
+        (wasteDish.chosen ? '<button class="link" type="button" data-ck-dish-smaller="0" data-ck-dish="' + esc(wasteDish.title) + '" aria-label="' + esc('Cook ' + wasteDish.title + ' at full size again') + '">Full size again</button>'
+          : '<button type="button" data-ck-dish-smaller="1" data-ck-dish="' + esc(wasteDish.title) + '" aria-label="' + esc('Cook ' + wasteDish.title + ' smaller from now on') + '">Cook it smaller</button>') + '</div>' : '');
+    if (cooked.length || wasteHtml) {
+      h += '<div class="card ui" id="ck-cooked"><h3>In the fridge, cooked</h3>' + (cooked.length ? '' : '<p class="meta" style="margin:0">Nothing cooked in the fridge right now.</p>') + wasteHtml;
+    }
     if (cooked.length) {
-      h += '<div class="card ui" id="ck-cooked"><h3>In the fridge, cooked</h3><ul class="list">' + cooked.map(function (c) {
+      h += '<ul class="list">' + cooked.map(function (c) {
         var when = eatWhen(c, d, true);
         return '<li class="row" data-ck-cooked="' + esc(c.key) + '"><div class="grow"><span>' + esc(c.title) + '</span><div class="meta' + (c.old || c.daysLeft === 0 ? ' ck-soon' : '') + '">' +
           (c.servings ? c.servings + ' serving' + (c.servings === 1 ? '' : 's') + ' · ' : '') + esc(when) + esc(savedText(c, d)) + '</div></div>' +
@@ -232,8 +242,9 @@
           // 787: too much cooked: the rest goes in the freezer (not once it's past its fridge days)
           (c.old || !c.servings ? '' : '<button class="link" type="button" data-ck-cooked-freeze="' + esc(c.key) + '" aria-label="' + esc('Freeze the rest of ' + c.title) + '">Freeze</button>') +
           '<button class="link" type="button" data-ck-cooked-gone="' + esc(c.key) + '" aria-label="' + esc(c.title) + ' is gone">Gone</button></li>';
-      }).join('') + '</ul><p class="meta" style="margin:.3em 0 0">Cooked food keeps about 3 days in the fridge. The Cooking chat plans these first.</p></div>';
+      }).join('') + '</ul><p class="meta" style="margin:.3em 0 0">Cooked food keeps about 3 days in the fridge. The Cooking chat plans these first.</p>';
     }
+    if (cooked.length || wasteHtml) h += '</div>';
     if (soon.length) {
       h += '<div class="card ui" id="ck-soon" style="border-color:var(--warn)"><h3>Use soon</h3>' +
         '<p class="meta" style="margin-bottom:6px">' + soon.map(function (x) {

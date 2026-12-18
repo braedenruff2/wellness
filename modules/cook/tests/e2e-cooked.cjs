@@ -208,13 +208,15 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.deepStrictEqual(input.cookedOld.length, 1, '687: sent as past its eat-by');
     assert.ok(/: made 2026-12-09, past its eat-by 2026-12-12 \(don’t plan it\)$/.test(input.cookedOld[0]), input.cookedOld[0]);
     await page.click('[data-ck-cooked-gone="2026-12-09|dinner"]');
-    await page.waitForFunction(() => !document.getElementById('ck-cooked'));
+    await page.waitForFunction(() => !document.querySelector('#ck-cooked [data-ck-cooked]'));
+    // 840: the card stays for the week's waste (it went in the bin uneaten)
+    const waste = await page.textContent('#ck-waste'); assert.ok(/^This week so far: \d+ servings? of cooked food thrown out/.test(waste), waste);
     // today's dinner: made with 2 left, then Back to plan: the leftovers go too
     await page.click('[data-ck-made="dinner"]');
     await page.click('[data-ck-left="dinner|2"]');
     await page.waitForSelector('#ck-cooked');
     await page.click('[data-ck-meal="dinner"] [data-ck-reset="dinner"]');
-    await page.waitForFunction(() => !document.getElementById('ck-cooked'));
+    await page.waitForFunction(() => !document.querySelector('#ck-cooked [data-ck-cooked]'));
     assert.ok(!(await cook()).planner.cooked.some((c) => c.key === '2026-12-13|dinner'));
   });
 
@@ -332,6 +334,43 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.click('[data-ck-smaller-hide]');
     await page.waitForFunction(() => !document.getElementById('ck-smaller-ask'));
     assert.strictEqual((await cook()).planner.smallerHide, '2026-12-26');
+  });
+
+  await t.step('840: the fridge card says this week\'s waste so far and the dish thrown out most lately; Cook it smaller plans it at 3/4 (Week page note with Full size), undo from either place', async () => {
+    await page.clock.setSystemTime(new Date(2026, 11, 17, 19, 0)); // Thu 17 Dec
+    const title = await page.evaluate(() => {
+      const s = CookCore.defaults(), now = new Date(2026, 11, 17, 19, 0);
+      CookCore.ensureWeekPlan(s, now);
+      const t = s.plan.days['2026-12-19'].dinner.title;
+      s.planner = CookPlan.validate({ cooked: [
+        { key: '2026-12-15|dinner', title: t, servings: 0, made: '2026-12-15', left0: 3, wasted: 2, goneOn: '2026-12-16' },
+        { key: '2026-12-05|dinner', title: t, servings: 0, made: '2026-12-05', left0: 1, wasted: 1, goneOn: '2026-12-08' } // left0 1: not 834's own smaller
+      ] });
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s)); WL.modules.cook.reload();
+      return t;
+    });
+    await page.goto(base + '#home'); await page.goto(base + '#cook');
+    await page.waitForSelector('#ck-waste-dish');
+    assert.strictEqual(await page.textContent('#ck-waste'), 'This week so far: 2 servings of cooked food thrown out (1 last week)');
+    assert.ok(/Nothing cooked in the fridge right now/.test(await page.textContent('#ck-cooked')));
+    assert.strictEqual(await page.textContent('#ck-waste-dish .meta'), 'Thrown out most lately: ' + title + ' (2 times in 3 weeks)');
+    const tap = async (sel) => { const b = await page.$eval(sel, (e) => [e.getBoundingClientRect().width, e.getBoundingClientRect().height].map(Math.round)); assert.ok(b[0] >= 44 && b[1] >= 44, sel + ' ' + b); };
+    await tap('[data-ck-dish-smaller="1"]');
+    await page.click('[data-ck-dish-smaller="1"]');
+    await page.waitForSelector('#ck-waste-dish [data-ck-dish-smaller="0"]');
+    await tap('#ck-waste-dish [data-ck-dish-smaller="0"]');
+    assert.ok(/Cooked at ¾ size now/.test(await page.textContent('#ck-waste-dish')));
+    assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.dataset.ckDishSmaller), '0', 'focus on the undo');
+    assert.ok(/cooked at ¾ size from now on/.test(await page.textContent('#toast')));
+    assert.deepStrictEqual((await cook()).planner.smallerDishes, [title]);
+    await page.goto(base + '#cook/week');
+    await page.waitForSelector('[data-wk-slot="2026-12-19|dinner"] .ck-smaller-dish');
+    assert.ok(/you chose this after it was thrown out/.test(await page.textContent('[data-wk-slot="2026-12-19|dinner"]')));
+    await tap('[data-wk-slot="2026-12-19|dinner"] [data-ck-dish-smaller="0"]');
+    await page.click('[data-wk-slot="2026-12-19|dinner"] [data-ck-dish-smaller="0"]');
+    await page.waitForFunction(() => !document.querySelector('[data-wk-slot="2026-12-19|dinner"] .ck-smaller-dish'));
+    assert.strictEqual((await cook()).planner.smallerDishes, undefined);
+    assert.ok(/back to full size/.test(await page.textContent('#toast')));
   });
 
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });

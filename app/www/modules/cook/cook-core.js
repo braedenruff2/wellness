@@ -508,9 +508,16 @@
     var t = norm(String(slot.title || '').replace(/^Leftovers:\s*/i, ''));
     var cooked = state && state.planner && Array.isArray(state.planner.cooked) ? state.planner.cooked : [];
     if (!t) return false;
+    if (dishChosenSmaller(state, slot.title)) return true; // 840: he tapped "Cook it smaller" for this dish
     var last = cooked.filter(function (c) { return c && typeof c.left0 === 'number' && isDate(c.made) && norm(String(c.title || '')) === t; })
       .sort(function (a, b) { return a.made < b.made ? 1 : a.made > b.made ? -1 : 0; }).slice(0, 2);
     return last.length === 2 && last.every(function (c) { return c.left0 >= 2; });
+  }
+  // 840: dishes he chose to cook at 3/4 (planner.smallerDishes, from the fridge card's "Cook it smaller")
+  function dishChosenSmaller(state, title) {
+    var t = norm(String(title || '').replace(/^Leftovers:\s*/i, ''));
+    var l = state && state.planner && Array.isArray(state.planner.smallerDishes) ? state.planner.smallerDishes : [];
+    return !!t && l.some(function (x) { return norm(x) === t; });
   }
   function batchMode(state) {
     return !!(state && state.prefs && state.prefs.batch);
@@ -2025,7 +2032,7 @@
   var api = {
     MEALS: MEALS, ALL_MEALS: ALL_MEALS, MEAL_LABEL: MEAL_LABEL, PORTIONS: PORTIONS, ME_TAGS: ME_TAGS,
     CHILD_ATE: CHILD_ATE, CATS: CATS, CAT_LABEL: CAT_LABEL, STATUS: STATUS, RECIPES: RECIPES,
-    SERVING_MODES: SERVING_MODES, servingMode: servingMode, servingScale: servingScale, cookSmaller: cookSmaller, dishSmaller: dishSmaller, SMALLER: SMALLER, batchMode: batchMode, setPrefs: setPrefs,
+    SERVING_MODES: SERVING_MODES, servingMode: servingMode, servingScale: servingScale, cookSmaller: cookSmaller, dishSmaller: dishSmaller, dishChosenSmaller: dishChosenSmaller, SMALLER: SMALLER, batchMode: batchMode, setPrefs: setPrefs,
     addPlanChat: addPlanChat, clearPlanChat: clearPlanChat, weekPlanNutrition: weekPlanNutrition,
     defaults: defaults, iso: iso, weekDays: weekDays, recipeById: recipeById, guessShelfDays: guessShelfDays,
     daysUntilExpiry: daysUntilExpiry, addPantryItem: addPantryItem, updatePantryStatus: updatePantryStatus, setRebuy: setRebuy,
