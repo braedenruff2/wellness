@@ -296,11 +296,15 @@
   }
   /* Until Drive sync and the answers sheet are set up (in the phone app), one card on Home says what it gives and
      where to do it; "Not now" hides it for a week. */
+  /* 854: an answers file is set, it isn't the answers Doc, and the last read failed: the Doc is the fix */
+  function notAnswersDoc(st) {
+    return !!(st && st.answersConfigured && !st.answersPlain && st.answersError && !/answers-doc/i.test(st.answersName || ''));
+  }
   function syncNudge(now) {
     now = now || new Date();
     var st = driveState(); if (!st) return '';
     var step = !st.configured ? 'file' : st.answersSupported && !st.answersConfigured ? 'sheet'
-      : st.answersSupported && st.answersPlain ? 'plain' : '';
+      : st.answersSupported && st.answersPlain ? 'plain' : st.answersSupported && notAnswersDoc(st) ? 'notdoc' : '';
     if (!step) return '';
     // questions already waiting for the cloud can't come back without the sheet: then the card stays (no "Not now")
     var waiting = step !== 'file' ? st.pendingRequests || 0 : 0;
@@ -310,6 +314,16 @@
       return '<div class="card ui" id="wl-sync-nudge"><p><b>Answers: wrong file chosen.</b> This phone reads <b>' + esc(st.answersName) +
         '</b>, a plain file that never gets answers. Cloud answers go to the Google Doc <b>wellness-answers-doc</b> (blue doc icon)' +
         (waiting ? ', and ' + waiting + (waiting === 1 ? ' question is' : ' questions are') + ' waiting for it' : '') + '.</p>' +
+        '<div class="row"><a class="btn primary" href="#settings/sync" id="wl-sync-nudge-go">Fix it</a>' + (waiting ? '' : '<button class="link" id="wl-sync-later">Not now</button>') + '</div></div>';
+    }
+    if (step === 'notdoc') {
+      // 854: the old answers Sheet can't be read any more (Drive refuses it, or gives only a PDF that cuts answers off);
+      // a backup that is overdue matters more (his data), so that card comes first
+      if (backupDue(now)) return '';
+      if (!waiting && SH.syncLater && now.getTime() - Date.parse(SH.syncLater) < 7 * 864e5 && now.getTime() >= Date.parse(SH.syncLater)) return '';
+      return '<div class="card ui" id="wl-sync-nudge"><p><b>Answers from Claude can’t reach this phone.</b> Drive won’t give the app <b>' + esc(st.answersName) +
+        '</b>. Answers now come through the Google Doc <b>wellness-answers-doc</b> (blue doc icon): pick it once in Sync with Google Drive' +
+        (waiting ? '; ' + waiting + (waiting === 1 ? ' question is' : ' questions are') + ' waiting for it' : '') + '.</p>' +
         '<div class="row"><a class="btn primary" href="#settings/sync" id="wl-sync-nudge-go">Fix it</a>' + (waiting ? '' : '<button class="link" id="wl-sync-later">Not now</button>') + '</div></div>';
     }
     if (!waiting && SH.syncLater && now.getTime() - Date.parse(SH.syncLater) < 7 * 864e5 && now.getTime() >= Date.parse(SH.syncLater)) return '';
@@ -571,6 +585,7 @@
         h += '<p class="meta" id="wl-sync-ans" style="margin-top:10px">Answers sheet: <b>' + esc(s.answersName) + '</b> (checked on each sync).</p>';
         if (s.answersPlain) h += '<p class="no" id="wl-sync-ans-plain">That’s a plain file, not the answers Doc, so no answers will come through it. Tap Change answers sheet and pick <b>wellness-answers-doc</b> (the blue doc icon).</p>';
         if (s.answersError) h += '<p class="no" id="wl-sync-ans-err">' + esc(s.answersError) + '</p>';
+        if (notAnswersDoc(s) && !/answers-doc/.test(s.answersError)) h += '<p class="meta" id="wl-sync-ans-doc">Answers from cloud runs now come only through the Google Doc <b>wellness-answers-doc</b> (blue doc icon): tap Change answers sheet and pick it.</p>';
         h += '<div class="row"><button id="wl-sync-ans-pick">Change answers sheet</button><button class="link" id="wl-sync-ans-forget">Remove sheet</button></div>';
       }
     }

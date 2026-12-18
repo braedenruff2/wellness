@@ -380,6 +380,13 @@ const W = require('./lib/web.cjs');
       await page.goto(base + '#settings'); await page.goto(base + '#home'); await page.waitForSelector('#wl-backup');
       assert.deepStrictEqual(await small('#wl-backup a'), []);
       await t.noOverflow(['#home']);
+      // 854: synced lately, the answers sheet set but unreadable (not the Doc): the Doc card, same tap sizes
+      await page.evaluate(() => { window.__drive.lastSync = Date.now(); });
+      await page.goto(base + '#settings'); await page.goto(base + '#home');
+      await page.waitForSelector('#wl-sync-nudge');
+      assert.ok(/wellness-answers-doc/.test(await page.textContent('#wl-sync-nudge')));
+      assert.deepStrictEqual(await small('#wl-sync-nudge a, #wl-sync-nudge button'), []);
+      await t.noOverflow(['#home']);
       await page.evaluate(() => { window.__drive.answersConfigured = false; window.__drive.lastSync = Date.UTC(2026, 10, 22, 15, 0); });
       // Restore queued request and check unpaired Drive-sync #lk-advice-card on #link
       await page.evaluate(() => { window.__pcPaired = false; WL.driveSync.enqueue('advice', { question: 'How to pace workouts this week?' }, 'q1'); });
