@@ -937,7 +937,8 @@
 
   /* Match recipes against soon-to-spoil fridge items so perishables get used fast. */
   function matchExpiring(state, now, max) {
-    var soon = expiringSoon(state, now, 5);
+    // 857: never a recipe for food already past its day (a week-old chicken on a list nobody updated)
+    var soon = expiringSoon(state, now, 5).filter(function (x) { return x.daysLeft >= 0; });
     if (!soon.length) return [];
     return RECIPES.map(function (r) {
       var hits = [];
@@ -1052,7 +1053,7 @@
     if (fresh) {
       state.plan = { week: wk, days: {}, note: '', source: 'offline', updated: now.toISOString() };
     }
-    var soonNames = expiringSoon(state, now, 4).map(function (x) { return x.item.name; });
+    var soonNames = expiringSoon(state, now, 4).filter(function (x) { return x.daysLeft >= 0; }).map(function (x) { return x.item.name; }); // 857
     var used = {};
     days.forEach(function (d) {
       var slot = state.plan.days[d];
