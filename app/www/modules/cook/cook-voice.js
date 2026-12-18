@@ -380,6 +380,376 @@
   /* parse(text, {now, people: the planner's people, childName}) -> {text, actions: [...], unplaced: [...], ok}
      action: {kind: 'ate', who: ['me','child'], meal, date, foods: [{text, dip, known}], text}
              {kind: 'have', items: [{name, qty, unit, cat, soon: days|null}]} */
+  function parseChildAteFollow(seg, amt, childSubj, st) {
+    if (!(amt && childSubj && st.lastAte)) return false;
+    var restFood = seg.replace(CHILD_SUBJ_RE, '').replace(ATE_WORDS.filter(function (w) { return w[0] === amt; })[0][1], ' ')
+      .replace(/\b(?:only|just|ate|had|eaten|touched|it|her|hers|any|some|of|the|them|that|those|food|dinner|lunch|breakfast|snack|plate|bowl|really|not|much|then|at all)\b/g, ' ').replace(/[\s,.!]+/g, '');
+    if (restFood) return false;
+    if (st.lastAte.who.indexOf('child') < 0) st.lastAte.who.push('child');
+    st.lastAte.ate = amt;
+    return true;
+  }
+  function pushAteLine(seg, foods, who, said, forced, amt, st) {
+    var now = st.now, ctx = st.ctx, res = st.res, lastAte = st.lastAte, carry = st.carry;
+    // 832: "...and I had 2 bowls" / "I had the same" / "I had seconds": the food of the part before
+    if (lastAte && foods.length === 1 && lastAte.foods && lastAte.foods.length) {
+      var only = String(foods[0].text || '').trim().toLowerCase(), base = lastAte.foods.map(function (f) {
+        return String(f.text || '').replace(/^(?:(?:a\s+(?:few\s+)?bites?|most|half|all|a\s+little(?:\s+bit)?|a\s+bit|some|\d+(?:\.\d+)?|an?|one|two|three)\s+(?:of\s+)?(?:the\s+|her\s+|my\s+)?)/i, '');
+      }).filter(Boolean);
+      var am = /^((?:\d+|an?|one|two|three|four|a\s+couple(?:\s+of)?|a\s+few|more)\s+(?:bowls?|plates?|servings?|helpings?|portions?|plates?ful|cups?))$/.exec(only);
+      if (base.length && am) foods = [{ text: am[1].replace(/\s+of$/, '') + ' of ' + base.join(' and '), dip: false, known: lastAte.foods[0].known }];
+      else if (base.length && /^(?:the\s+same(?:\s+thing)?|same|seconds|more|another\s+(?:bowl|plate|helping|serving))$/.test(only)) {
+        foods = lastAte.foods.map(function (f, k) { return { text: /^seconds$|^more$|^another/.test(only) ? base[k] : f.text, dip: f.dip, known: f.known }; });
+      }
+    }
+    var act = { kind: 'ate', who: who, meal: mealFor(seg, now), date: dateFor(seg, now), foods: foods,
+      text: foods.map(function (f) { return f.text; }).join(', ') };
+    var ownDay = /\b(?:yesterday|last night|today|this morning|tonight)\b/.test(seg);
+    var mealSaid = !!forced || !!namedMeal(seg) || !!(carry && carry.meal);
+    if (forced) act.meal = forced;
+    else if (carry && !namedMeal(seg) && carry.meal) act.meal = carry.meal;
+    if (carry && !ownDay && carry.day) act.date = carry.date;
+    st.carry = { meal: namedMeal(seg) || (carry && carry.meal) || null, day: ownDay || !!(carry && carry.day), date: ownDay ? act.date : carry ? carry.date : act.date };
+    // 748: today's planned meal ("we had the tinola"): the card offers "Mark <meal> made" (ticked); the food log
+    // line goes under that meal unless he named another
+    var pl = act.date === K().iso(now) ? plannedFor(foods, ctx.planned, act.meal, said) : null;
+    if (pl) { act.made = pl; act.markMade = true; if (!mealSaid) act.meal = pl.meal; }
+    // 826: an earlier day with no meal said ("we had adobo yesterday"): that day's planned meal of the dish, else a
+    // dish it knows is dinner (not the meal of the clock now)
+    else if (!mealSaid && act.date < K().iso(now) && !SNACK_CTX_RE.test(seg)) {
+      var pdy = ctx.plan && ctx.plan[act.date], pastPl = pdy ? plannedFor(foods, ['breakfast', 'lunch', 'dinner'].map(function (ml) {
+        var x = pdy[ml]; return x && x.title && x.status !== 'skipped' && x.status !== 'out' ? { meal: ml, title: String(x.title).replace(/^Leftovers:\s*/i, '') } : null;
+      }).filter(Boolean), 'dinner', said) : null;
+      if (pastPl) act.meal = pastPl.meal;
+      else if ((K().RECIPES || []).some(function (r) { return r && r.title && foods.some(function (f) { return namesDish(f, r.title, true); }); })) act.meal = 'dinner';
+      if (act.meal !== mealFor(seg, now)) st.carry.meal = act.meal; // "...and she ate rice": the same meal
+    }
+    // 746: a dish that's in the fridge as cooked food: the card offers taking a serving of it (ticked, unless it's
+    // also today's planned meal and he didn't say leftover: then he most likely made it fresh)
+    var amtL = forced ? childAte(said) : amt; // a two-meal sentence: only the part that says it
+    if (amtL && who.indexOf('child') >= 0) {
+      act.ate = amtL;
+      // "she ate a few bites of rice": the food is the rice
+      act.foods = foods = foods.map(function (f) { return { text: f.text.replace(/^(?:a\s+(?:few\s+)?bites?|most|half|all|a\s+little(?:\s+bit)?|a\s+bit)\s+of\s+(?:the\s+|her\s+)?/i, ''), dip: f.dip, known: f.known }; });
+      act.text = foods.map(function (f) { return f.text; }).join(', ');
+      // "she ate everything" with nothing said before: which food isn't known: the chat, not a guess
+      if (/^(?:everything|it|all of it|most of it|half of it|seconds|more|nothing|none of it)$/.test(act.text.trim())) { res.unplaced.push(seg); return false; }
+    }
+    // 797: "we ate out yesterday" / "we had dinner out": no food named (not a food called "out")
+    // 808: "she had lunch at daycare", "I had lunch at work": what isn't known, but the meal happened: "<Meal> at <place>"
+    var away = /^at\s+(daycare|day\s*care|school|preschool|work|the\s+office|church|camp|the\s+sitter's|(?:her|the)\s+(?:nanny|babysitter)'s)$/.exec(act.text.trim());
+    if (away && act.meal) {
+      if (!namedMeal(seg) && !forced && !(st.carry && st.carry.meal)) act.meal = now.getHours() < 10 ? 'breakfast' : 'lunch'; // daycare / school / work: lunch unless he said
+      act.text = act.meal.charAt(0).toUpperCase() + act.meal.slice(1) + ' at ' + away[1].replace(/^day\s*care$/, 'daycare');
+      act.foods = foods = [{ text: act.text, dip: false, known: false }];
+    } else if (/^(?:out|outside|out\s+(?:at|with)\b.*|at\s+.+|nothing|none|anything|not\s+much|(?:some\s+)?(?:guests?|people|friends|visitors|company)(?:\s+over)?)$/.test(act.text.trim())) { res.unplaced.push(seg); return false; }
+    st.lastAte = act;
+    var ck = cookedFor(foods, ctx.cooked, said);
+    // 756: just "leftovers": the one cooked dish in the fridge, or a choice of them (newest first)
+    if (!ck && foods.length === 1 && /^(?:the\s+|some\s+|our\s+|a\s+few\s+)?left ?overs?$/i.test(foods[0].text) && Array.isArray(ctx.cooked)) {
+      var lefts = ctx.cooked.filter(function (c) { return c && c.servings > 0 && typeof c.key === 'string'; })
+        .sort(function (x, y) { return String(y.made || '') > String(x.made || '') ? 1 : -1; })
+        .map(function (c) { return { key: c.key, title: String(c.title || ''), servings: c.servings, made: c.made }; });
+      if (lefts.length) {
+        ck = lefts[0];
+        if (lefts.length > 1) act.cookedChoices = lefts.slice(0, 8);
+        act.text = 'leftover ' + ck.title; act.foods = [{ text: act.text, dip: false, known: foods[0].known }];
+      }
+    }
+    if (ck) {
+      act.cooked = ck; act.takeCooked = !pl;
+      // 752: "the last of the adobo", "finished the tinola", "the rest of it": all of it is gone
+      if (/\b(?:the\s+last\s+of|the\s+rest\s+of|all\s+(?:of\s+)?the|finished(?:\s+off)?)\b/.test(seg) || ck.servings <= 1) act.cookedAll = true;
+    }
+    res.actions.push(act);
+    return true;
+  }
+  function parsePlan(seg, st) {
+    var now = st.now, ctx = st.ctx, res = st.res;
+    // 821: "we're having 4 guests for dinner tomorrow and making adobo": a Guests card and a Plan a meal card (the
+    // day and meal said once go to both halves)
+    var gsp = GUESTS_RE.test(seg) && GUEST_DISH_RE.exec(seg);
+    if (gsp && GUESTS_RE.test(gsp[1]) && !GUESTS_RE.test(gsp[2])) {
+      var gDay = /\b(?:tomorrow|tonight|today|this\s+(?:morning|evening)|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/, gMeal = /\b(?:breakfast|lunch|dinner|supper)\b/;
+      var gHead = gsp[1], gTail = gsp[2];
+      if (!gDay.test(gHead) && gDay.test(gTail)) gHead += ' ' + gDay.exec(gTail)[0];
+      if (!gMeal.test(gHead) && gMeal.test(gTail)) gHead += ' for ' + gMeal.exec(gTail)[0];
+      var ga = guestsFor(gHead, now, ctx);
+      if (ga) {
+        if (!gDay.test(gTail) && gDay.test(gHead)) gTail += ' ' + gDay.exec(gHead)[0];
+        if (!gMeal.test(gTail)) gTail += ' for ' + ga.meal;
+        if (!PLAN_WHEN_RE.test(gTail)) gTail += ' today';
+        var gFun = /^(?:something|anything|food|fun|a\s+(?:good|great|nice|fun)\s+time|a\s+blast|a\s+(?:party|celebration|get-?together)|drinks|games|a\s+game\s+night)\b/.test(gsp[2]);
+        var gp = gFun ? null : planFor("let's have " + gTail, now, ctx);
+        res.actions.push(ga); st.lastHave = null; st.lastAte = null; st.lastCooked = null;
+        if (gp && gp.date === ga.date && gp.meal === ga.meal && !gp.status) { ga.slotTitle = gp.title; res.actions.push(gp); }
+        else if (!gFun && /\b(?:making|cooking|make|cook)\s+\S+$/.test(seg.slice(0, seg.length - gsp[2].length) + gsp[2].split(' ')[0])) res.unplaced.push(gsp[2]);
+        return true;
+      }
+    }
+    // 824 / 825: "adobo for dinner on Saturday and Sunday", "adobo tomorrow for lunch and dinner": the same dish, two meals
+    var pv2 = PLAN_VERB_RE.exec(seg);
+    if (pv2 && !MAMA_PLAN_RE.test(seg)) {
+      var twoD = new RegExp('\\b(today|tonight|tomorrow|' + PLAN_DAYS + ')\\s+(?:and|&)\\s+(?:on\\s+)?(tomorrow|' + PLAN_DAYS + ')\\b').exec(seg),
+        twoM = /\b(breakfast|lunch|dinner|supper)\s+(?:and|&)\s+(?:for\s+)?(lunch|dinner|supper)\b/.exec(seg), two = twoD || twoM;
+      if (two) {
+        var tv = [seg];
+        [twoD, twoM].forEach(function (m) {
+          if (m) tv = [].concat.apply([], tv.map(function (x) { return [x.replace(m[0], m[1]), x.replace(m[0], m[2])]; }));
+        });
+        var tp = tv.map(function (x) { return planFor(x, now, ctx); }), tkeys = {};
+        if (tp.every(function (a) { return a && !a.status && !tkeys[a.date + a.meal] && (tkeys[a.date + a.meal] = 1); })) {
+          tp.forEach(function (a) { res.actions.push(a); }); st.lastHave = null; st.lastAte = null; st.lastCooked = null; return true;
+        }
+      }
+    }
+    // 769: a meal to plan ("make tinola tomorrow")
+    // 815: "make tinola tomorrow and adobo on friday", "pancit for lunch tomorrow and sinigang for dinner": two meals
+    var pv = PLAN_VERB_RE.exec(seg);
+    if (pv && !MAMA_PLAN_RE.test(seg)) {
+      var pHead = seg.slice(0, pv.index + pv[0].length), pParts = seg.slice(pv.index + pv[0].length).split(/\s*,?\s+and\s+(?:then\s+)?/);
+      if (pParts.length === 2 && PLAN_WHEN_RE.test(pParts[0]) && PLAN_WHEN_RE.test(pParts[1])) {
+        var dayW = /\b(?:tomorrow|tonight|today|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/, p2 = pParts[1];
+        if (!dayW.test(p2) && dayW.test(pParts[0])) p2 += ' ' + dayW.exec(pParts[0])[0];
+        var pa1 = planFor(pHead + pParts[0], now, ctx), pa2 = planFor("let's have " + p2, now, ctx);
+        if (pa1 && pa2 && !(pa1.date === pa2.date && pa1.meal === pa2.meal)) { res.actions.push(pa1, pa2); st.lastHave = null; st.lastAte = null; st.lastCooked = null; return true; }
+      }
+    }
+    var pl = slotStatusFor(seg, now, ctx) || planFor(seg, now, ctx);
+    if (pl) {
+      res.actions.push(pl); st.lastHave = null; st.lastAte = null; st.lastCooked = null;
+      // 812: "we ordered pizza tonight": the pizza in the food log too (who ate it: "we")
+      if (pl.status === 'out' && pl.past && pl.food) {
+        var tf = eatFoods(pl.food);
+        if (tf.length) res.actions.push({ kind: 'ate', who: /^(?:and\s+|so\s+|then\s+)?i\b/.test(seg) ? ['me'] : st.c.weWho.slice(), meal: pl.meal, date: pl.date, foods: tf,
+          text: tf.map(function (f) { return f.text; }).join(', ') });
+      }
+      return true;
+    }
+    // 802: "I cooked tinola for dinner": cooked food (and today's planned meal made)
+    var cmade = cookedMade(seg, now, ctx);
+    if (cmade) { res.actions.push(cmade); st.lastHave = null; st.lastAte = null; st.lastCooked = cmade; return true; }
+    // 823: "let's have tinola this weekend", "we'll make adobo next week": a plan it can't place (no day this week):
+    // the chat, never a fridge item called "tinola this weekend" or a meal eaten
+    if (FUTURE_PLAN_RE.test(seg)) { res.unplaced.push(seg); st.lastHave = null; st.lastAte = null; return true; }
+    return false;
+  }
+  function parseFreezeOrThaw(seg, e, st) {
+    var ctx = st.ctx, res = st.res;
+    // 787: into the freezer (cooked food from the fridge list, or a fridge item)
+    var fzm = FREEZE_IN_RE.exec(seg) || FREEZE_RE.exec(seg);
+    if (fzm && !(e && e.index < fzm.index)) {
+      var frzPart = fzm[1].replace(/\b(?:for|so|because|since|before|until|to\s+(?:keep|save|have))\b.*$/, '').replace(/\s+(?:in(?:to)?\s+the\s+freezer|now|today|tonight)$/, '');
+      var frzItems = splitList(frzPart).slice(0, MAX_ITEMS).map(function (p) {
+        var n = null, q = p.trim(), m;
+        if ((m = /^(?:the\s+)?(?:rest|remainder|last)\s+of\s+(?:the\s+|it|them)?/.exec(q))) q = q.slice(m[0].length);
+        if ((m = /^(\d+|a|an|one|two|three|four|five|six)\s+(?:servings?|portions?|bowls?|containers?|tubs?|boxes?)\s+of\s+(?:the\s+)?/.exec(q))) {
+          n = /^\d+$/.test(m[1]) ? +m[1] : { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 }[m[1]]; q = q.slice(m[0].length);
+        }
+        q = q.replace(/^(?:the\s+|some\s+(?:of\s+the\s+)?|our\s+|all\s+(?:of\s+)?the\s+)?/, '').replace(/^left ?overs?\s+(?:of\s+(?:the\s+)?)?/, '').replace(/^leftover\s+/, '').trim();
+        // "froze the rest", "put the leftovers in the freezer": the dish just eaten, or the only one in the fridge
+        if (!q || /^(?:it|them|that|those|these|rest|left ?overs?)$/.test(q)) {
+          var lc = st.lastAte && st.lastAte.cooked ? st.lastAte.cooked : null;
+          var only = (ctx.cooked || []).filter(function (c) { return c && c.servings > 0; });
+          if (!lc && only.length === 1) lc = only[0];
+          return lc ? { name: lc.title, cooked: { key: lc.key, title: lc.title, servings: lc.servings, made: lc.made }, servings: n, rest: !!(st.lastAte && st.lastAte.cooked) } : null;
+        }
+        var ck = cookedFor([{ text: q }], ctx.cooked, 'the');
+        if (ck) return { name: ck.title, cooked: ck, servings: n };
+        var an = amountName(q);
+        if (!an.name || /^(?:it|them|that|this|some|stuff|food|we|i|something|everything)$/.test(an.name)) return null;
+        return { name: an.name.replace(/^frozen\s+/, ''), cooked: null, servings: null };
+      }).filter(Boolean);
+      if (!frzItems.length) { res.unplaced.push(seg); return true; }
+      res.actions.push({ kind: 'freeze', items: frzItems });
+      st.lastHave = null; st.lastAte = null;
+      return true;
+    }
+    // 786: out of the freezer to thaw (not "we ate the chicken I thawed")
+    var tw = THAW_OUT_RE.exec(seg) || THAW_RE.exec(seg) || THAWING_RE.exec(seg);
+    if (tw && !(e && e.index < tw.index)) {
+      var thawPart = tw[1].replace(/\b(?:for|in|to|overnight|tonight|today|tomorrow|this\s+morning|in\s+the\s+fridge|so\s+we|so\s+i)\b.*$/, '')
+        .replace(/^(?:we|i)\s+(?:have|'ve|got)\s+/, '').replace(/\s+(?:out|thawing|defrosting)$/, '');
+      var thawItems = splitList(thawPart).slice(0, MAX_ITEMS).map(function (p) {
+        var an = amountName(p.replace(/^(?:frozen|some\s+of\s+the|some)\s+/, ''));
+        if (!an.name || /^(?:it|them|that|this|some|stuff|food|we|i|something)$/.test(an.name)) return null;
+        return { name: an.name.replace(/^frozen\s+/, ''), cat: guessCat(an.name) };
+      }).filter(Boolean);
+      if (!thawItems.length) { res.unplaced.push(seg); return true; }
+      res.actions.push({ kind: 'thaw', items: thawItems });
+      st.lastHave = null; st.lastAte = null;
+      return true;
+    }
+    return false;
+  }
+  function parseGone(seg, e, st) {
+    var res = st.res;
+    // 767: "we threw out the spinach", "the milk went bad"
+    var tz = TOSS_RE.exec(seg), bz = BAD_RE.exec(seg);
+    // "the spinach went bad so we threw it out": the thing is the one that went bad
+    if (tz && bz && /^\s*(?:it|them|those|that|these)\b/.test(seg.slice(tz.index + tz[0].length))) tz = null;
+    if (tz) bz = null;
+    var hadTo = e && e[1] === 'had' && /^had\s+to\s+(?:throw|toss|bin|chuck|dump|get\s+rid)/.test(seg.slice(e.index));
+    if (!((tz || bz) && !(e && e.index < (tz || bz).index && !hadTo))) return false;
+    var part = tz ? seg.slice(tz.index + tz[0].length) : seg.slice(0, bz.index);
+    if (bz) part = part.replace(/^.*\b(?:and|but|so|also)\s+/, '');
+    var goneItems = splitList(part.replace(/\b(?:because|cause|since|as)\b.*$/, '').replace(/\b(?:it|they|them)\s+(?:went|was|were)\b.*$/, '')).slice(0, MAX_ITEMS).map(function (p) {
+      var an = amountName(p.replace(/\b(?:old|the rest of the|the last of the|all the|some of the|expired|spoiled|spoilt|moldy|mouldy|rotten)\s+/g, ''));
+      if (!an.name || /^(?:it|them|that|this|some|everything|stuff|food|we|i)$/.test(an.name)) return null;
+      return { name: an.name };
+    }).filter(Boolean);
+    if (!goneItems.length) { res.unplaced.push(seg); return true; }
+    res.actions.push({ kind: 'gone', items: goneItems });
+    st.lastHave = null; st.lastAte = null;
+    return true;
+  }
+  function parseOut(seg, o, e, st) {
+    var ctx = st.ctx, res = st.res;
+    // 829: "we finished the milk": a fridge item (not a cooked dish) is used up -> Out, as "we're out of milk"
+    var fin = !o && FINISHED_RE.exec(seg);
+    if (fin && Array.isArray(ctx.pantry) && ctx.pantry.length && !cookedFor([{ text: fin[1] }], ctx.cooked, 'the')) {
+      var pnorm = function (x) { return String(x || '').toLowerCase().replace(/[^a-z\s]/g, '').replace(/\s+/g, ' ').trim().replace(/(?:es|s)$/, ''); };
+      var pset = {}; ctx.pantry.forEach(function (n) { pset[pnorm(n)] = String(n); });
+      var finItems = splitList(fin[1].replace(/\b(?:now|today|again|already|too|off)\b/g, '').replace(/^(?:the|our|my)\s+/, '')).map(function (p) {
+        var n = p.replace(/^(?:the|our|my|all\s+the)\s+/, '').trim(); return pset[pnorm(n)] ? { name: pset[pnorm(n)], cat: guessCat(n) } : null;
+      });
+      if (finItems.length && finItems.length <= MAX_ITEMS && finItems.every(Boolean)) { res.actions.push({ kind: 'out', items: finItems }); st.lastHave = null; st.lastAte = null; return true; }
+    }
+    // 747: ran out of something -> the fridge item set to Out, and it goes on the shopping list
+    if (!(o && (!e || o.index < e.index))) return false;
+    // 828: "out of eggs and low on milk": each part with its own Out / Low
+    var outParts = seg.slice(o.index + o[0].length).split(OUT_MORE_RE), outActs = [], outBad = false;
+    outParts.forEach(function (part, pi) {
+      var low = pi === 0 ? /\brunning\b|\blow\s+on\b|\b(?:almost|nearly|about)\s+out\b/.test(o[0]) : !/^(?:(?:all|completely|totally)\s+)?out\s+of\b|^ran\s+out\s+of\b/.test(part);
+      if (pi > 0) part = part.replace(/^(?:(?:all|completely|totally|almost|nearly|getting|running|kind\s+of|a\s+bit)\s+)*(?:out\s+of|low\s+on|ran\s+out\s+of)\s+/, '');
+      var items = splitList(part.replace(/\b(?:now|today|again|already|too)\b/g, '')).slice(0, MAX_ITEMS).map(function (p) {
+        var an = amountName(p);
+        if (!an.name || /^(?:it|them|that|this|some|any|everything|stuff|food)$/.test(an.name)) return null;
+        return { name: an.name, cat: guessCat(an.name) };
+      }).filter(Boolean);
+      if (!items.length) { outBad = true; return; }
+      var prevA = outActs.filter(function (x) { return !!x.low === low; })[0];
+      if (prevA) prevA.items = prevA.items.concat(items).slice(0, MAX_ITEMS);
+      else outActs.push(low ? { kind: 'out', items: items, low: true } : { kind: 'out', items: items }); // "running out of" / "low on": low, still to buy
+    });
+    if (!outActs.length || outBad) { res.unplaced.push(seg); return true; }
+    outActs.forEach(function (x) { res.actions.push(x); });
+    st.lastHave = null;
+    return true;
+  }
+  function parseAte(seg, e, amt, st) {
+    var res = st.res, c = st.c;
+    var subject = seg.slice(0, e.index).trim();
+    // 772: two meals in one breath: "oatmeal for breakfast and rice for lunch", "oatmeal, then for lunch rice and adobo"
+    var groups = mealGroups(seg.slice(e.index + e[0].length), namedMeal(subject));
+    if (groups && groups.length > 1) {
+      var whoG = whoFrom(subject, c);
+      if (!whoG.length) { res.unplaced.push(seg); return true; }
+      groups.forEach(function (g) {
+        var fg = eatFoods(g.text); if (!fg.length) return;
+        pushAteLine(seg, fg, whoG.slice(), g.text, g.meal || null, amt, st);
+      });
+      st.lastHave = null;
+      return true;
+    }
+    var foods = eatFoods(seg.slice(e.index + e[0].length));
+    if (!foods.length) { res.unplaced.push(seg); return true; }
+    var who = whoFrom(subject, c);
+    if (!who.length) { res.unplaced.push(seg); return true; } // someone else ate (Mama, a guest): not his food log
+    pushAteLine(seg, foods, who, seg.slice(e.index + e[0].length), null, amt, st);
+    st.lastHave = null;
+    return true;
+  }
+  function parseHave(seg, h, st) {
+    var now = st.now, ctx = st.ctx, res = st.res;
+    var after = seg.slice(h.index + h[0].length);
+    var allSoon = false;
+    // "..., they all need using up" in the same part
+    var tail = /,?\s*(?:and\s+)?(?:they|these|those|both|it all|all of (?:it|them))\b.*$/i.exec(after);
+    if (tail && SOON_RE.test(tail[0])) { allSoon = soonDays(tail[0], now); after = after.slice(0, tail.index); }
+    // 805: "..., we need to use them by friday", "and we should use it by tomorrow", ", use them soon"
+    var useTail = /\s*,?\s*(?:(?:and|so|but)\s+)?(?:(?:we|i)\s+(?:really\s+)?(?:need|have|got)\s+to\s+|(?:we|i)\s+should\s+|need\s+to\s+|have\s+to\s+|let'?s\s+|gotta\s+)?use\s+(?:up\s+)?(?:it|them|those|these|both|all\s+of\s+(?:it|them))\b(.*)$/i.exec(after);
+    if (useTail) { allSoon = soonDays(useTail[1] || '', now); after = after.slice(0, useTail.index); }
+    // cooked food ("2 servings left", "leftover adobo") is the cooked-food list's, which the Cooking chat plans: ask
+    if (/\b(?:servings?|portions?|leftovers?|left ?over)\b|\b(?:bowls?|plates?|containers?|tubs?)\s+(?:of\s+[a-z' ]{2,40}?\s+)?left\b/.test(after)) {
+      // 759: "2 servings of adobo left", "leftover tinola, about 3 bowls": the cooked-food list, when the dish is known
+      var ca = cookedHave(after, ctx);
+      // "we had sinigang for dinner and there's 3 servings left": no dish named: the one just eaten
+      // with a side ("adobo and rice"): the one food that isn't a staple
+      var ateDish = st.lastAte && st.lastAte.foods.filter(function (f) { return !/^(?:(?:white|brown|garlic|fried|steamed|plain)\s+)?(?:rice|bread|toast|noodles|pasta|salad|veggies|vegetables|water|milk|juice|coffee|tea|soup)$/.test(String(f.text || '').trim()); });
+      var justAte = !ca && st.lastAte && ateDish.length === 1 && !/[a-z]{3,}/.test(after.replace(/\b(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|couple|few|about|around|maybe|some|more|still|servings?|portions?|bowls?|plates?|containers?|tubs?|of|it|left ?over|leftovers?|left|in|the|fridge)\b/g, ' '))
+        ? ateDish[0].text.replace(/^(?:the|some|our|leftover)\s+/, '') : '';
+      if (justAte) {
+        ca = cookedHave(after + ' ' + justAte, ctx);
+        if (!ca && !st.lastAte.cooked && /^(?:lunch|dinner)$/.test(st.lastAte.meal) && st.lastAte.date >= K().iso(new Date(now.getTime() - 864e5))) {
+          var nj = cookedHave(after + ' ' + justAte, { cooked: [], made: [{ date: st.lastAte.date, meal: st.lastAte.meal, title: justAte.charAt(0).toUpperCase() + justAte.slice(1) }] });
+          if (nj) ca = nj;
+        }
+      }
+      if (!ca && st.lastCooked && st.lastCooked.servings == null) {
+        var lcn = /\b(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|a couple of|a couple|a few)\s+(?:more\s+)?(?:servings?|portions?|bowls?|plates?|containers?|tubs?)\b/.exec(after);
+        if (lcn) { st.lastCooked.servings = Math.max(0, Math.min(20, Math.round(numOf(lcn[1])))); st.lastCooked = null; return true; }
+      }
+      if (ca) { res.actions.push(ca); st.lastHave = null; st.lastAte = null; return true; }
+      res.unplaced.push(justAte ? seg + ' (the ' + justAte + ')' : seg); return true;
+    }
+    // 830: "milk, eggs and bread at costco today": where and when they were bought aren't part of the last item
+    after = after.replace(/\s+(?:today|yesterday|this\s+morning|this\s+afternoon|earlier|just\s+now)\s*$/i, '')
+      .replace(/\s+(?:at|from)\s+(?!(?:the\s+)?(?:freezer|fridge|pantry|garden)\b)(?:the\s+)?(?:costco|walmart|sobeys|superstore|no\s*frills|atlantic\s+superstore|seafood\s+city|[a-z' &]{2,30}?\s+(?:store|market|grocery|shop|mart|bakery)|store|market|bakery|grocery\s+store|farmers\s+market)(?:\s+(?:today|yesterday|this\s+morning|earlier))?\s*$/i, '');
+    var items = splitList(after).slice(0, MAX_ITEMS).map(function (p) {
+      var soon = SOON_RE.test(p) ? soonDays(p + ' ' + seg, now) : /\b(?:over-?ripe|really\s+ripe|very\s+ripe|that\s+(?:are|is)\s+ripe|ripe)\b/.test(p) ? 2 : null; // 801: ripe: use soon
+      var an = amountName(stripSoon(p));
+      if (!an.name || /^(?:it|them|that|this|some|any)$/.test(an.name)) return null;
+      if (/^(?:(?:extra|more|some)\s+)?(?:guests?|people|friends?|visitors?|company|kids|time|plans?|a\s+party|work|school|daycare|no\s+idea)$/.test(an.name)) return null; // 807: "we have guests" isn't a fridge item
+      if (soon == null && allSoon !== false) soon = allSoon;
+      // 766: "chicken in the freezer", "frozen peas", "...in the freezer" said once for the list: the Frozen shelf
+      var frozen = /\bfrozen\b|\bin\s+the\s+freezer\b/.test(p) ||
+        (/\bin\s+the\s+freezer\b/.test(after.slice(after.lastIndexOf(p))) && /^(?:meat|produce)$/.test(guessCat(an.name)));
+      return { name: an.name.replace(/^frozen\s+/, ''), qty: an.qty, unit: an.unit, cat: frozen ? 'frozen' : /^(?:can|tin|jar)$/.test(an.unit) ? 'pantry' : guessCat(an.name), soon: frozen ? null : soon };
+    }).filter(Boolean);
+    if (!items.length) { res.unplaced.push(seg); return true; }
+    st.lastAte = null;
+    st.lastHave = { kind: 'have', items: items };
+    if (/^(?:bought|picked up|grabbed|stocked up on)$/.test(h[1])) st.lastHave.bought = true; // 757: may tick the shopping list
+    res.actions.push(st.lastHave);
+    return true;
+  }
+  function parseSoon(seg, st) {
+    var now = st.now, res = st.res;
+    // "they need using up soon" after a fridge part: all of that part's items
+    if (st.lastHave && SUBJ_ALL_RE.test(seg) && SOON_RE.test(seg)) {
+      var sd = soonDays(seg, now);
+      st.lastHave.items.forEach(function (it) { if (it.soon == null) it.soon = sd; });
+      return true;
+    }
+    // 801: "we need to use the chicken by friday", "use the spinach soon", "the yogurt expires tomorrow": use soon
+    var ub = USE_BY_RE.exec(seg) || EXPIRES_RE.exec(seg) || USE_UP_RE.exec(seg);
+    // 805: "we have chicken thighs" then "we need to use them by friday": that part's items
+    if (ub && st.lastHave && /^(?:up\s+)?(?:it|them|those|these|both|all\s+of\s+(?:it|them))(?:\s+up)?$/.test(ub[1].trim())) {
+      var ubd = soonDays(ub[2], now);
+      st.lastHave.items.forEach(function (it) { if (it.cat !== 'frozen') it.soon = ubd; });
+      return true;
+    }
+    if (ub) {
+      var ubItems = splitList(ub[1].replace(/^(?:the|our|my|some|all\s+(?:of\s+)?the)\s+/, '').replace(/\s+up$/, '')).slice(0, MAX_ITEMS).map(function (p) {
+        var an = amountName(p.replace(/^(?:the|our|my)\s+/, ''));
+        if (!an.name || /^(?:it|them|that|this|they|we|i|some|everything|stuff|food|up|what\s+we\s+have)$/.test(an.name)) return null;
+        return { name: an.name, qty: an.qty, unit: an.unit, cat: guessCat(an.name), soon: soonDays(ub[2], now) };
+      }).filter(Boolean);
+      if (ubItems.length) { st.lastHave = { kind: 'have', soonOnly: true, items: ubItems }; res.actions.push(st.lastHave); return true; }
+    }
+    // 768: "the bananas are going bad", "the spinach is about to go off": use those soon (no have-verb needed)
+    if (SOON_RE.test(seg) && !SUBJ_ALL_RE.test(seg)) {
+      var subj = stripSoon(seg).replace(/\s+(?:is|are|'s|'re|was|were)\s*$/i, '').replace(/^(?:and|but|so|also)\s+/, '');
+      var soonItems = splitList(subj).slice(0, MAX_ITEMS).map(function (p) {
+        var an = amountName(p);
+        if (!an.name || /^(?:it|them|that|this|they|we|i|some|everything|stuff|food)$/.test(an.name) || /^(?:we|i|you|let's|need|have|should|gotta)\b/.test(an.name)) return null; // 805: "we need to (use them up)"
+        return { name: an.name, qty: an.qty, unit: an.unit, cat: guessCat(an.name), soon: soonDays(seg, now) };
+      }).filter(Boolean);
+      if (soonItems.length) { st.lastHave = { kind: 'have', soonOnly: true, items: soonItems }; res.actions.push(st.lastHave); return true; }
+    }
+    return false;
+  }
   function parse(text, ctx) {
     ctx = ctx || {};
     var now = ctx.now instanceof Date ? ctx.now : new Date();
@@ -392,7 +762,7 @@
     var said = clean(text);
     var t = stripWake(said).toLowerCase();
     var res = { text: said, actions: [], unplaced: [], ok: false };
-    var lastHave = null, lastAte = null, carry = null, lastCooked = null; // 802: lastCooked takes a "... and there are 4 servings" after it // 771: the meal / day said once for the whole sentence
+    var st = { now: now, ctx: ctx, c: c, res: res, lastHave: null, lastAte: null, carry: null, lastCooked: null }; // 802: lastCooked takes a "... and there are 4 servings" after it // 771: the meal / day said once for the whole sentence
     // 797: "no dinner tomorrow, we are at a party": the reason is its own part; it goes with the meal and day before it
     var segs = segments(t).reduce(function (acc, sg) {
       var prev = acc[acc.length - 1];
@@ -415,361 +785,13 @@
       }
       // 762: "...and she ate most of it", "but she barely touched it": how much she ate of what came just before
       var amt = childAte(seg), childSubj = CHILD_SUBJ_RE.test(seg) || (c.childName && seg.indexOf(c.childName.toLowerCase()) === 0);
-      /* one eaten line (744) with its offers: today's planned meal (748), cooked food (746/752/756), how much she ate (762);
-         false when it went to the chat. forced: the meal a two-meal sentence named for it (772) */
-      function ateLine(foods, who, said, forced) {
-          // 832: "...and I had 2 bowls" / "I had the same" / "I had seconds": the food of the part before
-          if (lastAte && foods.length === 1 && lastAte.foods && lastAte.foods.length) {
-            var only = String(foods[0].text || '').trim().toLowerCase(), base = lastAte.foods.map(function (f) {
-              return String(f.text || '').replace(/^(?:(?:a\s+(?:few\s+)?bites?|most|half|all|a\s+little(?:\s+bit)?|a\s+bit|some|\d+(?:\.\d+)?|an?|one|two|three)\s+(?:of\s+)?(?:the\s+|her\s+|my\s+)?)/i, '');
-            }).filter(Boolean);
-            var am = /^((?:\d+|an?|one|two|three|four|a\s+couple(?:\s+of)?|a\s+few|more)\s+(?:bowls?|plates?|servings?|helpings?|portions?|plates?ful|cups?))$/.exec(only);
-            if (base.length && am) foods = [{ text: am[1].replace(/\s+of$/, '') + ' of ' + base.join(' and '), dip: false, known: lastAte.foods[0].known }];
-            else if (base.length && /^(?:the\s+same(?:\s+thing)?|same|seconds|more|another\s+(?:bowl|plate|helping|serving))$/.test(only)) {
-              foods = lastAte.foods.map(function (f, k) { return { text: /^seconds$|^more$|^another/.test(only) ? base[k] : f.text, dip: f.dip, known: f.known }; });
-            }
-          }
-          var act = { kind: 'ate', who: who, meal: mealFor(seg, now), date: dateFor(seg, now), foods: foods,
-            text: foods.map(function (f) { return f.text; }).join(', ') };
-          var ownDay = /\b(?:yesterday|last night|today|this morning|tonight)\b/.test(seg);
-          var mealSaid = !!forced || !!namedMeal(seg) || !!(carry && carry.meal);
-          if (forced) act.meal = forced;
-          else if (carry && !namedMeal(seg) && carry.meal) act.meal = carry.meal;
-          if (carry && !ownDay && carry.day) act.date = carry.date;
-          carry = { meal: namedMeal(seg) || (carry && carry.meal) || null, day: ownDay || !!(carry && carry.day), date: ownDay ? act.date : carry ? carry.date : act.date };
-          // 748: today's planned meal ("we had the tinola"): the card offers "Mark <meal> made" (ticked); the food log
-          // line goes under that meal unless he named another
-          var pl = act.date === K().iso(now) ? plannedFor(foods, ctx.planned, act.meal, said) : null;
-          if (pl) { act.made = pl; act.markMade = true; if (!mealSaid) act.meal = pl.meal; }
-          // 826: an earlier day with no meal said ("we had adobo yesterday"): that day's planned meal of the dish, else a
-          // dish it knows is dinner (not the meal of the clock now)
-          else if (!mealSaid && act.date < K().iso(now) && !SNACK_CTX_RE.test(seg)) {
-            var pdy = ctx.plan && ctx.plan[act.date], pastPl = pdy ? plannedFor(foods, ['breakfast', 'lunch', 'dinner'].map(function (ml) {
-              var x = pdy[ml]; return x && x.title && x.status !== 'skipped' && x.status !== 'out' ? { meal: ml, title: String(x.title).replace(/^Leftovers:\s*/i, '') } : null;
-            }).filter(Boolean), 'dinner', said) : null;
-            if (pastPl) act.meal = pastPl.meal;
-            else if ((K().RECIPES || []).some(function (r) { return r && r.title && foods.some(function (f) { return namesDish(f, r.title, true); }); })) act.meal = 'dinner';
-            if (act.meal !== mealFor(seg, now)) carry.meal = act.meal; // "...and she ate rice": the same meal
-          }
-          // 746: a dish that's in the fridge as cooked food: the card offers taking a serving of it (ticked, unless it's
-          // also today's planned meal and he didn't say leftover: then he most likely made it fresh)
-          var amtL = forced ? childAte(said) : amt; // a two-meal sentence: only the part that says it
-          if (amtL && who.indexOf('child') >= 0) {
-            act.ate = amtL;
-            // "she ate a few bites of rice": the food is the rice
-            act.foods = foods = foods.map(function (f) { return { text: f.text.replace(/^(?:a\s+(?:few\s+)?bites?|most|half|all|a\s+little(?:\s+bit)?|a\s+bit)\s+of\s+(?:the\s+|her\s+)?/i, ''), dip: f.dip, known: f.known }; });
-            act.text = foods.map(function (f) { return f.text; }).join(', ');
-            // "she ate everything" with nothing said before: which food isn't known: the chat, not a guess
-            if (/^(?:everything|it|all of it|most of it|half of it|seconds|more|nothing|none of it)$/.test(act.text.trim())) { res.unplaced.push(seg); return false; }
-          }
-          // 797: "we ate out yesterday" / "we had dinner out": no food named (not a food called "out")
-          // 808: "she had lunch at daycare", "I had lunch at work": what isn't known, but the meal happened: "<Meal> at <place>"
-          var away = /^at\s+(daycare|day\s*care|school|preschool|work|the\s+office|church|camp|the\s+sitter's|(?:her|the)\s+(?:nanny|babysitter)'s)$/.exec(act.text.trim());
-          if (away && act.meal) {
-            if (!namedMeal(seg) && !forced && !(carry && carry.meal)) act.meal = now.getHours() < 10 ? 'breakfast' : 'lunch'; // daycare / school / work: lunch unless he said
-            act.text = act.meal.charAt(0).toUpperCase() + act.meal.slice(1) + ' at ' + away[1].replace(/^day\s*care$/, 'daycare');
-            act.foods = foods = [{ text: act.text, dip: false, known: false }];
-          } else if (/^(?:out|outside|out\s+(?:at|with)\b.*|at\s+.+|nothing|none|anything|not\s+much|(?:some\s+)?(?:guests?|people|friends|visitors|company)(?:\s+over)?)$/.test(act.text.trim())) { res.unplaced.push(seg); return false; }
-          lastAte = act;
-          var ck = cookedFor(foods, ctx.cooked, said);
-          // 756: just "leftovers": the one cooked dish in the fridge, or a choice of them (newest first)
-          if (!ck && foods.length === 1 && /^(?:the\s+|some\s+|our\s+|a\s+few\s+)?left ?overs?$/i.test(foods[0].text) && Array.isArray(ctx.cooked)) {
-            var lefts = ctx.cooked.filter(function (c) { return c && c.servings > 0 && typeof c.key === 'string'; })
-              .sort(function (x, y) { return String(y.made || '') > String(x.made || '') ? 1 : -1; })
-              .map(function (c) { return { key: c.key, title: String(c.title || ''), servings: c.servings, made: c.made }; });
-            if (lefts.length) {
-              ck = lefts[0];
-              if (lefts.length > 1) act.cookedChoices = lefts.slice(0, 8);
-              act.text = 'leftover ' + ck.title; act.foods = [{ text: act.text, dip: false, known: foods[0].known }];
-            }
-          }
-          if (ck) {
-            act.cooked = ck; act.takeCooked = !pl;
-            // 752: "the last of the adobo", "finished the tinola", "the rest of it": all of it is gone
-            if (/\b(?:the\s+last\s+of|the\s+rest\s+of|all\s+(?:of\s+)?the|finished(?:\s+off)?)\b/.test(seg) || ck.servings <= 1) act.cookedAll = true;
-          }
-          res.actions.push(act);
-          return true;
-      }
-      if (amt && childSubj && lastAte) {
-        var restFood = seg.replace(CHILD_SUBJ_RE, '').replace(ATE_WORDS.filter(function (w) { return w[0] === amt; })[0][1], ' ')
-          .replace(/\b(?:only|just|ate|had|eaten|touched|it|her|hers|any|some|of|the|them|that|those|food|dinner|lunch|breakfast|snack|plate|bowl|really|not|much|then|at all)\b/g, ' ').replace(/[\s,.!]+/g, '');
-        if (!restFood) {
-          if (lastAte.who.indexOf('child') < 0) lastAte.who.push('child');
-          lastAte.ate = amt;
-          return;
-        }
-      }
-      // 821: "we're having 4 guests for dinner tomorrow and making adobo": a Guests card and a Plan a meal card (the
-      // day and meal said once go to both halves)
-      var gsp = GUESTS_RE.test(seg) && GUEST_DISH_RE.exec(seg);
-      if (gsp && GUESTS_RE.test(gsp[1]) && !GUESTS_RE.test(gsp[2])) {
-        var gDay = /\b(?:tomorrow|tonight|today|this\s+(?:morning|evening)|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/, gMeal = /\b(?:breakfast|lunch|dinner|supper)\b/;
-        var gHead = gsp[1], gTail = gsp[2];
-        if (!gDay.test(gHead) && gDay.test(gTail)) gHead += ' ' + gDay.exec(gTail)[0];
-        if (!gMeal.test(gHead) && gMeal.test(gTail)) gHead += ' for ' + gMeal.exec(gTail)[0];
-        var ga = guestsFor(gHead, now, ctx);
-        if (ga) {
-          if (!gDay.test(gTail) && gDay.test(gHead)) gTail += ' ' + gDay.exec(gHead)[0];
-          if (!gMeal.test(gTail)) gTail += ' for ' + ga.meal;
-          if (!PLAN_WHEN_RE.test(gTail)) gTail += ' today';
-          var gFun = /^(?:something|anything|food|fun|a\s+(?:good|great|nice|fun)\s+time|a\s+blast|a\s+(?:party|celebration|get-?together)|drinks|games|a\s+game\s+night)\b/.test(gsp[2]);
-          var gp = gFun ? null : planFor("let's have " + gTail, now, ctx);
-          res.actions.push(ga); lastHave = null; lastAte = null; lastCooked = null;
-          if (gp && gp.date === ga.date && gp.meal === ga.meal && !gp.status) { ga.slotTitle = gp.title; res.actions.push(gp); }
-          else if (!gFun && /\b(?:making|cooking|make|cook)\s+\S+$/.test(seg.slice(0, seg.length - gsp[2].length) + gsp[2].split(' ')[0])) res.unplaced.push(gsp[2]);
-          return;
-        }
-      }
-      // 824 / 825: "adobo for dinner on Saturday and Sunday", "adobo tomorrow for lunch and dinner": the same dish, two meals
-      var pv2 = PLAN_VERB_RE.exec(seg);
-      if (pv2 && !MAMA_PLAN_RE.test(seg)) {
-        var twoD = new RegExp('\\b(today|tonight|tomorrow|' + PLAN_DAYS + ')\\s+(?:and|&)\\s+(?:on\\s+)?(tomorrow|' + PLAN_DAYS + ')\\b').exec(seg),
-          twoM = /\b(breakfast|lunch|dinner|supper)\s+(?:and|&)\s+(?:for\s+)?(lunch|dinner|supper)\b/.exec(seg), two = twoD || twoM;
-        if (two) {
-          var tv = [seg];
-          [twoD, twoM].forEach(function (m) {
-            if (m) tv = [].concat.apply([], tv.map(function (x) { return [x.replace(m[0], m[1]), x.replace(m[0], m[2])]; }));
-          });
-          var tp = tv.map(function (x) { return planFor(x, now, ctx); }), tkeys = {};
-          if (tp.every(function (a) { return a && !a.status && !tkeys[a.date + a.meal] && (tkeys[a.date + a.meal] = 1); })) {
-            tp.forEach(function (a) { res.actions.push(a); }); lastHave = null; lastAte = null; lastCooked = null; return;
-          }
-        }
-      }
-      // 769: a meal to plan ("make tinola tomorrow")
-      // 815: "make tinola tomorrow and adobo on friday", "pancit for lunch tomorrow and sinigang for dinner": two meals
-      var pv = PLAN_VERB_RE.exec(seg);
-      if (pv && !MAMA_PLAN_RE.test(seg)) {
-        var pHead = seg.slice(0, pv.index + pv[0].length), pParts = seg.slice(pv.index + pv[0].length).split(/\s*,?\s+and\s+(?:then\s+)?/);
-        if (pParts.length === 2 && PLAN_WHEN_RE.test(pParts[0]) && PLAN_WHEN_RE.test(pParts[1])) {
-          var dayW = /\b(?:tomorrow|tonight|today|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/, p2 = pParts[1];
-          if (!dayW.test(p2) && dayW.test(pParts[0])) p2 += ' ' + dayW.exec(pParts[0])[0];
-          var pa1 = planFor(pHead + pParts[0], now, ctx), pa2 = planFor("let's have " + p2, now, ctx);
-          if (pa1 && pa2 && !(pa1.date === pa2.date && pa1.meal === pa2.meal)) { res.actions.push(pa1, pa2); lastHave = null; lastAte = null; lastCooked = null; return; }
-        }
-      }
-      var pl = slotStatusFor(seg, now, ctx) || planFor(seg, now, ctx);
-      if (pl) {
-        res.actions.push(pl); lastHave = null; lastAte = null; lastCooked = null;
-        // 812: "we ordered pizza tonight": the pizza in the food log too (who ate it: "we")
-        if (pl.status === 'out' && pl.past && pl.food) {
-          var tf = eatFoods(pl.food);
-          if (tf.length) res.actions.push({ kind: 'ate', who: /^(?:and\s+|so\s+|then\s+)?i\b/.test(seg) ? ['me'] : c.weWho.slice(), meal: pl.meal, date: pl.date, foods: tf,
-            text: tf.map(function (f) { return f.text; }).join(', ') });
-        }
-        return;
-      }
-      // 802: "I cooked tinola for dinner": cooked food (and today's planned meal made)
-      var cmade = cookedMade(seg, now, ctx);
-      if (cmade) { res.actions.push(cmade); lastHave = null; lastAte = null; lastCooked = cmade; return; }
-      // 823: "let's have tinola this weekend", "we'll make adobo next week": a plan it can't place (no day this week):
-      // the chat, never a fridge item called "tinola this weekend" or a meal eaten
-      if (FUTURE_PLAN_RE.test(seg)) { res.unplaced.push(seg); lastHave = null; lastAte = null; return; }
+      if (parseChildAteFollow(seg, amt, childSubj, st) || parsePlan(seg, st)) return;
       var o = OUT_RE.exec(seg), e = EAT_RE.exec(seg), h = HAVE_RE.exec(seg);
-      // 787: into the freezer (cooked food from the fridge list, or a fridge item)
-      var fzm = FREEZE_IN_RE.exec(seg) || FREEZE_RE.exec(seg);
-      if (fzm && !(e && e.index < fzm.index)) {
-        var frzPart = fzm[1].replace(/\b(?:for|so|because|since|before|until|to\s+(?:keep|save|have))\b.*$/, '').replace(/\s+(?:in(?:to)?\s+the\s+freezer|now|today|tonight)$/, '');
-        var frzItems = splitList(frzPart).slice(0, MAX_ITEMS).map(function (p) {
-          var n = null, q = p.trim(), m;
-          if ((m = /^(?:the\s+)?(?:rest|remainder|last)\s+of\s+(?:the\s+|it|them)?/.exec(q))) q = q.slice(m[0].length);
-          if ((m = /^(\d+|a|an|one|two|three|four|five|six)\s+(?:servings?|portions?|bowls?|containers?|tubs?|boxes?)\s+of\s+(?:the\s+)?/.exec(q))) {
-            n = /^\d+$/.test(m[1]) ? +m[1] : { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 }[m[1]]; q = q.slice(m[0].length);
-          }
-          q = q.replace(/^(?:the\s+|some\s+(?:of\s+the\s+)?|our\s+|all\s+(?:of\s+)?the\s+)?/, '').replace(/^left ?overs?\s+(?:of\s+(?:the\s+)?)?/, '').replace(/^leftover\s+/, '').trim();
-          // "froze the rest", "put the leftovers in the freezer": the dish just eaten, or the only one in the fridge
-          if (!q || /^(?:it|them|that|those|these|rest|left ?overs?)$/.test(q)) {
-            var lc = lastAte && lastAte.cooked ? lastAte.cooked : null;
-            var only = (ctx.cooked || []).filter(function (c) { return c && c.servings > 0; });
-            if (!lc && only.length === 1) lc = only[0];
-            return lc ? { name: lc.title, cooked: { key: lc.key, title: lc.title, servings: lc.servings, made: lc.made }, servings: n, rest: !!(lastAte && lastAte.cooked) } : null;
-          }
-          var ck = cookedFor([{ text: q }], ctx.cooked, 'the');
-          if (ck) return { name: ck.title, cooked: ck, servings: n };
-          var an = amountName(q);
-          if (!an.name || /^(?:it|them|that|this|some|stuff|food|we|i|something|everything)$/.test(an.name)) return null;
-          return { name: an.name.replace(/^frozen\s+/, ''), cooked: null, servings: null };
-        }).filter(Boolean);
-        if (!frzItems.length) { res.unplaced.push(seg); return; }
-        res.actions.push({ kind: 'freeze', items: frzItems });
-        lastHave = null; lastAte = null;
-        return;
-      }
-      // 786: out of the freezer to thaw (not "we ate the chicken I thawed")
-      var tw = THAW_OUT_RE.exec(seg) || THAW_RE.exec(seg) || THAWING_RE.exec(seg);
-      if (tw && !(e && e.index < tw.index)) {
-        var thawPart = tw[1].replace(/\b(?:for|in|to|overnight|tonight|today|tomorrow|this\s+morning|in\s+the\s+fridge|so\s+we|so\s+i)\b.*$/, '')
-          .replace(/^(?:we|i)\s+(?:have|'ve|got)\s+/, '').replace(/\s+(?:out|thawing|defrosting)$/, '');
-        var thawItems = splitList(thawPart).slice(0, MAX_ITEMS).map(function (p) {
-          var an = amountName(p.replace(/^(?:frozen|some\s+of\s+the|some)\s+/, ''));
-          if (!an.name || /^(?:it|them|that|this|some|stuff|food|we|i|something)$/.test(an.name)) return null;
-          return { name: an.name.replace(/^frozen\s+/, ''), cat: guessCat(an.name) };
-        }).filter(Boolean);
-        if (!thawItems.length) { res.unplaced.push(seg); return; }
-        res.actions.push({ kind: 'thaw', items: thawItems });
-        lastHave = null; lastAte = null;
-        return;
-      }
-      // 767: "we threw out the spinach", "the milk went bad"
-      var tz = TOSS_RE.exec(seg), bz = BAD_RE.exec(seg);
-      // "the spinach went bad so we threw it out": the thing is the one that went bad
-      if (tz && bz && /^\s*(?:it|them|those|that|these)\b/.test(seg.slice(tz.index + tz[0].length))) tz = null;
-      if (tz) bz = null;
-      var hadTo = e && e[1] === 'had' && /^had\s+to\s+(?:throw|toss|bin|chuck|dump|get\s+rid)/.test(seg.slice(e.index));
-      if ((tz || bz) && !(e && e.index < (tz || bz).index && !hadTo)) {
-        var part = tz ? seg.slice(tz.index + tz[0].length) : seg.slice(0, bz.index);
-        if (bz) part = part.replace(/^.*\b(?:and|but|so|also)\s+/, '');
-        var goneItems = splitList(part.replace(/\b(?:because|cause|since|as)\b.*$/, '').replace(/\b(?:it|they|them)\s+(?:went|was|were)\b.*$/, '')).slice(0, MAX_ITEMS).map(function (p) {
-          var an = amountName(p.replace(/\b(?:old|the rest of the|the last of the|all the|some of the|expired|spoiled|spoilt|moldy|mouldy|rotten)\s+/g, ''));
-          if (!an.name || /^(?:it|them|that|this|some|everything|stuff|food|we|i)$/.test(an.name)) return null;
-          return { name: an.name };
-        }).filter(Boolean);
-        if (!goneItems.length) { res.unplaced.push(seg); return; }
-        res.actions.push({ kind: 'gone', items: goneItems });
-        lastHave = null; lastAte = null;
-        return;
-      }
-      // 829: "we finished the milk": a fridge item (not a cooked dish) is used up -> Out, as "we're out of milk"
-      var fin = !o && FINISHED_RE.exec(seg);
-      if (fin && Array.isArray(ctx.pantry) && ctx.pantry.length && !cookedFor([{ text: fin[1] }], ctx.cooked, 'the')) {
-        var pnorm = function (x) { return String(x || '').toLowerCase().replace(/[^a-z\s]/g, '').replace(/\s+/g, ' ').trim().replace(/(?:es|s)$/, ''); };
-        var pset = {}; ctx.pantry.forEach(function (n) { pset[pnorm(n)] = String(n); });
-        var finItems = splitList(fin[1].replace(/\b(?:now|today|again|already|too|off)\b/g, '').replace(/^(?:the|our|my)\s+/, '')).map(function (p) {
-          var n = p.replace(/^(?:the|our|my|all\s+the)\s+/, '').trim(); return pset[pnorm(n)] ? { name: pset[pnorm(n)], cat: guessCat(n) } : null;
-        });
-        if (finItems.length && finItems.length <= MAX_ITEMS && finItems.every(Boolean)) { res.actions.push({ kind: 'out', items: finItems }); lastHave = null; lastAte = null; return; }
-      }
-      // 747: ran out of something -> the fridge item set to Out, and it goes on the shopping list
-      if (o && (!e || o.index < e.index)) {
-        // 828: "out of eggs and low on milk": each part with its own Out / Low
-        var outParts = seg.slice(o.index + o[0].length).split(OUT_MORE_RE), outActs = [], outBad = false;
-        outParts.forEach(function (part, pi) {
-          var low = pi === 0 ? /\brunning\b|\blow\s+on\b|\b(?:almost|nearly|about)\s+out\b/.test(o[0]) : !/^(?:(?:all|completely|totally)\s+)?out\s+of\b|^ran\s+out\s+of\b/.test(part);
-          if (pi > 0) part = part.replace(/^(?:(?:all|completely|totally|almost|nearly|getting|running|kind\s+of|a\s+bit)\s+)*(?:out\s+of|low\s+on|ran\s+out\s+of)\s+/, '');
-          var items = splitList(part.replace(/\b(?:now|today|again|already|too)\b/g, '')).slice(0, MAX_ITEMS).map(function (p) {
-            var an = amountName(p);
-            if (!an.name || /^(?:it|them|that|this|some|any|everything|stuff|food)$/.test(an.name)) return null;
-            return { name: an.name, cat: guessCat(an.name) };
-          }).filter(Boolean);
-          if (!items.length) { outBad = true; return; }
-          var prevA = outActs.filter(function (x) { return !!x.low === low; })[0];
-          if (prevA) prevA.items = prevA.items.concat(items).slice(0, MAX_ITEMS);
-          else outActs.push(low ? { kind: 'out', items: items, low: true } : { kind: 'out', items: items }); // "running out of" / "low on": low, still to buy
-        });
-        if (!outActs.length || outBad) { res.unplaced.push(seg); return; }
-        outActs.forEach(function (x) { res.actions.push(x); });
-        lastHave = null;
-        return;
-      }
+      if (parseFreezeOrThaw(seg, e, st) || parseGone(seg, e, st) || parseOut(seg, o, e, st)) return;
       // "we have had", "we had" -> eating; "we have" / "we got" -> fridge (whichever verb comes first wins)
-      if (e && (!h || e.index <= h.index || /^have had|'ve had$/.test(e[1]))) {
-        var subject = seg.slice(0, e.index).trim();
-        // 772: two meals in one breath: "oatmeal for breakfast and rice for lunch", "oatmeal, then for lunch rice and adobo"
-        var groups = mealGroups(seg.slice(e.index + e[0].length), namedMeal(subject));
-        if (groups && groups.length > 1) {
-          var whoG = whoFrom(subject, c);
-          if (!whoG.length) { res.unplaced.push(seg); return; }
-          groups.forEach(function (g) {
-            var fg = eatFoods(g.text); if (!fg.length) return;
-            ateLine(fg, whoG.slice(), g.text, g.meal || null);
-          });
-          lastHave = null;
-          return;
-        }
-        var foods = eatFoods(seg.slice(e.index + e[0].length));
-        if (!foods.length) { res.unplaced.push(seg); return; }
-        var who = whoFrom(subject, c);
-        if (!who.length) { res.unplaced.push(seg); return; } // someone else ate (Mama, a guest): not his food log
-        ateLine(foods, who, seg.slice(e.index + e[0].length));
-        lastHave = null;
-        return;
-      }
-      if (h) {
-        var after = seg.slice(h.index + h[0].length);
-        var allSoon = false;
-        // "..., they all need using up" in the same part
-        var tail = /,?\s*(?:and\s+)?(?:they|these|those|both|it all|all of (?:it|them))\b.*$/i.exec(after);
-        if (tail && SOON_RE.test(tail[0])) { allSoon = soonDays(tail[0], now); after = after.slice(0, tail.index); }
-        // 805: "..., we need to use them by friday", "and we should use it by tomorrow", ", use them soon"
-        var useTail = /\s*,?\s*(?:(?:and|so|but)\s+)?(?:(?:we|i)\s+(?:really\s+)?(?:need|have|got)\s+to\s+|(?:we|i)\s+should\s+|need\s+to\s+|have\s+to\s+|let'?s\s+|gotta\s+)?use\s+(?:up\s+)?(?:it|them|those|these|both|all\s+of\s+(?:it|them))\b(.*)$/i.exec(after);
-        if (useTail) { allSoon = soonDays(useTail[1] || '', now); after = after.slice(0, useTail.index); }
-        // cooked food ("2 servings left", "leftover adobo") is the cooked-food list's, which the Cooking chat plans: ask
-        if (/\b(?:servings?|portions?|leftovers?|left ?over)\b|\b(?:bowls?|plates?|containers?|tubs?)\s+(?:of\s+[a-z' ]{2,40}?\s+)?left\b/.test(after)) {
-          // 759: "2 servings of adobo left", "leftover tinola, about 3 bowls": the cooked-food list, when the dish is known
-          var ca = cookedHave(after, ctx);
-          // "we had sinigang for dinner and there's 3 servings left": no dish named: the one just eaten
-          // with a side ("adobo and rice"): the one food that isn't a staple
-          var ateDish = lastAte && lastAte.foods.filter(function (f) { return !/^(?:(?:white|brown|garlic|fried|steamed|plain)\s+)?(?:rice|bread|toast|noodles|pasta|salad|veggies|vegetables|water|milk|juice|coffee|tea|soup)$/.test(String(f.text || '').trim()); });
-          var justAte = !ca && lastAte && ateDish.length === 1 && !/[a-z]{3,}/.test(after.replace(/\b(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|couple|few|about|around|maybe|some|more|still|servings?|portions?|bowls?|plates?|containers?|tubs?|of|it|left ?over|leftovers?|left|in|the|fridge)\b/g, ' '))
-            ? ateDish[0].text.replace(/^(?:the|some|our|leftover)\s+/, '') : '';
-          if (justAte) {
-            ca = cookedHave(after + ' ' + justAte, ctx);
-            if (!ca && !lastAte.cooked && /^(?:lunch|dinner)$/.test(lastAte.meal) && lastAte.date >= K().iso(new Date(now.getTime() - 864e5))) {
-              var nj = cookedHave(after + ' ' + justAte, { cooked: [], made: [{ date: lastAte.date, meal: lastAte.meal, title: justAte.charAt(0).toUpperCase() + justAte.slice(1) }] });
-              if (nj) ca = nj;
-            }
-          }
-          if (!ca && lastCooked && lastCooked.servings == null) {
-            var lcn = /\b(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|a couple of|a couple|a few)\s+(?:more\s+)?(?:servings?|portions?|bowls?|plates?|containers?|tubs?)\b/.exec(after);
-            if (lcn) { lastCooked.servings = Math.max(0, Math.min(20, Math.round(numOf(lcn[1])))); lastCooked = null; return; }
-          }
-          if (ca) { res.actions.push(ca); lastHave = null; lastAte = null; return; }
-          res.unplaced.push(justAte ? seg + ' (the ' + justAte + ')' : seg); return;
-        }
-        // 830: "milk, eggs and bread at costco today": where and when they were bought aren't part of the last item
-        after = after.replace(/\s+(?:today|yesterday|this\s+morning|this\s+afternoon|earlier|just\s+now)\s*$/i, '')
-          .replace(/\s+(?:at|from)\s+(?!(?:the\s+)?(?:freezer|fridge|pantry|garden)\b)(?:the\s+)?(?:costco|walmart|sobeys|superstore|no\s*frills|atlantic\s+superstore|seafood\s+city|[a-z' &]{2,30}?\s+(?:store|market|grocery|shop|mart|bakery)|store|market|bakery|grocery\s+store|farmers\s+market)(?:\s+(?:today|yesterday|this\s+morning|earlier))?\s*$/i, '');
-        var items = splitList(after).slice(0, MAX_ITEMS).map(function (p) {
-          var soon = SOON_RE.test(p) ? soonDays(p + ' ' + seg, now) : /\b(?:over-?ripe|really\s+ripe|very\s+ripe|that\s+(?:are|is)\s+ripe|ripe)\b/.test(p) ? 2 : null; // 801: ripe: use soon
-          var an = amountName(stripSoon(p));
-          if (!an.name || /^(?:it|them|that|this|some|any)$/.test(an.name)) return null;
-          if (/^(?:(?:extra|more|some)\s+)?(?:guests?|people|friends?|visitors?|company|kids|time|plans?|a\s+party|work|school|daycare|no\s+idea)$/.test(an.name)) return null; // 807: "we have guests" isn't a fridge item
-          if (soon == null && allSoon !== false) soon = allSoon;
-          // 766: "chicken in the freezer", "frozen peas", "...in the freezer" said once for the list: the Frozen shelf
-          var frozen = /\bfrozen\b|\bin\s+the\s+freezer\b/.test(p) ||
-            (/\bin\s+the\s+freezer\b/.test(after.slice(after.lastIndexOf(p))) && /^(?:meat|produce)$/.test(guessCat(an.name)));
-          return { name: an.name.replace(/^frozen\s+/, ''), qty: an.qty, unit: an.unit, cat: frozen ? 'frozen' : /^(?:can|tin|jar)$/.test(an.unit) ? 'pantry' : guessCat(an.name), soon: frozen ? null : soon };
-        }).filter(Boolean);
-        if (!items.length) { res.unplaced.push(seg); return; }
-        lastAte = null;
-        lastHave = { kind: 'have', items: items };
-        if (/^(?:bought|picked up|grabbed|stocked up on)$/.test(h[1])) lastHave.bought = true; // 757: may tick the shopping list
-        res.actions.push(lastHave);
-        return;
-      }
-      // "they need using up soon" after a fridge part: all of that part's items
-      if (lastHave && SUBJ_ALL_RE.test(seg) && SOON_RE.test(seg)) {
-        var sd = soonDays(seg, now);
-        lastHave.items.forEach(function (it) { if (it.soon == null) it.soon = sd; });
-        return;
-      }
-      // 801: "we need to use the chicken by friday", "use the spinach soon", "the yogurt expires tomorrow": use soon
-      var ub = USE_BY_RE.exec(seg) || EXPIRES_RE.exec(seg) || USE_UP_RE.exec(seg);
-      // 805: "we have chicken thighs" then "we need to use them by friday": that part's items
-      if (ub && lastHave && /^(?:up\s+)?(?:it|them|those|these|both|all\s+of\s+(?:it|them))(?:\s+up)?$/.test(ub[1].trim())) {
-        var ubd = soonDays(ub[2], now);
-        lastHave.items.forEach(function (it) { if (it.cat !== 'frozen') it.soon = ubd; });
-        return;
-      }
-      if (ub) {
-        var ubItems = splitList(ub[1].replace(/^(?:the|our|my|some|all\s+(?:of\s+)?the)\s+/, '').replace(/\s+up$/, '')).slice(0, MAX_ITEMS).map(function (p) {
-          var an = amountName(p.replace(/^(?:the|our|my)\s+/, ''));
-          if (!an.name || /^(?:it|them|that|this|they|we|i|some|everything|stuff|food|up|what\s+we\s+have)$/.test(an.name)) return null;
-          return { name: an.name, qty: an.qty, unit: an.unit, cat: guessCat(an.name), soon: soonDays(ub[2], now) };
-        }).filter(Boolean);
-        if (ubItems.length) { lastHave = { kind: 'have', soonOnly: true, items: ubItems }; res.actions.push(lastHave); return; }
-      }
-      // 768: "the bananas are going bad", "the spinach is about to go off": use those soon (no have-verb needed)
-      if (SOON_RE.test(seg) && !SUBJ_ALL_RE.test(seg)) {
-        var subj = stripSoon(seg).replace(/\s+(?:is|are|'s|'re|was|were)\s*$/i, '').replace(/^(?:and|but|so|also)\s+/, '');
-        var soonItems = splitList(subj).slice(0, MAX_ITEMS).map(function (p) {
-          var an = amountName(p);
-          if (!an.name || /^(?:it|them|that|this|they|we|i|some|everything|stuff|food)$/.test(an.name) || /^(?:we|i|you|let's|need|have|should|gotta)\b/.test(an.name)) return null; // 805: "we need to (use them up)"
-          return { name: an.name, qty: an.qty, unit: an.unit, cat: guessCat(an.name), soon: soonDays(seg, now) };
-        }).filter(Boolean);
-        if (soonItems.length) { lastHave = { kind: 'have', soonOnly: true, items: soonItems }; res.actions.push(lastHave); return; }
-      }
+      if (e && (!h || e.index <= h.index || /^have had|'ve had$/.test(e[1])) && parseAte(seg, e, amt, st)) return;
+      if (h && parseHave(seg, h, st)) return;
+      if (parseSoon(seg, st)) return;
       res.unplaced.push(seg);
     });
     res.ok = res.actions.length > 0;
