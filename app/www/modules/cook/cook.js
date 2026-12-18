@@ -781,6 +781,20 @@
       if (WL.modules && WL.modules.tagalog && WL.modules.tagalog.reload) WL.modules.tagalog.reload();
       render(); WL.toast(n ? n + ' word' + (n === 1 ? '' : 's') + ' added to Tagalog review (from tomorrow)' : 'Already in your review');
     }; });
+    // 840: one dish at 3/4 (the fridge card's "Cook it smaller", or Full size again there / on the Week page)
+    $$('[data-ck-dish-smaller]', view).forEach(function (b) {
+      b.onclick = function () {
+        var on = b.dataset.ckDishSmaller === '1', title = b.dataset.ckDish || '';
+        if (!P.setDishSmaller(S, title, on)) return;
+        save();
+        var openSlots = $$('[data-wk-slot]', view).filter(function (el) { var det = el.querySelector('details'); return det && det.open; }).map(function (el) { return el.dataset.wkSlot; });
+        render();
+        openSlots.forEach(function (key) { var det = $('[data-wk-slot="' + key + '"] details', view); if (det) det.open = true; });
+        var f = $('#ck-waste-dish [data-ck-dish-smaller]', view) || $('#ck-cooked', view) || $('h1', view);
+        if (f) { if (!/^(BUTTON|A)$/.test(f.tagName)) f.setAttribute('tabindex', '-1'); try { f.focus(); } catch (e) {} }
+        WL.toast(on ? title + ': cooked at ¾ size from now on (recipe and shopping list)' : title + ': back to full size');
+      };
+    });
     if (curTab === '') {
       $$('[data-use-recipe]', view).forEach(function (b) {
         b.onclick = function () {

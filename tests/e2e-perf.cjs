@@ -327,13 +327,16 @@ const { simulate } = require('./lib/year.cjs');
     // Home's first draw must not be blocked by Drive sync (autoSync is deferred 1.5s after start)
     const beforeSync = await p2.evaluate(() => ({
       writes: window.__drivePerf.writes,
-      drawMs: (() => {
+      // the median of 3 draws (one sample on a busy 2-CPU runner swung 150-270 ms with no code change)
+      all: [0, 1, 2].map(() => {
         history.replaceState(null, '', '#settings'); window.dispatchEvent(new HashChangeEvent('hashchange'));
         history.replaceState(null, '', '#home');
         const t0 = performance.now(); window.dispatchEvent(new HashChangeEvent('hashchange'));
         return performance.now() - t0;
-      })()
+      })
     }));
+    beforeSync.drawMs = beforeSync.all.slice().sort((a, b) => a - b)[1];
+    console.log('   Home draw with Drive sync configured: median ' + beforeSync.drawMs.toFixed(0) + ' ms (all: ' + beforeSync.all.map((x) => x.toFixed(0)).join(', ') + ')');
     assert.strictEqual(beforeSync.writes, 0, 'Drive sync deferred past initial Home draw');
     assert.ok(beforeSync.drawMs < 200, 'Home draw with Drive sync configured took ' + beforeSync.drawMs.toFixed(0) + ' ms');
     // Let the 1.5 s autoSync fire and measure the synchronous payload build + Home draw responsiveness

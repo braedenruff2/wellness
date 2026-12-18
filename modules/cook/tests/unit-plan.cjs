@@ -1439,6 +1439,45 @@ test('836: waste: Gone on cooked food still there (and servings saved for meals 
   const v = P.validate(JSON.parse(JSON.stringify(s.planner)));
   assert.deepStrictEqual(v.cooked.filter((c) => c.wasted).map((c) => [c.title, c.wasted, c.goneOn]).sort(), [['Adobo', 3, '2026-12-16'], ['Tinola', 3, '2026-12-11']]);
 });
+test('840: the dish thrown out most in the last 3 weeks (2+ times); "Cook it smaller" plans it at 3/4 from now on (kept in backups), Full size again undoes it', () => {
+  const now = new Date(2026, 11, 17, 19, 0), s = K.defaults();
+  K.ensureWeekPlan(s, now);
+  assert.strictEqual(P.mostWasted(s, now), null);
+  const ad = K.recipeById(s, 'adobo');
+  const throwOut = (day, title, n, gone) => { P.setCooked(s, day, 'dinner', title, n, new Date(day + 'T19:00')); P.goneCooked(s, day + '|dinner', new Date(gone + 'T09:00'), true); };
+  throwOut('2026-12-01', 'Tinola', 2, '2026-12-04'); // 13 days ago... and one older than 3 weeks
+  throwOut('2026-11-20', 'Tinola', 2, '2026-11-23');
+  assert.strictEqual(P.mostWasted(s, now), null, 'once in 3 weeks is not enough');
+  throwOut('2026-12-07', ad.title, 3, '2026-12-10');
+  throwOut('2026-12-14', ad.title.toUpperCase(), 1, '2026-12-16');
+  P.setCooked(s, '2026-12-15', 'dinner', 'Tinola', 2, new Date(2026, 11, 15, 19, 0)); P.goneCooked(s, '2026-12-15|dinner', now); // eaten: not waste
+  assert.deepStrictEqual(P.mostWasted(s, now), { title: ad.title.toUpperCase(), times: 2, chosen: false });
+  throwOut('2026-12-12', 'Tinola', 1, '2026-12-13');
+  assert.deepStrictEqual(P.mostWasted(s, now), { title: ad.title.toUpperCase(), times: 2, chosen: false }, 'a tie: the most recent one');
+  K.swapSlot(s, '2026-12-19', 'dinner', 'adobo', now);
+  const slot = s.plan.days['2026-12-19'].dinner;
+  const chick = () => K.shoppingList(s, now).filter((x) => x.meals.indexOf(ad.title) >= 0).map((x) => x.qty).reduce((a, b) => a + b, 0);
+  const full = chick();
+  assert.strictEqual(K.dishSmaller(s, slot), false);
+  assert.ok(P.setDishSmaller(s, ad.title.toUpperCase(), true));
+  assert.strictEqual(K.dishSmaller(s, slot), true);
+  assert.strictEqual(K.dishChosenSmaller(s, 'Leftovers: ' + ad.title), true);
+  assert.strictEqual(K.dishSmaller(s, { title: 'Leftovers: ' + ad.title, status: 'planned', leftover: true }), false, 'a leftovers meal is never scaled');
+  assert.ok(chick() < full, 'shopping list smaller');
+  assert.strictEqual(P.mostWasted(s, now).chosen, true);
+  const v = P.validate(JSON.parse(JSON.stringify(s.planner)));
+  assert.deepStrictEqual(v.smallerDishes, [ad.title.toUpperCase()]);
+  assert.strictEqual(P.validate({ smallerDishes: ['A', 'a', '', 5, ' b '] }).smallerDishes.join('|'), 'A|b', 'deduped, trimmed, junk dropped');
+  assert.strictEqual(P.validate({ smallerDishes: Array.from({ length: 20 }, (_, i) => 'D' + i) }).smallerDishes.length, 12);
+  K.setPrefs(s, { smaller: true });
+  assert.strictEqual(K.dishSmaller(s, slot), false, 'the whole plan already at 3/4: not twice');
+  K.setPrefs(s, { smaller: false });
+  assert.ok(P.setDishSmaller(s, ad.title, false));
+  assert.strictEqual(K.dishSmaller(s, slot), false);
+  assert.strictEqual(s.planner.smallerDishes, undefined);
+  assert.strictEqual(P.setDishSmaller(s, '  ', true), false);
+  assert.strictEqual(P.mostWasted(s, new Date(2027, 0, 10, 9, 0)), null, 'more than 3 weeks later: nothing');
+});
 test('839: New Year\'s Eve (Media Noche) has the feast mark too; 1 Jan and 27-30 Dec do not', () => {
   const now = new Date(2026, 11, 29, 10, 0), s = K.defaults();
   K.ensureWeekPlan(s, now);

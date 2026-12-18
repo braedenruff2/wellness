@@ -175,6 +175,7 @@
     });
     d.cooked = cleanCooked(s.cooked);
     if (isDate(s.smallerHide)) d.smallerHide = s.smallerHide;
+    var sdl = cleanSmallerDishes(s.smallerDishes); if (sdl.length) d.smallerDishes = sdl; // 840
     if (typeof s.chartWho === 'string') d.chartWho = cleanText(s.chartWho, 20);
     d.unread = s.unread === true;
     d.updated = typeof s.updated === 'string' && !isNaN(Date.parse(s.updated)) ? s.updated : null;
@@ -272,6 +273,47 @@
       if (x && x.status !== 'out' && x.cat !== 'frozen' && isDate(x.expires) && x.expires >= wk && x.expires < today) out.items++;
     });
     return out;
+  }
+  /* 840: dishes he chose to cook at 3/4 (planner.smallerDishes: titles, newest last, at most SMALLER_MAX) */
+  var SMALLER_MAX = 12, WASTE_DAYS = 21;
+  function lowTitle(x) { return String(x || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function cleanSmallerDishes(list) {
+    var out = [], seen = {};
+    (Array.isArray(list) ? list : []).forEach(function (x) {
+      var t = cleanText(x, 120), k = lowTitle(t);
+      if (!t || !k || seen[k]) return;
+      seen[k] = 1; out.push(t);
+    });
+    return out.slice(-SMALLER_MAX);
+  }
+  function setDishSmaller(state, title, on) {
+    var p = get(state), t = cleanText(String(title || '').replace(/^Leftovers:\s*/i, ''), 120), k = lowTitle(t);
+    if (!k) return false;
+    var l = cleanSmallerDishes(p.smallerDishes).filter(function (x) { return lowTitle(x) !== k; });
+    if (on) l.push(t);
+    l = l.slice(-SMALLER_MAX);
+    if (l.length) p.smallerDishes = l; else delete p.smallerDishes;
+    return true;
+  }
+  /* 840: the dish thrown out most in the last 3 weeks (each Gone with servings still there is one time; at least 2
+     times), the most recent first on a tie: {title, times, chosen} or null */
+  function mostWasted(state, now) {
+    var since = addDays(iso(now), -WASTE_DAYS), by = {};
+    get(state).cooked.forEach(function (c) {
+      if (!(c.wasted > 0) || !isDate(c.goneOn) || c.goneOn < since) return;
+      var k = lowTitle(c.title); if (!k) return;
+      var b = by[k] || (by[k] = { title: c.title, times: 0, last: '' });
+      b.times++;
+      if (c.goneOn > b.last) { b.last = c.goneOn; b.title = c.title; }
+    });
+    var best = null;
+    Object.keys(by).forEach(function (k) {
+      var b = by[k];
+      if (b.times >= 2 && (!best || b.times > best.times || (b.times === best.times && b.last > best.last))) best = b;
+    });
+    if (!best) return null;
+    var Kc = K();
+    return { title: best.title, times: best.times, chosen: !!(Kc.dishChosenSmaller && Kc.dishChosenSmaller(state, best.title)) };
   }
   function wasteLine(state, now) {
     var w = wasteCount(state, now), bits = [];
@@ -945,7 +987,7 @@
     slotEstimate: slotEstimate, targetsFor: targetsFor, pastSlotConfirmed: pastSlotConfirmed, weekNutrition: weekNutrition, gaps: gaps,
     addMessage: addMessage, chatInput: chatInput, applyChat: applyChat, prune: prune,
     COOKED_DAYS: COOKED_DAYS, setCooked: setCooked, freezeCooked: freezeCooked, thawCooked: thawCooked, madeFromFreezer: madeFromFreezer, unmadeFromFreezer: unmadeFromFreezer, freezerDish: freezerDish, isCookedFrozen: isCookedFrozen, freezerItemFor: freezerItemFor, cookedAsked: cookedAsked, eatCooked: eatCooked, cookedList: cookedList,
-    clearTakenFrom: clearTakenFrom, dropCooked: dropCooked, planCookedFirst: planCookedFirst, holidayDay: holidayDay, setHoliday: setHoliday, feastDishes: feastDishes, bringRecipe: bringRecipe, shortTitle: shortTitle, HOLIDAY_KINDS: HOLIDAY_KINDS, suggestSmaller: suggestSmaller, hideSmaller: hideSmaller, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot, fromFridge: fromFridge, goneCooked: goneCooked, wasteCount: wasteCount, wasteLine: wasteLine
+    clearTakenFrom: clearTakenFrom, dropCooked: dropCooked, planCookedFirst: planCookedFirst, holidayDay: holidayDay, setHoliday: setHoliday, feastDishes: feastDishes, bringRecipe: bringRecipe, shortTitle: shortTitle, HOLIDAY_KINDS: HOLIDAY_KINDS, suggestSmaller: suggestSmaller, hideSmaller: hideSmaller, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot, fromFridge: fromFridge, goneCooked: goneCooked, wasteCount: wasteCount, wasteLine: wasteLine, mostWasted: mostWasted, setDishSmaller: setDishSmaller
   };
   root.CookPlan = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
