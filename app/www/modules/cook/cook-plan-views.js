@@ -281,7 +281,7 @@
     if (w) {
       h += '<div class="gentle ui" id="ck-chat-wait" style="margin-bottom:10px">' +
         (w.id === 'pc' ? (ctx.chatBusy ? 'Claude is thinking' + (ctx.chatWait ? ' (' + ctx.chatWait + ' s)' : '') + '… usually under a minute.'
-          : 'Claude’s reply didn’t come back (the app was closed or the PC stopped). <button class="link" type="button" id="ck-chat-retry">Ask again</button> or send a new message.')
+          : 'Claude’s reply didn’t come back (the app was closed or the PC stopped). Ask again, or send a new message. <div class="row" style="margin-top:6px"><button class="primary" type="button" id="ck-chat-retry">Ask again</button></div>')
           : (w.text ? esc(w.text) + ' ' + esc(String(ctx.queuedChatText).replace(/^Your PC isn’t answering, so this/, 'This')) : esc(ctx.queuedChatText)) + ' <button class="link" type="button" id="ck-chat-check">Check now</button> ' + (WL.pc && WL.pc.cancelHtml ? WL.pc.cancelHtml(w.id) : '')) + '</div>';
     }
     var chips = !w && last && last.who === 'claude' && last.chips ? last.chips : (!msgs.length ? STARTERS : []);

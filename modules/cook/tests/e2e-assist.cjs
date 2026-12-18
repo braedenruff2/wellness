@@ -131,9 +131,14 @@ const FAKE = `
       localStorage.setItem('wl.cook.v1', JSON.stringify(c));
     });
     await page.goto(base + '#home'); await page.reload();
-    await page.goto(base + '#cook/chat');
+    // 850: Home's Cooking card says so (it sat unseen for days)
+    await page.waitForSelector('#ck-home-chat-stale');
+    assert.match(await page.textContent('#ck-home-chat-stale'), /didn’t get a reply/);
+    await page.click('#ck-home-chat-stale');
     await page.waitForSelector('#ck-chat-wait');
     assert.match(await page.textContent('#ck-chat-wait'), /didn’t come back.*send a new message/);
+    const rb = await page.$eval('#ck-chat-retry', (e) => [e.getBoundingClientRect().width, e.getBoundingClientRect().height].map(Math.round));
+    assert.ok(rb[0] >= 44 && rb[1] >= 44, 'Ask again is a real button: ' + rb);
     assert.strictEqual(await page.isDisabled('#ck-chat-send'), false, 'Send is not locked');
     await page.fill('#ck-chat-in', 'Any idea for the papaya?');
     await page.click('#ck-chat-send');
@@ -141,6 +146,9 @@ const FAKE = `
     const pl = (await cook()).planner;
     assert.ok(pl.waiting && pl.waiting.id !== 'pc', 'queued for the cloud: ' + JSON.stringify(pl.waiting));
     assert.deepStrictEqual(pl.chat.map((m) => m.who), ['me', 'me']);
+    await page.goto(base + '#home');
+    await page.waitForSelector('.home-card');
+    assert.strictEqual(await page.$('#ck-home-chat-stale'), null, '850: queued for the cloud is not "no reply"');
   });
 
   await t.step('849: he says meals leave too much: the chat offers Cook ¾ size at once (offline); a row arriving in the background never locks Send on a stale PC wait; the Week page always has it', async () => {
