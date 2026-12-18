@@ -365,11 +365,7 @@
     err = null; waiting = { kind: 'scenario', secs: 0 };
     if (here()) { if (!typingHere()) render([]); } else refreshCard();
     var input = withNotes(K.scenarioInput(S, auto ? null : (pickSkill || null)));
-    start('coach-scenario', input, function (a) {
-      K.setScenario(S, a); S.autoTried = today(); save();
-      if (auto) WL.toast('Today’s parenting scenario is ready');
-      else if (here() && typingHere()) WL.toast('New parenting scenario ready');
-    }, { auto: auto });
+    start('coach-scenario', input, function (a) { applyAnswer('coach-scenario', a, { auto: auto }); }, { auto: auto });
   }
   function gradeIt(answer) {
     answer = String(answer || '').trim();
@@ -378,9 +374,7 @@
     var c = S.current; c.answer = answer; save();
     err = null; waiting = { kind: 'grade', secs: 0 }; render([]);
     start('coach-grade', withNotes({ child: S.child.name, age: c.age, can: K.canText(S), scenario: c.scenario, question: c.question, answer: answer }), function (a) {
-      var h = K.grade(S, answer, a, null, c); save();
-      if (h) openOrToast(h.id, 'Parenting feedback is ready: it’s in your practice history');
-      pc.sync().catch(function () {});
+      applyAnswer('coach-grade', a, { answer: answer, scn: c, sync: true });
     });
   }
   /* 741: the advice for `asked` came: the saved draft goes only if it is still that question (a newer one stays) */
@@ -393,9 +387,7 @@
     if (busy()) return;
     err = null; waiting = { kind: 'real', secs: 0 }; render([]);
     start('coach-advice', withNotes({ child: S.child.name, age: K.ageText(S.child.birth), can: K.canText(S), situation: text.slice(0, 3000) }), function (a) {
-      var h = K.addReal(S, text, a); clearSentDraft(text); save();
-      openOrToast(h.id, 'Parenting advice is ready: it’s in your practice history');
-      pc.sync().catch(function () {});
+      applyAnswer('coach-advice', a, { answer: text, sync: true });
     });
   }
   /* Starts a Claude request; its job id is saved so leaving the app and coming back carries on waiting for it. */
@@ -408,8 +400,7 @@
       var q = pc.orQueue(new Error('Pair the PC link first (Settings › PC link).'), task, input, meta);
       if (auto && q.queued) { S.autoTried = today(); save(); }
       err = q.queued || auto ? null : q.message;
-      if (here() && typingHere()) { quiet(err); return; }
-      finish(); return;
+      settle(err); return;
     }
     var reached = false, mine = null, w = waiting;
     // Two requests can overlap (an automatic scenario still running when he asks for advice): each one clears only
@@ -427,15 +418,14 @@
       return pc.poll(r.job, Date.now(), tick);
     }).then(function (a) { clearMine(); onAnswer(a); save(); })
       // an answer Claude sent as prose (onAnswer throws) ends the wait with a message instead of a spinner forever
-      .then(function () { if (!ownsUi()) return; if (here() && typingHere()) { quiet(); return; } finish(); }, function (e) {
+      .then(function () { if (!ownsUi()) return; settle(); }, function (e) {
         clearMine();
         if (auto && (e.queued || reached)) S.autoTried = today();
         else if (auto) autoFailed();
         save();
         if (!ownsUi()) { if (!auto && !e.queued) err = e.message || String(e); return; } // shown on the next render
         err = e.queued || auto ? null : e.message || String(e);
-        if (here() && typingHere()) { quiet(err); return; }
-        finish();
+        settle(err);
       });
   }
   /* An automatic scenario that couldn't reach the PC (and wasn't queued) waits 1 h, then 3 h, and gives up for the
@@ -469,34 +459,61 @@
     if (typingHere()) { WL.toast(msg); return; }
     location.hash = '#coach/h/' + id;
   }
+  /* 728: shared answer-arrived handling across start(), resume(), and cloudDone():
+     persist the answer, jump to the result or show a toast while typing, and settle the UI. */
+  function settle(msg) {
+    if (here() && typingHere()) { quiet(msg); return; }
+    finish();
+  }
+  function applyAnswer(task, a, opts) {
+    opts = opts || {};
+    var cloud = !!opts.cloud;
+    if (task === 'coach-grade') {
+      var h = K.grade(S, opts.answer, a, null, opts.scn || null);
+      if (cloud) { cloudDone(null, 'Parenting feedback is ready'); return; }
+      save();
+      if (h) openOrToast(h.id, 'Parenting feedback is ready: it’s in your practice history');
+      if (opts.sync) pc.sync().catch(function () {});
+    } else if (task === 'coach-advice') {
+      var r = K.addReal(S, opts.answer, a);
+      clearSentDraft(opts.answer);
+      if (cloud) { cloudDone(null, 'Parenting advice is ready'); return; }
+      save();
+      openOrToast(r.id, 'Parenting advice is ready: it’s in your practice history');
+      if (opts.sync) pc.sync().catch(function () {});
+    } else {
+      K.setScenario(S, a);
+      if (opts.auto) S.autoTried = today();
+      if (cloud) { cloudDone(null, 'New parenting scenario ready'); return; }
+      save();
+      if (opts.auto) WL.toast('Today’s parenting scenario is ready');
+      else if (here() && typingHere()) WL.toast('New parenting scenario ready');
+    }
+  }
   /* Answers from the cloud run (when the PC wasn't answering): shown through the same code as a PC answer. */
   function cloudDone(err0, note) {
     if (err0) err = err0;
     save();
-    if (here() && typingHere()) { quiet(err0 || note); return; }
-    finish();
+    settle(err0 || note);
   }
   if (pc.onCloudAnswer) {
     pc.onCloudAnswer('coach-scenario', function (e, a) {
       if (e) return cloudDone(e);
       if (!S.current) {
-        try { K.setScenario(S, a); } catch (x) { return cloudDone(x.message); }
-        return cloudDone(null, 'New parenting scenario ready');
+        try { applyAnswer('coach-scenario', a, { cloud: true }); } catch (x) { cloudDone(x.message); }
+        return;
       }
       cloudDone();
     });
     pc.onCloudAnswer('coach-grade', function (e, a, m) {
       if (e) return cloudDone(e);
       var scn = m && m.scn; if (!scn || S.history.some(function (h) { return h.id === scn.id; })) return cloudDone();
-      K.grade(S, m.answer || scn.answer || '', a, null, scn);
-      cloudDone(null, 'Parenting feedback is ready');
+      applyAnswer('coach-grade', a, { cloud: true, answer: m.answer || scn.answer || '', scn: scn });
     });
     pc.onCloudAnswer('coach-advice', function (e, a, m) {
       if (e) return cloudDone(e);
       if (!m || !m.answer) return cloudDone();
-      try { K.addReal(S, m.answer, a); } catch (x) { return cloudDone(x.message); }
-      clearSentDraft(m.answer);
-      cloudDone(null, 'Parenting advice is ready');
+      try { applyAnswer('coach-advice', a, { cloud: true, answer: m.answer }); } catch (x) { cloudDone(x.message); }
     });
   }
   function queuedHtml() {
@@ -515,11 +532,9 @@
     waiting = { kind: p.task === 'coach-grade' ? 'grade' : p.task === 'coach-advice' ? 'real' : 'scenario', secs: Math.round((Date.now() - p.at) / 1000) };
     pc.poll(p.job, p.at, tick).then(function (a) {
       S.pending = null;
-      if (p.task === 'coach-grade') { var h = K.grade(S, p.answer, a, null, p.scn || null); save(); if (h) openOrToast(h.id, 'Parenting feedback is ready: it’s in your practice history'); }
-      else if (p.task === 'coach-advice') { var r = K.addReal(S, p.answer, a); clearSentDraft(p.answer); save(); openOrToast(r.id, 'Parenting advice is ready: it’s in your practice history'); }
-      else { K.setScenario(S, a); save(); if (here() && typingHere()) WL.toast('New parenting scenario ready'); }
-    }).then(function () { if (here() && typingHere()) quiet(); else finish(); },
-      function (e) { S.pending = null; save(); err = e.message || String(e); if (here() && typingHere()) quiet(err); else finish(); });
+      applyAnswer(p.task, a, { answer: p.answer, scn: p.scn });
+    }).then(function () { settle(); },
+      function (e) { S.pending = null; save(); err = e.message || String(e); settle(err); });
   }
 
   function sickDay() { return !!(window.WLMe && WLMe.unwell && WLMe.unwell()); }
