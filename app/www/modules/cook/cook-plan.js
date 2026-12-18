@@ -155,6 +155,7 @@
       var x = s.days[day]; if (!isDate(day) || !x || typeof x !== 'object') return;
       var o = {};
       if (x.out) o.out = true;
+      if (x.light === true) o.light = true; // 842
       var note = cleanText(x.note, 120); if (note) o.note = note;
       if (x.holiday && typeof x.holiday === 'object' && HOLIDAY_KINDS.indexOf(x.holiday.kind) >= 0 && holidayDay(day)) { // 833
         o.holiday = { kind: x.holiday.kind }; var hn = cleanText(x.holiday.note, 120); if (hn) o.holiday.note = hn;
@@ -386,7 +387,7 @@
       }).reduce(function (a, d) { return a + MEALS.filter(function (m) { var x = plan.days[d][m]; return x && x.status === 'leftovers' && x.from === c.key; }).length; }, 0);
       // 833: on the light days after Christmas (27-30 Dec) every serving left goes on a meal there, not only one or two
       for (var d = today; d <= c.eatBy; d = addDays(d, 1)) {
-        var day = plan.days[d], light = Kc.lightDay && Kc.lightDay(d);
+        var day = plan.days[d], light = Kc.isLightDay ? Kc.isLightDay(state, d) : Kc.lightDay && Kc.lightDay(d); // 842: his Light days too
         if (!day || (want <= 0 && !light)) continue;
         ['lunch', 'dinner'].forEach(function (meal) {
           if (want <= 0 && !light) return;
@@ -593,6 +594,25 @@
     });
     if (on) { day.out = true; if (note) day.note = cleanText(note, 120); }
     else { delete day.out; delete day.note; if (!Object.keys(day).length) delete p.days[date]; }
+    return true;
+  }
+
+  /* 842: "Light day" on any day from today on (27-30 Dec already are): its planned lunch and dinner become quick
+     meals and the fridge's cooked food goes on it first (all of it, as on 27-30 Dec). Off: the flag goes, the meals stay. */
+  function setLightDay(state, date, on, now) {
+    var Kc = K(), p = get(state);
+    if (!isDate(date) || date < iso(now) || (Kc.lightDay && Kc.lightDay(date))) return false;
+    var day = p.days[date] = p.days[date] || {};
+    if (on) {
+      day.light = true;
+      if (Kc.lightenDay) Kc.lightenDay(state, date);
+      planCookedFirst(state, now);
+    } else {
+      delete day.light;
+      if (!Object.keys(day).length) delete p.days[date];
+      var sd = state.plan && state.plan.days && state.plan.days[date];
+      if (sd) MEALS.forEach(function (m) { if (sd[m]) delete sd[m].light; });
+    }
     return true;
   }
 
@@ -820,6 +840,7 @@
       var dd = p.days[date];
       if (dd && dd.out) row.outAllDay = dd.note || true;
       if (dd && dd.holiday) row.holiday = dd.holiday.kind === 'home' ? 'feast at home' + (dd.holiday.note ? ': ' + dd.holiday.note : '') : holidayOutNote(dd.holiday.kind, dd.holiday.note); // 833
+      if (dd && dd.light) row.light = true; // 842: he asked for a light day
       if (dd && dd.snack) row.snack = dd.snack.title;
       return row;
     });
@@ -987,7 +1008,7 @@
     slotEstimate: slotEstimate, targetsFor: targetsFor, pastSlotConfirmed: pastSlotConfirmed, weekNutrition: weekNutrition, gaps: gaps,
     addMessage: addMessage, chatInput: chatInput, applyChat: applyChat, prune: prune,
     COOKED_DAYS: COOKED_DAYS, setCooked: setCooked, freezeCooked: freezeCooked, thawCooked: thawCooked, madeFromFreezer: madeFromFreezer, unmadeFromFreezer: unmadeFromFreezer, freezerDish: freezerDish, isCookedFrozen: isCookedFrozen, freezerItemFor: freezerItemFor, cookedAsked: cookedAsked, eatCooked: eatCooked, cookedList: cookedList,
-    clearTakenFrom: clearTakenFrom, dropCooked: dropCooked, planCookedFirst: planCookedFirst, holidayDay: holidayDay, setHoliday: setHoliday, feastDishes: feastDishes, bringRecipe: bringRecipe, shortTitle: shortTitle, HOLIDAY_KINDS: HOLIDAY_KINDS, suggestSmaller: suggestSmaller, hideSmaller: hideSmaller, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot, fromFridge: fromFridge, goneCooked: goneCooked, wasteCount: wasteCount, wasteLine: wasteLine, mostWasted: mostWasted, setDishSmaller: setDishSmaller
+    clearTakenFrom: clearTakenFrom, dropCooked: dropCooked, planCookedFirst: planCookedFirst, holidayDay: holidayDay, setHoliday: setHoliday, setLightDay: setLightDay, feastDishes: feastDishes, bringRecipe: bringRecipe, shortTitle: shortTitle, HOLIDAY_KINDS: HOLIDAY_KINDS, suggestSmaller: suggestSmaller, hideSmaller: hideSmaller, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot, fromFridge: fromFridge, goneCooked: goneCooked, wasteCount: wasteCount, wasteLine: wasteLine, mostWasted: mostWasted, setDishSmaller: setDishSmaller
   };
   root.CookPlan = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

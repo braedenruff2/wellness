@@ -199,11 +199,14 @@
     }
     days.forEach(function (iso) {
       var slot = (S.plan && S.plan.days && S.plan.days[iso]) || {}, dd = p.days[iso] || {}, past = iso < tIso;
-      h += '<div class="card ui ck-day' + (dd.out ? ' ck-day-out' : '') + '" data-wk-day="' + iso + '"><div class="row"><h3 class="grow" style="margin:0">' + esc(V().dayHeading(iso, d)) + '</h3>' +
+      var canLight = !past && !dd.out && !(K.lightDay && K.lightDay(iso)); // 842
+      h += '<div class="card ui ck-day' + (dd.out ? ' ck-day-out' : '') + '" data-wk-day="' + iso + '"><div class="row" style="flex-wrap:wrap;gap:6px"><h3 class="grow" style="margin:0">' + esc(V().dayHeading(iso, d)) + '</h3>' +
+        (canLight ? '<button class="chip" type="button" data-wk-light="' + iso + '" aria-pressed="' + (dd.light ? 'true' : 'false') + '">' + (dd.light ? 'Light day ✓' : 'Light day') + '</button>' : '') +
         '<button class="chip" type="button" data-wk-dayout="' + iso + '" aria-pressed="' + (dd.out ? 'true' : 'false') + '">' + (dd.out ? 'Out all day ✓' : 'Out all day') + '</button></div>' +
         (iso <= tIso ? '<button class="link" type="button" data-wk-logday="' + iso + '">Log what we ate</button>' : '') +
         (dd.out && dd.note ? '<p class="meta" style="margin:.3em 0 0">' + esc(dd.note) + '</p>' : '') +
-        (!dd.out && K.lightDay && K.lightDay(iso) ? '<p class="meta ck-light" style="margin:.3em 0 0">Light day after Christmas: leftovers first, then quick meals.</p>' : '') +
+        (!dd.out && K.lightDay && K.lightDay(iso) ? '<p class="meta ck-light" style="margin:.3em 0 0">Light day after Christmas: leftovers first, then quick meals.</p>'
+          : !dd.out && dd.light ? '<p class="meta ck-light" style="margin:.3em 0 0">Light day: leftovers first, then quick meals.</p>' : '') + // 842
         holidayHtml(iso, dd);
       K.MEALS.forEach(function (meal) {
         var m = slot[meal] || { title: '', status: 'planned', note: '' };

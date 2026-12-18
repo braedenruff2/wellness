@@ -949,5 +949,51 @@ const FAKE = `
     assert.deepStrictEqual(t.errors, []);
   });
 
+  await t.step('842: Week: a "Light day" chip on days ahead (not past days, not 27-30 Dec, not out): quick meals, the line, focus stays; tap again clears; fits 320 px', async () => {
+    await page.clock.setFixedTime(new Date(2026, 11, 16, 10, 0));
+    await page.evaluate(() => {
+      const s = CookCore.defaults(), now = new Date(2026, 11, 16, 10, 0);
+      CookCore.ensureWeekPlan(s, now);
+      const slow = CookCore.RECIPES.filter((r) => r.meal === 'dinner' && r.mins > 30)[0];
+      s.plan.days['2026-12-18'].dinner = { recipeId: slow.id, title: slow.title, status: 'planned', note: '' };
+      CookPlan.markDayOut(s, '2026-12-19', true, '', now);
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s)); WL.modules.cook.reload();
+    });
+    await page.goto(base + '#cook'); await page.goto(base + '#cook/week');
+    await page.waitForSelector('[data-wk-light="2026-12-18"]');
+    assert.strictEqual(await page.$('[data-wk-light="2026-12-15"]'), null, 'not a past day');
+    assert.strictEqual(await page.$('[data-wk-light="2026-12-19"]'), null, 'not a day out');
+    assert.ok(await page.$('[data-wk-light="2026-12-16"]'), 'today');
+    await page.click('[data-wk-light="2026-12-18"]');
+    await page.waitForSelector('[data-wk-light="2026-12-18"][aria-pressed="true"]');
+    assert.ok(/Light day: leftovers first, then quick meals/.test(await page.textContent('[data-wk-day="2026-12-18"] .ck-light')));
+    assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.dataset.wkLight), '2026-12-18', 'focus stays on the chip');
+    let st = await cook();
+    assert.strictEqual(st.planner.days['2026-12-18'].light, true);
+    assert.ok(await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('wl.cook.v1')); return ['lunch', 'dinner'].every((m) => CookCore.recipeById(s, s.plan.days['2026-12-18'][m].recipeId).mins <= 30); }));
+    assert.ok(/Light day: quick meals/.test(await page.textContent('#toast')));
+    await page.setViewportSize({ width: 320, height: 640 });
+    for (const theme of ['light', 'night']) {
+      await page.evaluate((th) => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: th, textSize: 1.3 })); WL.applyLook(); }, theme);
+      const r = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth,
+        small: Array.from(document.querySelectorAll('[data-wk-light],[data-wk-dayout]')).map((e) => { const b = e.getBoundingClientRect(); return { t: e.textContent, w: b.width, h: b.height, right: b.right }; }).filter((x) => x.w < 44 || x.h < 44 || x.right > window.innerWidth + 1) }));
+      assert.deepStrictEqual(r, { over: 0, small: [] }, theme);
+    }
+    await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1 })); WL.applyLook(); });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.click('[data-wk-light="2026-12-18"]');
+    await page.waitForSelector('[data-wk-light="2026-12-18"][aria-pressed="false"]');
+    assert.strictEqual(await page.$('[data-wk-day="2026-12-18"] .ck-light'), null);
+    st = await cook();
+    assert.strictEqual((st.planner.days['2026-12-18'] || {}).light, undefined);
+    await page.clock.setFixedTime(new Date(2026, 11, 28, 10, 0));
+    await page.evaluate(() => WL.modules.cook.reload());
+    await page.goto(base + '#cook'); await page.goto(base + '#cook/week');
+    await page.waitForSelector('[data-wk-day="2026-12-28"] .ck-light');
+    assert.strictEqual(await page.$('[data-wk-light="2026-12-28"]'), null, '27-30 Dec are light already');
+    assert.ok(await page.$('[data-wk-light="2026-12-31"]'));
+    assert.deepStrictEqual(t.errors, []);
+  });
+
   await t.close('cooking planner');
 })().catch((e) => { console.error(e); process.exit(1); });

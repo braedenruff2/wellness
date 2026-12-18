@@ -1019,6 +1019,16 @@
           WL.toast(on ? 'Out all day: left out of the nutrition and shopping list' : 'Back to cooking that day');
         };
       });
+      // 842: Light day on any day ahead: quick meals and the fridge's leftovers first; tap again to clear
+      $$('[data-wk-light]', view).forEach(function (b) {
+        b.onclick = function () {
+          var date = b.dataset.wkLight, on = !(P.get(S).days[date] && P.get(S).days[date].light);
+          if (!P.setLightDay(S, date, on, d)) return;
+          save();
+          rerenderWeek('[data-wk-light="' + date + '"]');
+          WL.toast(on ? 'Light day: quick meals and leftovers first (shopping list updated)' : 'Not a light day any more (the meals stay; swap any you like)');
+        };
+      });
       // 833: the Christmas feast's Holiday mark (tap it again to clear)
       $$('[data-wk-hol]', view).forEach(function (b) {
         b.onclick = function () {

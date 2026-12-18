@@ -927,6 +927,33 @@
   /* ---- Weekly meal plan ---- */
   /* 833: 27-30 Dec, after the Christmas feast: lunch and dinner are kept light (leftovers first, then quick meals). */
   function lightDay(d) { var md = String(d || '').slice(5); return isDate(d) && md >= '12-27' && md <= '12-30'; }
+  /* 842: or a day he marked "Light day" on the Week page (planner.days[d].light) */
+  function isLightDay(state, d) {
+    var pd = state && state.planner && state.planner.days && state.planner.days[d];
+    return lightDay(d) || !!(pd && pd.light === true);
+  }
+  /* 842: a day just marked light: its planned lunch and dinner (not one he marked, a batch, leftovers or Claude's own
+     recipe) become quick meals (30 min or less; 20 or less first), unless they already are. Returns how many changed. */
+  function lightenDay(state, d) {
+    var days = state && state.plan && state.plan.days, day = days && days[d], n = 0;
+    if (!day) return 0;
+    var used = {};
+    Object.keys(days).forEach(function (x) { MEALS.forEach(function (m) { var s = days[x] && days[x][m]; if (s && s.recipeId) used[s.recipeId] = (used[s.recipeId] || 0) + 1; }); });
+    ['lunch', 'dinner'].forEach(function (meal) {
+      var cur = day[meal];
+      if (!cur || cur.status !== 'planned' || cur.marked || cur.leftover || cur.cookDays > 1 || /^ai-/.test(cur.recipeId || '')) return;
+      var r = recipeById(state, cur.recipeId);
+      if (r && r.mins <= 30) { cur.light = true; return; }
+      var pool = RECIPES.filter(function (x) { return x.meal === meal && x.mins <= 30; });
+      if (!pool.length) return;
+      pool.sort(function (a, b) { return scoreRecipe(b, [], false, used, true) - scoreRecipe(a, [], false, used, true) || RECIPES.indexOf(a) - RECIPES.indexOf(b); });
+      var pick = pool[0];
+      used[pick.id] = (used[pick.id] || 0) + 1;
+      day[meal] = { recipeId: pick.id, title: pick.title, status: 'planned', note: '', light: true };
+      n++;
+    });
+    return n;
+  }
   function scoreRecipe(r, soonNames, wantProtein, usedCounts, light) {
     var s = 0;
     if (light) s += (r.mins <= 20 ? 3 : 0) - (r.mins > 30 ? 8 : 0);
@@ -1008,7 +1035,7 @@
         if (useBatch && meal !== 'breakfast' && cur[meal]) return;
         if (cur[meal] && (!opts.force || KEEP_ON_REFRESH.indexOf(cur[meal].status) >= 0)) return;
         var pool = RECIPES.filter(function (r) { return r.meal === meal; });
-        var light = meal !== 'breakfast' && lightDay(d);
+        var light = meal !== 'breakfast' && isLightDay(state, d); // 842
         pool.sort(function (a, b) {
           var sa = scoreRecipe(a, boostSoon ? soonNames : [], workoutDay, used, light);
           var sb = scoreRecipe(b, boostSoon ? soonNames : [], workoutDay, used, light);
@@ -2039,7 +2066,7 @@
     removePantryItem: removePantryItem, expiringSoon: expiringSoon, sortedPantry: sortedPantry,
     frozenOn: frozenOn, thawPantryItem: thawPantryItem, refreezePantryItem: refreezePantryItem,
     matchExpiring: matchExpiring, deductRecipe: deductRecipe, applyPhotoScan: applyPhotoScan,
-    ensureWeekPlan: ensureWeekPlan, lightDay: lightDay, markSlot: markSlot, SLOT_STATUS: SLOT_STATUS, leftoversFrom: leftoversFrom, swapSlot: swapSlot, restoreSlot: restoreSlot, sickSoupOffer: sickSoupOffer, SOUP_IDS: SOUP_IDS, applyAiPlan: applyAiPlan,
+    ensureWeekPlan: ensureWeekPlan, lightDay: lightDay, isLightDay: isLightDay, lightenDay: lightenDay, markSlot: markSlot, SLOT_STATUS: SLOT_STATUS, leftoversFrom: leftoversFrom, swapSlot: swapSlot, restoreSlot: restoreSlot, sickSoupOffer: sickSoupOffer, SOUP_IDS: SOUP_IDS, applyAiPlan: applyAiPlan,
     shoppingList: shoppingList, shoppingListText: shoppingListText, toggleBought: toggleBought, guestsFor: guestsFor, GUEST_SHARE: GUEST_SHARE, shopText: shopText, dishSplit: dishSplit,
     logMe: logMe, logChild: logChild, updateLogNutri: updateLogNutri, removeLog: removeLog, dayLogs: dayLogs, childSummary: childSummary,
     addCustomFood: addCustomFood, removeCustomFood: removeCustomFood, setTargets: setTargets, resetTargets: resetTargets,
