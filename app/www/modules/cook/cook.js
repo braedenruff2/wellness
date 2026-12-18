@@ -1414,7 +1414,9 @@
     var d = realNow();
     K.ensureWeekPlan(S, d);
     var pl = P.get(S);
-    return (pl.unread ? '<p class="ui" style="margin:0 0 6px"><a href="#cook/chat" id="ck-home-chat">💬 Claude sent a message about the week’s meals</a></p>' : '') +
+    return (pl.unread ? '<p class="ui" style="margin:0 0 6px"><a href="#cook/chat" id="ck-home-chat">💬 Claude sent a message about the week’s meals</a></p>'
+      // 850: a message whose PC reply never came back (the app was closed while it was asked) doesn't sit unseen
+      : pl.waiting && pl.waiting.id === 'pc' && !chatBusy ? '<p class="ui" style="margin:0 0 6px"><a href="#cook/chat" id="ck-home-chat-stale">💬 Your message to Claude didn’t get a reply: open the chat to ask again</a></p>' : '') +
       V.cookedHomeHtml(S, d) +
       V.cardHtml(S, { realNow: d, childLabel: childLabel, sick: isSick(), undo: undoNow() });
   }
