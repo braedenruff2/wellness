@@ -377,6 +377,54 @@
     return h;
   }
 
+  /* 857: guides Claude wrote for him, sent by a cloud run without a request (cloud answer task "coach-guide"). The
+     content lives only on the phone (and its own backup), never in this repo:
+     {id, title, intro, sections: [{heading, intro, items: [{name, text}] or ["text"]}]}. Same id: the newer one replaces it. */
+  var GUIDES_MAX = 20;
+  function cleanGuide(a, now) {
+    if (!a || typeof a !== 'object' || Array.isArray(a)) throw new Error('A guide must be one object.');
+    var s = function (v, n) { return typeof v === 'string' ? v.trim().slice(0, n) : ''; };
+    var title = s(a.title, 120);
+    var sections = (Array.isArray(a.sections) ? a.sections : []).slice(0, 12).map(function (x) {
+      if (!x || typeof x !== 'object') return null;
+      var items = (Array.isArray(x.items) ? x.items : []).slice(0, 15).map(function (it) {
+        if (typeof it === 'string') return s(it, 1200) ? { name: '', text: s(it, 1200) } : null;
+        if (!it || typeof it !== 'object') return null;
+        var o = { name: s(it.name, 120), text: s(it.text, 1200) };
+        return o.text || o.name ? o : null;
+      }).filter(Boolean);
+      var sec = { heading: s(x.heading, 120), intro: s(x.intro, 600), items: items };
+      return sec.heading || sec.intro || items.length ? sec : null;
+    }).filter(Boolean);
+    if (!title || !sections.length) throw new Error('A guide needs a title and at least one section.');
+    var id = typeof a.id === 'string' && /^[a-z0-9][a-z0-9-]{0,39}$/.test(a.id) ? a.id : newId(now);
+    var at = !isNaN(new Date(a.at).getTime()) ? new Date(a.at).toISOString() : (now || new Date()).toISOString();
+    return { id: id, at: at, title: title, intro: s(a.intro, 600), sections: sections };
+  }
+  function addGuide(state, a, now) {
+    var g = cleanGuide(a, now);
+    var prev = (Array.isArray(state.guides) ? state.guides : []).filter(function (x) { return x && x.id === g.id; })[0];
+    if (prev && !a.at) g.at = (now || new Date()).toISOString(); // a resent guide counts as new
+    state.guides = (Array.isArray(state.guides) ? state.guides : []).filter(function (x) { return x && x.id !== g.id; });
+    state.guides.push(g);
+    if (state.guides.length > GUIDES_MAX) state.guides = state.guides.slice(-GUIDES_MAX);
+    return g;
+  }
+  function guides(state) { return (Array.isArray(state.guides) ? state.guides : []).slice().reverse(); } // newest first
+  function guide(state, id) { return guides(state).filter(function (g) { return g.id === id; })[0] || null; }
+  function markGuideRead(state, id) { var g = (state.guides || []).filter(function (x) { return x.id === id; })[0]; if (!g || g.read) return false; g.read = true; return true; }
+  /* The newest guide, while it is unread and came in the last 3 days (Home's Parenting card points to it). */
+  function newGuide(state, now) {
+    var g = guides(state)[0];
+    return g && !g.read && (now || new Date()).getTime() - Date.parse(g.at) < 3 * 864e5 ? g : null;
+  }
+  function removeGuide(state, id) {
+    var n = (state.guides || []).length;
+    state.guides = (state.guides || []).filter(function (g) { return g.id !== id; });
+    if (!state.guides.length) delete state.guides;
+    return n !== (state.guides || []).length;
+  }
+
   function validate(s) {
     if (!s || typeof s !== 'object') return null;
     var d = defaults();
@@ -424,11 +472,17 @@
       });
       if (Object.keys(tn).length) d.teachNudged = tn;
     }
+    if (Array.isArray(s.guides)) {
+      var gs = [];
+      s.guides.slice(-GUIDES_MAX).forEach(function (g) { try { var c = cleanGuide(g); if (g.read === true) c.read = true; if (g && g.id === c.id) gs = gs.filter(function (x) { return x.id !== c.id; }).concat([c]); } catch (e) {} });
+      if (gs.length) d.guides = gs;
+    }
     return d;
   }
 
   var api = { SKILLS: SKILLS, CAN: CAN, TEACH: TEACH, iso: iso, toggleCan: toggleCan, setCanNote: setCanNote, canText: canText, setTeach: setTeach, ackTeachNudge: ackTeachNudge, teachForAge: teachForAge, doneToday: doneToday, scenarioDue: scenarioDue, doneInLast: doneInLast, defaults: defaults, ageMonths: ageMonths, ageText: ageText, skillStats: skillStats, suggestSkill: suggestSkill,
-    scenarioInput: scenarioInput, setScenario: setScenario, grade: grade, addReal: addReal, recentAdvice: recentAdvice, practiseReal: practiseReal, tips: tips, tipNotes: tipNotes, workedTips: workedTips, cleanResult: cleanResult, validate: validate };
+    scenarioInput: scenarioInput, setScenario: setScenario, grade: grade, addReal: addReal, recentAdvice: recentAdvice, practiseReal: practiseReal, tips: tips, tipNotes: tipNotes, workedTips: workedTips, cleanResult: cleanResult, validate: validate,
+    cleanGuide: cleanGuide, addGuide: addGuide, guides: guides, guide: guide, removeGuide: removeGuide, markGuideRead: markGuideRead, newGuide: newGuide };
   root.CoachCore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : this);

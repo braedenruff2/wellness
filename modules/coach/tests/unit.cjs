@@ -302,4 +302,32 @@ t('tipNotes: his answer on advice he asked for goes with later requests (includi
     { id: 'coach/after/real:gone', at: new Date(2026, 10, 30).toISOString(), part: 'coach', about: 'real:gone', kind: 'after', a: { tried: 'It worked' } }] };
   assert.deepStrictEqual(K.tipNotes(s, me), [{ tip: 'Advice he asked for (Crib): Stay beside the crib', skill: h.skill, tried: 'Sort of', note: 'Helped after 5 minutes of humming' }]);
 });
+t('857: guides: cleaned, replaced by id, newest first, kept through validate, new on Home for 3 days until read', () => {
+  const s = K.defaults(), now = new Date(2026, 11, 18, 10, 0);
+  assert.throws(() => K.addGuide(s, { title: 'No sections' }, now), /section/);
+  assert.throws(() => K.addGuide(s, { sections: [{ heading: 'x' }] }, now), /title/);
+  assert.throws(() => K.addGuide(s, [], now), /object/);
+  const g = K.addGuide(s, { id: 'cups-sleep', title: '  Cups and sleep  ', intro: 'Hi', sections: [
+    { heading: 'Cup', items: ['Bedtime milk in the straw cup', 5, { name: 'Milk', text: 'About 2 to 3 cups a day' }, { name: '', text: '' }] },
+    { heading: '', intro: '', items: [] }, 'not a section'] }, now);
+  assert.strictEqual(g.title, 'Cups and sleep');
+  assert.strictEqual(g.sections.length, 1, 'empty and odd sections dropped');
+  assert.deepStrictEqual(g.sections[0].items, [{ name: '', text: 'Bedtime milk in the straw cup' }, { name: 'Milk', text: 'About 2 to 3 cups a day' }]);
+  assert.strictEqual(g.at, now.toISOString());
+  assert.strictEqual(K.addGuide(s, { id: 'Bad Id!', title: 'B', sections: [{ items: ['x'] }] }, now).id.length > 0, true, 'a bad id gets a new one');
+  K.addGuide(s, { id: 'cups-sleep', title: 'Cups and sleep v2', sections: [{ items: ['y'] }] }, new Date(2026, 11, 19));
+  assert.deepStrictEqual(K.guides(s).map((x) => x.title), ['Cups and sleep v2', 'B'], 'same id replaces, newest first');
+  assert.strictEqual(K.newGuide(s, new Date(2026, 11, 19, 12)).title, 'Cups and sleep v2');
+  assert.strictEqual(K.newGuide(s, new Date(2026, 11, 23)), null, 'over 3 days: not new');
+  assert.ok(K.markGuideRead(s, 'cups-sleep')); assert.ok(!K.markGuideRead(s, 'cups-sleep'));
+  assert.strictEqual(K.newGuide(s, new Date(2026, 11, 19, 12)), null, 'read: not new');
+  const v = K.validate(JSON.parse(JSON.stringify(s)));
+  assert.deepStrictEqual(v.guides, s.guides, 'kept through a restore (read mark too)');
+  assert.strictEqual(K.validate({ guides: [{ title: 'x' }] }).guides, undefined, 'a broken guide is dropped');
+  assert.strictEqual(K.validate(K.defaults()).guides, undefined, 'none: no key');
+  for (let i = 0; i < 25; i++) K.addGuide(s, { id: 'g' + i, title: 'G' + i, sections: [{ items: ['x'] }] }, now);
+  assert.strictEqual(K.guides(s).length, 20, 'at most 20');
+  assert.ok(K.removeGuide(s, 'g24')); assert.ok(!K.guide(s, 'g24'));
+  assert.ok(!K.removeGuide(s, 'nope'));
+});
 console.log(n + ' coach tests passed');
