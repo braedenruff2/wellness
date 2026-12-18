@@ -2,83 +2,17 @@
 'use strict';
 const assert = require('assert');
 const W = require('../../../tests/lib/web.cjs');
+const A = require('../../../tests/lib/a11y.cjs');
 
 async function auditContainers(page, theme, ts, selectors, opts) {
-  await page.evaluate(([th, size]) => {
-    localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: th, textSize: size, since: '2026-10-01T12:00:00.000Z' }));
-  }, [theme, ts]);
-  await page.reload();
-  await page.waitForSelector(selectors[0]);
-  const res = await page.evaluate((sels) => {
-    function parse(c) {
-      const m = c && c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
-      if (!m) return null;
-      return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]];
-    }
-    function blend(fg, bg) {
-      const a = fg[3];
-      return [fg[0] * a + bg[0] * (1 - a), fg[1] * a + bg[1] * (1 - a), fg[2] * a + bg[2] * (1 - a)];
-    }
-    function lum(rgb) {
-      return [0, 1, 2].map((i) => {
-        const v = rgb[i] / 255;
-        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
-      }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
-    }
-    function ratio(a, b) { const la = lum(a), lb = lum(b); return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05); }
-    function bgOf(el) {
-      let c = parse(getComputedStyle(el).backgroundColor);
-      if (c && c[3] >= 0.99) return c;
-      let cur = el.parentElement;
-      const layers = c && c[3] > 0 ? [c] : [];
-      while (cur) {
-        const pc = parse(getComputedStyle(cur).backgroundColor);
-        if (pc && pc[3] > 0) {
-          layers.push(pc);
-          if (pc[3] >= 0.99) break;
-        }
-        cur = cur.parentElement;
-      }
-      let out = [255, 255, 255];
-      for (let i = layers.length - 1; i >= 0; i--) out = blend(layers[i], out);
-      return out;
-    }
-    const minRatio = document.documentElement.dataset.theme === 'night' ? 3 : 4.5;
-    const small = [];
-    const badContrast = [];
-    const missing = [];
-    sels.forEach((s) => {
-      const root = document.querySelector(s);
-      if (!root) { missing.push(s); return; }
-      root.querySelectorAll('button, a, input').forEach((el) => {
-        const r = el.getBoundingClientRect();
-        if (r.width === 0 && r.height === 0) return;
-        if (r.height < 43.5 || r.width < 43.5) small.push(s + ' ' + el.textContent.trim() + '=' + Math.round(r.width) + 'x' + Math.round(r.height));
-      });
-      [root].concat(Array.from(root.querySelectorAll('*'))).forEach((el) => {
-        const hasDirectText = Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim());
-        if (!hasDirectText) return;
-        const r = el.getBoundingClientRect();
-        if (r.width === 0 && r.height === 0) return;
-        const fg = parse(getComputedStyle(el).color);
-        const bg = bgOf(el);
-        const cr = fg ? ratio(blend(fg, bg), bg) : 21;
-        if (cr < minRatio) badContrast.push(s + ' "' + el.textContent.trim().slice(0, 30) + '":' + cr.toFixed(2));
-      });
-    });
-    const ov = document.documentElement.scrollWidth - window.innerWidth;
-    const soonColors = Array.from(document.querySelectorAll('#ck-cooked .meta.ck-soon')).map((e) => getComputedStyle(e).color);
-    const metaEl = document.querySelector('#ck-cooked .meta:not(.ck-soon)');
-    const metaColor = metaEl ? getComputedStyle(metaEl).color : '';
-    return { missing, small, badContrast, ov, soonColors, metaColor };
-  }, selectors);
-  assert.deepStrictEqual(res.missing, [], theme + ' missing selectors');
-  assert.strictEqual(res.ov, 0, theme + ' overflow: ' + res.ov);
-  assert.deepStrictEqual(res.small, [], theme + ' small targets');
-  assert.deepStrictEqual(res.badContrast, [], theme + ' bad contrast');
+  await A.auditContainers(page, theme, ts, selectors);
   if (opts && opts.home) return; // Home's list (722): no #ck-cooked on that page
-  assert.ok(res.soonColors.length === 2, theme + ' two .meta.ck-soon entries');
-  if (res.metaColor) assert.notStrictEqual(res.soonColors[0], res.metaColor, theme + ' .meta.ck-soon has distinct warning color');
+  const { soonColors, metaColor } = await page.evaluate(() => ({
+    soonColors: Array.from(document.querySelectorAll('#ck-cooked .meta.ck-soon')).map((e) => getComputedStyle(e).color),
+    metaColor: ((m) => m ? getComputedStyle(m).color : '')(document.querySelector('#ck-cooked .meta:not(.ck-soon)'))
+  }));
+  assert.ok(soonColors.length === 2, theme + ' two .meta.ck-soon entries');
+  if (metaColor) assert.notStrictEqual(soonColors[0], metaColor, theme + ' .meta.ck-soon has distinct warning color');
 }
 
 (async () => {
