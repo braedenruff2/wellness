@@ -5,6 +5,7 @@
 'use strict';
 const assert = require('assert');
 const W = require('./lib/web.cjs');
+const A = require('./lib/a11y.cjs');
 (async () => {
   const t = await W.open({ time: new Date(2026, 10, 23, 10, 0) });
   const { page, base } = t;
@@ -147,35 +148,10 @@ const W = require('./lib/web.cjs');
     }));
     if (window.WL && WL.modules) Object.keys(WL.modules).forEach((k) => { if (WL.modules[k].reload) WL.modules[k].reload(); });
   });
-  const small = async (sel) => page.$$eval(sel, (els) => els.filter((e) => e.offsetParent !== null)
-    // 783: both sides of a tap target must be 44 px (a 43 px-wide "lb" chip passed when only height was checked).
-    .map((e) => { const r = e.getBoundingClientRect(); return { t: (e.textContent || e.getAttribute('aria-label') || e.placeholder || e.id || '').trim().slice(0, 30), h: Math.round(r.height), w: Math.round(r.width) }; })
-    .filter((x) => x.h < 44 || x.w < 44));
-  const contrast = (root = '#view') => page.evaluate((rootSel) => {
-    const rgb = (s) => (s.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
-    const lum = (c) => { c = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
-    const bg = (e) => { while (e) { const b = getComputedStyle(e).backgroundColor; if (b && !/rgba\(0, 0, 0, 0\)|transparent/.test(b)) return rgb(b); e = e.parentElement; } return [255, 255, 255]; };
-    const sels = ['p', '.meta', '.no', '.ok', 'b', 'a', 'button', 'summary', '.wk4-rest', '.trow .tl', '.wl-reply-badge', '.ck-heat-k', '.ck-heat-h', '.ck-heat-out', '.ck-heat-none', '.ck-msg', 'input[type="search"]', 'input[type="text"]', 'input[type="date"]', 'input[type="time"]', 'textarea', 'select', 'label'].map((s) => rootSel + ' ' + s).join(', ');
-    return Array.from(document.querySelectorAll(sels)).filter((e) => {
-      if (e.offsetParent === null) return false;
-      if (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA' || e.tagName === 'SELECT') return true;
-      return !!e.textContent.trim();
-    }).map((e) => {
-      const cs = getComputedStyle(e);
-      const a = lum(rgb(cs.color)), b = lum(bg(e));
-      return { t: (e.textContent || e.id || e.placeholder || '').trim().slice(0, 25), r: +((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toFixed(2) };
-    });
-  }, root);
+  const small = (sel) => A.smallTargets(page, sel);
+  const contrast = (root = '#view') => A.contrast(page, root);
   // SVG chart labels: their colour is `fill`, against the card behind the chart
-  const svgContrast = (sel) => page.evaluate((s) => {
-    const rgb = (x) => (x.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
-    const lum = (c) => { c = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
-    const bg = (e) => { while (e) { const b = getComputedStyle(e).backgroundColor; if (b && !/rgba\(0, 0, 0, 0\)|transparent/.test(b)) return rgb(b); e = e.parentElement; } return [255, 255, 255]; };
-    return Array.from(document.querySelectorAll(s)).filter((e) => e.textContent.trim()).map((e) => {
-      const a = lum(rgb(getComputedStyle(e).fill)), b = lum(bg(e.closest('svg').parentElement));
-      return { t: e.textContent.trim().slice(0, 20), r: +((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toFixed(2) };
-    });
-  }, sel);
+  const svgContrast = (sel) => A.svgContrast(page, sel);
   async function openBuildExercise() {
     await page.goto(base + '#tagalog/l/2026-11-18/1'); await page.reload(); await page.waitForSelector('#tl-ex');
     for (let step = 0; step < 8; step++) {
