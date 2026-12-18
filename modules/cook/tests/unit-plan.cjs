@@ -1489,6 +1489,55 @@ test('839: New Year\'s Eve (Media Noche) has the feast mark too; 1 Jan and 27-30
   assert.deepStrictEqual(v.days['2026-12-31'].holiday, { kind: 'bring', note: 'Pancit bihon to Lola\'s' });
   assert.strictEqual(P.setHoliday(s, '2027-01-01', 'home', '', now), false);
 });
+test('842: "Light day" on any day ahead: quick lunch and dinner (marked ones stay), every serving in the fridge goes on it first; kept in backups, sent to Claude; off keeps the meals; not past days or 27-30 Dec', () => {
+  const now = new Date(2026, 11, 15, 9, 0), s = K.defaults();
+  K.ensureWeekPlan(s, now);
+  const day = '2026-12-17', slots = s.plan.days[day];
+  // make sure the day has a slow dinner and a dinner of his own choosing stays
+  const slow = K.RECIPES.filter((r) => r.meal === 'dinner' && r.mins > 30)[0];
+  assert.ok(slow, 'a dinner over 30 min exists');
+  s.plan.days[day].dinner = { recipeId: slow.id, title: slow.title, status: 'planned', note: '' }; // the planner's pick
+  K.swapSlot(s, '2026-12-19', 'dinner', slow.id, now); // his own pick (marked) stays
+  K.markSlot(s, '2026-12-18', 'lunch', 'mama', '', now);
+  assert.strictEqual(K.isLightDay(s, day), false);
+  P.setCooked(s, '2026-12-15', 'lunch', 'Tinola', 4, new Date(2026, 11, 15, 8, 0));
+  P.get(s).cooked[0].made = '2026-12-15';
+  assert.ok(P.setLightDay(s, day, true, now));
+  assert.strictEqual(K.isLightDay(s, day), true);
+  ['lunch', 'dinner'].forEach((m) => {
+    const sl = s.plan.days[day][m];
+    if (sl.status === 'leftovers') { assert.strictEqual(sl.from, '2026-12-15|lunch'); return; }
+    assert.ok(K.recipeById(s, sl.recipeId).mins <= 30, m + ' ' + sl.recipeId);
+    assert.strictEqual(sl.light, true);
+  });
+  const lo = Object.keys(s.plan.days).sort().filter((d) => ['lunch', 'dinner'].some((m) => s.plan.days[d][m].status === 'leftovers' && s.plan.days[d][m].from === '2026-12-15|lunch'));
+  assert.ok(lo.indexOf(day) >= 0, 'the light day eats the leftovers: ' + lo);
+  assert.strictEqual(s.plan.days[day].breakfast.light, undefined);
+  assert.strictEqual(P.setLightDay(s, '2026-12-18', true, now), true);
+  assert.strictEqual(s.plan.days['2026-12-18'].lunch.status, 'mama', 'what he marked stays');
+  assert.ok(P.setLightDay(s, '2026-12-19', true, now));
+  assert.strictEqual(s.plan.days['2026-12-19'].dinner.recipeId, slow.id, 'a dish he swapped in himself stays');
+  const input = P.chatInput(s, now, {});
+  assert.strictEqual(input.week.find((r) => r.date === day).light, true);
+  assert.strictEqual(input.week.find((r) => r.date === '2026-12-16').light, undefined);
+  const v = P.validate(JSON.parse(JSON.stringify(s.planner)));
+  assert.strictEqual(v.days[day].light, true);
+  assert.strictEqual(P.validate({ days: { '2026-12-19': { light: 'yes' } } }).days['2026-12-19'], undefined);
+  const keep = JSON.stringify(s.plan.days[day]);
+  assert.ok(P.setLightDay(s, day, false, now));
+  assert.strictEqual(P.get(s).days[day], undefined);
+  assert.strictEqual(K.isLightDay(s, day), false);
+  assert.deepStrictEqual(Object.keys(s.plan.days[day]).map((m) => s.plan.days[day][m].recipeId), Object.keys(JSON.parse(keep)).map((m) => JSON.parse(keep)[m].recipeId), 'the meals stay');
+  assert.ok(['lunch', 'dinner'].every((m) => s.plan.days[day][m].light === undefined));
+  assert.strictEqual(P.setLightDay(s, '2026-12-14', true, now), false, 'a past day');
+  assert.strictEqual(P.setLightDay(s, '2026-12-28', true, new Date(2026, 11, 28, 9, 0)), false, '27-30 Dec are light already');
+  // a new week: a day he marked light ahead is planned light from the start
+  const t = K.defaults(), sat = new Date(2026, 11, 19, 9, 0);
+  K.ensureWeekPlan(t, sat);
+  P.get(t).days['2026-12-22'] = { light: true };
+  K.ensureWeekPlan(t, new Date(2026, 11, 21, 9, 0));
+  ['lunch', 'dinner'].forEach((m) => assert.ok(K.recipeById(t, t.plan.days['2026-12-22'][m].recipeId).mins <= 30, m));
+});
 test('844: every field chatInput can send is named in the cook-chat prompt (a new field fails here until the prompt says what it means)', () => {
   const fs = require('fs'), path = require('path');
   const prompt = fs.readFileSync(path.join(__dirname, '../../../pc/prompts/cook-chat.md'), 'utf8');
