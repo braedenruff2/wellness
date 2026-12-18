@@ -187,6 +187,10 @@
   function todayHtml(S, ctx) {
     var K = root.CookCore, d = ctx.realNow, tIso = K.iso(d);
     var soon = K.expiringSoon(S, d, 3);
+    var pastList = function (xs) { // 856: "spinach, bok choy, pears and 9 more"
+      var names = xs.map(function (x) { return x.item.name; });
+      return names.length <= 4 ? names.join(', ') : names.slice(0, 3).join(', ') + ' and ' + (names.length - 3) + ' more';
+    };
     var matches = soon.length ? K.matchExpiring(S, d, 3) : [];
     var wk = ctx.wk;
     var day = (S.plan && S.plan.days && S.plan.days[tIso]) || {};
@@ -245,11 +249,16 @@
       }).join('') + '</ul><p class="meta" style="margin:.3em 0 0">Cooked food keeps about 3 days in the fridge. The Cooking chat plans these first.</p>';
     }
     if (cooked.length || wasteHtml) h += '</div>';
+    // 856: things already past their day aren't "use today": a fridge list not updated for a while listed everything
+    // as (today); they get one line that asks him to check them, and Use soon keeps what is still good
+    var past = soon.filter(function (x) { return x.daysLeft < 0; }), fresh = soon.filter(function (x) { return x.daysLeft >= 0; });
     if (soon.length) {
       h += '<div class="card ui" id="ck-soon" style="border-color:var(--warn)"><h3>Use soon</h3>' +
-        '<p class="meta" style="margin-bottom:6px">' + soon.map(function (x) {
+        (fresh.length ? '<p class="meta" style="margin-bottom:6px">' + fresh.map(function (x) {
           return esc(x.item.name) + ' (' + (x.daysLeft <= 0 ? 'today' : x.daysLeft + ' d') + ')';
-        }).join(' · ') + '</p>' +
+        }).join(' · ') + '</p>' : '') +
+        (past.length ? '<p class="meta" id="ck-soon-past" style="margin-bottom:6px">Past their day: ' + esc(pastList(past)) +
+          '. Still there? <a class="link" href="#cook/pantry">Check the fridge list</a></p>' : '') +
         (matches.length ? '<div class="chips">' + matches.map(function (m) {
           return '<button class="chip" type="button" data-use-recipe="' + esc(m.recipe.id) + '" data-use-meal="' + esc(m.recipe.meal) + '">Plan for ' + esc(K.MEAL_LABEL[m.recipe.meal].toLowerCase()) + ': ' + esc(m.recipe.title) + '</button>';
         }).join('') + '</div>' : '<a class="link" href="#cook/pantry">Open fridge list</a>') + '</div>';
@@ -526,7 +535,7 @@
     var hr = d.getHours();
     var pickMeal = hr < 11 ? 'breakfast' : hr < 15 ? 'lunch' : 'dinner';
     var slot = day[pickMeal] || day.dinner || {};
-    var soon = K.expiringSoon(S, d, 2);
+    var soon = K.expiringSoon(S, d, 2), soonFresh = soon.filter(function (x) { return x.daysLeft >= 0; });
     var headline = slot.status === 'mama' ? 'Mama cooked' + (slot.note ? ': ' + slot.note : '')
       : slot.status === 'skipped' ? 'Flexible day (skipped ' + (K.MEAL_LABEL[pickMeal] || 'meal').toLowerCase() + ')'
       : slot.status === 'out' ? 'Out / party' + (slot.note ? ': ' + slot.note : '')
@@ -536,7 +545,9 @@
     return '<div class="meta ui">Cooking · ' + esc(K.MEAL_LABEL[pickMeal] || 'Today') + '</div>' +
       '<h3>' + esc(headline) + '</h3>' +
       (slot.status === 'leftovers' ? '<p class="meta ui" id="ck-home-left">' + (fridgeLeft(S, slot) ? 'From the fridge: just reheat, nothing to cook.' : 'Leftovers: just reheat, nothing to cook.') + '</p>' : '') +
-      (soon.length ? '<p class="meta ui" style="color:var(--warn)">Use soon: ' + esc(soon.slice(0, 3).map(function (x) { return x.item.name + ' (' + (x.daysLeft <= 0 ? 'today' : x.daysLeft + ' d') + ')'; }).join(', ')) + '</p>'
+      // 856: what's still good first; only things past their day: say how many, to check the fridge list
+      (soonFresh.length ? '<p class="meta ui" style="color:var(--warn)">Use soon: ' + esc(soonFresh.slice(0, 3).map(function (x) { return x.item.name + ' (' + (x.daysLeft <= 0 ? 'today' : x.daysLeft + ' d') + ')'; }).join(', ')) + '</p>'
+        : soon.length ? '<p class="meta ui" id="ck-home-past">' + soon.length + (soon.length === 1 ? ' thing in the fridge list is' : ' things in the fridge list are') + ' past their day: <a class="link" href="#cook/pantry">check them</a></p>'
         : '<p class="meta ui">Beginner recipes, flexible when Mama cooks, food logs &amp; targets for you &amp; ' + esc(ctx.childLabel()) + '.</p>') +
       undoHtml(ctx) + (sickOffer ? '<div class="row ui" id="ck-sick-soup-row" style="margin-bottom:6px"><button class="btn" id="ck-sick-soup" type="button" data-sick-soup="' + esc(sickOffer.date + '|' + sickOffer.recipe.id) + '">Swap ' + (sickOffer.isTomorrow ? 'tomorrow’s' : 'tonight’s') + ' dinner for ' + esc(sickOffer.shortName) + '</button>' +
         // a sick evening: often nobody cooks it (Mama does, or it's toast); both stay one tap away on Home (457)
