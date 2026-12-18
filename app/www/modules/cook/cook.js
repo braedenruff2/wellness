@@ -7,6 +7,9 @@
   var K = window.CookCore, V = window.CookViews, P = window.CookPlan, PV = window.CookPlanViews, $ = WL.$, $$ = WL.$$;
   var store = WL.store('wl.cook.v1', K.defaults);
   var S = store.load(), view = null, curTab = '', pantryCat = 'all';
+  // 855: fridge dates the old shelf guess set (fish sauce "use in 2 days") are set again once, on load
+  function loadFix() { try { if (K.repairShelf && K.repairShelf(S)) store.save(S); } catch (e) {} }
+  loadFix();
   var targetWho = 'me', targetRange = 'day', logDateOverride = null, foodKeyFn = null, foodTrigger = null;
   var chatBusy = false, chatWait = 0, chatDraft = '', chatResult = '', peopleOpen = false;
   var planBusy = false, photoBusy = false, photoErr = '', planErr = '', nutriBusyId = '', nutriErr = '', pendingNutriId = '';
@@ -1489,6 +1492,6 @@
     wireCard: wireCard,
     week: function () { return P.wasteLine ? P.wasteLine(S, realNow()) : ''; }, // 836: Sunday's "Your week"
     validate: function (k, raw) { try { var s = K.validate(JSON.parse(raw)); return s ? JSON.stringify(s) : null; } catch (e) { return null; } },
-    reload: function () { S = store.load(); }
+    reload: function () { S = store.load(); loadFix(); }
   });
 })();

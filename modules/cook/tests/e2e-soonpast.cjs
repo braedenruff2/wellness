@@ -52,6 +52,25 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.ok(/Past their day: spinach, pears\./.test(await page.textContent('#ck-soon-past')));
     assert.strictEqual(await page.$$eval('#ck-soon > p.meta', (ps) => ps.length), 1, 'just the past line');
   });
+  await t.step('855: a fridge list saved by an older version (fish sauce "use by" 2 days after buying) is repaired when the app opens', async () => {
+    await page.evaluate(() => {
+      const s = CookCore.defaults(); CookCore.ensureWeekPlan(s, new Date());
+      const at = new Date(2026, 11, 9, 8, 55).toISOString();
+      s.pantry = [
+        { id: 'a', name: 'fish sauce (patis)', qty: 9, unit: 'tsp', status: 'low', expires: '2026-12-11', cat: 'pantry', added: at, updated: at },
+        { id: 'b', name: 'frozen salmon or haddock', qty: 800, unit: 'g', status: 'plenty', expires: '2026-12-11', cat: 'frozen', added: at, updated: at },
+        { id: 'c', name: 'lemons', qty: 1, unit: '', status: 'plenty', expires: '2026-12-14', cat: 'produce', added: at, updated: at },
+        { id: 'd', name: 'spinach', qty: 300, unit: 'g', status: 'plenty', expires: '2026-12-13', cat: 'produce', added: at, updated: at }
+      ];
+      localStorage.setItem('wl.cook.v1', JSON.stringify(s));
+    });
+    await page.reload(); await page.goto(base + '#cook');
+    await page.waitForSelector('#ck-soon-past');
+    const ex = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.cook.v1')).pantry.map((p) => p.expires));
+    assert.deepStrictEqual(ex, [null, null, '2026-12-30', '2026-12-13'], 'saved repaired');
+    const txt = await page.textContent('#ck-soon');
+    assert.ok(!/fish sauce|frozen salmon|lemons/.test(txt) && /Past their day: spinach\./.test(txt), txt);
+  });
   await t.step('320 px, text 1.3: the past lines fit (no sideways scroll), no page errors', async () => {
     await page.setViewportSize({ width: 320, height: 700 });
     await page.evaluate(() => { document.documentElement.style.fontSize = '130%'; });

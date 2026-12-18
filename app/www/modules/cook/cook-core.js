@@ -52,10 +52,15 @@
   }
   /* 855: a "use by" date the old guess set (on the day it was added or bought: added + old guess) is set again from
      the new guess; a date he typed himself (any other day) stays. Long keepers (over 30 days) get no date, as when added. */
+  function repairShelf(state) { // 855: on every load (the store doesn't validate); true when a date changed
+    var n = 0;
+    (state && Array.isArray(state.pantry) ? state.pantry : []).forEach(function (p) { if (fixShelfGuess(p)) n++; });
+    return n > 0;
+  }
   function fixShelfGuess(p) {
-    if (!p || !isDate(p.expires) || p.thawed) return;
+    if (!p || typeof p.name !== 'string' || !isDate(p.expires) || p.thawed) return false;
     var oldD = legacyShelfDays(p.name, p.cat), newD = guessShelfDays(p.name, p.cat);
-    if (oldD === newD || oldD > 30) return;
+    if (oldD === newD || oldD > 30) return false;
     var bases = [p.added, p.boughtFor && p.boughtFor.at, p.updated];
     for (var i = 0; i < bases.length; i++) {
       var t = typeof bases[i] === 'string' ? Date.parse(bases[i]) : NaN;
@@ -63,8 +68,9 @@
       var day = iso(new Date(t));
       if (addDays(day, oldD) !== p.expires) continue;
       p.expires = newD > 30 ? null : addDays(day, newD);
-      return;
+      return true;
     }
+    return false;
   }
 
   /* Beginner-friendly everyday recipes (general nutrition only, no medical claims).
@@ -1968,7 +1974,7 @@
     CHILD_ATE: CHILD_ATE, CATS: CATS, CAT_LABEL: CAT_LABEL, STATUS: STATUS, RECIPES: RECIPES,
     SERVING_MODES: SERVING_MODES, servingMode: servingMode, servingScale: servingScale, cookSmaller: cookSmaller, dishSmaller: dishSmaller, dishChosenSmaller: dishChosenSmaller, SMALLER: SMALLER, batchMode: batchMode, setPrefs: setPrefs,
     addPlanChat: addPlanChat, clearPlanChat: clearPlanChat, weekPlanNutrition: weekPlanNutrition,
-    defaults: defaults, iso: iso, weekDays: weekDays, recipeById: recipeById, guessShelfDays: guessShelfDays,
+    defaults: defaults, iso: iso, weekDays: weekDays, recipeById: recipeById, guessShelfDays: guessShelfDays, repairShelf: repairShelf,
     daysUntilExpiry: daysUntilExpiry, addPantryItem: addPantryItem, updatePantryStatus: updatePantryStatus, setRebuy: setRebuy,
     removePantryItem: removePantryItem, expiringSoon: expiringSoon, sortedPantry: sortedPantry,
     frozenOn: frozenOn, thawPantryItem: thawPantryItem, refreezePantryItem: refreezePantryItem,
