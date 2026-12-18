@@ -1366,4 +1366,23 @@ t('855: a bought bottle, can or frozen pack is not "use soon" because of a food 
   const names = K.expiringSoon(v, new Date(2026, 11, 18, 10, 0), 3).map((x) => x.item.name);
   assert.ok(!names.some((x) => /fish sauce \(patis\)|frozen salmon|crushed tomatoes/.test(x)) && names.indexOf('salmon fillets') >= 0, names.join(','));
 });
+t('857: no recipe chip or offline plan for food already past its day; still-good food is used as before', () => {
+  const now = new Date(2026, 11, 18, 10, 0);
+  const s = K.defaults();
+  K.addPantryItem(s, { name: 'chicken thighs', cat: 'meat', expires: '2026-12-12' }, now);
+  K.addPantryItem(s, { name: 'salmon fillets', cat: 'meat', expires: '2026-12-11' }, now);
+  assert.deepStrictEqual(K.matchExpiring(s, now, 4), [], 'a week past: nothing offered');
+  K.ensureWeekPlan(s, new Date(2026, 11, 21, 9, 0));
+  const planned = Object.keys(s.plan.days).map((d) => s.plan.days[d]).reduce((a, sl) => a.concat(['lunch', 'dinner'].map((m) => sl[m] && sl[m].recipeId)), []);
+  // the past items don't steer the plan: same plan as with an empty fridge
+  const e = K.defaults(); K.ensureWeekPlan(e, new Date(2026, 11, 21, 9, 0));
+  const plannedEmpty = Object.keys(e.plan.days).map((d) => e.plan.days[d]).reduce((a, sl) => a.concat(['lunch', 'dinner'].map((m) => sl[m] && sl[m].recipeId)), []);
+  assert.deepStrictEqual(planned, plannedEmpty);
+  // the same salmon still good tomorrow: offered
+  K.addPantryItem(s, { name: 'salmon fillets', cat: 'meat', expires: '2026-12-19' }, now);
+  assert.ok(K.matchExpiring(s, now, 4).some((m) => m.recipe.id === 'salmon-tray'));
+  // today is still fine (its last day)
+  const t2 = K.defaults(); K.addPantryItem(t2, { name: 'salmon', cat: 'meat', expires: '2026-12-18' }, now);
+  assert.ok(K.matchExpiring(t2, now, 4).some((m) => m.recipe.id === 'salmon-tray'));
+});
 console.log(n + ' cook unit tests passed');
