@@ -1237,6 +1237,20 @@ const A = require('./lib/a11y.cjs');
       assert.deepStrictEqual(await bad('#ex-0'), [], theme + ' #workout [data-stepup]');
       assert.ok((await ov()) <= 2, '#workout [data-stepup] 553 overflow ' + (await ov()));
 
+      // 867: the step-down chip at its shortest, "No dumbbell" (Day B's Dead Bug, every set below the range with the lightest dumbbell)
+      await page.evaluate(() => {
+        const st = JSON.parse(localStorage.getItem('wl.workout.v1'));
+        const set = (day, date, ex, i, vals, w) => ({ id: 's' + day + date, date, day, start: date + 'T12:00:00.000Z', end: date + 'T12:40:00.000Z', sets: vals.map((v, k) => ({ i, ex, n: k + 1, val: v, w, at: date + 'T12:' + (10 + k) + ':00.000Z' })) });
+        st.sessions = [set('B', '2026-12-01', 'Dead Bug', 4, [5, 3], 2.5), set('C', '2026-12-03', 'Pushups', 1, [10], null), set('A', '2026-12-07', 'Pushups', 1, [10], null)];
+        localStorage.setItem('wl.workout.v1', JSON.stringify(st));
+        WL.modules.workout.reload();
+      });
+      await page.goto(base + '#workout'); await page.reload(); await page.waitForSelector('#ex-4 [data-stepup][data-down]');
+      assert.ok(/^No dumbbell \(aim for \d+\)$/.test((await page.textContent('#ex-4 [data-stepup]')).trim()), await page.textContent('#ex-4 [data-stepup]'));
+      assert.deepStrictEqual(await small('#ex-4 [data-stepup]'), [], theme + ' ' + ts + 'x No dumbbell chip target');
+      assert.deepStrictEqual(await bad('#ex-4'), [], theme + ' #ex-4 No dumbbell chip');
+      assert.ok((await ov()) <= 2, '#workout No dumbbell overflow ' + (await ov()));
+
       // Move Setup: [data-wstep] weight-jump chips
       await page.goto(base + '#workout/settings'); await page.waitForSelector('[data-wstep]');
       assert.deepStrictEqual(await small('[data-wstep], [data-eq], [data-target]'), [], theme + ' ' + ts + 'x [data-wstep] targets');

@@ -53,6 +53,13 @@
     var M = window.WLMe, n = Date.now();
     return !!(M && M.flagged && M.flagged('workout', coachKey(co), n - 14 * 864e5, n));
   }
+  /* The one-tap weight chip under an exercise's advice: up a step (nextWeight), or down one (859, lighterWeight; 0 =
+     without the dumbbell). Tapping it fills the weight and the bottom of the range (wired below, [data-stepup]). */
+  function chipHtml(e, idx, nw, down, U) {
+    var label = nw === 0 ? 'No dumbbell' : 'Use ' + esc(nw) + ' ' + U;
+    return '<div class="chips ui" style="margin:4px 0 6px"><button class="chip primary" type="button" data-stepup="' + idx + '" data-w="' + esc(nw === 0 ? '' : nw) + '"' +
+      (down ? ' data-down="1"' : '') + ' data-reps="' + esc(e.range[0]) + '">' + label + ' (aim for ' + esc(e.range[0]) + ')</button></div>';
+  }
   function today() {
     var open = W.openSession(S, now()), fin = !open && W.finishedToday(S, now());
     var day = open ? open.day : (dayChoice || W.nextDay(S, now())), plan = W.PROGRAM[day];
@@ -115,7 +122,7 @@
           return done[k] ? '<button class="sc on" data-edit="' + k + '" aria-label="Set ' + (k + 1) + ': ' + done[k].val + '. Tap to fix">' + done[k].val + '</button>' : '<span class="sc"></span>';
         }).join('') + '</span></div><div class="editrow ui" hidden></div>' +
         '<p class="meta ui adv">' + esc(W.advice(S, it, lp)) + (done.length ? ' <span class="meta">Tap a set’s number to fix it.</span>' : '') + '</p>' +
-        (nw != null && !full ? '<div class="chips ui" style="margin:4px 0 6px"><button class="chip primary" type="button" data-stepup="' + idx + '" data-w="' + esc(nw === 0 ? '' : nw) + '"' + (down != null ? ' data-down="1"' : '') + ' data-reps="' + esc(e.range[0]) + '">' + (nw === 0 ? 'No dumbbell' : 'Use ' + esc(nw) + ' ' + U) + ' (aim for ' + esc(e.range[0]) + ')</button></div>' : '') +
+        (nw != null && !full ? chipHtml(e, idx, nw, down != null, U) : '') +
         '<details class="ui"><summary class="meta">How</summary><p class="meta">' + esc(e.cue || '') + (W.doingText(S, it.ex) ? ' Now doing: ' + esc(W.doingText(S, it.ex)) + '.' : '') + (window.WLMe ? ' ' + WLMe.fitLink('workout', 'ex:' + it.ex, it.ex + ': ' + (e.cue || '')) : '') + '</p></details>' +
         (full ? '' : '<div class="row ui logrow"><button class="step" data-d="-1" aria-label="One less">−</button><input type="number" inputmode="numeric" class="val" value="' + esc(suggest) + '" aria-label="' + esc(unit(e)) + '"><button class="step" data-d="1" aria-label="One more">+</button><span class="meta">' + unit(e) + '</span>' +
           (showWtIn ? '<input type="number" inputmode="decimal" class="wt" value="' + esc(w) + '" aria-label="Weight in ' + U + '"><span class="meta">' + U + '</span>' : '') +
