@@ -302,6 +302,21 @@ t('tipNotes: his answer on advice he asked for goes with later requests (includi
     { id: 'coach/after/real:gone', at: new Date(2026, 10, 30).toISOString(), part: 'coach', about: 'real:gone', kind: 'after', a: { tried: 'It worked' } }] };
   assert.deepStrictEqual(K.tipNotes(s, me), [{ tip: 'Advice he asked for (Crib): Stay beside the crib', skill: h.skill, tried: 'Sort of', note: 'Helped after 5 minutes of humming' }]);
 });
+t('865: tipNotes: "Not for me?" on a guide goes with the next requests by its title (or what was shown, once removed)', () => {
+  const s = K.validate({ history: [], guides: [] }) || { history: [] };
+  s.guides = [{ id: 'g1', title: 'Cup and sleep', at: '2026-12-18T10:00:00Z', sections: [] }];
+  const me = { feedback: [
+    { at: '2026-12-18T11:00:00Z', part: 'coach', about: 'cguide:g1', kind: 'notfit', a: { reasons: ['Too long', 7] }, note: ' too much at once ' },
+    { at: '2026-12-18T11:05:00Z', part: 'coach', about: 'cguide:gone', kind: 'notfit', a: {}, shown: 'Old guide' },
+    { at: '2026-12-18T11:06:00Z', part: 'coach', about: 'cguide:none', kind: 'notfit', a: {} },
+    { at: '2026-12-18T11:07:00Z', part: 'coach', about: 'cguide:g1', kind: 'after', a: { tried: 'Yes' } },
+    { at: '2026-12-18T11:08:00Z', part: 'calm', about: 'cguide:g1', kind: 'notfit', a: {} }
+  ] };
+  assert.deepStrictEqual(K.tipNotes(s, me), [
+    { tip: 'Guide he was sent: Cup and sleep', notForMe: true, reasons: ['Too long'], note: 'too much at once' },
+    { tip: 'Guide he was sent: Old guide', notForMe: true }
+  ]);
+});
 t('858: guides: cleaned, replaced by id, newest first, kept through validate, new on Home for 3 days until read', () => {
   const s = K.defaults(), now = new Date(2026, 11, 18, 10, 0);
   assert.throws(() => K.addGuide(s, { title: 'No sections' }, now), /section/);

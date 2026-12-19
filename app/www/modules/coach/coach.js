@@ -90,6 +90,8 @@
           }).join('') + '</' + tag + '>' : '');
       }).join('') +
       '<p class="meta ui">General guidance, not medical advice. For health worries, call your doctor or 811; in an emergency, 911.</p>' +
+      // 865: like other advice, a guide can miss; his note goes with later Parenting requests (tipNotes, cguide:)
+      (window.WLMe ? '<p class="ui" id="co-guide-fit" style="text-align:right;margin:0">' + WLMe.fitLink('coach', 'cguide:' + g.id, g.title) + '</p>' : '') +
       '<div class="row ui"><a class="btn" href="#coach">Back</a><button class="link" id="co-guide-del">Remove this guide</button></div></div>';
   }
   function renderGuide(id) {
