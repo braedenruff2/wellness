@@ -344,7 +344,13 @@
       case 'app/autopilot-note': return 'Note for autopilot: ' + cut(e.text, 80);
       case 'cook/me-meal': return 'Cooking (me): ' + cut(e.text, 80);
       case 'cook/child-meal': return 'Cooking (little one): ' + cut(e.text, 80);
+      // 889: the settings and undo events had no line of their own (the log showed "cook: target")
+      case 'cook/target': return 'Cooking: week of ' + (d.week || '?') + ', ' + (d.adults || 0) + ' adult' + (d.adults === 1 ? '' : 's') + (d.little ? ' + ' + d.little + ' little' : '') +
+        '; made ' + (d.made || 0) + ', leftovers ' + (d.leftovers || 0) + ', Mama cooks ' + (d.mama || 0) + ', out ' + (d.out || 0) + (d.outDays ? ' (' + d.outDays + ' day' + (d.outDays === 1 ? '' : 's') + ' away)' : '') + ', skipped ' + (d.skipped || 0);
+      case 'workout/set-removed': return 'Move: a set removed';
+      case 'workout/rest-removed': return 'Move: a rest day taken back';
     }
+    if (e.kind === 'not-for-me-removed') return (e.part === 'app' ? 'Home' : e.part) + ': brought back something marked not for me';
     if (e.kind === 'feedback' || e.kind === 'not-for-me') return e.part + (e.kind === 'feedback' ? ' answers: ' : ' — not for me: ') + cut(JSON.stringify((d || {}).a || {}).replace(/[{}"\[\]]/g, '').replace(/,/g, ', '), 80);
     if (e.part === 'faith') return 'Faith: wrote in the journal (' + e.kind + ')' + (e.text ? ': ' + cut(e.text, 60) : '');
     return e.part + ': ' + e.kind;
