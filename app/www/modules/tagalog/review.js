@@ -5,7 +5,7 @@
   var reviewKey = null;
   // 561: after a few days away 100+ words can be due at once; they come in rounds, the least known first (dueCards
   // sorts by box), with "Another round" at the end, so a 3-minute review is still a whole one
-  var ROUND = root.TagalogCore.ROUND || 20; // one round (864: Home says "a short review (20 of N)")
+  var ROUND = (root.TagalogCore && root.TagalogCore.ROUND) || 20; // one round (864: Home says "a short review (20 of N)")
 
   // 584: the cards reviewed in this sitting (3 h), kept on the phone: when Android closes the app in the background and
   // the review starts again (after midnight, say), a card he just missed isn't asked again because its "tomorrow" came.
