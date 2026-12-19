@@ -42,6 +42,16 @@ const GUIDE = {
     assert.strictEqual(await line.count(), 1, 'new guide line on the Parenting card');
     assert.ok((await line.textContent()).includes('Test guide: cups and sleep'));
   });
+  await t.step('872: #coach says how many guides are new, until read (even after Home\'s 3 days)', async () => {
+    await page.clock.setSystemTime(new Date(2026, 11, 25, 10, 0));
+    await page.goto(base + '#home'); await page.reload();
+    assert.strictEqual(await page.locator('#co-guide-line').count(), 0, 'past 3 days: no Home line');
+    await page.goto(base + '#coach'); await page.waitForSelector('#co-guides');
+    assert.strictEqual((await page.textContent('#co-guides-new')).trim(), '(1 new)');
+    assert.ok((await page.textContent('#co-guides li')).includes('new'));
+    await page.clock.setSystemTime(new Date(2026, 11, 18, 10, 5));
+    await page.goto(base + '#home'); await page.reload(); await page.waitForSelector('#co-guide-line');
+  });
   await t.step('Read it opens the guide: headings, named items, read mark; Home line gone; listed on #coach', async () => {
     await page.click('#co-guide-line a');
     await page.waitForSelector('#co-guide');
@@ -56,6 +66,7 @@ const GUIDE = {
     await page.waitForSelector('#co-guides');
     assert.strictEqual(await page.locator('#co-guides li').count(), 1);
     assert.ok(!(await page.textContent('#co-guides')).includes('new'), 'read: no new mark');
+    assert.strictEqual(await page.locator('#co-guides-new').count(), 0);
   });
   await t.step('narrow + no overflow', async () => {
     await t.noOverflow(['#home', '#coach', '#coach/g/test-guide']);

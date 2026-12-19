@@ -75,7 +75,8 @@
   function guidesHtml() {
     var gs = K.guides(S);
     if (!gs.length) return '';
-    return '<div class="card ui" id="co-guides"><h3>Your guides</h3><ul class="list">' + gs.map(function (g) {
+    var unread = gs.filter(function (g) { return !g.read; }).length; // 872: new until read, however old
+    return '<div class="card ui" id="co-guides"><h3>Your guides' + (unread ? ' <span class="meta" id="co-guides-new">(' + unread + ' new)</span>' : '') + '</h3><ul class="list">' + gs.map(function (g) {
       return '<li class="row"><a class="grow" href="#coach/g/' + esc(g.id) + '">' + esc(g.title) + '</a>' + (g.read ? '' : '<span class="meta">new</span>') + '</li>';
     }).join('') + '</ul><div class="row"><button class="link" type="button" id="co-guides-text">Save all as text</button></div></div>';
   }
