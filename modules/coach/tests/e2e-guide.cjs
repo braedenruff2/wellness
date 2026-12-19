@@ -89,6 +89,18 @@ const GUIDE = {
     assert.strictEqual(saved[1][0], 'parenting-guides-2026-12-18.txt');
     assert.ok(saved[1][1].startsWith('Parenting guides (1)\n- Test guide: cups and sleep\n'), saved[1][1]);
   });
+  await t.step('875: Bring back in Settings undoes the guide\'s "Not for me": the link is back, nothing goes with requests', async () => {
+    await page.goto(base + '#settings');
+    await page.click('#me-hidden summary');
+    const btn = page.locator('#me-hidden [data-me-unfit][data-about="cguide:test-guide"]');
+    assert.strictEqual(await btn.count(), 1);
+    await btn.click();
+    assert.strictEqual(await page.locator('#me-hidden [data-about="cguide:test-guide"]').count(), 0);
+    await page.goto(base + '#coach/g/test-guide'); await page.waitForSelector('#co-guide');
+    assert.strictEqual(await page.locator('#co-guide-fit [data-me-fit]').count(), 1, 'Not for me? is back');
+    const notes = await page.evaluate(() => CoachCore.tipNotes(JSON.parse(localStorage.getItem('wl.coach.v1')), JSON.parse(localStorage.getItem('wl.me.v1'))));
+    assert.deepStrictEqual(notes.filter((n) => /^Guide he was sent/.test(n.tip)), []);
+  });
   await t.step('Remove this guide: gone from the list and the store', async () => {
     page.once('dialog', (d) => d.accept());
     await page.goto(base + '#coach/g/test-guide');
