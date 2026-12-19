@@ -188,6 +188,10 @@
   /* Parenting coach (wl.coach.v1): each graded scenario (skill and score). His answers stay on the phone unless
      journal text is on (the PC keeps the full exchange anyway, since it does the grading). */
   X['wl.coach.v1'] = function (s, o, out) {
+    // 884: a guide that arrived but couldn't be read (the next cloud run resends it)
+    (s.guideBad || []).forEach(function (g) {
+      if (g && okDate(g.at)) out.push({ id: 'coach/guide-bad/' + g.at, at: g.at, part: 'coach', kind: 'guide-bad', text: cut(g.why || 'unreadable', 120) });
+    });
     (s.history || []).forEach(function (h) {
       if (h && okDate(h.at) && h.kind === 'real') out.push({ id: 'coach/' + h.id, at: h.at, part: 'coach', kind: 'advice', text: cut(h.title, 120), data: { skill: h.skill } });
       if (!h || !okDate(h.at) || !h.result) return;
@@ -326,6 +330,7 @@
       case 'workout/target': return 'Move: aiming for ' + d.perWeek + ' workouts a week';
       case 'workout/sore': return 'Move: sore from last time: ' + (d.level || e.text || '');
       case 'workout/rest-day': return 'Move: rest day (' + (d.why || e.text || '') + ')';
+      case 'coach/guide-bad': return 'Parenting: a guide arrived but could not be read (' + (e.text || '') + ')';
       case 'workout/workout-done': return 'Move: finished workout ' + (d.day || '') + ' (' + d.sets + ' sets' + (d.mins != null ? ', ' + d.mins + ' min' : '') + ')';
       case 'tagalog/lesson': return 'Tagalog: finished lesson ' + e.text;
       case 'tagalog/answer': return 'Tagalog: ' + (d.ok ? '✓ ' : '✗ ') + cut(d.prompt, 60);
