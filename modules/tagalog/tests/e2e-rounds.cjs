@@ -183,6 +183,9 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.goto(base + '#home'); await page.reload(); await page.waitForTimeout(100);
     const home = await page.textContent('#view');
     assert.ok(/Tagalog: lesson \d+ \+ a short review \(20 of 45\)/.test(home) && !/45 due/.test(home), home.slice(0, 600));
+    // 871: the Tagalog card on Home says the same, not the whole pile
+    const cardTxt = await page.textContent('.home-card[data-module="tagalog"]');
+    assert.ok(/a short review \(20 of 45\) · /.test(cardTxt) && !/45 words to review/.test(cardTxt), cardTxt);
     await page.goto(base + '#tagalog'); await page.waitForTimeout(100);
     assert.ok(/20 at a time/.test(await page.textContent('#view')));
   });
