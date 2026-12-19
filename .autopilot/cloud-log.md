@@ -851,3 +851,12 @@
 - Check on the phone: Move Day B: Rear Delt Flys says "go down to 5 lb" with a Use 5 lb chip; Home's Tagalog card has "This week (week 4): lesson 1".
 - 20:18 AST: added tasks 861-868 to cloud-plan.md. Done 861 (the Tagalog page offers this week's lesson under Start lesson, same rule as 860). e2e-weeks 861. Full suite 169/169, none skipped, + privacy with his private words.
 - 20:18 AST: APK 0.1.20261219.0018 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 861. Stopping: pace start SKIP (weekly 75% vs 75.2% start target), continue RUN; open for anyone: 862-868; 750 [drive] waits for Tell Cooking; 652 [drive, PC].
+
+## 2026-12-18 (cloud run, 23:42 AST)
+- 23:42 AST: pace RUN (weekly 74% left vs 73.4% start target, 5-hour 83%; reset 23 Dec 16:00Z). Drive: no new phone export since 18 Dec 14:17Z, no new requests or notes. No [gemini] commits since the last run; gemini-work unchanged since 11 Dec.
+- 23:55 AST: done 862: already true since 23 Nov (WorkoutCore.activeTime and activity.js workoutMins leave out gaps over 90 min; 90 rather than 30 because a Walk set can be 40 min). Added the exact case (start, two sets, 2.5 h gap, the rest, Finish 2 h later; and still open at 22:10) to tests/active-time.cjs: clock, activity log minutes and its line all say ~29 min.
+- 00:00 AST: done 863: WorkoutCore.adviceKinds (up/down/same/new per exercise, same rules as advice()) goes with the weekly-plan request as moveAdvice -> {{moveadvice}} in weekly-plan.md ("must never contradict it"); Move's plan card says "Written before your last workout: where it differs, follow each exercise's advice below" (WorkoutCore.lastDoneAt). unit 863, e2e-plan 863, test_pc 863.
+- 00:05 AST: done 864: Home's Tagalog line says "a short review (20 of 109)" (TagalogCore.reviewText, ROUND shared with review.js). unit 864, e2e-rounds, e2e-a11y-new 643.
+- 00:10 AST: done 865: "Not for me?" on a Parenting guide (about cguide:<id>; not guide:, which Home guidance uses with a 14-day window); CoachCore.tipNotes sends "Guide he was sent: <title>" + reasons + note with later Parenting requests; Settings lists it by title. unit 865, e2e-guide 865.
+- 00:13 AST: full suite 169/169, none skipped, + privacy with his private words. APK 0.1.20261219.0403 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 863, 864, 865.
+- Check on the phone: Move's "This week, for you" card says "Written before your last workout" after a workout; Home's Tagalog line "a short review (20 of N)"; a guide page has "Not for me?".
