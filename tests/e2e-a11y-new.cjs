@@ -1270,6 +1270,34 @@ const A = require('./lib/a11y.cjs');
       assert.ok((await ov()) <= 2, '#workout/settings [data-wstep] 553 overflow ' + (await ov()));
     });
   }
+  // 869: Parenting guides (858, 865, 866, 872): the guide page's Back / Save as text / Remove row and "Not for me?",
+  // and Your guides' links, "(1 new)" and "Save all as text", at 320 px 1.3x in every theme
+  for (const [ts, theme, vw] of [[1.3, 'light', 320], [1.3, 'dark', 320], [1.3, 'night', 320]]) {
+    const min = theme === 'night' ? 3 : 4.5;
+    await t.step('869 Parenting guides at ' + ts + 'x ' + theme + ' (' + vw + 'px): 44 px, contrast, no overflow', async () => {
+      await page.setViewportSize({ width: vw, height: 760 });
+      await look(ts, theme);
+      const bad = async (sel) => (await contrast(sel)).filter((x) => x.r < min);
+      const ov = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      await page.evaluate(() => {
+        const co = JSON.parse(localStorage.getItem('wl.coach.v1') || 'null') || CoachCore.defaults();
+        co.child = co.child && co.child.birth ? co.child : { name: '{child}', birth: '2025-11-24' };
+        co.guides = [CoachCore.cleanGuide({ id: 'a11y-guide', title: 'Time with her, the cup switch and a longer title that wraps', intro: 'A short intro.', at: new Date().toISOString(),
+          sections: [{ heading: 'Ten ideas', items: [{ name: 'Books', text: 'Read the same three books every day.' }, { name: 'Walks', text: 'Out once a day.' }] }, { heading: 'Cup', items: ['Straw cup at bedtime.'] }] })];
+        localStorage.setItem('wl.coach.v1', JSON.stringify(co));
+        WL.modules.coach.reload && WL.modules.coach.reload();
+      });
+      await page.goto(base + '#coach'); await page.reload(); await page.waitForSelector('#co-guides');
+      assert.ok(await page.$('#co-guides-new'), '(1 new) shown');
+      assert.deepStrictEqual(await small('#co-guides a, #co-guides-text'), [], theme + ' Your guides targets');
+      assert.deepStrictEqual(await bad('#co-guides'), [], theme + ' #co-guides');
+      assert.ok((await ov()) <= 2, '#coach guides overflow ' + (await ov()));
+      await page.goto(base + '#coach/g/a11y-guide'); await page.waitForSelector('#co-guide-text');
+      assert.deepStrictEqual(await small('#co-guide .btn, #co-guide-text, #co-guide-del, #co-guide-fit button'), [], theme + ' guide page targets');
+      assert.deepStrictEqual(await bad('#co-guide'), [], theme + ' #co-guide');
+      assert.ok((await ov()) <= 2, '#coach/g overflow ' + (await ov()));
+    });
+  }
   // Task 781: Move kg setting (#wo-unit, [data-wstepkg]) and Progress "Fix a past set" (#wo-pastfix, open edit row)
   for (const [ts, theme, vw] of [[1, 'light', 360], [1.3, 'light', 320], [1.3, 'dark', 320], [1.3, 'night', 320]]) {
     const min = theme === 'night' ? 3 : 4.5;
