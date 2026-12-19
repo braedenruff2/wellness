@@ -455,6 +455,13 @@
     return 'Parenting guides (' + gs.length + ')\n' + gs.map(function (g) { return '- ' + g.title; }).join('\n') + '\n\n' +
       gs.map(function (g) { return '==========\n' + guideText(g); }).join('\n');
   }
+  /* 884: a guide row that arrived but couldn't be read (no title, no sections, not an object): kept (newest 5) so the
+     activity log tells the next cloud run, which can resend it; nothing of its text is kept. */
+  function guideBad(state, why, now) {
+    var r = { at: (now || new Date()).toISOString(), why: String(why || 'unreadable').slice(0, 120) };
+    state.guideBad = (Array.isArray(state.guideBad) ? state.guideBad : []).concat([r]).slice(-5);
+    return r;
+  }
   function guides(state) { return (Array.isArray(state.guides) ? state.guides : []).slice().reverse(); } // newest first
   function guide(state, id) { return guides(state).filter(function (g) { return g.id === id; })[0] || null; }
   function markGuideRead(state, id) { var g = (state.guides || []).filter(function (x) { return x.id === id; })[0]; if (!g || g.read) return false; g.read = true; return true; }
@@ -526,12 +533,17 @@
       gs = fitGuides(gs);
       if (gs.length) d.guides = gs;
     }
+    if (Array.isArray(s.guideBad)) {
+      var gb = s.guideBad.filter(function (x) { return x && typeof x.at === 'string' && !isNaN(Date.parse(x.at)); }).slice(-5)
+        .map(function (x) { return { at: new Date(x.at).toISOString(), why: String(x.why || 'unreadable').slice(0, 120) }; });
+      if (gb.length) d.guideBad = gb;
+    }
     return d;
   }
 
   var api = { SKILLS: SKILLS, CAN: CAN, TEACH: TEACH, iso: iso, toggleCan: toggleCan, setCanNote: setCanNote, canText: canText, setTeach: setTeach, ackTeachNudge: ackTeachNudge, teachForAge: teachForAge, doneToday: doneToday, scenarioDue: scenarioDue, doneInLast: doneInLast, defaults: defaults, ageMonths: ageMonths, ageText: ageText, skillStats: skillStats, suggestSkill: suggestSkill,
     scenarioInput: scenarioInput, setScenario: setScenario, grade: grade, addReal: addReal, recentAdvice: recentAdvice, practiseReal: practiseReal, tips: tips, tipNotes: tipNotes, workedTips: workedTips, cleanResult: cleanResult, validate: validate,
-    cleanGuide: cleanGuide, addGuide: addGuide, GUIDES_MAX: GUIDES_MAX, GUIDES_CHARS: GUIDES_CHARS, guideText: guideText, guidesText: guidesText, guides: guides, guide: guide, removeGuide: removeGuide, markGuideRead: markGuideRead, newGuide: newGuide };
+    cleanGuide: cleanGuide, addGuide: addGuide, guideBad: guideBad, GUIDES_MAX: GUIDES_MAX, GUIDES_CHARS: GUIDES_CHARS, guideText: guideText, guidesText: guidesText, guides: guides, guide: guide, removeGuide: removeGuide, markGuideRead: markGuideRead, newGuide: newGuide };
   root.CoachCore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : this);

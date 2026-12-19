@@ -369,6 +369,18 @@ t('878: a guide is new on Home for 3 days from when it reached the phone, not fr
   K.markGuideRead(s, 'late');
   assert.strictEqual(K.newGuide(s, new Date('2026-12-22T10:00:00Z')), null, 'read: not new');
 });
+t('884: a guide that can\'t be read is noted (newest 5, no text of it), kept through a backup, and logged for the cloud run', () => {
+  const s = K.validate({ history: [] }) || { history: [] };
+  for (let i = 0; i < 7; i++) K.guideBad(s, 'A guide needs a title and at least one section.', new Date(Date.UTC(2026, 11, 19, 10, i)));
+  assert.strictEqual(s.guideBad.length, 5);
+  assert.strictEqual(s.guideBad[4].at, '2026-12-19T10:06:00.000Z');
+  const back = K.validate(JSON.parse(JSON.stringify(Object.assign({}, s, { guideBad: s.guideBad.concat([{ at: 'x' }, null]) }))));
+  assert.deepStrictEqual(back.guideBad, s.guideBad);
+  const A = require('../../../app/www/lib/activity.js');
+  const ev = A.collect({ 'wl.coach.v1': s }, {}, new Date('2026-12-19T12:00:00Z')).filter((e) => e.kind === 'guide-bad');
+  assert.strictEqual(ev.length, 5);
+  assert.ok(/^Parenting: a guide arrived but could not be read \(A guide needs a title/.test(A.describe(ev[0])), A.describe(ev[0]));
+});
 t('858: guides: cleaned, replaced by id, newest first, kept through validate, new on Home for 3 days until read', () => {
   const s = K.defaults(), now = new Date(2026, 11, 18, 10, 0);
   assert.throws(() => K.addGuide(s, { title: 'No sections' }, now), /section/);

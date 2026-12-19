@@ -553,7 +553,10 @@
     // 858: a guide nobody asked for (a cloud run sends it); kept on the phone, shown under Your guides
     pc.onCloudAnswer('coach-guide', function (e, a) {
       if (e || !a) return;
-      var g; try { g = K.addGuide(S, a); } catch (x) { return; }
+      var g; try { g = K.addGuide(S, a); } catch (x) {
+        // 884: say so (and log it for the next cloud run) rather than dropping it without a word
+        K.guideBad(S, x && x.message); save(); WL.toast('A parenting guide arrived but couldn’t be read. The autopilot will send it again.'); return;
+      }
       save();
       if (here()) { if (!typingHere()) render([]); } else refreshCard();
       WL.toast('New parenting guide: ' + g.title);

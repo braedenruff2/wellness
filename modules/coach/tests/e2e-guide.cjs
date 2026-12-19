@@ -18,7 +18,8 @@ const GUIDE = {
   const { page, base } = t;
   await t.step('a guide row (10 days old) comes in with Drive sync: kept, toast, new on Home', async () => {
     const at = new Date(2026, 11, 8, 10, 0).toISOString();
-    const rows = JSON.stringify({ rows: [{ id: 'guide-test', task: 'coach-guide', raw: JSON.stringify({ task: 'coach-guide', answer: GUIDE }), at }] });
+    const rows = JSON.stringify({ rows: [{ id: 'guide-test', task: 'coach-guide', raw: JSON.stringify({ task: 'coach-guide', answer: GUIDE }), at },
+      { id: 'guide-bad', task: 'coach-guide', raw: JSON.stringify({ task: 'coach-guide', answer: { id: 'empty', title: '', sections: [] } }), at }] }); // 884
     await page.addInitScript((ans) => {
       window.FCAndroid = {
         pcStatus: () => '{"paired":false}',
@@ -35,6 +36,8 @@ const GUIDE = {
     await page.waitForFunction(() => (JSON.parse(localStorage.getItem('wl.coach.v1')).guides || []).length === 1);
     const s = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.coach.v1')));
     assert.strictEqual(s.guides[0].id, 'test-guide');
+    assert.strictEqual(s.guides.length, 1, '884: the unreadable one is not a guide');
+    assert.ok(Array.isArray(s.guideBad) && s.guideBad.length === 1 && /title/.test(s.guideBad[0].why), JSON.stringify(s.guideBad));
     assert.strictEqual(s.guides[0].at, '2026-12-08T14:00:00.000Z', 'written 8 Dec');
     assert.strictEqual(s.guides[0].got.slice(0, 10), '2026-12-18', '878: arrived today');
     await page.goto(base + '#home'); await page.reload(); await page.clock.runFor(2000);
