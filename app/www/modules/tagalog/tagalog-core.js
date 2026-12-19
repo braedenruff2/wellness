@@ -410,6 +410,10 @@
     Object.keys(state.listened || {}).forEach(function (k) { if (WLD.isDate(k)) all.push(k); });
     return WLD.daysSince(all, now); // 736: the shared rule
   }
+  /* 864: Home's words for the reviews due. Review goes in rounds of ROUND (review.js), so a big backlog reads as one
+     round of it ("a short review (20 of 109)"), never as the whole pile. */
+  var ROUND = 20;
+  function reviewText(due) { due = Math.max(0, Math.floor(+due) || 0); return due > ROUND ? 'a short review (' + ROUND + ' of ' + due + ')' : due + ' to review'; }
   function reviewsOn(state, day) { return (state.reviews || []).filter(function (r) { return r && !isNaN(new Date(r.at).getTime()) && iso(new Date(r.at)) === day; }).length; }
   function backIn(state, now, due) { var n = reviewsOn(state, iso(now || new Date())); return n >= QUICK || (n > 0 && !due); }
 
@@ -650,7 +654,7 @@
     return d;
   }
 
-  var api = { INTERVALS: INTERVALS, defaults: defaults, cleanCheck: cleanCheck, checkPack: checkPack, lintPack: lintPack, norm: norm, bubbleWord: bubbleWord, check: check, missedPo: missedPo, altOf: altOf, orderHint: orderHint, linkerHint: linkerHint, aspectHint: aspectHint, hintKind: hintKind, HINT_KINDS: HINT_KINDS, HINT_ABOUT: HINT_ABOUT, HINT_LABEL: HINT_LABEL, slips: slips, slipSet: slipSet, exampleFor: exampleFor, allPacks: allPacks, nextLesson: nextLesson, restLesson: restLesson, markListened: markListened, listenedOn: listenedOn, QUICK: QUICK, AWAY: AWAY, awayDays: awayDays, reviewsOn: reviewsOn, backIn: backIn,
+  var api = { INTERVALS: INTERVALS, defaults: defaults, cleanCheck: cleanCheck, checkPack: checkPack, lintPack: lintPack, norm: norm, bubbleWord: bubbleWord, check: check, missedPo: missedPo, altOf: altOf, orderHint: orderHint, linkerHint: linkerHint, aspectHint: aspectHint, hintKind: hintKind, HINT_KINDS: HINT_KINDS, HINT_ABOUT: HINT_ABOUT, HINT_LABEL: HINT_LABEL, slips: slips, slipSet: slipSet, exampleFor: exampleFor, allPacks: allPacks, nextLesson: nextLesson, restLesson: restLesson, markListened: markListened, listenedOn: listenedOn, QUICK: QUICK, ROUND: ROUND, reviewText: reviewText, AWAY: AWAY, awayDays: awayDays, reviewsOn: reviewsOn, backIn: backIn,
     finishLesson: finishLesson, recordAnswer: recordAnswer, dueCards: dueCards, direction: direction, practiceSet: practiceSet, review: review, stats: stats, weakWords: weakWords,
     advice: advice, againMiss: againMiss, addWords: addWords, pace: pace, weeklySummary: weeklySummary, validate: validate, iso: iso, addDays: addDays };
   root.TagalogCore = api;
