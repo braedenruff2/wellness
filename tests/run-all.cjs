@@ -46,6 +46,8 @@ function runSuite([name, file, , env]) {
       const ok = !timedOut && code === 0;
       const ms = ((Date.now() - t0) / 1000).toFixed(1);
       console.log((ok ? 'PASS ' : 'FAIL ') + name + ' (' + ms + ' s)');
+      // 885: speed suites print their timings too, so a slow drift shows in the logs before it fails
+      if (ok && /(^|[\\/])(e2e-)?perf\.cjs$/.test(file)) out.split('\n').filter((l) => /\d ms\b/.test(l)).slice(0, 24).forEach((l) => console.log('     ' + l.trim()));
       if (!ok) {
         if (timedOut) err += '\n[timed out after 300s]';
         console.log(out.slice(-3000) + err.slice(-3000));
