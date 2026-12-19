@@ -116,6 +116,37 @@ const Wb = require('../../../tests/lib/web.cjs');
       assert.ok(bb.height >= 44 && bb.width >= 44, sel + ' 44 px: ' + JSON.stringify(bb));
     }
   });
+  await t.step('859: rear delt flys 8/6/5 at 10 lb last Day B: advice and chip say 5 lb (his 5 lb step); the chip fills 5 lb and 12 reps', async () => {
+    const oldB = { id: 'b0', date: '2026-12-09', day: 'B', start: at(9, 17), end: at(9, 18), sets: [
+      { i: 3, ex: 'Rear Delt Flys', n: 1, val: 8, w: 10, at: at(9, 17) }, { i: 3, ex: 'Rear Delt Flys', n: 2, val: 6, w: 10, at: at(9, 17) },
+      { i: 3, ex: 'Rear Delt Flys', n: 3, val: 5, w: 10, at: at(9, 17) }, { i: 4, ex: 'Dead Bug', n: 1, val: 5, w: 5, at: at(9, 17) }, { i: 4, ex: 'Dead Bug', n: 2, val: 3, w: 5, at: at(9, 17) }] };
+    await setState({ equipment: 'adjustable', weightStep: 5, weights: { 'Rear Delt Flys': 10, 'Dead Bug': 5 }, sessions: [oldB, dayA], history: [], next: {} });
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(base + '#workout'); await page.reload(); await page.waitForSelector('#ex-3');
+    assert.strictEqual((await page.textContent('#ex-3 h3')).trim(), 'Rear Delt Flys');
+    assert.ok(/Last: 8\/6\/5 @ 10 lb\. Every set was below the range: go down to 5 lb and aim for 12 good reps/.test(await page.textContent('#ex-3 .adv')));
+    assert.strictEqual((await page.textContent('#ex-3 [data-stepup]')).trim(), 'Use 5 lb (aim for 12)');
+    assert.strictEqual(await page.inputValue('#ex-3 .wt'), '10', 'the box keeps what he used until he picks');
+    await page.click('#ex-3 [data-stepup]');
+    assert.strictEqual(await page.inputValue('#ex-3 .wt'), '5'); assert.strictEqual(await page.inputValue('#ex-3 .val'), '12');
+    assert.ok((await page.textContent('#toast')).includes('Set to 5 lb · aim for 12 reps'));
+    // Dead Bug 5/3 holding 5 lb: back to no dumbbell
+    assert.ok(/try it without the dumbbell/.test(await page.textContent('#ex-4 .adv')));
+    assert.strictEqual((await page.textContent('#ex-4 [data-stepup]')).trim(), 'No dumbbell (aim for 8)');
+    await page.click('#ex-4 [data-stepup]');
+    assert.strictEqual(await page.inputValue('#ex-4 .wt'), ''); assert.ok((await page.textContent('#toast')).includes('No dumbbell · aim for 8 reps'));
+    await page.click('#ex-4 .logbtn');
+    const w = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.workout.v1')));
+    const set = w.sessions[w.sessions.length - 1].sets.filter((x) => x.ex === 'Dead Bug')[0];
+    assert.strictEqual(set.w, null, 'logged without a weight'); assert.strictEqual(set.val, 8);
+    assert.strictEqual(await page.locator('#ex-4 [data-stepup]').count(), 0, 'chip gone once a set is logged');
+    for (const sel of ['#ex-3 [data-stepup]']) {
+      const bb = await page.locator(sel).boundingBox();
+      assert.ok(bb.height >= 44 && bb.width >= 44 && bb.x + bb.width <= 320, sel + ' 44 px, inside: ' + JSON.stringify(bb));
+    }
+    assert.strictEqual(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0);
+    await page.setViewportSize({ width: 412, height: 860 });
+  });
   await t.step('no overflow, no errors', async () => {
     await t.noOverflow(['#workout', '#workout/history', '#workout/settings']);
     assert.deepStrictEqual(t.errors, []);

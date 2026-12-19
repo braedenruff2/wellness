@@ -503,6 +503,23 @@
     return Math.round((cur + (cur === 0 && e.bodyweightFirst ? Math.max(10, step) : step)) * 10) / 10;
   }
 
+  /* 859: one dumbbell step lighter, in his unit, when on adjustable dumbbells and EVERY set last time was below the
+     range (2+ sets; one tired last set isn't enough), else null. A weighted-later move (bodyweightFirst) can go back to
+     bodyweight (0); otherwise it never goes below one step. */
+  function lighterWeight(state, item, lastPerf) {
+    var e = item && EX[item.ex];
+    if (!state || state.equipment !== 'adjustable' || !e || !e.load || e.track !== 'reps' || !lastPerf || !(+lastPerf.w > 0)) return null;
+    var vals = (lastPerf.sets || []).map(Number).filter(function (v) { return v > 0; });
+    if (vals.length < 2 || !vals.every(function (v) { return v < e.range[0]; })) return null;
+    var cur, step;
+    if (wUnit(state) === 'kg') { cur = showW(state, lastPerf.w); step = stepKg(state, item.ex); }
+    else { cur = +lastPerf.w; step = stepFor(state, item.ex); }
+    // the step at or below what he used, minus one step (6.8 kg, 2 kg steps -> 6 kg; 12.5 lb, 5 lb steps -> 10 lb; 10 lb -> 5 lb)
+    var down = Math.round((Math.ceil(cur / step - 1e-6) * step - step) * 10) / 10;
+    if (down <= 0) return e.bodyweightFirst ? 0 : null;
+    return down < cur ? down : null;
+  }
+
   /* What to do this time, in plain words. */
   function advice(state, item, lastPerf) {
     var e = EX[item.ex]; if (!e) return '';
@@ -520,6 +537,8 @@
       if (nh) return target + '. ' + lastTxt + '. ⬆ Ready for harder: ' + nh + '.';
       return target + '. ' + lastTxt + '. ⬆ Top of the range: add a set or switch to a harder variation.';
     }
+    var lw = lighterWeight(state, item, lastPerf);
+    if (lw != null) return target + '. ' + lastTxt + '. Every set was below the range: ' + (lw === 0 ? 'try it without the dumbbell' : 'go down to ' + lw + ' ' + wUnit(state)) + ' and aim for ' + e.range[0] + ' good reps.';
     var lowest = Math.min.apply(null, lastPerf.sets.map(Number));
     if (lowest < e.range[0] && lastPerf.sets.length) return target + '. ' + lastTxt + '. Below the range last time: same again, or use the easier version.';
     return target + '. ' + lastTxt + '. Try to beat it by one rep on at least one set.';
@@ -867,7 +886,7 @@
 
   var api = { fourWeeks: fourWeeks, SORE_LEVELS: SORE_LEVELS, askSore: askSore, setSore: setSore, soreOn: soreOn, targetOf: targetOf, offerTwo: offerTwo, REST_REASONS: REST_REASONS, restOn: restOn, logRest: logRest, clearRest: clearRest, restThisWeek: restThisWeek, askDumbbells: askDumbbells, today: today, EX: EX, PROGRAM: PROGRAM, ORDER: ORDER, WEEK_TARGET: WEEK_TARGET, ARCHIVE_DAYS: ARCHIVE_DAYS, defaults: defaults, nextDay: nextDay, openSession: openSession, activeTime: activeTime, finishedToday: finishedToday, reopen: reopen, editSet: editSet,
     editPastSet: editPastSet, recentFinished: recentFinished, startSession: startSession, endSession: endSession, compact: compact, restInfo: restInfo, logSet: logSet, undoSet: undoSet, performances: performances,
-    last: last, bestSet: bestSet, ready: ready, hardSteps: hardSteps, hardLevel: hardLevel, nextHard: nextHard, setHard: setHard, doingText: doingText, stepFor: stepFor, LB_PER_KG: LB_PER_KG, wUnit: wUnit, showW: showW, toLb: toLb, wText: wText, stepKg: stepKg, nextWeight: nextWeight, advice: advice, weekStats: weekStats, weekVolume: weekVolume, volumeAdvice: volumeAdvice, AREA: AREA, AREAS: AREAS, coach: coach, parseCsv: parseCsv, importSheetCsv: importSheetCsv,
+    last: last, bestSet: bestSet, ready: ready, hardSteps: hardSteps, hardLevel: hardLevel, nextHard: nextHard, setHard: setHard, doingText: doingText, stepFor: stepFor, LB_PER_KG: LB_PER_KG, wUnit: wUnit, showW: showW, toLb: toLb, wText: wText, stepKg: stepKg, nextWeight: nextWeight, lighterWeight: lighterWeight, advice: advice, weekStats: weekStats, weekVolume: weekVolume, volumeAdvice: volumeAdvice, AREA: AREA, AREAS: AREAS, coach: coach, parseCsv: parseCsv, importSheetCsv: importSheetCsv,
     AGE_NORMS: AGE_NORMS, cleanAge: cleanAge, ageBracket: ageBracket, benchmark: benchmark, weeklyTrend: weeklyTrend, exerciseSeries: exerciseSeries,
     validate: validate, iso: iso };
   root.WorkoutCore = api;
