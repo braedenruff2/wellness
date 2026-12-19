@@ -864,3 +864,4 @@
 - 00:40 AST: APK 0.1.20261219.0423 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 866, 867, 868. Added tasks 869-877.
 - Check on the phone: Parenting > a guide: "Save as text" and "Not for me?"; Your guides: "Save all as text".
 - 00:55 AST: done 870 (tests/cloud-answer.cjs: a queued weekly-plan with moveAdvice fills {{moveadvice}}; an older app's says so) and 877 (checked: sheet history counts in adviceKinds; unit). Full suite 170/170, none skipped, + privacy. No APK (tests only).
+- 01:10 AST: done 871 (Home's Tagalog card: 'a short review (20 of N)' and 'Review (20 of N)' when done today; e2e-rounds 871). Full suite 170/170, none skipped, + privacy. APK 0.1.20261219.0439 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 871.
