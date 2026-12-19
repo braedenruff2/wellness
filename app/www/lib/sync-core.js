@@ -188,7 +188,10 @@
       update: device.update && typeof device.update === 'object' ? {
         waiting: typeof device.update.waiting === 'string' ? device.update.waiting.slice(0, 40) : '',
         allowed: device.update.allowed !== false,
-        error: typeof device.update.error === 'string' ? device.update.error.slice(0, 200) : ''
+        error: typeof device.update.error === 'string' ? device.update.error.slice(0, 200) : '',
+        // 890: only when the app sends them (older apps don't), so older blocks keep their shape
+        seen: typeof device.update.seen === 'string' && device.update.seen ? device.update.seen.slice(0, 40) : undefined,
+        checkedDay: typeof device.update.checkedDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(device.update.checkedDay) ? device.update.checkedDay : undefined
       } : undefined
     };
   }

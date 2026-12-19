@@ -200,6 +200,11 @@ const FAKE_DRIVE = `
     // 532: a passing update-check error isn't carried (it would change the file every 30 min)
     const dev2 = await page.evaluate(() => { const o = window.FCAndroid.updateStatus; window.FCAndroid.updateStatus = () => JSON.stringify({ version: 'v', ready: false, allowed: true, error: 'GitHub: timeout' }); const d = WL.driveSync.deviceInfo ? WL.driveSync.deviceInfo() : null; window.FCAndroid.updateStatus = o; return d; });
     assert.strictEqual(dev2.update.error, '', 'check errors left out');
+    // 890: what the last check saw (name only) and the local day it ran
+    const dev3 = await page.evaluate(() => { const o = window.FCAndroid.updateStatus; window.FCAndroid.updateStatus = () => JSON.stringify({ version: 'v', ready: false, allowed: true, error: '', seen: '30507243 0.1.20261219.0603', checked: new Date(2026, 11, 19, 9, 30).getTime() }); const d = WL.driveSync.deviceInfo(); window.FCAndroid.updateStatus = o; return d; });
+    assert.strictEqual(dev3.update.seen, '0.1.20261219.0603');
+    assert.strictEqual(dev3.update.checkedDay, '2026-12-19');
+    assert.ok(!('seen' in sent.device.update) && !('checkedDay' in sent.device.update), 'nothing seen, never checked: left out');
     assert.strictEqual(sent.device.version, '0.1.20261127.1924');
 
     // Simulate cloud run writing answers into wellness-sync.json

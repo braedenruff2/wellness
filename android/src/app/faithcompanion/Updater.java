@@ -32,6 +32,8 @@ final class Updater {
     static final String GITHUB = "https://raw.githubusercontent.com/braedenruff2/wellness/main/dist/";
     private static final long CHECK_EVERY_MS = 30 * 60 * 1000L;
     static volatile boolean busy;
+    /** 890: the update already handed to Android (onStop and a finished download can both ask): not twice. */
+    static volatile int installing;
 
     interface Listener { void onUpdateState(); }
 
@@ -56,14 +58,14 @@ final class Updater {
     static File apk(Context c, int code) { return new File(c.getCacheDir(), "update-" + code + ".apk"); }
     static boolean mayInstall(Context c) { return Build.VERSION.SDK_INT < 26 || c.getPackageManager().canRequestPackageInstalls(); }
 
-    /** For the page: {"version","code","ready","readyName","allowed","checked","error","from"}. */
+    /** For the page: {"version","code","ready","readyName","allowed","checked","error","from","seen"}. */
     static String status(Context c) {
         SharedPreferences p = prefs(c);
         int r = readyCode(c);
         return "{\"version\":" + PcLink.quote(installedName(c)) + ",\"code\":" + installedCode(c) + ",\"ready\":" + (r > 0)
             + ",\"readyName\":" + PcLink.quote(r > 0 ? p.getString("readyName", "") : "") + ",\"allowed\":" + mayInstall(c)
             + ",\"busy\":" + busy + ",\"checked\":" + p.getLong("checked", 0) + ",\"error\":" + PcLink.quote(p.getString("error", ""))
-            + ",\"from\":" + PcLink.quote(p.getString("from", "")) + "}";
+            + ",\"from\":" + PcLink.quote(p.getString("from", "")) + ",\"seen\":" + PcLink.quote(p.getString("seen", "")) + "}";
     }
 
     /** {code} from a version.json; null if it isn't one. */
@@ -78,11 +80,29 @@ final class Updater {
         return remoteCode > installed && remoteCode > ready && fails < 3;
     }
 
-    /** Combines source check errors: show GitHub's error when unpaired (cloud-first), or both errors when both failed. */
+    /** Combines source check errors after a check that got no update. GitHub is where new builds land (cloud-first),
+     *  so its error always shows, also when the PC link answered with nothing newer (890: that case used to show no
+     *  error at all while the phone fell behind); the PC's error goes first when both failed. No GitHub error: "". */
     static String combineErrors(boolean hasPc, String pcErr, String ghErr) {
         if (ghErr == null || ghErr.isEmpty()) return "";
-        if (!hasPc) return ghErr;
-        return (pcErr != null && !pcErr.isEmpty()) ? pcErr + "; " + ghErr : "";
+        return (hasPc && pcErr != null && !pcErr.isEmpty()) ? pcErr + "; " + ghErr : ghErr;
+    }
+
+    /** 890: the newer of two versions seen by checks, as "code name" (the name may be empty); keeps the old one when
+     *  the new reading is older (the PC link is often behind GitHub). */
+    static String newerSeen(String old, long code, String name) {
+        long oldCode = 0;
+        try { if (old != null && !old.isEmpty()) oldCode = Long.parseLong(old.split(" ", 2)[0]); } catch (NumberFormatException ignored) { }
+        if (code <= 0 || code < oldCode) return old == null ? "" : old;
+        return code + " " + (name == null ? "" : name);
+    }
+
+    /** 890: install a downloaded update now? Only while he's away from the app (stopped), never during a guided
+     *  session, a configuration change, the app's own screen on top (a picker) or a file pick; and only when one is
+     *  ready and Android allows it. onStop and a download that finishes after he left both go through this. */
+    static boolean installNow(boolean stopped, boolean sessionBusy, boolean changingConfig, boolean ownScreenOnTop,
+                              boolean filePick, int ready, boolean allowed) {
+        return stopped && !sessionBusy && !changingConfig && !ownScreenOnTop && !filePick && ready > 0 && allowed;
     }
 
     /** Looks for a newer version and downloads it. Off the main thread; quiet on failure. pc: the PC link, or null. */
@@ -113,6 +133,7 @@ final class Updater {
         if (code == null) throw new IOException("no version information");
         String name = PcLink.str(v, "name");
         SharedPreferences p = prefs(app);
+        p.edit().putString("seen", newerSeen(p.getString("seen", ""), code[0], name)).apply();
         long installed = installedCode(app);
         int ready = readyCode(app);
         int fails = p.getInt("failed:" + code[0], 0);
@@ -160,6 +181,7 @@ final class Updater {
     static synchronized boolean install(Context c) {
         int code = readyCode(c);
         if (code == 0 || !mayInstall(c)) return false;
+        if (code == installing) return true;
         File f = apk(c, code);
         try {
             PackageInstaller pi = c.getPackageManager().getPackageInstaller();
@@ -180,6 +202,7 @@ final class Updater {
                 int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
                 s.commit(PendingIntent.getBroadcast(c, id, done, flags).getIntentSender());
                 sent = true;
+                installing = code;
             } finally {
                 if (!sent) try { pi.abandonSession(id); } catch (Throwable ignored) { }
             }
@@ -195,6 +218,7 @@ final class Updater {
     public static final class Result extends BroadcastReceiver {
         @Override public void onReceive(Context c, Intent i) {
             int st = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+            if (st != PackageInstaller.STATUS_PENDING_USER_ACTION) installing = 0;
             if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                 Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
                 if (confirm != null) {
