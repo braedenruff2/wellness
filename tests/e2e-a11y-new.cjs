@@ -1251,6 +1251,18 @@ const A = require('./lib/a11y.cjs');
       assert.deepStrictEqual(await bad('#ex-4'), [], theme + ' #ex-4 No dumbbell chip');
       assert.ok((await ov()) <= 2, '#workout No dumbbell overflow ' + (await ov()));
 
+      // 880: Move's "This week, for you" with the 863 line (a plan made before his last workout, 7 Dec 12:40)
+      await page.evaluate(() => {
+        const m = JSON.parse(localStorage.getItem('wl.me.v1') || 'null') || MeCore.defaults();
+        m.plan = { at: new Date(2026, 11, 6, 20, 0).toISOString(), headline: 'A steady week', parts: { workout: { focus: 'Keep 10 lb on the rear delt flys and add a rep where you can', why: 'your last two Day B workouts' } }, check: 'What felt easiest?' };
+        delete m.planDismissed; localStorage.setItem('wl.me.v1', JSON.stringify(m)); WL.modules.me.reload();
+      });
+      await page.goto(base + '#workout'); await page.reload(); await page.waitForSelector('.me-plan .me-plan-before');
+      assert.ok(/Written before your last workout/.test(await page.textContent('.me-plan')));
+      assert.deepStrictEqual(await small('.me-plan button'), [], theme + ' ' + ts + 'x .me-plan targets');
+      assert.deepStrictEqual(await bad('.me-plan'), [], theme + ' .me-plan with the 863 line');
+      assert.ok((await ov()) <= 2, '#workout .me-plan 880 overflow ' + (await ov()));
+
       // Move Setup: [data-wstep] weight-jump chips
       await page.goto(base + '#workout/settings'); await page.waitForSelector('[data-wstep]');
       assert.deepStrictEqual(await small('[data-wstep], [data-eq], [data-target]'), [], theme + ' ' + ts + 'x [data-wstep] targets');
