@@ -812,6 +812,16 @@ t('587: Easy at the top box stays there (32 days); Easy on a box-0 card goes to 
   assert.strictEqual(T.direction(s.cards.zero), 'say', 'box 2: asked English first next time');
   assert.ok(!T.dueCards(s, day).length, 'nothing due again the same day');
 });
+t('864 reviewText: up to one round says the number; a backlog says one short round of it (5, 20, 21, 40, 109 due)', () => {
+  assert.strictEqual(T.ROUND, 20);
+  assert.strictEqual(T.reviewText(5), '5 to review');
+  assert.strictEqual(T.reviewText(20), '20 to review');
+  assert.strictEqual(T.reviewText(21), 'a short review (20 of 21)');
+  assert.strictEqual(T.reviewText(40), 'a short review (20 of 40)');
+  assert.strictEqual(T.reviewText(109), 'a short review (20 of 109)');
+  assert.strictEqual(T.reviewText(0), '0 to review');
+  assert.strictEqual(T.reviewText('x'), '0 to review');
+});
 t('723 awayDays / backIn: days since the last Tagalog before today; 10 reviews today (or all that was due) = back in', () => {
   const s = T.defaults(), now = new Date(2026, 11, 12, 19, 0);
   assert.strictEqual(T.awayDays(s, now), null, 'nothing yet');

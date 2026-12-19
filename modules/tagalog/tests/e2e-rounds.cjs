@@ -178,11 +178,11 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.evaluate(() => localStorage.removeItem('wl.tagalog.sitting'));
   });
 
-  await t.step('568: Home says "a short review (45 due)" for a big backlog; the Tagalog card says 20 at a time', async () => {
+  await t.step('568/864: Home says "a short review (20 of 45)" for a big backlog; the Tagalog card says 20 at a time', async () => {
     await seed();
     await page.goto(base + '#home'); await page.reload(); await page.waitForTimeout(100);
     const home = await page.textContent('#view');
-    assert.ok(/Tagalog: lesson \d+ \+ a short review \(45 due\)/.test(home), home.slice(0, 600));
+    assert.ok(/Tagalog: lesson \d+ \+ a short review \(20 of 45\)/.test(home) && !/45 due/.test(home), home.slice(0, 600));
     await page.goto(base + '#tagalog'); await page.waitForTimeout(100);
     assert.ok(/20 at a time/.test(await page.textContent('#view')));
   });

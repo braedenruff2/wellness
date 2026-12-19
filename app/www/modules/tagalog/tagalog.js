@@ -547,8 +547,8 @@
       var bk = back(st);
       if (bk && bk.done) return { label: 'Tagalog: back in, 5 minutes done' + (nx ? ' (lesson ' + nx.lesson.day + ' optional)' : ''), done: true, href: '#tagalog' };
       if (bk && st.due) return { label: 'Tagalog: 5 minutes to get back in (' + Math.min(st.due, T.QUICK) + ' words)', done: false, href: '#tagalog/review/quick' };
-      // 568: a big backlog after days away reads as one short round, not a chore (review comes in rounds of 20)
-      var rv = st.due > 20 ? 'a short review (' + st.due + ' due)' : st.due + ' to review';
+      // 568/864: a big backlog reads as one short round of 20, not a chore: "a short review (20 of 109)"
+      var rv = T.reviewText(st.due);
       var wa = weeksAfter(allP, nx);
       if (nx) return { label: 'Tagalog: lesson ' + nx.lesson.day + (wa.fresh ? weekOf(nx) : '') + (st.due ? ' + ' + rv : '') + (wa.fresh ? ' (' + wa.txt + ')' : ''), done: false, href: '#tagalog/l/' + nx.pack.id + '/' + nx.lesson.day };
       return st.due ? { label: 'Tagalog: ' + rv, done: false, href: '#tagalog/review' } : null;

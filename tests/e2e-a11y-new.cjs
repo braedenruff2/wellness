@@ -1422,7 +1422,7 @@ const A = require('./lib/a11y.cjs');
       assert.ok((await ov()) <= 2, theme + ' #tagalog/review overflow ' + (await ov()));
     });
   }
-  // Task 643: Home's longer Tagalog line ("lesson 7 of week N + a short review (114 due) (week M is ready)") and
+  // Task 643: Home's longer Tagalog line ("lesson 7 of week N + a short review (20 of 114) (week M is ready)") and
   // #tl-card-weeks at 320 px / 1.3x: wraps cleanly, no overflow, the link stays one >= 44 px target, contrast passes
   for (const theme of ['light', 'dark', 'night']) {
     const min = theme === 'night' ? 3 : 4.5;
@@ -1474,7 +1474,7 @@ const A = require('./lib/a11y.cjs');
         };
       });
       assert.strictEqual(res.linkCount, 1, 'Tagalog line is a single link: ' + JSON.stringify(res));
-      assert.ok(res.text.includes('lesson 7 of week ' + info.prevWeek) && res.text.includes('a short review (114 due)') && res.text.includes('(week ' + info.latestWeek + ' is ready)'), res.text);
+      assert.ok(res.text.includes('lesson 7 of week ' + info.prevWeek) && res.text.includes('a short review (20 of 114)') && res.text.includes('(week ' + info.latestWeek + ' is ready)'), res.text);
       assert.ok(res.h >= 44, theme + ' Tagalog today link >= 44 px: ' + res.h);
       assert.strictEqual(res.rightOk, true, theme + ' Tagalog today link stays inside #wl-today: ' + JSON.stringify(res));
       assert.ok(res.tkW >= 14, theme + ' .tk checkbox mark does not collapse: ' + JSON.stringify(res));
