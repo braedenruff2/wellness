@@ -98,7 +98,7 @@
     h += checksHtml();
     var bk = st.due ? back(st) : null; // 729: back after a break: the 5 minutes first, like Home (723)
     if (bk && !bk.done) h += '<div class="card ui" id="tl-back"><div class="row"><div class="grow"><b>5 minutes</b> to get back in<div class="meta">' + Math.min(st.due, T.QUICK) + ' words, the ones you know least first. ' + st.due + ' due in all: they keep.</div></div><a class="btn primary" id="tl-back-quick" href="#tagalog/review/quick">5 minutes</a></div><p class="ui" style="margin:.4em 0 0"><a class="link" href="#tagalog/review">Review all instead</a></p></div>';
-    else if (st.due) h += '<div class="card ui"><div class="row"><div class="grow"><b>' + st.due + '</b> word' + (st.due === 1 ? '' : 's') + ' to review' + (st.due > 20 ? '<div class="meta">20 at a time: one round is plenty today</div>' : '') + '</div><a class="btn primary" href="#tagalog/review">Review</a></div></div>';
+    else if (st.due) h += '<div class="card ui"><div class="row"><div class="grow"><b>' + st.due + '</b> word' + (st.due === 1 ? '' : 's') + ' to review' + (st.due > T.ROUND ? '<div class="meta">' + T.ROUND + ' at a time: one round is plenty today</div>' : '') + '</div><a class="btn primary" href="#tagalog/review">Review</a></div></div>';
     if (doneToday) {
       h += '<div class="card done-banner ui" id="tl-done-today"><h3 style="margin:.2em 0">\u2713 Lesson done for today</h3>' +
         '<p class="meta" style="margin-bottom:4px">That\u2019s enough for one day. Come back tomorrow' + (nx ? ' for lesson ' + nx.lesson.day + ' (' + esc(nx.lesson.title) + ')' : '') + '.</p>' +
@@ -507,7 +507,7 @@
     if (doneToday) {
       return '<div class="meta ui">Tagalog</div><h3>\u2713 Lesson done today</h3>' +
         '<p class="meta ui">' + (nx ? 'Next tomorrow: Lesson ' + nx.lesson.day + ' (' + esc(nx.lesson.title) + '). ' : '') + st.known + ' words known well</p>' +
-        '<div class="row ui">' + (st.due ? '<a class="btn primary" href="#tagalog/review">Review (' + st.due + ')</a>' : '') + '<a class="btn" href="#tagalog">Open</a></div>';
+        '<div class="row ui">' + (st.due ? '<a class="btn primary" href="#tagalog/review">Review (' + (st.due > T.ROUND ? T.ROUND + ' of ' + st.due : st.due) + ')</a>' : '') + '<a class="btn" href="#tagalog">Open</a></div>';
     }
     var bk = back(st);
     if (bk && bk.done) return '<div class="meta ui">Tagalog</div><h3>\u2713 Back in: 5 minutes done</h3>' +
@@ -528,7 +528,7 @@
     var tw = thisWeekLesson(all, nx);
     return '<div class="meta ui">Tagalog</div><h3>' + (nx ? 'Lesson ' + nx.lesson.day + ': ' + esc(nx.lesson.title) : 'All lessons done') + '</h3>' +
       (wa.n ? '<p class="meta ui" id="tl-card-weeks">Lesson ' + nx.lesson.day + weekOf(nx) + ' first, then ' + esc(wa.txt.replace(/ is ready$| are ready$/, '')) + ' (ready now).</p>' : '') +
-      '<p class="meta ui">' + (st.due ? st.due + ' word' + (st.due === 1 ? '' : 's') + ' to review · ' : '') + st.known + ' words known well</p>' +
+      '<p class="meta ui" id="tl-card-due">' + (st.due > T.ROUND ? T.reviewText(st.due) + ' · ' : st.due ? st.due + ' word' + (st.due === 1 ? '' : 's') + ' to review · ' : '') + st.known + ' words known well</p>' +
       (tw ? '<p class="meta ui" id="tl-card-thiswk">Or start this week’s: ' + esc(tw.pack.title || ('week ' + tw.pack.week)) + '.</p>' : '') +
       '<div class="row ui">' + (nx ? '<a class="btn primary" href="#tagalog/l/' + nx.pack.id + '/' + nx.lesson.day + '">Start</a>' : '') + thisWeekBtn(tw) + (st.due ? '<a class="btn" href="#tagalog/review">Review</a>' : '') + '</div>';
   }
