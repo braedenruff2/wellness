@@ -103,6 +103,9 @@
       var U = W.wUnit(S);
       var showWtIn = e.track === 'reps' && ((e.load && (!e.bodyweightFirst || S.equipment === 'adjustable')) || w !== '');
       var nw = !done.length && W.nextWeight ? W.nextWeight(S, it, lp) : null;
+      // 859: every set below the range last time: one dumbbell step lighter (0 = without the dumbbell)
+      var down = nw == null && !done.length && W.lighterWeight ? W.lighterWeight(S, it, lp) : null;
+      if (down != null) nw = down;
       var suggest = done.length ? done[done.length - 1].val : lp && lp.sets[Math.min(done.length, lp.sets.length - 1)] != null ? lp.sets[Math.min(done.length, lp.sets.length - 1)] : e.range[0];
       var head = it.group !== 'Z' && !groupSeen[it.group] ? '<div class="sslabel ui">Superset ' + it.group + '</div>' : '';
       groupSeen[it.group] = 1;
@@ -112,7 +115,7 @@
           return done[k] ? '<button class="sc on" data-edit="' + k + '" aria-label="Set ' + (k + 1) + ': ' + done[k].val + '. Tap to fix">' + done[k].val + '</button>' : '<span class="sc"></span>';
         }).join('') + '</span></div><div class="editrow ui" hidden></div>' +
         '<p class="meta ui adv">' + esc(W.advice(S, it, lp)) + (done.length ? ' <span class="meta">Tap a set’s number to fix it.</span>' : '') + '</p>' +
-        (nw != null && !full ? '<div class="chips ui" style="margin:4px 0 6px"><button class="chip primary" type="button" data-stepup="' + idx + '" data-w="' + esc(nw) + '" data-reps="' + esc(e.range[0]) + '">Use ' + esc(nw) + ' ' + U + ' (aim for ' + esc(e.range[0]) + ')</button></div>' : '') +
+        (nw != null && !full ? '<div class="chips ui" style="margin:4px 0 6px"><button class="chip primary" type="button" data-stepup="' + idx + '" data-w="' + esc(nw === 0 ? '' : nw) + '"' + (down != null ? ' data-down="1"' : '') + ' data-reps="' + esc(e.range[0]) + '">' + (nw === 0 ? 'No dumbbell' : 'Use ' + esc(nw) + ' ' + U) + ' (aim for ' + esc(e.range[0]) + ')</button></div>' : '') +
         '<details class="ui"><summary class="meta">How</summary><p class="meta">' + esc(e.cue || '') + (W.doingText(S, it.ex) ? ' Now doing: ' + esc(W.doingText(S, it.ex)) + '.' : '') + (window.WLMe ? ' ' + WLMe.fitLink('workout', 'ex:' + it.ex, it.ex + ': ' + (e.cue || '')) : '') + '</p></details>' +
         (full ? '' : '<div class="row ui logrow"><button class="step" data-d="-1" aria-label="One less">−</button><input type="number" inputmode="numeric" class="val" value="' + esc(suggest) + '" aria-label="' + esc(unit(e)) + '"><button class="step" data-d="1" aria-label="One more">+</button><span class="meta">' + unit(e) + '</span>' +
           (showWtIn ? '<input type="number" inputmode="decimal" class="wt" value="' + esc(w) + '" aria-label="Weight in ' + U + '"><span class="meta">' + U + '</span>' : '') +
@@ -182,7 +185,7 @@
         var wt = card.querySelector('.wt');
         if (wt) wt.value = su.dataset.w;
         if (val) val.value = su.dataset.reps;
-        WL.toast('Set to ' + su.dataset.w + ' ' + W.wUnit(S) + ' · aim for ' + su.dataset.reps + ' reps');
+        WL.toast((su.dataset.w ? 'Set to ' + su.dataset.w + ' ' + W.wUnit(S) : 'No dumbbell') + ' · aim for ' + su.dataset.reps + ' reps');
         var lb0 = card.querySelector('.logbtn');
         if (lb0 && lb0.focus) try { lb0.focus(); } catch (e) {}
       };

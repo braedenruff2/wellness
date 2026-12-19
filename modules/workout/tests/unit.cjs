@@ -152,8 +152,41 @@ t('advice: progression with the 10 lb pair vs adjustable dumbbells (no tempo/hol
   assert.strictEqual(sb.sessions[0].sets[0].w, 10, 'a Dead Bug set keeps its weight');
   assert.ok(/@ 10 lb/.test(W.advice(s, bug, { sets: [8, 3], w: 10 })));
   assert.ok(/beat it by one rep/.test(W.advice(s, it, { sets: [12, 12, 10], w: 10 })));
-  assert.ok(/Below the range/.test(W.advice(s, it, { sets: [6, 5, 5], w: 10 })));
+  assert.ok(/Every set was below the range: go down to 5 lb and aim for 8/.test(W.advice(s, it, { sets: [6, 5, 5], w: 10 })), '859 on adjustable');
+  assert.ok(/Below the range last time/.test(W.advice(s, it, { sets: [9, 8, 7], w: 10 })), 'one set below: same again');
+  assert.ok(/Below the range last time/.test(W.advice(W.defaults(), it, { sets: [6, 5, 5], w: 10 })), 'fixed 10 lb pair: no lighter weight');
   assert.ok(!W.ready(it, { sets: [15, 15], w: 10 }), 'missing a set is not ready');
+});
+
+t('859: lighter dumbbell when every set was below the range (his rear delt flys 8/6/5 at 10 lb)', () => {
+  const s = W.defaults(); s.equipment = 'adjustable';
+  const fly = W.PROGRAM.B.items[3]; assert.strictEqual(fly.ex, 'Rear Delt Flys');
+  const his = { sets: [8, 6, 5], w: 10 };
+  assert.strictEqual(W.lighterWeight(s, fly, his), 7.5, 'auto 2.5 lb step for small muscles');
+  assert.ok(/Last: 8\/6\/5 @ 10 lb\. Every set was below the range: go down to 7\.5 lb and aim for 12 good reps/.test(W.advice(s, fly, his)), W.advice(s, fly, his));
+  s.weightStep = 5;
+  assert.strictEqual(W.lighterWeight(s, fly, his), 5, 'his 5 lb step');
+  assert.strictEqual(W.lighterWeight(s, fly, { sets: [8, 6, 5], w: 12.5 }), 10, 'off-step weight goes to the step below');
+  assert.strictEqual(W.lighterWeight(s, fly, { sets: [8, 6, 5], w: 5 }), null, 'never below one step');
+  assert.strictEqual(W.lighterWeight(s, fly, { sets: [12, 8, 6], w: 10 }), null, 'one set in the range: not lighter');
+  assert.strictEqual(W.lighterWeight(s, fly, { sets: [6], w: 10 }), null, 'one set is not enough to judge');
+  assert.strictEqual(W.lighterWeight(s, fly, { sets: [8, 6, 5], w: null }), null, 'no weight logged');
+  assert.strictEqual(W.lighterWeight(s, fly, null), null);
+  assert.strictEqual(W.nextWeight(s, fly, his), null, 'never both up and down');
+  // bodyweight-first moves can go back to no dumbbell
+  const bug = W.PROGRAM.B.items[4];
+  assert.strictEqual(W.lighterWeight(s, bug, { sets: [5, 3], w: 5 }), 0);
+  assert.ok(/try it without the dumbbell/.test(W.advice(s, bug, { sets: [5, 3], w: 5 })));
+  // timed moves never get a weight
+  assert.strictEqual(W.lighterWeight(s, W.PROGRAM.A.items.filter((x) => x.ex === 'Plank')[0], { sets: [10, 10], w: 10 }), null);
+  // kg: 10 lb (4.5 kg) with the 1 kg small-muscle step -> 4 kg; 6.8 kg with 2 kg -> 6 kg
+  delete s.weightStep; s.unit = 'kg';
+  assert.strictEqual(W.lighterWeight(s, fly, his), 4);
+  assert.ok(/go down to 4 kg/.test(W.advice(s, fly, his)));
+  s.weightStepKg = 2;
+  assert.strictEqual(W.lighterWeight(s, fly, { sets: [8, 6, 5], w: W.toLb(s, 6.8) }), 6);
+  // the fixed 10 lb pair has no lighter dumbbell
+  assert.strictEqual(W.lighterWeight(W.defaults(), fly, his), null);
 });
 
 t('778: kg option: stored in lb, shown and typed in kg, kg step-up', () => {
