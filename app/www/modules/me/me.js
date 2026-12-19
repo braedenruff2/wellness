@@ -359,6 +359,7 @@
   function aboutText(x) {
     if (x.shown) return x.shown;
     var a = String(x.about).replace(/^guide:/, ''), m;
+    if (/^cguide:/.test(a)) return 'A parenting guide';
     if (/^tip:/.test(a)) return x.part === 'coach' ? 'A parenting tip' : x.part === 'tagalog' ? 'A Tagalog lesson tip' : 'A tip';
     if ((m = /^lesson:([0-9-]+)\/(\d+)/.exec(a))) return 'Tagalog lesson ' + m[2] + ' (week of ' + m[1] + ')';
     if ((m = /^day:(\d+):?(\w*)(?:@r(\d+))?/.exec(a))) return 'Faith day ' + m[1] + (m[2] ? ' (' + m[2] + ')' : '') + (m[3] ? ', walk ' + m[3] : '');

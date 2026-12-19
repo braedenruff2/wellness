@@ -307,7 +307,21 @@
     var byId = {}, rows = [];
     state.history.forEach(function (h) { if (h && h.id) byId[h.id] = h; });
     me.feedback.forEach(function (f, idx) {
-      if (!f || f.part !== 'coach' || !/^(tip|real):/.test(String(f.about || ''))) return;
+      if (!f || f.part !== 'coach' || !/^(tip|real|cguide):/.test(String(f.about || ''))) return;
+      // 865: "Not for me?" on a guide Claude sent (Parenting > Your guides): its title, so the next one changes tack
+      if (/^cguide:/.test(f.about)) {
+        if (f.kind !== 'notfit') return;
+        var gd = (state.guides || []).filter(function (x) { return x && x.id === String(f.about).slice(7); })[0];
+        var gt = String((gd && gd.title) || f.shown || '').trim();
+        if (!gt) return;
+        var go = { tip: ('Guide he was sent: ' + gt).slice(0, 300), notForMe: true };
+        var grs = f.a && Array.isArray(f.a.reasons) ? f.a.reasons.filter(function (r) { return typeof r === 'string'; }).slice(0, 5) : [];
+        if (grs.length) go.reasons = grs;
+        if (typeof f.note === 'string' && f.note.trim()) go.note = f.note.trim().slice(0, 600);
+        var gtm = Date.parse(f.edited || f.at || '');
+        rows.push({ o: go, _t: isNaN(gtm) ? 0 : gtm, _i: idx });
+        return;
+      }
       var real = /^real:/.test(f.about), h = byId[String(f.about).slice(real ? 5 : 4)];
       // his answer on advice he asked for ("Did you try it with her?" on the advice screen)
       var tip = real ? (h && h.advice ? ('Advice he asked for (' + h.title + '): ' + (h.advice.steps[0] || h.advice.summary || '')).trim() : '')

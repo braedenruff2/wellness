@@ -58,6 +58,24 @@ const GUIDE = {
   await t.step('narrow + no overflow', async () => {
     await t.noOverflow(['#home', '#coach', '#coach/g/test-guide']);
   });
+  await t.step('865: "Not for me?" on a guide: his reason and note go with the next Parenting request; the link goes', async () => {
+    await page.goto(base + '#coach/g/test-guide');
+    await page.click('#co-guide-fit [data-me-fit]');
+    await page.waitForSelector('#me-sheet');
+    await page.click('#me-sheet [data-r="I know this already"]');
+    await page.fill('#me-note', 'we already do the cup at bedtime');
+    await page.click('#me-send');
+    await page.waitForFunction(() => !document.getElementById('me-sheet'));
+    const f = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.me.v1')).feedback.filter((x) => x.about === 'cguide:test-guide')[0]);
+    assert.ok(f && f.kind === 'notfit' && f.part === 'coach' && f.a.reasons[0] === 'I know this already', JSON.stringify(f));
+    await page.reload(); await page.waitForSelector('#co-guide');
+    assert.strictEqual(await page.locator('#co-guide-fit [data-me-fit]').count(), 0, 'marked: no second "Not for me?"');
+    const notes = await page.evaluate(() => CoachCore.tipNotes(JSON.parse(localStorage.getItem('wl.coach.v1')), JSON.parse(localStorage.getItem('wl.me.v1'))));
+    assert.deepStrictEqual(notes.filter((n) => /^Guide he was sent/.test(n.tip)), [{ tip: 'Guide he was sent: Test guide: cups and sleep', notForMe: true, reasons: ['I know this already'], note: 'we already do the cup at bedtime' }]);
+    // Settings lists it by its title (a mistaken tap can be undone there)
+    await page.goto(base + '#settings');
+    assert.ok((await page.textContent('#view')).includes('Test guide: cups and sleep'));
+  });
   await t.step('Remove this guide: gone from the list and the store', async () => {
     page.once('dialog', (d) => d.accept());
     await page.goto(base + '#coach/g/test-guide');
