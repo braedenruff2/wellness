@@ -1097,6 +1097,10 @@ def prompt_values(task, inp):
     # 582: cut to size as valid JSON (a [:20000] cut broke the object): the oldest answers go first
     v["phone"] = fit_newest({"checkins": inp.get("checkins"), "feedback": inp.get("feedback")}, 20000, ("feedback", "checkins"))
     v["pantry"] = fit_first(inp.get("pantry") if isinstance(inp.get("pantry"), list) else [], 12000)
+    # 863: Move's own advice per exercise (up / down / same / new), plain short fields only
+    ma = inp.get("moveAdvice") if isinstance(inp.get("moveAdvice"), list) else []
+    ma = [{k: str(x.get(k))[:80] for k in ("ex", "kind", "to", "last") if x.get(k) is not None} for x in ma[:20] if isinstance(x, dict)]
+    v["moveadvice"] = fit_first([x for x in ma if x.get("ex") and x.get("kind") in ("up", "down", "same", "new")], 3000) if ma else "none sent (older app)"
     cd = {k: inp.get(k) for k in ("weekStart", "prefs", "currentPlan", "weekBreakdown", "chat", "message", "expiring", "pantry", "workout", "childAge", "childSummary", "recentMeals") if k in inp}
     while len(j(cd)) > 24000 and isinstance(cd.get("chat"), list) and len(cd["chat"]) > 2: cd["chat"] = cd["chat"][1:]
     v["cookdata"] = fit_json(cd, 24000, ("recentMeals", "pantry", "childSummary", "expiring", "workout", "chat", "weekBreakdown"))

@@ -544,6 +544,41 @@
     return target + '. ' + lastTxt + '. Try to beat it by one rep on at least one set.';
   }
 
+  /* 863: what each exercise's advice says right now (the same rules as advice()), for Claude's weekly plan so the plan
+     never contradicts it: [{ex, kind: 'up' | 'down' | 'same' | 'new', to (weight in his unit or the harder step), last}].
+     Walk (optional cardio, minutes) is left out. */
+  function adviceKinds(state) {
+    var out = [], seen = {};
+    ORDER.forEach(function (d) {
+      PROGRAM[d].items.forEach(function (it) {
+        var e = EX[it.ex];
+        if (seen[it.ex] || !e || e.track === 'min') return;
+        seen[it.ex] = 1;
+        var lp = last(state, it.ex), o = { ex: it.ex, kind: 'new' };
+        if (lp) {
+          o.last = lp.sets.join('/') + (lp.w ? ' @ ' + wText(state, lp.w) : '');
+          if (ready(it, lp)) {
+            o.kind = 'up';
+            var nw = nextWeight(state, it, lp);
+            o.to = nw != null ? nw + ' ' + wUnit(state) : (nextHard(state, it.ex) || 'add a set or a harder variation');
+          } else {
+            var lw = lighterWeight(state, it, lp);
+            if (lw != null) { o.kind = 'down'; o.to = lw === 0 ? 'no dumbbell' : lw + ' ' + wUnit(state); }
+            else o.kind = 'same';
+          }
+        }
+        out.push(o);
+      });
+    });
+    return out;
+  }
+  /* The newest finished workout's end (ms), or 0: a weekly plan written before it is older than Move's advice. */
+  function lastDoneAt(state) {
+    var t = 0;
+    (state.sessions || []).forEach(function (s) { var e = s && s.end && s.sets && s.sets.length ? Date.parse(s.end) : NaN; if (!isNaN(e) && e > t) t = e; });
+    return t;
+  }
+
   /* Weekly view: sessions (with sets) this week (Mon-Sun), streak of weeks hitting the target, totals. */
   function weekStart(d) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
   function weekStats(state, now) {
@@ -884,7 +919,7 @@
     return d;
   }
 
-  var api = { fourWeeks: fourWeeks, SORE_LEVELS: SORE_LEVELS, askSore: askSore, setSore: setSore, soreOn: soreOn, targetOf: targetOf, offerTwo: offerTwo, REST_REASONS: REST_REASONS, restOn: restOn, logRest: logRest, clearRest: clearRest, restThisWeek: restThisWeek, askDumbbells: askDumbbells, today: today, EX: EX, PROGRAM: PROGRAM, ORDER: ORDER, WEEK_TARGET: WEEK_TARGET, ARCHIVE_DAYS: ARCHIVE_DAYS, defaults: defaults, nextDay: nextDay, openSession: openSession, activeTime: activeTime, finishedToday: finishedToday, reopen: reopen, editSet: editSet,
+  var api = { adviceKinds: adviceKinds, lastDoneAt: lastDoneAt, fourWeeks: fourWeeks, SORE_LEVELS: SORE_LEVELS, askSore: askSore, setSore: setSore, soreOn: soreOn, targetOf: targetOf, offerTwo: offerTwo, REST_REASONS: REST_REASONS, restOn: restOn, logRest: logRest, clearRest: clearRest, restThisWeek: restThisWeek, askDumbbells: askDumbbells, today: today, EX: EX, PROGRAM: PROGRAM, ORDER: ORDER, WEEK_TARGET: WEEK_TARGET, ARCHIVE_DAYS: ARCHIVE_DAYS, defaults: defaults, nextDay: nextDay, openSession: openSession, activeTime: activeTime, finishedToday: finishedToday, reopen: reopen, editSet: editSet,
     editPastSet: editPastSet, recentFinished: recentFinished, startSession: startSession, endSession: endSession, compact: compact, restInfo: restInfo, logSet: logSet, undoSet: undoSet, performances: performances,
     last: last, bestSet: bestSet, ready: ready, hardSteps: hardSteps, hardLevel: hardLevel, nextHard: nextHard, setHard: setHard, doingText: doingText, stepFor: stepFor, LB_PER_KG: LB_PER_KG, wUnit: wUnit, showW: showW, toLb: toLb, wText: wText, stepKg: stepKg, nextWeight: nextWeight, lighterWeight: lighterWeight, advice: advice, weekStats: weekStats, weekVolume: weekVolume, volumeAdvice: volumeAdvice, AREA: AREA, AREAS: AREAS, coach: coach, parseCsv: parseCsv, importSheetCsv: importSheetCsv,
     AGE_NORMS: AGE_NORMS, cleanAge: cleanAge, ageBracket: ageBracket, benchmark: benchmark, weeklyTrend: weeklyTrend, exerciseSeries: exerciseSeries,
