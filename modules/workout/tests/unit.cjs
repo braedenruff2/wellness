@@ -189,6 +189,37 @@ t('859: lighter dumbbell when every set was below the range (his rear delt flys 
   assert.strictEqual(W.lighterWeight(W.defaults(), fly, his), null);
 });
 
+t('863: adviceKinds says what each exercise\'s advice tells him now (up / down / same / new), Walk left out; lastDoneAt', () => {
+  const s = W.defaults(); s.equipment = 'adjustable'; s.weightStep = 5;
+  const at = (m) => new Date(2026, 11, 18, 17, m).toISOString();
+  const set = (ex, i, vals, w, m0) => vals.map((v, k) => ({ i, ex, n: k + 1, val: v, w, at: at(m0 + k) }));
+  s.sessions = [{ id: 'b', date: '2026-12-18', day: 'B', start: at(0), end: at(40), sets: [].concat(set('Rear Delt Flys', 3, [8, 6, 5], 10, 1), set('Pike Pushups', 1, [25, 25, 25], null, 5), set('Single Leg RDL', 0, [10, 9, 9], 20, 9), set('Walk', 5, [20], null, 20)) }];
+  const k = W.adviceKinds(s), by = (n) => k.filter((x) => x.ex === n)[0];
+  assert.deepStrictEqual(by('Rear Delt Flys'), { ex: 'Rear Delt Flys', kind: 'down', last: '8/6/5 @ 10 lb', to: '5 lb' });
+  assert.strictEqual(by('Pike Pushups').kind, 'up'); assert.ok(by('Pike Pushups').to, 'the harder step or more sets');
+  assert.deepStrictEqual(by('Single Leg RDL'), { ex: 'Single Leg RDL', kind: 'same', last: '10/9/9 @ 20 lb' });
+  assert.deepStrictEqual(by('Pushups'), { ex: 'Pushups', kind: 'new' });
+  assert.ok(!by('Walk'), 'Walk left out');
+  assert.strictEqual(k.filter((x) => x.ex === 'Pushups').length, 1, 'each exercise once (Pushups is on A and C)');
+  // the same rules as the advice text he sees
+  k.forEach((x) => {
+    const it = ['A', 'B', 'C'].map((d) => W.PROGRAM[d].items.filter((i) => i.ex === x.ex)[0]).filter(Boolean)[0];
+    const adv = W.advice(s, it, W.last(s, x.ex));
+    if (x.kind === 'down') assert.ok(/go down to|without the dumbbell/.test(adv), adv);
+    if (x.kind === 'up') assert.ok(/⬆/.test(adv), adv);
+    if (x.kind === 'same') assert.ok(!/⬆|go down/.test(adv), adv);
+  });
+  // a dumbbell move ready to go up names the weight
+  s.sessions[0].sets = set('Rear Delt Flys', 3, [25, 25, 25], 10, 1);
+  assert.deepStrictEqual(W.adviceKinds(s).filter((x) => x.ex === 'Rear Delt Flys')[0], { ex: 'Rear Delt Flys', kind: 'up', last: '25/25/25 @ 10 lb', to: '15 lb' });
+  assert.strictEqual(W.adviceKinds(W.defaults()).every((x) => x.kind === 'new'), true);
+  // lastDoneAt: the newest finished workout with sets; open or empty sessions don't count
+  assert.strictEqual(W.lastDoneAt(s), Date.parse(at(40)));
+  s.sessions.push({ id: 'o', date: '2026-12-19', day: 'C', start: at(50), end: null, sets: set('Pushups', 1, [10], null, 51) }, { id: 'e', date: '2026-12-19', day: 'C', start: at(55), end: at(59), sets: [] });
+  assert.strictEqual(W.lastDoneAt(s), Date.parse(at(40)));
+  assert.strictEqual(W.lastDoneAt(W.defaults()), 0);
+});
+
 t('778: kg option: stored in lb, shown and typed in kg, kg step-up', () => {
   const s = W.defaults(); s.equipment = 'adjustable';
   assert.strictEqual(W.wUnit(s), 'lb');

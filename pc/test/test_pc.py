@@ -1016,6 +1016,16 @@ check("582: small phone/pantry unchanged", json.loads(small["phone"]) == {"check
 none = W.prompt_values("weekly-plan", {})
 check("582: nothing sent stays as before", none["phone"] == '{"checkins": null, "feedback": null}' and none["pantry"] == "[]", none["phone"])
 
+# 863: the weekly plan gets Move's per-exercise advice (kinds checked, junk dropped) and says not to contradict it
+mv = W.prompt_values("weekly-plan", {"moveAdvice": [{"ex": "Rear Delt Flys", "kind": "down", "to": "5 lb", "last": "8/6/5 @ 10 lb"}, {"ex": "Pushups", "kind": "up", "to": "feet on a chair"},
+                                                    {"ex": "X", "kind": "sideways"}, "junk", {"kind": "same"}, {"ex": "Plank", "kind": "same", "to": None}]})
+check("863: moveadvice keeps the valid kinds", json.loads(mv["moveadvice"]) == [{"ex": "Rear Delt Flys", "kind": "down", "to": "5 lb", "last": "8/6/5 @ 10 lb"}, {"ex": "Pushups", "kind": "up", "to": "feet on a chair"}, {"ex": "Plank", "kind": "same"}], mv["moveadvice"])
+check("863: an older app says so", W.prompt_values("weekly-plan", {})["moveadvice"] == "none sent (older app)" and W.prompt_values("weekly-plan", {"moveAdvice": "x"})["moveadvice"] == "none sent (older app)")
+big = W.prompt_values("weekly-plan", {"moveAdvice": [{"ex": "E" * 300, "kind": "same", "last": "1/" * 200} for _ in range(40)]})["moveadvice"]
+check("863: moveadvice stays valid JSON within 3000", len(big) <= 3000 and isinstance(json.loads(big), list), len(big))
+wp, _ = W.prompt_for("weekly-plan", {"moveAdvice": [{"ex": "Rear Delt Flys", "kind": "down", "to": "5 lb"}]})
+check("863: the weekly plan prompt carries it and says never contradict it", '"Rear Delt Flys"' in wp and "must never contradict it" in wp and "{{" not in wp)
+
 # 610: cook-photo {{pantry}} with 30 long fridge names stays under 12,000 and keeps all 30 when they fit
 p30_fit = [{"name": f"Item{i:02d}_" + "a" * 300, "status": "plenty", "cat": "produce"} for i in range(30)]
 pv_fit = W.prompt_values("cook-photo", {"pantry": p30_fit, "note": "top shelf", "photopath": "/tmp/p.jpg"})

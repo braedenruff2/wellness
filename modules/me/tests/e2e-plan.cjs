@@ -81,6 +81,32 @@ const FAKE = `
     const txt = await page.textContent('#view');
     assert.ok(/Rest is the priority/.test(txt) && /When do you feel best/.test(txt), txt);
   });
-  await t.step('no errors', async () => { await t.noOverflow(['#home', '#calm', '#me']); assert.deepStrictEqual(t.errors, []); });
+  await t.step('863: the plan request carries Move\'s advice per exercise; a plan older than his last workout says so on Move', async () => {
+    // his Day B: rear delt flys 8/6/5 at 10 lb on adjustable dumbbells (5 lb steps), finished after the plan was made
+    const at = (h, m) => new Date(2026, 10, 20, h, m).toISOString();
+    const fly = [8, 6, 5].map((v, k) => ({ i: 3, ex: 'Rear Delt Flys', n: k + 1, val: v, w: 10, at: at(11, 10 + k) }));
+    const push = [25, 25, 25].map((v, k) => ({ i: 1, ex: 'Pike Pushups', n: k + 1, val: v, w: null, at: at(11, 2 + k) }));
+    await page.evaluate((w) => { localStorage.setItem('wl.workout.v1', JSON.stringify(w)); }, { sessions: [{ id: 'sB', date: '2026-11-20', day: 'B', start: at(11, 0), end: at(11, 30), sets: push.concat(fly) }], history: [], equipment: 'adjustable', weightStep: 5, weights: {}, next: {} });
+    await page.evaluate(() => { const m = JSON.parse(localStorage.getItem('wl.me.v1')); m.plan = null; delete m.planTried; delete m.planDismissed; localStorage.setItem('wl.me.v1', JSON.stringify(m)); });
+    await page.goto(base + '#home'); await page.reload();
+    await page.click('#me-plan');
+    await page.clock.runFor(4000);
+    const asks = await page.evaluate(() => window.__pc.asks.filter((a) => a.task === 'weekly-plan'));
+    const mv = asks[asks.length - 1].input.moveAdvice;
+    assert.ok(Array.isArray(mv) && mv.length >= 10, JSON.stringify(mv));
+    assert.deepStrictEqual(mv.filter((x) => x.ex === 'Rear Delt Flys')[0], { ex: 'Rear Delt Flys', kind: 'down', last: '8/6/5 @ 10 lb', to: '5 lb' });
+    assert.strictEqual(mv.filter((x) => x.ex === 'Pike Pushups')[0].kind, 'up');
+    assert.strictEqual(mv.filter((x) => x.ex === 'Pushups')[0].kind, 'new');
+    assert.ok(!mv.some((x) => x.ex === 'Walk'), 'Walk is optional cardio');
+    // the plan was just made (13:00), after the 11:30 workout: no note under it on Move
+    await page.goto(base + '#workout');
+    await page.waitForSelector('.me-plan');
+    assert.ok(/Same weights/.test(await page.textContent('.me-plan')) && !/Written before/.test(await page.textContent('.me-plan')), await page.textContent('.me-plan'));
+    // a plan from before that workout (made at 10:00) says so: each exercise's advice is newer
+    await page.evaluate(() => { const m = JSON.parse(localStorage.getItem('wl.me.v1')); m.plan.at = new Date(2026, 10, 20, 10, 0).toISOString(); localStorage.setItem('wl.me.v1', JSON.stringify(m)); });
+    await page.reload(); await page.waitForSelector('.me-plan');
+    assert.ok(/Written before your last workout: where it differs, follow each exercise’s advice below/.test(await page.textContent('.me-plan')), await page.textContent('.me-plan'));
+  });
+  await t.step('no errors', async () => { await t.noOverflow(['#home', '#calm', '#me', '#workout']); assert.deepStrictEqual(t.errors, []); });
   await t.close('me plan browser');
 })().catch((e) => { console.error(e); process.exit(1); });

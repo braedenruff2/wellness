@@ -241,6 +241,8 @@
     planBusy = true;
     var input = K.forPlan(S, new Date());
     try { var co = JSON.parse(localStorage.getItem('wl.coach.v1') || 'null'); if (window.CoachCore && co && co.child && co.child.birth) input.age = CoachCore.ageText(co.child.birth); } catch (e) {}
+    // 863: what Move's advice says for each exercise now, so the plan doesn't contradict it
+    try { var wk = JSON.parse(localStorage.getItem('wl.workout.v1') || 'null'); if (window.WorkoutCore && wk && Array.isArray(wk.sessions)) input.moveAdvice = WorkoutCore.adviceKinds(wk); } catch (e) {}
     var reached = false;
     pc.sync().then(function () { reached = true; return pc.ask('weekly-plan', input); }).then(function (a) {
       var p = K.cleanPlan(a, new Date()); planBusy = false; S.planTried = today();
@@ -276,12 +278,17 @@
     if (view && location.hash.indexOf('#me') === 0 && !$('#me-sheet') && !(document.activeElement && document.activeElement.id === 'me-ck-note')) route([], view);
   });
 
-  /* One line of the weekly plan for a part's screen ('' if none, dismissed, or marked not for me). */
-  function planLine(part) {
+  /* One line of the weekly plan for a part's screen ('' if none, dismissed, or marked not for me).
+     opts.lastAt (863, Move): when the plan was written before that time (his last workout), say so: each exercise's
+     advice is newer and wins where they differ. */
+  function planLine(part, opts) {
     var p = K.planFor(S, part, new Date());
     if (!p || K.planDismissed(S, part) || K.planFlagged(S, part)) return '';
+    var before = opts && opts.lastAt > 0 && Date.parse(S.plan.at) < opts.lastAt;
     return '<div class="card ui me-plan"><div class="row"><div class="meta grow">This week, for you</div><button class="link me-plan-dismiss" type="button" data-me-plan-dismiss="' + esc(part) + '">Dismiss</button></div><p style="margin:.2em 0">' + esc(p.focus) + '</p>' +
-      (p.why ? '<p class="meta" style="margin:0">Why: ' + esc(p.why) + '</p>' : '') + '<div style="text-align:right">' + fitLink(part, 'plan:' + (S.plan.at || '').slice(0, 10), p.focus) + '</div></div>';
+      (p.why ? '<p class="meta" style="margin:0">Why: ' + esc(p.why) + '</p>' : '') +
+      (before ? '<p class="meta me-plan-before" style="margin:.2em 0 0">Written before your last workout: where it differs, follow each exercise’s advice below.</p>' : '') +
+      '<div style="text-align:right">' + fitLink(part, 'plan:' + (S.plan.at || '').slice(0, 10), p.focus) + '</div></div>';
   }
 
   function page() {

@@ -32,4 +32,26 @@ const bad = { id: 'b', date: '2026-11-26', day: 'A', start: '2026-11-26T20:00:00
 const be = A.collect({ 'wl.workout.v1': { sessions: [bad], history: [] } }, {}, new Date('2026-11-27T12:00:00Z')).filter((e) => e.kind === 'workout-done')[0];
 assert.ok(be && be.data.mins === 0);
 n++; console.log('ok an inverted clock reports 0 minutes');
+// 862: a session left open for hours (start, two sets, a 2.5 h break, the rest of the sets, Finish) is a ~half-hour
+// workout on the clock, in the activity log (what summaries, the weekly plan and the coach read) and its log line
+{
+  const at = (h, m) => new Date(2026, 11, 18, h, m).toISOString();
+  const times = [at(17, 2), at(17, 6), /* 2.5 h break */ at(19, 40), at(19, 44), at(19, 49), at(19, 53), at(19, 58), at(20, 3)];
+  const s = { id: 'long', date: '2026-12-18', day: 'B', start: at(17, 0), end: at(21, 0), sets: times.map((x, i) => ({ i: i % 4, ex: 'Pushups', n: 1 + (i >> 2), val: 10, w: null, at: x })) };
+  // 17:00 -> 17:06 = 6 min; break left out; 19:40 -> 20:03 = 23 min; 20:03 -> 21:00 Finish (57 min) is under 90 min, so it counts
+  const clock = WK.activeTime(s);
+  assert.strictEqual(clock.broke, true);
+  assert.ok(clock.secs / 60 < 90, 'clock ' + clock.secs / 60 + ' min');
+  assert.strictEqual(clock.secs, (6 + 23 + 57) * 60);
+  // Finish pressed after a long pause (21:00 -> 23:00) is a break too: only the training counts
+  const late = Object.assign({}, s, { end: at(23, 0) });
+  assert.strictEqual(WK.activeTime(late).secs, (6 + 23) * 60);
+  const ev = A.collect({ 'wl.workout.v1': { sessions: [late], history: [] } }, {}, new Date(2026, 11, 19, 9, 0)).filter((e) => e.kind === 'workout-done')[0];
+  assert.ok(ev && ev.data.mins === 29, 'activity ' + (ev && ev.data.mins));
+  assert.ok(/8 sets, 29 min/.test(A.describe(ev)), A.describe(ev));
+  // still open now, 4 h after the start, 2 h after the last set: the clock doesn't run on through the pause
+  const open = Object.assign({}, s, { end: null });
+  assert.strictEqual(WK.activeTime(open, new Date(2026, 11, 18, 22, 10)).secs, (6 + 23) * 60);
+  n++; console.log('ok a 4-hour open session reads as its ~30 training minutes everywhere (862)');
+}
 console.log(n + ' active time tests passed');

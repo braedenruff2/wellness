@@ -60,7 +60,7 @@
     if (fin && !forceAhead) {
       var h0 = subnav('') + '<div class="row ui"><h1 class="grow" style="margin:0">Done for today \u2713</h1>' + weekDots(now()) + '</div>';
       if (!coachHidden(co)) h0 += '<p class="meta ui">' + esc(co) + (M ? ' ' + M.fitLink('workout', coachKey(co), co) : '') + '</p>';
-      if (M) h0 += M.planLine('workout');
+      if (M) h0 += M.planLine('workout', { lastAt: W.lastDoneAt(S) });
       if (M) h0 += M.askHtml('workout', fin.id, 'Workout done \u2713 Quick questions (optional): they shape your next workouts');
       h0 += '<div class="card done-banner ui" id="wo-done-today"><p style="margin-bottom:6px"><b>Finished ' + esc(W.PROGRAM[fin.day].title) + '</b> (' + fin.sets.length + ' set' + (fin.sets.length === 1 ? '' : 's') + '). Next time: <b>' + esc(plan.title) + '</b>.</p>' +
         '<div class="row"><button id="wo-reopen" data-id="' + esc(fin.id) + '">Carry on with it</button><button class="link" id="wo-ahead">Start ' + esc(plan.title) + ' anyway</button></div></div>';
@@ -72,7 +72,7 @@
       var pn = 'Pain came up after two workouts lately. Go lighter on the moves that hurt and check your form (the “How” notes). If it keeps up or is sharp, see a doctor or physio.';
       h += '<p class="gentle ui" id="wo-pain">' + esc(pn) + ' ' + M.fitLink('workout', 'guide:pain', pn) + '</p>';
     }
-    if (M) h += M.planLine('workout');
+    if (M) h += M.planLine('workout', { lastAt: W.lastDoneAt(S) });
     var dIso = W.iso(now()), worked = S.sessions.some(function (x) { return x.date === dIso && x.sets && x.sets.length; });
     if (W.askSore(S, now())) h += '<div class="card ui" id="wo-sore"><div class="meta">Sore from last time? (optional)</div><div class="chips">' + W.SORE_LEVELS.map(function (l) {
       return '<button class="chip" data-sore="' + esc(l) + '">' + esc(l) + '</button>'; }).join('') + '</div></div>';
