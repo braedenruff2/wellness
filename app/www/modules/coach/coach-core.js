@@ -421,8 +421,38 @@
     if (prev && !a.at) g.at = (now || new Date()).toISOString(); // a resent guide counts as new
     state.guides = (Array.isArray(state.guides) ? state.guides : []).filter(function (x) { return x && x.id !== g.id; });
     state.guides.push(g);
-    if (state.guides.length > GUIDES_MAX) state.guides = state.guides.slice(-GUIDES_MAX);
+    state.guides = fitGuides(state.guides);
     return g;
+  }
+  /* 866: guides are long: at most GUIDES_MAX and GUIDES_CHARS (as saved) in all, the oldest dropped first; the newest is
+     always kept (one guide at its largest, 12 sections x 15 items, is about 250,000 characters: under the budget, and
+     the whole app's data stays well under the WebView's ~5 million). */
+  var GUIDES_CHARS = 400000;
+  function fitGuides(list) {
+    list = list.slice(-GUIDES_MAX);
+    var total = list.reduce(function (a, g) { return a + JSON.stringify(g).length; }, 0);
+    while (list.length > 1 && total > GUIDES_CHARS) total -= JSON.stringify(list.shift()).length;
+    return list;
+  }
+  /* 866: a guide as plain text (Save as text on its page; "Save all as text" on Your guides), so he can keep it. */
+  function guideText(g) {
+    var out = [g.title, new Date(g.at).toDateString(), ''];
+    if (g.intro) out.push(g.intro, '');
+    g.sections.forEach(function (sec) {
+      if (sec.heading) out.push(sec.heading.toUpperCase());
+      if (sec.intro) out.push(sec.intro);
+      var named = sec.items.some(function (x) { return x.name; });
+      sec.items.forEach(function (x, i) { out.push((named ? (i + 1) + '. ' : '- ') + (x.name ? x.name + (x.text ? ': ' : '') : '') + x.text); });
+      out.push('');
+    });
+    out.push('General guidance, not medical advice. For health worries, call your doctor or 811; in an emergency, 911.');
+    return out.join('\n') + '\n';
+  }
+  function guidesText(state) {
+    var gs = guides(state);
+    if (!gs.length) return '';
+    return 'Parenting guides (' + gs.length + ')\n' + gs.map(function (g) { return '- ' + g.title; }).join('\n') + '\n\n' +
+      gs.map(function (g) { return '==========\n' + guideText(g); }).join('\n');
   }
   function guides(state) { return (Array.isArray(state.guides) ? state.guides : []).slice().reverse(); } // newest first
   function guide(state, id) { return guides(state).filter(function (g) { return g.id === id; })[0] || null; }
@@ -489,6 +519,7 @@
     if (Array.isArray(s.guides)) {
       var gs = [];
       s.guides.slice(-GUIDES_MAX).forEach(function (g) { try { var c = cleanGuide(g); if (g.read === true) c.read = true; if (g && g.id === c.id) gs = gs.filter(function (x) { return x.id !== c.id; }).concat([c]); } catch (e) {} });
+      gs = fitGuides(gs);
       if (gs.length) d.guides = gs;
     }
     return d;
@@ -496,7 +527,7 @@
 
   var api = { SKILLS: SKILLS, CAN: CAN, TEACH: TEACH, iso: iso, toggleCan: toggleCan, setCanNote: setCanNote, canText: canText, setTeach: setTeach, ackTeachNudge: ackTeachNudge, teachForAge: teachForAge, doneToday: doneToday, scenarioDue: scenarioDue, doneInLast: doneInLast, defaults: defaults, ageMonths: ageMonths, ageText: ageText, skillStats: skillStats, suggestSkill: suggestSkill,
     scenarioInput: scenarioInput, setScenario: setScenario, grade: grade, addReal: addReal, recentAdvice: recentAdvice, practiseReal: practiseReal, tips: tips, tipNotes: tipNotes, workedTips: workedTips, cleanResult: cleanResult, validate: validate,
-    cleanGuide: cleanGuide, addGuide: addGuide, guides: guides, guide: guide, removeGuide: removeGuide, markGuideRead: markGuideRead, newGuide: newGuide };
+    cleanGuide: cleanGuide, addGuide: addGuide, GUIDES_MAX: GUIDES_MAX, GUIDES_CHARS: GUIDES_CHARS, guideText: guideText, guidesText: guidesText, guides: guides, guide: guide, removeGuide: removeGuide, markGuideRead: markGuideRead, newGuide: newGuide };
   root.CoachCore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : this);

@@ -77,7 +77,7 @@
     if (!gs.length) return '';
     return '<div class="card ui" id="co-guides"><h3>Your guides</h3><ul class="list">' + gs.map(function (g) {
       return '<li class="row"><a class="grow" href="#coach/g/' + esc(g.id) + '">' + esc(g.title) + '</a>' + (g.read ? '' : '<span class="meta">new</span>') + '</li>';
-    }).join('') + '</ul></div>';
+    }).join('') + '</ul><div class="row"><button class="link" type="button" id="co-guides-text">Save all as text</button></div></div>';
   }
   function guideHtml(g) {
     return '<div class="card" id="co-guide" data-guide="' + esc(g.id) + '"><div class="meta ui">Guide · ' + esc(new Date(g.at).toLocaleDateString([], { month: 'short', day: 'numeric' })) + '</div>' +
@@ -92,13 +92,15 @@
       '<p class="meta ui">General guidance, not medical advice. For health worries, call your doctor or 811; in an emergency, 911.</p>' +
       // 865: like other advice, a guide can miss; his note goes with later Parenting requests (tipNotes, cguide:)
       (window.WLMe ? '<p class="ui" id="co-guide-fit" style="text-align:right;margin:0">' + WLMe.fitLink('coach', 'cguide:' + g.id, g.title) + '</p>' : '') +
-      '<div class="row ui"><a class="btn" href="#coach">Back</a><button class="link" id="co-guide-del">Remove this guide</button></div></div>';
+      '<div class="row ui"><a class="btn" href="#coach">Back</a><button class="link" type="button" id="co-guide-text">Save as text</button><button class="link" id="co-guide-del">Remove this guide</button></div></div>';
   }
   function renderGuide(id) {
     var g = K.guide(S, id);
     if (!g) { view.innerHTML = '<p class="ui">That guide isn’t on this phone. <a class="link" href="#coach">Back</a></p>'; return; }
     if (K.markGuideRead(S, id)) save();
     view.innerHTML = guideHtml(g);
+    var tx = $('#co-guide-text');
+    if (tx) tx.onclick = function () { WL.saveFile('guide-' + g.id + '.txt', K.guideText(g)); };
     var del = $('#co-guide-del');
     if (del) del.onclick = function () {
       if (window.confirm && !window.confirm('Remove “' + g.title + '” from this phone?')) return;
@@ -644,6 +646,11 @@
       save();
       if (!here()) refreshCard();
     }
+  });
+  // 866: "Save all as text" under Your guides (drawn on #coach and on its setup screen)
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('#co-guides-text') : null;
+    if (b) WL.saveFile('parenting-guides-' + K.iso(new Date()) + '.txt', K.guidesText(S));
   });
   document.addEventListener('wl-notfit', function (e) {
     if (e && e.detail && e.detail.part === 'coach') refreshWorked();
