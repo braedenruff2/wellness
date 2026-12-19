@@ -114,7 +114,12 @@
     } else if (nx) {
       h += '<div class="card"><div class="meta ui">Week ' + esc(nx.pack.week || '') + ' · ' + esc(nx.pack.title) + ' · lesson ' + nx.lesson.day + ' of ' + nx.pack.lessons.length + '</div>' +
         '<h3 style="margin:.2em 0">' + esc(nx.lesson.title) + '</h3><p class="meta ui">' + esc(nx.lesson.intro) + '</p>' +
-        '<a class="btn primary ui" href="#tagalog/l/' + nx.pack.id + '/' + nx.lesson.day + '">Start lesson · about 10 min</a></div>';
+        '<a class="btn primary ui" href="#tagalog/l/' + nx.pack.id + '/' + nx.lesson.day + '">Start lesson · about 10 min</a>' +
+        (function () { // 861: this week's lessons too, same rule as Home (860)
+          var tw = thisWeekLesson(all, nx);
+          return tw ? '<div class="row ui" id="tl-thisweek" style="margin-top:8px"><span class="grow meta">Or this week’s: ' + esc(tw.pack.title || ('week ' + tw.pack.week)) + '</span>' +
+            '<a class="btn" id="tl-thisweek-go" href="#tagalog/l/' + tw.pack.id + '/' + tw.lesson.day + '">Lesson ' + tw.lesson.day + '</a></div>' : '';
+        })() + '</div>';
     }
     if (T.practiceSet(S, all, 1).length) h += '<div class="card ui"><div class="row"><div class="grow"><b>Mixed practice</b><div class="meta">8 exercises from lessons you’ve done, the ones you missed first</div></div><a class="btn' + (nx ? '' : ' primary') + '" href="#tagalog/practice">Practise</a></div></div>';
     h += '<div class="card ui"><div class="row"><span class="grow">Words met <b>' + st.words + '</b> · known well <b>' + st.known + '</b></span>' + (st.words ? '<a class="btn" href="#tagalog/words">Your words</a>' : '') + '</div>' +
