@@ -419,6 +419,7 @@
     var g = cleanGuide(a, now);
     var prev = (Array.isArray(state.guides) ? state.guides : []).filter(function (x) { return x && x.id === g.id; })[0];
     if (prev && !a.at) g.at = (now || new Date()).toISOString(); // a resent guide counts as new
+    g.got = (now || new Date()).toISOString(); // 878: when it reached this phone (Home's "New guide" counts from it)
     state.guides = (Array.isArray(state.guides) ? state.guides : []).filter(function (x) { return x && x.id !== g.id; });
     state.guides.push(g);
     state.guides = fitGuides(state.guides);
@@ -457,10 +458,13 @@
   function guides(state) { return (Array.isArray(state.guides) ? state.guides : []).slice().reverse(); } // newest first
   function guide(state, id) { return guides(state).filter(function (g) { return g.id === id; })[0] || null; }
   function markGuideRead(state, id) { var g = (state.guides || []).filter(function (x) { return x.id === id; })[0]; if (!g || g.read) return false; g.read = true; return true; }
-  /* The newest guide, while it is unread and came in the last 3 days (Home's Parenting card points to it). */
+  /* The newest guide, while it is unread and reached the phone in the last 3 days (Home's Parenting card points to
+     it). 878: counted from when it arrived (got), not when it was written: a guide can reach the phone days later. */
   function newGuide(state, now) {
     var g = guides(state)[0];
-    return g && !g.read && (now || new Date()).getTime() - Date.parse(g.at) < 3 * 864e5 ? g : null;
+    if (!g || g.read) return null;
+    var t = Date.parse(g.got || g.at);
+    return (now || new Date()).getTime() - t < 3 * 864e5 ? g : null;
   }
   function removeGuide(state, id) {
     var n = (state.guides || []).length;
@@ -518,7 +522,7 @@
     }
     if (Array.isArray(s.guides)) {
       var gs = [];
-      s.guides.slice(-GUIDES_MAX).forEach(function (g) { try { var c = cleanGuide(g); if (g.read === true) c.read = true; if (g && g.id === c.id) gs = gs.filter(function (x) { return x.id !== c.id; }).concat([c]); } catch (e) {} });
+      s.guides.slice(-GUIDES_MAX).forEach(function (g) { try { var c = cleanGuide(g); if (g.read === true) c.read = true; if (g && typeof g.got === 'string' && !isNaN(Date.parse(g.got))) c.got = new Date(g.got).toISOString(); if (g && g.id === c.id) gs = gs.filter(function (x) { return x.id !== c.id; }).concat([c]); } catch (e) {} });
       gs = fitGuides(gs);
       if (gs.length) d.guides = gs;
     }
