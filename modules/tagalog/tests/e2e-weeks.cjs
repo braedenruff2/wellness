@@ -87,6 +87,14 @@ const Wb = require('../../../tests/lib/web.cjs');
     const bb = await page.locator('#tl-card-thisweek').boundingBox();
     assert.ok(bb.height >= 44 && bb.width >= 44 && bb.x + bb.width <= 320, JSON.stringify(bb));
     assert.strictEqual(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0);
+    // 861: the Tagalog page offers it too
+    await page.goto(base + '#tagalog'); await page.waitForSelector('#tl-thisweek-go');
+    assert.strictEqual(await page.getAttribute('#tl-thisweek-go', 'href'), '#tagalog/l/2026-12-16/1');
+    assert.ok(/Or this week’s: Christmas with the family/.test(await page.textContent('#tl-thisweek')));
+    const bb2 = await page.locator('#tl-thisweek-go').boundingBox();
+    assert.ok(bb2.height >= 44 && bb2.width >= 44 && bb2.x + bb2.width <= 320, JSON.stringify(bb2));
+    assert.strictEqual(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0);
+    await page.goto(base + '#home'); await page.waitForSelector('#tl-card-thisweek');
     // lesson 1 of week 4 done (out of order): the offer moves on to lesson 2; week 2 lesson 7 is still next
     await seed(['2026-12-16/1']);
     await page.reload(); await page.waitForSelector('#tl-card-thisweek');
@@ -95,6 +103,9 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.clock.setSystemTime(new Date(2026, 11, 24, 18, 0));
     await page.reload(); await page.waitForTimeout(150);
     assert.strictEqual(await page.$('#tl-card-thisweek'), null);
+    await page.goto(base + '#tagalog'); await page.waitForTimeout(150);
+    assert.strictEqual(await page.$('#tl-thisweek'), null, '861: not on the page either');
+    await page.goto(base + '#home');
     // on week 3 lesson 1 (2 Dec) on 18 Dec: 14 days behind: offered; on week 4 itself: not
     await page.clock.setSystemTime(new Date(2026, 11, 18, 18, 0));
     await page.evaluate(() => {
