@@ -119,6 +119,20 @@ test('a year of heavy use: the advice and weekly-plan prompts stay small (under 
     assert.ok(size < 20000, id + ' prompt is ' + size + ' bytes');
   }
 });
+test('870: a queued weekly-plan with moveAdvice (863) fills {{moveadvice}}; one from an older app says so', () => {
+  const s = JSON.parse(JSON.stringify(sync)); s.acked = [];
+  s.requests = [
+    { id: 'mv1', task: 'weekly-plan', input: { checkins: {}, feedback: [], moveAdvice: [{ ex: 'Rear Delt Flys', kind: 'down', to: '5 lb', last: '8/6/5 @ 10 lb' }, { ex: 'Pike Pushups', kind: 'up', to: 'feet on a chair' }] }, at: now.toISOString() },
+    { id: 'mv2', task: 'weekly-plan', input: { checkins: {}, feedback: [] }, at: now.toISOString() }
+  ];
+  const f = path.join(work, 'mv-sync.json'); fs.writeFileSync(f, JSON.stringify(s));
+  const w = path.join(work, 'mv'); const l = T.prepare(f, w, now);
+  assert.deepStrictEqual(l.map((x) => [x.id, x.error]), [['mv1', null], ['mv2', null]]);
+  const p1 = fs.readFileSync(path.join(w, 'mv1.prompt.md'), 'utf8'), p2 = fs.readFileSync(path.join(w, 'mv2.prompt.md'), 'utf8');
+  assert.ok(p1.includes('"ex": "Rear Delt Flys", "kind": "down", "to": "5 lb"') && p1.includes('"kind": "up"') && p1.includes('must never contradict it'), p1.slice(p1.indexOf('Move'), p1.indexOf('Move') + 400));
+  assert.ok(p2.includes('none sent (older app)'));
+  for (const p of [p1, p2]) assert.ok(!/\{\{[a-z]+\}\}/.test(p), 'no placeholder left');
+});
 fs.rmSync(work, { recursive: true, force: true });
 test('ack-notes: the unread autopilot notes become one notes-ack row the phone reads back; none -> no row', () => {
   const w = fs.mkdtempSync(path.join(os.tmpdir(), 'cloud-notes-'));
