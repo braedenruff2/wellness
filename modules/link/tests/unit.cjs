@@ -302,4 +302,31 @@ t('644: Tagalog sends next week/lesson and waiting newer weeks as a daily target
   assert.deepStrictEqual(ev2[0].data, { allDone: true, weeks: 3, waiting: 0, waitingWeeks: [] });
   assert.strictEqual(A.describe(ev2[0]), 'Tagalog: all lessons done');
 });
+t('889: every kind of event the app sends has its own readable line (none falls back to "part: kind", no undefined)', () => {
+  const { simulate } = require('../../../tests/lib/year.cjs');
+  const st = simulate(30);
+  const end = new Date(2026, 11, 17, 23, 0);
+  const day = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  // the events a plain month of use doesn't make: removals, a sore answer, Calm's aim, a prayer, a guide that couldn't be read
+  const wk = st['wl.workout.v1'];
+  const last = wk.sessions[wk.sessions.length - 1];
+  (last.removed = last.removed || []).push({ at: new Date(end.getTime() - 3600e3).toISOString(), i: 0 });
+  wk.restRemoved = [{ date: day(new Date(end.getTime() - 2 * 864e5)), at: new Date(end.getTime() - 2 * 864e5).toISOString() }];
+  wk.sore = { [day(end)]: { level: 'A bit', at: new Date(end.getTime() - 7200e3).toISOString() } };
+  st['wl.calm.v1'].settings.aim = 'train';
+  st['wl.me.v1'].unfitted = [{ id: 'calm/notfit/ground/1', part: 'calm', at: new Date(end.getTime() - 864e5).toISOString() }, { id: 'home/x/2', part: 'home', at: new Date(end.getTime() - 864e5).toISOString() }];
+  st['wl.coach.v1'].guideBad = [{ at: new Date(end.getTime() - 864e5).toISOString(), why: 'A guide needs a title' }];
+  st['wl.coach.v1'].history.push({ id: 'real1', kind: 'real', at: new Date(end.getTime() - 864e5).toISOString(), title: 'Bedtime', skill: 'Sleep' });
+  const ev = A.collect(st, { journal: true, now: end }, end);
+  const kinds = {};
+  ev.forEach((e) => { const k = e.part + '/' + e.kind; (kinds[k] = kinds[k] || []).push(e); });
+  for (const k of ['cook/target', 'workout/set-removed', 'workout/rest-removed', 'workout/sore', 'calm/target', 'calm/not-for-me-removed', 'app/not-for-me-removed', 'coach/guide-bad', 'coach/advice', 'workout/target', 'tagalog/target']) assert.ok(kinds[k], 'made: ' + k + ' (have ' + Object.keys(kinds).join(' ') + ')');
+  Object.entries(kinds).forEach(([k, es]) => es.slice(0, 20).forEach((e) => {
+    const t = A.describe(e);
+    assert.ok(t && !/undefined|NaN|\[object/.test(t), k + ': ' + t);
+    assert.notStrictEqual(t, e.part + ': ' + e.kind, k + ' has no line of its own');
+  }));
+  assert.ok(/^Cooking: week of \d{4}-\d\d-\d\d, \d+ adults?/.test(A.describe(kinds['cook/target'][0])), A.describe(kinds['cook/target'][0]));
+  assert.strictEqual(A.describe(kinds['app/not-for-me-removed'][0]), 'Home: brought back something marked not for me');
+});
 console.log(n + ' activity tests passed');
