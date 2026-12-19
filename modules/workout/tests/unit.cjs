@@ -213,6 +213,10 @@ t('863: adviceKinds says what each exercise\'s advice tells him now (up / down /
   s.sessions[0].sets = set('Rear Delt Flys', 3, [25, 25, 25], 10, 1);
   assert.deepStrictEqual(W.adviceKinds(s).filter((x) => x.ex === 'Rear Delt Flys')[0], { ex: 'Rear Delt Flys', kind: 'up', last: '25/25/25 @ 10 lb', to: '15 lb' });
   assert.strictEqual(W.adviceKinds(W.defaults()).every((x) => x.kind === 'new'), true);
+  // 877: a move done only on his old sheet (imported history) isn't 'new': the sheet's last sets count
+  const h = W.defaults(); h.equipment = 'adjustable';
+  h.history = [{ date: '2026-11-01', ex: 'Hammer Curls', sets: [8, 6], w: 15 }];
+  assert.deepStrictEqual(W.adviceKinds(h).filter((x) => x.ex === 'Hammer Curls')[0], { ex: 'Hammer Curls', kind: 'down', last: '8/6 @ 15 lb', to: '12.5 lb' });
   // lastDoneAt: the newest finished workout with sets; open or empty sessions don't count
   assert.strictEqual(W.lastDoneAt(s), Date.parse(at(40)));
   s.sessions.push({ id: 'o', date: '2026-12-19', day: 'C', start: at(50), end: null, sets: set('Pushups', 1, [10], null, 51) }, { id: 'e', date: '2026-12-19', day: 'C', start: at(55), end: at(59), sets: [] });
