@@ -869,3 +869,4 @@
 - 01:45 AST: done 873 and 874 (tests/perf.cjs now times all Home cards' work, 15 checks ~6 ms of 80; About you guidance/working 0.1-0.2 ms on 600 answers, no change needed). Full suite 170/170, none skipped, + privacy. Added tasks 878-882.
 - 02:00 AST: done 878 (a guide is new on Home for 3 days from when it reached the phone (guide.got), not from when it was written; unit 878, e2e-guide). Full suite 170/170, none skipped, + privacy. APK 0.1.20261219.0501 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 878.
 - 02:15 AST: done 880 (e2e-a11y-new: Move's plan card with the 863 line at 1x/1.3x light, dark, night: 44 px, contrast, no overflow). Full suite 170/170, none skipped, + privacy. No APK (tests only).
+- 02:30 AST: done 882 (checked: a move last done 6+ months ago is compacted to bests/days, so adviceKinds says 'new', the same as Move's 'Start comfortably'; unit). Full suite 170/170, none skipped, + privacy. No APK (tests only).
