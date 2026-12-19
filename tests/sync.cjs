@@ -222,6 +222,19 @@ t('517: the device block says when an app update is downloaded but not installed
   assert.strictEqual(JSON.parse(C.buildPayload(bk, st, new Date(), [], { version: 'v' })).device.update, undefined, 'none given: none written');
 });
 
+t('890: the device block carries the newest version the update checks saw and the day of the last check, only when sent', () => {
+  const st = C.defaults(), bk = { app: 'wellness', stores: {} };
+  const dv = { version: '0.1.20261218.1416', update: { waiting: '', allowed: true, error: '', seen: '0.1.20261219.0603' + 'x'.repeat(60), checkedDay: '2026-12-19' } };
+  const u = JSON.parse(C.buildPayload(bk, st, new Date('2026-12-19T13:00:00Z'), [], dv)).device.update;
+  assert.deepStrictEqual(Object.keys(u), ['waiting', 'allowed', 'error', 'seen', 'checkedDay']);
+  assert.strictEqual(u.seen.length, 40); assert.strictEqual(u.checkedDay, '2026-12-19');
+  const old = JSON.parse(C.buildPayload(bk, st, new Date(), [], { version: 'v', update: { waiting: '', allowed: true, error: '', seen: '', checkedDay: '19 Dec' } })).device.update;
+  assert.deepStrictEqual(Object.keys(old), ['waiting', 'allowed', 'error'], 'empty seen and a bad day are left out');
+  // day-level: two syncs the same day with nothing else changed stay identical (unchanged() can skip the write)
+  const a = C.buildPayload(bk, st, new Date('2026-12-19T13:00:00Z'), [], dv), b = C.buildPayload(bk, st, new Date('2026-12-19T13:00:00Z'), [], JSON.parse(JSON.stringify(dv)));
+  assert.strictEqual(a, b);
+});
+
 t('505: newestDataDay picks up Faith prayer answered, Cooking pantry added/updated, and Wisdom decision review timestamps', () => {
   const now = new Date(2026, 10, 28, 12, 0);
   const L = (m, d, h) => new Date(2026, m - 1, d, h).toISOString(); // local times: the same day in every zone

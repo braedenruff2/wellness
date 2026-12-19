@@ -154,6 +154,15 @@ const W = require('./lib/web.cjs');
     await page.evaluate(() => window.FCUpdateState());
     assert.ok(!(await page.isDisabled('#wl-install')));
   });
+  await t.step('890: Settings says a failed check didn\'t get through instead of "Up to date"; an install wait still reads as before', async () => {
+    await setU({ ready: false, readyName: '', allowed: true, error: 'GitHub: HTTP 503' });
+    await page.goto(base + '#home'); await page.goto(base + '#settings'); await page.waitForSelector('#wl-update');
+    let txt = await page.textContent('#wl-update');
+    assert.ok(/The last check \(.+\) didn.t get through\./.test(txt) && /Last check: GitHub: HTTP 503/.test(txt) && !/Up to date/.test(txt), txt);
+    await setU({ error: '' }); await page.goto(base + '#home'); await page.goto(base + '#settings'); await page.waitForSelector('#wl-update');
+    txt = await page.textContent('#wl-update');
+    assert.ok(/Up to date as of/.test(txt) && !/didn.t get through/.test(txt), txt);
+  });
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('update nudge');
 })().catch((e) => { console.error(String(e && e.stack || e).slice(0, 3000)); process.exit(1); });

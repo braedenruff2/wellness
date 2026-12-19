@@ -182,6 +182,16 @@ test('493: phoneLine says plainly whether the phone can receive cloud answers', 
   const yes = T.phoneLine({ device: { version: 'v', answersSheet: true, answersError: 'Drive refused the export', answersReadDay: '2026-11-28', waiting: 0 } });
   assert.match(yes, /chosen, last read 2026-11-28/); assert.match(yes, /answers error: Drive refused/); assert.doesNotMatch(yes, /waiting/);
 });
+test('890: phoneLine says what the last update check saw, and flags a newer build that never arrived', () => {
+  const l = T.phoneLine({ device: { version: '0.1.20261218.1416', answersSheet: true, update: { waiting: '', allowed: true, error: '', seen: '0.1.20261219.0603', checkedDay: '2026-12-19' } } });
+  assert.match(l, /update check 2026-12-19: saw 0\.1\.20261219\.0603 \(NEWER than the app, not downloaded yet\)/);
+  const same = T.phoneLine({ device: { version: '0.1.20261219.0603', update: { waiting: '', allowed: true, error: '', seen: '0.1.20261219.0603', checkedDay: '2026-12-19' } } });
+  assert.match(same, /update check 2026-12-19: saw 0\.1\.20261219\.0603/); assert.doesNotMatch(same, /NEWER/);
+  const waiting = T.phoneLine({ device: { version: 'v1', update: { waiting: 'v2', allowed: true, error: '', seen: 'v2', checkedDay: '2026-12-19' } } });
+  assert.doesNotMatch(waiting, /NEWER/, 'downloaded already: the UPDATE bit says so');
+  assert.match(T.phoneLine({ device: { version: 'v1', update: { waiting: '', allowed: true, error: '' } } }), /update check: not reported/);
+});
+
 test('517: phoneLine names an app update that is waiting to install, and whether the phone allows it', () => {
   const l = T.phoneLine({ device: { version: 'v1', answersSheet: true, answersReadDay: '2026-11-28', waiting: 0, update: { waiting: 'v2', allowed: false, error: 'install: waiting for a tap (notification)' } } });
   assert.match(l, /UPDATE v2 downloaded but not installed/); assert.match(l, /NOT allowed/); assert.match(l, /update error: install: waiting for a tap/);

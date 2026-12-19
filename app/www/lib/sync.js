@@ -110,6 +110,10 @@
       // 517: why updates may not be reaching the phone (one downloaded but not installed, not allowed, an install error)
       // only install errors (532): a check error that comes and goes (a GitHub timeout) would make every auto-sync write anew
       if (u) up = { waiting: u.ready && u.readyName ? String(u.readyName) : '', allowed: u.allowed !== false, error: /^install:/.test(String(u.error || '')) ? String(u.error) : '' };
+      // 890: the newest version the update checks saw ("code name" -> the name) and the local day of the last check:
+      // tells "the phone never checked" from "it saw a newer build and didn't get it". Day-level, like answersReadDay.
+      if (up && u.seen) { var sp = String(u.seen).split(' '); up.seen = sp.slice(1).join(' ') || sp[0]; }
+      if (up && +u.checked > 0 && window.WLDates) up.checkedDay = WLDates.iso(new Date(+u.checked));
     } catch (e) {}
     var out = { version: v, answersSheet: !!st.answersConfigured, answersError: st.answersError || '', answersReadDay: S.answersReadDay || null, waiting: st.pendingRequests,
       answersName: st.answersName || '', answersPlain: !!st.answersPlain, answersRows: st.answersConfigured && S.answersRows != null ? S.answersRows : null };

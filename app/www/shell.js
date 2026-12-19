@@ -530,7 +530,8 @@
     if (!u.allowed) h += '<p><b>One-time step:</b> let Wellness install its own updates.</p><div class="row"><button class="primary" id="wl-allow">Allow updates</button></div>';
     if (u.ready) h += '<p class="ok">Version ' + esc(u.readyName) + ' is downloaded.' + (u.allowed ? ' It installs when you leave the app, or now:' : '') + '</p>' +
       (u.allowed ? '<div class="row"><button class="primary" id="wl-install"' + (updateInstalling ? ' disabled' : '') + '>Update now (the app restarts)</button></div>' : '');
-    else h += '<p class="meta">' + (u.busy ? 'Checking…' : 'Up to date as of ' + esc(when) + '.') + '</p>';
+    // 890: a check that failed isn't "up to date" (GitHub errors now show even when the PC link answered)
+    else h += '<p class="meta">' + (u.busy ? 'Checking…' : u.error && !/^install:/.test(u.error) ? 'The last check (' + esc(when) + ') didn\'t get through.' : 'Up to date as of ' + esc(when) + '.') + '</p>';
     if (u.error) h += '<p class="meta">Last check: ' + esc(u.error) + '</p>';
     return h + '<div class="row" style="margin-top:8px"><button id="wl-check"' + (u.busy ? ' disabled' : '') + '>Check now</button></div></div>';
   }

@@ -301,7 +301,25 @@ public class MainActivity extends Activity {
             }
         } catch (Exception ignored) { focusReq = null; }
     }
-    private final Updater.Listener updateListener = () -> runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.FCUpdateState&&FCUpdateState()", null); });
+    private volatile boolean stopped; // between onStop and onStart: he has left the app
+    // 890: a download that finishes after he left the app installs right away instead of waiting for the next leave
+    private final Updater.Listener updateListener = () -> runOnUiThread(() -> {
+        if (web != null) web.evaluateJavascript("window.FCUpdateState&&FCUpdateState()", null);
+        if (stopped) installIfAway();
+    });
+
+    @Override protected void onStart() {
+        super.onStart();
+        stopped = false;
+    }
+
+    /** Hands a downloaded update to Android while he's away from the app (Updater.installNow says when). */
+    private void installIfAway() {
+        if (!Updater.installNow(stopped, sessionBusy, isChangingConfigurations(), ownScreenOnTop, fileCallback != null,
+                Updater.readyCode(this), Updater.mayInstall(this))) return;
+        final Context app = getApplicationContext();
+        new Thread(() -> Updater.install(app), "wl-update-install").start();
+    }
 
     @Override protected void onResume() {
         super.onResume();
@@ -319,10 +337,8 @@ public class MainActivity extends Activity {
         super.onStop();
         // install a downloaded update while he's away from the app (it restarts the app)
         // not while the app has its own screen on top (the backup file picker, a link): the restart would lose it
-        if (!sessionBusy && !isChangingConfigurations() && !ownScreenOnTop && fileCallback == null && Updater.readyCode(this) > 0 && Updater.mayInstall(this)) {
-            final Context app = getApplicationContext();
-            new Thread(() -> Updater.install(app), "wl-update-install").start();
-        }
+        stopped = true;
+        installIfAway();
     }
 
     @Override protected void onPause() {
