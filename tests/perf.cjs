@@ -1,4 +1,4 @@
-/* 868: a speed guard for Home's busiest cards without browser timing (e2e-perf measures the drawn page under a 4x
+/* 868 (873: all Home cards): a speed guard for Home's cards without browser timing (e2e-perf measures the drawn page under a 4x
    slower CPU and has failed a few times on a busy test machine with no related change). Here the work behind the
    Tagalog, Move and Cooking cards runs in node on a year of heavy use (tests/lib/year.cjs: 600 reviews, ~3000 word
    cards, ~90 workouts, a full fridge) plus 12 cooked dishes, and each must stay under its budget: best median of 3
@@ -24,11 +24,14 @@ app('modules/cook/cook-shop.js');
 app('modules/cook/cook-nutri.js');
 global.CookPlan = app('modules/cook/cook-plan.js');
 app('modules/cook/cook-views.js');
+// 873: the other Home cards' cores (they export for node)
+const FC = app('modules/faith/core.js'), CA = app('modules/calm/calm-core.js'), TD = app('modules/todo/todo-core.js'), ME = app('modules/me/me-core.js');
 const T = global.TagalogCore, R = global.TagalogReview, W = global.WorkoutCore, K = global.CookCore, P = global.CookPlan, V = global.CookViews;
 assert.ok(T && R && W && K && P && V, 'the cores load in node');
 
 const now = new Date(2027, 10, 17, 18, 0); // the simulated year's last day
 const tg = stores['wl.tagalog.v1'], wk = stores['wl.workout.v1'], ck = stores['wl.cook.v1'];
+const fc = stores['fc.v1'], ca = stores['wl.calm.v1'], td = stores['wl.todo.v1'], me = stores['wl.me.v1'];
 // 694: 12 cooked dishes from the last days (Home's Cooking card lists the ones to eat soon)
 const isoOf = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 ck.planner = { cooked: Array.from({ length: 12 }, (_, i) => {
@@ -39,6 +42,7 @@ ck.planner = { cooked: Array.from({ length: 12 }, (_, i) => {
 assert.ok(tg.reviews.length >= 500 && Object.keys(tg.cards).length >= 2000, 'Tagalog: ' + tg.reviews.length + ' reviews, ' + Object.keys(tg.cards).length + ' cards');
 assert.ok(wk.sessions.length >= 60, 'Move: ' + wk.sessions.length + ' workouts');
 assert.ok(ck.pantry.length >= 100, 'Cooking: ' + ck.pantry.length + ' fridge items');
+assert.ok(me.feedback.length >= 500 && Object.keys(me.checkins).length >= 100, 'About you: ' + me.feedback.length + ' answers, ' + Object.keys(me.checkins).length + ' check-ins');
 
 function best(f) {
   for (let i = 0; i < 10; i++) f(); // warm-up
@@ -62,14 +66,20 @@ const checks = [
   ['Move: advice per exercise (weekly plan input)', 20, () => W.adviceKinds(wk)],
   ['Cooking card: week plan', 10, () => K.ensureWeekPlan(ck, now)],
   ['Cooking card: cooked in the fridge', 10, () => V.cookedHomeHtml(ck, now)],
-  ['Cooking card: today', 15, () => V.cardHtml(ck, { realNow: now, childLabel: () => 'her', sick: false, undo: null })]
+  ['Cooking card: today', 15, () => V.cardHtml(ck, { realNow: now, childLabel: () => 'her', sick: false, undo: null })],
+  // 873: Faith, Calm, To-do and About you (600 quick answers, 120 check-ins)
+  ['Faith card: current day, done today', 5, () => { FC.currentDay(fc, 120); FC.finishedToday(fc, now); }],
+  ['Calm card: today and the suggestion', 15, () => { CA.today(ca, now); CA.suggest(ca, now, {}); }],
+  ['To-do card: groups', 10, () => TD.groups(td, now)],
+  ['About you card: For you guidance', 15, () => ME.guidance(me, now, 3)],
+  ['About you card: what\'s working', 15, () => ME.working(me, now, ca)]
 ];
 let total = 0;
 const out = checks.map(([name, budget, f]) => { const ms = best(f); total += ms; return [name, budget, ms]; });
 out.forEach(([name, budget, ms]) => console.log((ms < budget ? 'ok ' : 'SLOW ') + name + ': ' + ms.toFixed(2) + ' ms (budget ' + budget + ')'));
 const slow = out.filter(([, budget, ms]) => ms >= budget).map(([name, budget, ms]) => name + ' ' + ms.toFixed(2) + ' ms >= ' + budget);
 assert.deepStrictEqual(slow, [], 'slow Home card work');
-assert.ok(total < 50, 'all of it together ' + total.toFixed(2) + ' ms');
+assert.ok(total < 80, 'all of it together ' + total.toFixed(2) + ' ms');
 // the cards really built something from the big store (so a broken shortcut can't pass as fast)
 assert.ok(T.stats(tg).known > 0 && R.dueCount(tg) >= 0);
 assert.ok(/Cooked dish/.test(V.cookedHomeHtml(ck, now)), 'the cooked list is drawn');
