@@ -76,6 +76,19 @@ const GUIDE = {
     await page.goto(base + '#settings');
     assert.ok((await page.textContent('#view')).includes('Test guide: cups and sleep'));
   });
+  await t.step('866: Save as text (one guide) and Save all as text (titles first) hand the phone a .txt', async () => {
+    await page.goto(base + '#coach/g/test-guide'); await page.waitForSelector('#co-guide-text');
+    await page.evaluate(() => { window.__saved = []; window.FCAndroid.saveFile = (n, txt) => { window.__saved.push([n, txt]); return 'Download/' + n; }; });
+    await page.click('#co-guide-text');
+    await page.goto(base + '#coach'); await page.waitForSelector('#co-guides-text');
+    await page.click('#co-guides-text');
+    const saved = await page.evaluate(() => window.__saved);
+    assert.strictEqual(saved.length, 2, JSON.stringify(saved.map((x) => x[0])));
+    assert.strictEqual(saved[0][0], 'guide-test-guide.txt');
+    assert.ok(saved[0][1].startsWith('Test guide: cups and sleep\n') && saved[0][1].includes('TEN BOOKS\n1. Book one: Short real moments count.'), saved[0][1]);
+    assert.strictEqual(saved[1][0], 'parenting-guides-2026-12-18.txt');
+    assert.ok(saved[1][1].startsWith('Parenting guides (1)\n- Test guide: cups and sleep\n'), saved[1][1]);
+  });
   await t.step('Remove this guide: gone from the list and the store', async () => {
     page.once('dialog', (d) => d.accept());
     await page.goto(base + '#coach/g/test-guide');

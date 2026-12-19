@@ -317,6 +317,41 @@ t('865: tipNotes: "Not for me?" on a guide goes with the next requests by its ti
     { tip: 'Guide he was sent: Old guide', notForMe: true }
   ]);
 });
+t('866: guides survive a backup round trip (read marks too), stay within their budget, and save as text', () => {
+  const s = K.validate({ history: [] }) || { history: [] };
+  const now = new Date('2026-12-18T10:00:00Z');
+  K.addGuide(s, { id: 'cup', title: 'Cup and sleep', intro: 'Short.', sections: [{ heading: 'Books', items: [{ name: 'One', text: 'Read daily.' }, { name: 'Two', text: '' }] }, { heading: 'Cup', intro: 'Nearly.', items: ['Straw cup before bath.'] }] }, now);
+  K.addGuide(s, { id: 'walk', title: 'Walks', sections: [{ items: ['Out once a day.'] }] }, new Date('2026-12-18T11:00:00Z'));
+  K.markGuideRead(s, 'cup');
+  const back = K.validate(JSON.parse(JSON.stringify(s)));
+  assert.deepStrictEqual(back.guides, s.guides, 'export -> import keeps every guide as it was');
+  assert.strictEqual(back.guides.filter((g) => g.id === 'cup')[0].read, true);
+  assert.strictEqual(back.guides.filter((g) => g.id === 'walk')[0].read, undefined);
+  // the largest guide the app accepts: 12 sections x 15 items at full length
+  const long = (n, c) => c.repeat(n);
+  const big = (id) => ({ id, title: long(200, 'T'), intro: long(900, 'i'), sections: Array.from({ length: 14 }, (_, k) => ({ heading: long(200, 'H'), intro: long(900, 'n'), items: Array.from({ length: 20 }, () => ({ name: long(200, 'N'), text: long(2000, 'x') })) })) });
+  const one = K.cleanGuide(big('big0'), now);
+  assert.strictEqual(one.sections.length, 12); assert.ok(one.sections.every((x) => x.items.length === 15));
+  const oneSize = JSON.stringify(one).length;
+  assert.ok(oneSize < K.GUIDES_CHARS, 'one guide at its largest fits the budget: ' + oneSize);
+  // twenty of them never pass the budget: the oldest go first, the newest always stays
+  const t = K.validate({ history: [] }) || { history: [] };
+  for (let i = 0; i < 20; i++) K.addGuide(t, big('big' + i), new Date(now.getTime() + i * 6e4));
+  const size = JSON.stringify(t.guides).length;
+  assert.ok(size <= K.GUIDES_CHARS, 'guides ' + size);
+  assert.strictEqual(t.guides[t.guides.length - 1].id, 'big19');
+  assert.ok(JSON.stringify(t).length < 500000, 'the whole Parenting store stays small: ' + JSON.stringify(t).length);
+  // an imported backup with too many is cut the same way
+  const raw = { history: [], guides: Array.from({ length: 20 }, (_, i) => K.cleanGuide(big('b' + i), now)) };
+  const v = K.validate(raw);
+  assert.ok(JSON.stringify(v.guides).length <= K.GUIDES_CHARS && v.guides[v.guides.length - 1].id === 'b19');
+  // text: titles listed first, newest first; numbered named items, bullets otherwise; the safety line
+  const txt = K.guidesText(s);
+  assert.ok(txt.startsWith('Parenting guides (2)\n- Walks\n- Cup and sleep\n'), txt.slice(0, 80));
+  const g = K.guideText(K.guide(s, 'cup'));
+  assert.ok(/^Cup and sleep\n/.test(g) && g.includes('BOOKS\n1. One: Read daily.\n2. Two\n') && g.includes('CUP\nNearly.\n- Straw cup before bath.') && g.includes('not medical advice'), g);
+  assert.strictEqual(K.guidesText({ history: [] }), '');
+});
 t('858: guides: cleaned, replaced by id, newest first, kept through validate, new on Home for 3 days until read', () => {
   const s = K.defaults(), now = new Date(2026, 11, 18, 10, 0);
   assert.throws(() => K.addGuide(s, { title: 'No sections' }, now), /section/);
