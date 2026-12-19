@@ -222,6 +222,17 @@ t('863: adviceKinds says what each exercise\'s advice tells him now (up / down /
   s.sessions.push({ id: 'o', date: '2026-12-19', day: 'C', start: at(50), end: null, sets: set('Pushups', 1, [10], null, 51) }, { id: 'e', date: '2026-12-19', day: 'C', start: at(55), end: at(59), sets: [] });
   assert.strictEqual(W.lastDoneAt(s), Date.parse(at(40)));
   assert.strictEqual(W.lastDoneAt(W.defaults()), 0);
+  // 882: a move last done over 6 months ago (compacted into the archive: bests and days only) is 'new' for the plan,
+  // which is what Move itself says ("Start comfortably"), and both agree; one done since keeps its own kind
+  const a = W.defaults(); a.equipment = 'adjustable';
+  const old = (m) => new Date(2026, 0, 10, 17, m).toISOString();
+  a.sessions = [{ id: 'old', date: '2026-01-10', day: 'B', start: old(0), end: old(30), sets: [8, 6, 5].map((v, k) => ({ i: 3, ex: 'Rear Delt Flys', n: k + 1, val: v, w: 10, at: old(1 + k) })) }];
+  assert.strictEqual(W.adviceKinds(a).filter((x) => x.ex === 'Rear Delt Flys')[0].kind, 'down', 'before the archive');
+  assert.ok(W.compact(a, new Date(2026, 11, 19)) >= 1, 'moved to the archive');
+  const fly = W.PROGRAM.B.items[3];
+  assert.deepStrictEqual(W.adviceKinds(a).filter((x) => x.ex === 'Rear Delt Flys')[0], { ex: 'Rear Delt Flys', kind: 'new' });
+  assert.ok(/Start comfortably/.test(W.advice(a, fly, W.last(a, 'Rear Delt Flys'))), 'Move says the same');
+  assert.ok(W.bestSet(a, 'Rear Delt Flys'), 'the best set is still kept');
 });
 
 t('778: kg option: stored in lb, shown and typed in kg, kg step-up', () => {
