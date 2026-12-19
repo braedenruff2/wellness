@@ -352,6 +352,23 @@ t('866: guides survive a backup round trip (read marks too), stay within their b
   assert.ok(/^Cup and sleep\n/.test(g) && g.includes('BOOKS\n1. One: Read daily.\n2. Two\n') && g.includes('CUP\nNearly.\n- Straw cup before bath.') && g.includes('not medical advice'), g);
   assert.strictEqual(K.guidesText({ history: [] }), '');
 });
+t('878: a guide is new on Home for 3 days from when it reached the phone, not from when it was written', () => {
+  const s = K.validate({ history: [] }) || { history: [] };
+  const arrived = new Date('2026-12-22T09:00:00Z');
+  K.addGuide(s, { id: 'late', title: 'Written days ago', at: '2026-12-18T10:00:00Z', sections: [{ items: ['x'] }] }, arrived);
+  assert.strictEqual(s.guides[0].got, arrived.toISOString());
+  assert.strictEqual(K.newGuide(s, new Date('2026-12-22T10:00:00Z')).id, 'late', 'new on the day it arrives');
+  assert.ok(K.newGuide(s, new Date('2026-12-24T20:00:00Z')), 'still new 2.5 days later');
+  assert.strictEqual(K.newGuide(s, new Date('2026-12-25T10:00:00Z')), null, 'after 3 days');
+  // kept through a backup; a guide saved before 878 (no got) counts from its written time as before
+  assert.strictEqual(K.validate(JSON.parse(JSON.stringify(s))).guides[0].got, arrived.toISOString());
+  const old = K.validate({ history: [], guides: [{ id: 'old', title: 'Old', at: '2026-12-21T10:00:00Z', sections: [{ items: ['x'] }], got: 'junk' }] });
+  assert.strictEqual(old.guides[0].got, undefined);
+  assert.strictEqual(K.newGuide(old, new Date('2026-12-22T10:00:00Z')).id, 'old');
+  assert.strictEqual(K.newGuide(old, new Date('2026-12-25T10:00:00Z')), null);
+  K.markGuideRead(s, 'late');
+  assert.strictEqual(K.newGuide(s, new Date('2026-12-22T10:00:00Z')), null, 'read: not new');
+});
 t('858: guides: cleaned, replaced by id, newest first, kept through validate, new on Home for 3 days until read', () => {
   const s = K.defaults(), now = new Date(2026, 11, 18, 10, 0);
   assert.throws(() => K.addGuide(s, { title: 'No sections' }, now), /section/);

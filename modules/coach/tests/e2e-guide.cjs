@@ -6,7 +6,7 @@ const assert = require('assert');
 const W = require('../../../tests/lib/web.cjs');
 
 const GUIDE = {
-  id: 'test-guide', title: 'Test guide: cups and sleep', intro: 'A short guide for testing.',
+  id: 'test-guide', title: 'Test guide: cups and sleep', intro: 'A short guide for testing.', at: '2026-12-08T14:00:00.000Z', // 878: written 10 days before it arrives
   sections: [
     { heading: 'Ten books', items: [{ name: 'Book one', text: 'Short real moments count.' }, { name: 'Book two', text: 'Phone-free meals.' }] },
     { heading: 'Cup', intro: 'Nearly there.', items: ['Give bedtime milk in the straw cup before bath.'] }
@@ -35,6 +35,8 @@ const GUIDE = {
     await page.waitForFunction(() => (JSON.parse(localStorage.getItem('wl.coach.v1')).guides || []).length === 1);
     const s = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.coach.v1')));
     assert.strictEqual(s.guides[0].id, 'test-guide');
+    assert.strictEqual(s.guides[0].at, '2026-12-08T14:00:00.000Z', 'written 8 Dec');
+    assert.strictEqual(s.guides[0].got.slice(0, 10), '2026-12-18', '878: arrived today');
     await page.goto(base + '#home'); await page.reload(); await page.clock.runFor(2000);
     const line = page.locator('.home-card[data-module="coach"] #co-guide-line');
     assert.strictEqual(await line.count(), 1, 'new guide line on the Parenting card');
