@@ -62,6 +62,52 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.ok(await page.$('#tl-card-weeks'), 'the card still names the waiting week');
   });
 
+  await t.step('860: week 2 lesson 7 next on Fri 18 Dec, week 4 (16 Dec) is this week: the card also offers week 4 lesson 1; not once that week is over', async () => {
+    const w4 = packs.filter((p) => p.id === '2026-12-16')[0];
+    if (!w4) return; // the bundle moved on
+    const [w1, w2] = packs;
+    const seed = (extra) => page.evaluate(([w1id, w2id, extra]) => {
+      const done = {};
+      (window.TL_PACKS || []).forEach((p) => p.lessons.forEach((l) => {
+        if (p.id === w1id || (p.id === w2id && l.day < 7)) done[p.id + '/' + l.day] = '2026-12-01T20:00:00.000Z';
+      }));
+      (extra || []).forEach((k) => { done[k] = '2026-12-17T15:00:00.000Z'; });
+      localStorage.setItem('wl.tagalog.v1', JSON.stringify({ packs: {}, done, cards: {}, answers: [], reviews: [] }));
+    }, [w1.id, w2.id, extra]);
+    await page.clock.setSystemTime(new Date(2026, 11, 18, 18, 0));
+    await seed([]);
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'night', textSize: 1.3 })); });
+    await page.goto(base + '#home'); await page.reload(); await page.waitForSelector('#tl-card-thisweek');
+    assert.strictEqual(await page.getAttribute('#tl-card-thisweek', 'href'), '#tagalog/l/2026-12-16/1');
+    assert.strictEqual((await page.textContent('#tl-card-thisweek')).trim(), 'This week (week 4): lesson 1');
+    assert.ok(/^Or start this week’s: Christmas with the family\.$/.test((await page.textContent('#tl-card-thiswk')).trim()), await page.textContent('#tl-card-thiswk'));
+    const startHref = await page.evaluate(() => { const a = [...document.querySelectorAll('#view a.btn.primary')].find((x) => x.getAttribute('href').indexOf('#tagalog/l/') === 0); return a && a.getAttribute('href'); });
+    assert.strictEqual(startHref, '#tagalog/l/' + w2.id + '/7', 'Start still opens the next lesson in order');
+    const bb = await page.locator('#tl-card-thisweek').boundingBox();
+    assert.ok(bb.height >= 44 && bb.width >= 44 && bb.x + bb.width <= 320, JSON.stringify(bb));
+    assert.strictEqual(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0);
+    // lesson 1 of week 4 done (out of order): the offer moves on to lesson 2; week 2 lesson 7 is still next
+    await seed(['2026-12-16/1']);
+    await page.reload(); await page.waitForSelector('#tl-card-thisweek');
+    assert.strictEqual(await page.getAttribute('#tl-card-thisweek', 'href'), '#tagalog/l/2026-12-16/2');
+    // Thu 24 Dec: week 4 is more than a week old: no offer
+    await page.clock.setSystemTime(new Date(2026, 11, 24, 18, 0));
+    await page.reload(); await page.waitForTimeout(150);
+    assert.strictEqual(await page.$('#tl-card-thisweek'), null);
+    // on week 3 lesson 1 (2 Dec) on 18 Dec: 14 days behind: offered; on week 4 itself: not
+    await page.clock.setSystemTime(new Date(2026, 11, 18, 18, 0));
+    await page.evaluate(() => {
+      const done = {};
+      (window.TL_PACKS || []).forEach((p) => p.lessons.forEach((l) => { if (p.id < '2026-12-16') done[p.id + '/' + l.day] = '2026-12-10T20:00:00.000Z'; }));
+      localStorage.setItem('wl.tagalog.v1', JSON.stringify({ packs: {}, done, cards: {}, answers: [], reviews: [] }));
+    });
+    await page.reload(); await page.waitForTimeout(150);
+    assert.strictEqual(await page.$('#tl-card-thisweek'), null, 'next lesson already in this week');
+    await page.setViewportSize({ width: 412, height: 860 });
+    await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1 })); });
+  });
+
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('tagalog e2e-weeks');
 })().catch((e) => { console.error(String(e && e.stack || e).slice(0, 3000)); process.exit(1); });

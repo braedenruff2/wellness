@@ -478,6 +478,24 @@
     return { n: later.length, fresh: fresh, txt: later.length === 1 ? (later[0].week ? 'week ' + later[0].week : 'a new week') + ' is ready' : later.length + ' new weeks are ready' };
   }
   function weekOf(nx) { return nx && nx.pack.week ? ' of week ' + nx.pack.week : ''; }
+  /* 860: the next lesson is two or more weeks behind a week that is new now (its Wednesday in the last 7 days; e.g. week 2
+     lesson 7 next while the Christmas week is this week's): offer this week's first unfinished lesson as well, so
+     seasonal lessons can be done in their week. The order stays the default; nothing is marked done. */
+  function thisWeekLesson(all, nx) {
+    if (!nx || !/^\d{4}-\d\d-\d\d/.test(nx.pack.id)) return null;
+    var today = T.iso(new Date()), weekAgo = T.iso(new Date(Date.now() - 7 * 864e5));
+    for (var i = all.length - 1; i >= 0; i--) {
+      var p = all[i], d = /^\d{4}-\d\d-\d\d/.test(p.id) ? p.id.slice(0, 10) : '';
+      if (!d || d > today || d < weekAgo) continue;
+      if (Date.parse(d) - Date.parse(nx.pack.id.slice(0, 10)) < 14 * 864e5) return null;
+      for (var j = 0; j < p.lessons.length; j++) if (!S.done[p.id + '/' + p.lessons[j].day]) return { pack: p, lesson: p.lessons[j] };
+      return null;
+    }
+    return null;
+  }
+  function thisWeekBtn(tw) {
+    return tw ? '<a class="btn" id="tl-card-thisweek" href="#tagalog/l/' + tw.pack.id + '/' + tw.lesson.day + '">This week' + (tw.pack.week ? ' (week ' + tw.pack.week + ')' : '') + ': lesson ' + tw.lesson.day + '</a>' : '';
+  }
   function card() {
     var all = packs(), nx = T.nextLesson(S, all), st = statsNow(), wa = weeksAfter(all, nx);
     var todayIso = T.iso(new Date()), doneToday = Object.keys(S.done).some(function (k) { return T.iso(new Date(S.done[k])) === todayIso; });
@@ -502,10 +520,12 @@
         '<p class="meta ui" id="tl-card-sick">Rest comes first. Listening is optional: no typing, no questions.</p>' +
         '<div class="row ui"><a class="btn primary" id="tl-card-listen" href="' + restHref(restL) + '">🎧 Listen while resting</a><a class="btn" href="#tagalog">Open</a></div>';
     }
+    var tw = thisWeekLesson(all, nx);
     return '<div class="meta ui">Tagalog</div><h3>' + (nx ? 'Lesson ' + nx.lesson.day + ': ' + esc(nx.lesson.title) : 'All lessons done') + '</h3>' +
       (wa.n ? '<p class="meta ui" id="tl-card-weeks">Lesson ' + nx.lesson.day + weekOf(nx) + ' first, then ' + esc(wa.txt.replace(/ is ready$| are ready$/, '')) + ' (ready now).</p>' : '') +
       '<p class="meta ui">' + (st.due ? st.due + ' word' + (st.due === 1 ? '' : 's') + ' to review · ' : '') + st.known + ' words known well</p>' +
-      '<div class="row ui">' + (nx ? '<a class="btn primary" href="#tagalog/l/' + nx.pack.id + '/' + nx.lesson.day + '">Start</a>' : '') + (st.due ? '<a class="btn" href="#tagalog/review">Review</a>' : '') + '</div>';
+      (tw ? '<p class="meta ui" id="tl-card-thiswk">Or start this week’s: ' + esc(tw.pack.title || ('week ' + tw.pack.week)) + '.</p>' : '') +
+      '<div class="row ui">' + (nx ? '<a class="btn primary" href="#tagalog/l/' + nx.pack.id + '/' + nx.lesson.day + '">Start</a>' : '') + thisWeekBtn(tw) + (st.due ? '<a class="btn" href="#tagalog/review">Review</a>' : '') + '</div>';
   }
 
   WL.register({
