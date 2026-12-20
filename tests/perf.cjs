@@ -55,11 +55,23 @@ function best(f) {
   }
   return b;
 }
+// 881: 8 weekly packs shaped like the bundled ones (7 lessons each, the newest this Wednesday), the first two weeks
+// done and week 3 part done: Home's "week N is ready" and "This week: lesson 1" scan them
+const pack0 = require(path.join(__dirname, '..', 'modules', 'tagalog', 'packs', '2026-12-16.json'));
+const packs8 = Array.from({ length: 8 }, (_, i) => Object.assign(JSON.parse(JSON.stringify(pack0)), { id: isoOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7 * (7 - i))), week: i + 1 }));
+const tg8 = Object.assign({}, tg, { done: {} }); // only these packs' lessons (the simulated year marks its own dated weeks done)
+packs8.slice(0, 2).forEach((p) => p.lessons.forEach((l) => { tg8.done[p.id + '/' + l.day] = now.toISOString(); }));
+tg8.done[packs8[2].id + '/1'] = now.toISOString();
+const nx8 = T.nextLesson(tg8, packs8);
+assert.strictEqual(nx8.pack.week, 3);
+assert.strictEqual(T.weeksAfter(tg8, packs8, nx8, now).n, 5);
+assert.strictEqual(T.thisWeekLesson(tg8, packs8, nx8, now).pack.week, 8, 'this week\'s lesson offered');
 // budgets in ms (about 10x what each takes on the test machine, so only a real slowdown fails)
 const checks = [
   ['Tagalog card: stats', 15, () => T.stats(tg)],
   ['Tagalog card: due count', 10, () => R.dueCount(tg)],
   ['Tagalog card: next lesson, away days, back in', 10, () => { T.nextLesson(tg, []); T.awayDays(tg, now); T.backIn(tg, now, 5); T.reviewText(R.dueCount(tg)); }],
+  ['Tagalog card: weeks waiting, this week\'s lesson (8 packs)', 5, () => { T.nextLesson(tg8, packs8); T.weeksAfter(tg8, packs8, nx8, now); T.thisWeekLesson(tg8, packs8, nx8, now); }],
   ['Move card: open / finished / next day', 5, () => { W.openSession(wk, now); W.finishedToday(wk, now); W.nextDay(wk, now); }],
   ['Move card: coach line', 10, () => W.coach(wk, now, {})],
   ['Move card: week dots', 10, () => W.weekStats(wk, now)],

@@ -654,7 +654,37 @@
     return d;
   }
 
-  var api = { INTERVALS: INTERVALS, defaults: defaults, cleanCheck: cleanCheck, checkPack: checkPack, lintPack: lintPack, norm: norm, bubbleWord: bubbleWord, check: check, missedPo: missedPo, altOf: altOf, orderHint: orderHint, linkerHint: linkerHint, aspectHint: aspectHint, hintKind: hintKind, HINT_KINDS: HINT_KINDS, HINT_ABOUT: HINT_ABOUT, HINT_LABEL: HINT_LABEL, slips: slips, slipSet: slipSet, exampleFor: exampleFor, allPacks: allPacks, nextLesson: nextLesson, restLesson: restLesson, markListened: markListened, listenedOn: listenedOn, QUICK: QUICK, ROUND: ROUND, reviewText: reviewText, AWAY: AWAY, awayDays: awayDays, reviewsOn: reviewsOn, backIn: backIn,
+  /* 631: a new week arrived while the last one isn't finished: name the week of the next lesson and what's waiting.
+     Home mentions it only while a week is new (its Wednesday in the last 7 days), so a first install with the
+     bundled weeks doesn't read as falling behind. (881: moved here from tagalog.js) */
+  function weeksAfter(state, all, nx, now) {
+    if (!nx) return { n: 0, txt: '' };
+    var i = all.indexOf(nx.pack); if (i < 0) return { n: 0, txt: '' };
+    var done = (state && state.done) || {};
+    var later = all.slice(i + 1).filter(function (p) { return p.lessons.some(function (l) { return !done[p.id + '/' + l.day]; }); });
+    if (!later.length) return { n: 0, txt: '' };
+    var t = (now || new Date()).getTime(), today = iso(new Date(t)), weekAgo = iso(new Date(t - 7 * 864e5));
+    var fresh = later.some(function (p) { return /^\d{4}-\d\d-\d\d/.test(p.id) && p.id.slice(0, 10) <= today && p.id.slice(0, 10) >= weekAgo; });
+    return { n: later.length, fresh: fresh, txt: later.length === 1 ? (later[0].week ? 'week ' + later[0].week : 'a new week') + ' is ready' : later.length + ' new weeks are ready' };
+  }
+  /* 860: the next lesson is two or more weeks behind a week that is new now (its Wednesday in the last 7 days; e.g. week 2
+     lesson 7 next while the Christmas week is this week's): this week's first unfinished lesson, offered as well, so
+     seasonal lessons can be done in their week. The order stays the default; nothing is marked done. */
+  function thisWeekLesson(state, all, nx, now) {
+    if (!nx || !/^\d{4}-\d\d-\d\d/.test(nx.pack.id)) return null;
+    var done = (state && state.done) || {};
+    var t = (now || new Date()).getTime(), today = iso(new Date(t)), weekAgo = iso(new Date(t - 7 * 864e5));
+    for (var i = all.length - 1; i >= 0; i--) {
+      var p = all[i], d = /^\d{4}-\d\d-\d\d/.test(p.id) ? p.id.slice(0, 10) : '';
+      if (!d || d > today || d < weekAgo) continue;
+      if (Date.parse(d) - Date.parse(nx.pack.id.slice(0, 10)) < 14 * 864e5) return null;
+      for (var j = 0; j < p.lessons.length; j++) if (!done[p.id + '/' + p.lessons[j].day]) return { pack: p, lesson: p.lessons[j] };
+      return null;
+    }
+    return null;
+  }
+
+  var api = { weeksAfter: weeksAfter, thisWeekLesson: thisWeekLesson, INTERVALS: INTERVALS, defaults: defaults, cleanCheck: cleanCheck, checkPack: checkPack, lintPack: lintPack, norm: norm, bubbleWord: bubbleWord, check: check, missedPo: missedPo, altOf: altOf, orderHint: orderHint, linkerHint: linkerHint, aspectHint: aspectHint, hintKind: hintKind, HINT_KINDS: HINT_KINDS, HINT_ABOUT: HINT_ABOUT, HINT_LABEL: HINT_LABEL, slips: slips, slipSet: slipSet, exampleFor: exampleFor, allPacks: allPacks, nextLesson: nextLesson, restLesson: restLesson, markListened: markListened, listenedOn: listenedOn, QUICK: QUICK, ROUND: ROUND, reviewText: reviewText, AWAY: AWAY, awayDays: awayDays, reviewsOn: reviewsOn, backIn: backIn,
     finishLesson: finishLesson, recordAnswer: recordAnswer, dueCards: dueCards, direction: direction, practiceSet: practiceSet, review: review, stats: stats, weakWords: weakWords,
     advice: advice, againMiss: againMiss, addWords: addWords, pace: pace, weeklySummary: weeklySummary, validate: validate, iso: iso, addDays: addDays };
   root.TagalogCore = api;
