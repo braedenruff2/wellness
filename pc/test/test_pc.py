@@ -454,6 +454,12 @@ rests = [e for e in W.recent_events(7) if e["id"].startswith("workout/rest/")]
 check("rest day: the undone one and its /x are dropped", [e["data"]["why"] for e in rests] == ["Busy day"], rests)
 summ = W.summarize(7)
 check("summary: rest days named as not missed", "rest days he logged on purpose (not missed workouts): " + today + " Busy day" in summ and "Tired" not in summ, summ)
+# 894: a 15-minute workout (the app's one-round version) is named as a full workout he chose
+check("894 summary: no 15-minute line without one", "15-minute versions" not in summ, summ)
+req("POST", "/v1/activity", {"events": [
+    {"id": "workout/end/q894/e500", "at": today + "T20:45:00-04:00", "part": "workout", "kind": "workout-done", "text": "Day B", "data": {"day": "B", "sets": 6, "mins": 15, "quick": True}}]}, token=token)
+summ = W.summarize(7)
+check("894 summary: a 15-minute version is named, counted as a full workout", "15-minute versions he chose (one round of each superset, counted as full workouts, not weak ones): " + today in summ, summ)
 req("POST", "/v1/activity", {"events": [
     {"id": "workout/target/" + today + "/3", "at": today + "T12:00:00-04:00", "part": "workout", "kind": "target", "data": {"perWeek": 3}},
     {"id": "workout/target/" + today + "/2", "at": today + "T12:00:00-04:00", "part": "workout", "kind": "target", "data": {"perWeek": 2}}]}, token=token)

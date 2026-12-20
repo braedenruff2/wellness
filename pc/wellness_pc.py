@@ -621,6 +621,11 @@ def summarize(days=7, today=None):
             if rests:
                 extra += ("; rest days he logged on purpose (not missed workouts): "
                           + ", ".join(f"{(e.get('data') or {}).get('date') or local_day(e['at'])} {(e.get('data') or {}).get('why') or e.get('text', '')}" for e in rests[-10:]))
+            # 894: the 15-minute version (one round of each superset) is a full workout, not a weak or unfinished one
+            quick = [e for e in es if e["kind"] == "workout-done" and (e.get("data") or {}).get("quick")]
+            if quick:
+                extra += ("; 15-minute versions he chose (one round of each superset, counted as full workouts, not weak ones): "
+                          + ", ".join(local_day(e["at"]) for e in quick[-10:]))
             if aim: extra += "; " + aim
         elif part == "tagalog":
             # 644: which week/lesson is next and how many newer weeks wait (a setting, not an active day)
