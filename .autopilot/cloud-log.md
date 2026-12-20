@@ -890,3 +890,5 @@
 - 20:25 AST: done 893 (Home's Move card: "15-minute version" link on the same days/hours as 892, before a workout and unless today is a rest day; one tap picks it and opens Move; e2e-quick 893, 320 px 1.3x light/dark/night). Full suite 171/171, none skipped.
 - 20:33 AST: done 876 (tests/e2e-backup-876.cjs: backupText -> fresh phone -> restoreText keeps guides with read/got, a session with a 2.5 h break (active 68 min, broke), a 15-minute session and today's pick, the plan's at; no app change needed). Full suite 172/172, none skipped, + privacy with his private words.
 - 20:34 AST: APK 0.1.20261220.0033 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 893.
+- 20:42 AST: done 881 (TagalogCore.weeksAfter / thisWeekLesson, moved from tagalog.js which now wraps them; tests/perf.cjs times them over 8 bundled-shape packs: ~0.01 ms of 5; e2e-weeks/e2e/e2e-rounds/e2e-back pass). Added tasks 894-898. Full suite 172/172, none skipped, + privacy with his private words.
+- 20:43 AST: APK 0.1.20261220.0043 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 881 (no behaviour change).
