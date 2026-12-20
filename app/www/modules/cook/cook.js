@@ -363,6 +363,9 @@
     WL.pc.onCloudAnswer('cook-chat', function (e, ans, meta, info) {
       var pl = P.get(S), errToast = '';
       if (pl.waiting && info && pl.waiting.id === info.id) pl.waiting = null;
+      // 891: a reply nobody queued (the weekly message, or a cloud run answering a message whose PC reply never came
+      // back) answers the chat so far: a stale PC wait ("didn't get a reply") goes; one still in flight stays
+      else if (!e && pl.waiting && pl.waiting.id === 'pc' && !chatBusy) pl.waiting = null;
       if (e) { errToast = 'The cloud couldn’t answer: ' + e; P.addMessage(S, 'claude', errToast, realNow(), { err: true }); }
       else { chatDone(ans, (meta && meta.at) || (info && info.at)); WL.toast('Claude answered in Cooking › Chat'); }
       if (!(onCook() && curTab === 'chat' && !cookTyping())) pl.unread = true;

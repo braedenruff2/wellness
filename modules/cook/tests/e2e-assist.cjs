@@ -206,6 +206,26 @@ const FAKE = `
     await page.evaluate(() => { localStorage.setItem('wl.shell.v1', JSON.stringify({ theme: 'light', textSize: 1 })); WL.applyLook(); });
   });
 
+  await t.step('891: a cloud reply nobody queued (cc- row) answers a message whose PC reply never came back: the stale wait and Home\'s "didn\'t get a reply" go', async () => {
+    await page.evaluate(() => {
+      const c = JSON.parse(localStorage.getItem('wl.cook.v1') || '{}');
+      c.planner = Object.assign(c.planner || {}, { chat: [{ id: 'm1', who: 'me', text: 'I have spinach, daikon and papaya to use up.', at: '2026-12-15T13:03:43.400Z' }],
+        waiting: { id: 'pc', at: '2026-12-15T13:03:43.404Z', text: '' }, unread: false });
+      localStorage.setItem('wl.cook.v1', JSON.stringify(c));
+    });
+    await page.goto(base + '#cook/week'); await page.reload(); await page.goto(base + '#home');
+    await page.waitForSelector('#ck-home-chat-stale');
+    await arrive({ 'cc-2026-12-17': { task: 'cook-chat', answer: { reply: 'Sorry this is late: papaya and daikon keep well, spinach first.', chips: ['Plan Christmas week'] }, at: '2026-12-17T19:30:00.000Z' } });
+    await page.waitForFunction(() => { const p = (JSON.parse(localStorage.getItem('wl.cook.v1') || '{}').planner || {}); return !p.waiting && (p.chat || []).some((m) => m.who === 'claude' && /papaya/.test(m.text)); });
+    await page.goto(base + '#cook/week'); await page.goto(base + '#home');
+    await page.waitForSelector('#ck-home-chat');
+    assert.strictEqual(await page.$('#ck-home-chat-stale'), null, 'no "didn\'t get a reply" once a reply came');
+    await page.click('#ck-home-chat');
+    await page.waitForSelector('#ck-chat-chips');
+    assert.strictEqual(await page.$('#ck-chat-wait'), null, 'no stale wait box');
+    assert.match(await page.textContent('#ck-chat-chips'), /Plan Christmas week/);
+  });
+
   await t.step('853: background assist keeps #ck-say-card checkbox edits intact, and re-checking another sentence does not drop the queued assist row', async () => {
     await arrive({ 'food-log-853': { task: 'food-log', answer: { task: 'food-log', date: '2026-12-17', items: ['mango'] }, at: '2026-12-17T19:01:00.000Z' } });
     await page.waitForFunction(() => (JSON.parse(localStorage.getItem('wl.cook.v1') || '{}').assist || []).some((x) => x.id === 'food-log-853'));
