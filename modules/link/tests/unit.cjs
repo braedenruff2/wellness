@@ -329,4 +329,13 @@ t('889: every kind of event the app sends has its own readable line (none falls 
   assert.ok(/^Cooking: week of \d{4}-\d\d-\d\d, \d+ adults?/.test(A.describe(kinds['cook/target'][0])), A.describe(kinds['cook/target'][0]));
   assert.strictEqual(A.describe(kinds['app/not-for-me-removed'][0]), 'Home: brought back something marked not for me');
 });
+t('892: a 15-minute workout says so in the activity log; a full one is unchanged', () => {
+  const at = (h, m) => new Date(2026, 11, 24, h, m).toISOString();
+  const ses = (id, quick) => Object.assign({ id, date: '2026-12-24', day: 'A', start: at(18, 0), end: at(18, 15), sets: [{ i: 0, ex: 'Pushups', n: 1, val: 12, w: null, at: at(18, 5) }] }, quick ? { quick: true } : {});
+  const w = { equipment: 'fixed10', weights: {}, sessions: [ses('q1', true), ses('f1', false)], history: [], next: {} };
+  const done = A.collect({ 'wl.workout.v1': w }, {}, new Date(2026, 11, 24, 20)).filter((e) => e.kind === 'workout-done');
+  const q = done.find((e) => e.id.includes('/q1/')), f = done.find((e) => e.id.includes('/f1/'));
+  assert.strictEqual(q.data.quick, true); assert.match(A.describe(q), /finished workout A \(15-minute version, one round\) \(1 sets/);
+  assert.strictEqual(f.data.quick, undefined); assert.doesNotMatch(A.describe(f), /15-minute/);
+});
 console.log(n + ' activity tests passed');

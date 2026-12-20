@@ -954,4 +954,43 @@ t('453: 730-day compacted archive preserves archived-only exercise bestSet, week
   assert.deepStrictEqual(W.bestSet(v, 'Pike Pushups'), W.bestSet(s, 'Pike Pushups'));
   assert.deepStrictEqual(W.bestSet(v, 'Bulgarian Split Squats'), W.bestSet(s, 'Bulgarian Split Squats'));
 });
+t('892: the 15-minute version: one round of each superset, offered over the holidays and from 8 pm, kept through validate, and advice builds on full workouts', () => {
+  const D = (m, d, h) => new Date(2026, m - 1, d, h || 12, 0);
+  // offered 23 Dec - 2 Jan and from 8 pm
+  assert.strictEqual(W.offerQuick(D(12, 22, 12)), false); assert.strictEqual(W.offerQuick(D(12, 23, 9)), true); assert.strictEqual(W.offerQuick(D(12, 31, 9)), true);
+  assert.strictEqual(W.offerQuick(new Date(2027, 0, 2, 9)), true); assert.strictEqual(W.offerQuick(new Date(2027, 0, 3, 9)), false);
+  assert.strictEqual(W.offerQuick(D(12, 10, 19)), false); assert.strictEqual(W.offerQuick(D(12, 10, 20)), true);
+  // same moves, one set each; the program itself is untouched
+  const q = W.items('A', true);
+  assert.deepStrictEqual(q.map((x) => x.ex), W.PROGRAM.A.items.map((x) => x.ex));
+  assert.ok(q.every((x) => x.sets === 1)); assert.strictEqual(W.PROGRAM.A.items[0].sets, 3);
+  // rest: partner, then straight on to the next superset (no second round)
+  assert.strictEqual(W.restInfo('A', 0, 1, true).next, 1);
+  const r1 = W.restInfo('A', 1, 1, true); assert.strictEqual(r1.next, 2); assert.strictEqual(r1.set, 1); assert.match(r1.label, /One-Arm Rows/);
+  assert.strictEqual(W.restInfo('A', 1, 1, false).next, 0, 'the full day goes round again');
+  // picked before starting: the session started today is the short one; tomorrow's isn't
+  const s = W.defaults(), now = D(12, 24, 18);
+  W.setQuick(s, true, now); assert.strictEqual(W.isQuick(s, now), true);
+  const r = W.logSet(s, 'A', 0, 14, 15, now);
+  assert.strictEqual(s.sessions[0].quick, true); assert.strictEqual(r.rest.next, 1);
+  const r2 = W.logSet(s, 'A', 1, 12, null, new Date(now.getTime() + 60e3));
+  assert.strictEqual(r2.rest.next, 2, 'after Pushups: on to superset B');
+  W.endSession(s, new Date(now.getTime() + 15 * 60e3));
+  assert.strictEqual(W.isQuick(s, D(12, 25, 18)), false, 'a new day starts full again');
+  // counts as a workout
+  assert.strictEqual(W.weekStats(s, now).thisWeek, 1, 'counts as this week\'s workout'); assert.strictEqual(W.lastDoneAt(s) > 0, true);
+  // kept through validate (backup / restore)
+  const v = W.validate(JSON.parse(JSON.stringify(s)));
+  assert.strictEqual(v.sessions[0].quick, true); assert.strictEqual(v.quickDay, '2026-12-24');
+  assert.strictEqual(W.validate({ sessions: [], quickDay: 'x' }).quickDay, undefined);
+  // advice: a full workout's sets win over a later 15-minute one; with only short ones, those are used
+  const full = { id: 'f1', date: '2026-12-20', day: 'A', start: D(12, 20, 17).toISOString(), end: D(12, 20, 18).toISOString(), sets: [11, 10, 9].map((val, k) => ({ i: 0, ex: 'Bulgarian Split Squats', n: k + 1, val, w: 15, at: D(12, 20, 17).toISOString() })) };
+  const st = W.defaults(); st.sessions = [full, s.sessions[0]];
+  assert.deepStrictEqual(W.last(st, 'Bulgarian Split Squats').sets, [11, 10, 9]);
+  assert.deepStrictEqual(W.last(s, 'Bulgarian Split Squats').sets, [14], 'only the short one: it is used');
+  // switching back mid-workout: the open session becomes full
+  const s2 = W.defaults(); W.setQuick(s2, true, now); W.logSet(s2, 'B', 0, 10, null, now);
+  W.setQuick(s2, false, now); assert.strictEqual(s2.sessions[0].quick, undefined); assert.strictEqual(s2.quickDay, undefined);
+  assert.strictEqual(W.logSet(s2, 'B', 1, 8, null, now).rest.next, 0, 'full again: round 2');
+});
 console.log(n + ' workout unit tests passed');
