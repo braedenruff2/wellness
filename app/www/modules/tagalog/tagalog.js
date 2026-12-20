@@ -470,34 +470,10 @@
     return sum;
   }
 
-  // 631: a new week arrived while the last one isn't finished: name the week of the next lesson and what's waiting
-  function weeksAfter(all, nx) {
-    if (!nx) return { n: 0, txt: '' };
-    var i = all.indexOf(nx.pack); if (i < 0) return { n: 0, txt: '' };
-    var later = all.slice(i + 1).filter(function (p) { return p.lessons.some(function (l) { return !S.done[p.id + '/' + l.day]; }); });
-    if (!later.length) return { n: 0, txt: '' };
-    // Home mentions it only while a week is new (its Wednesday in the last 7 days), so a first install with the
-    // bundled weeks doesn't read as falling behind
-    var today = T.iso(new Date()), weekAgo = T.iso(new Date(Date.now() - 7 * 864e5));
-    var fresh = later.some(function (p) { return /^\d{4}-\d\d-\d\d/.test(p.id) && p.id.slice(0, 10) <= today && p.id.slice(0, 10) >= weekAgo; });
-    return { n: later.length, fresh: fresh, txt: later.length === 1 ? (later[0].week ? 'week ' + later[0].week : 'a new week') + ' is ready' : later.length + ' new weeks are ready' };
-  }
+  // 631 / 860 / 881: the pure parts live in TagalogCore (timed in tests/perf.cjs)
+  function weeksAfter(all, nx) { return T.weeksAfter(S, all, nx, new Date()); }
   function weekOf(nx) { return nx && nx.pack.week ? ' of week ' + nx.pack.week : ''; }
-  /* 860: the next lesson is two or more weeks behind a week that is new now (its Wednesday in the last 7 days; e.g. week 2
-     lesson 7 next while the Christmas week is this week's): offer this week's first unfinished lesson as well, so
-     seasonal lessons can be done in their week. The order stays the default; nothing is marked done. */
-  function thisWeekLesson(all, nx) {
-    if (!nx || !/^\d{4}-\d\d-\d\d/.test(nx.pack.id)) return null;
-    var today = T.iso(new Date()), weekAgo = T.iso(new Date(Date.now() - 7 * 864e5));
-    for (var i = all.length - 1; i >= 0; i--) {
-      var p = all[i], d = /^\d{4}-\d\d-\d\d/.test(p.id) ? p.id.slice(0, 10) : '';
-      if (!d || d > today || d < weekAgo) continue;
-      if (Date.parse(d) - Date.parse(nx.pack.id.slice(0, 10)) < 14 * 864e5) return null;
-      for (var j = 0; j < p.lessons.length; j++) if (!S.done[p.id + '/' + p.lessons[j].day]) return { pack: p, lesson: p.lessons[j] };
-      return null;
-    }
-    return null;
-  }
+  function thisWeekLesson(all, nx) { return T.thisWeekLesson(S, all, nx, new Date()); }
   function thisWeekBtn(tw) {
     return tw ? '<a class="btn" id="tl-card-thisweek" href="#tagalog/l/' + tw.pack.id + '/' + tw.lesson.day + '">This week' + (tw.pack.week ? ' (week ' + tw.pack.week + ')' : '') + ': lesson ' + tw.lesson.day + '</a>' : '';
   }
