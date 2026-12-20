@@ -233,11 +233,11 @@ function phoneLine(sync) {
     if (u.waiting) bits.push('UPDATE ' + u.waiting + ' downloaded but not installed' + (u.allowed === false ? ' (installing updates is NOT allowed on the phone: Settings > App updates > Allow updates)' : ''));
     else if (u.allowed === false) bits.push('installing updates is NOT allowed on the phone');
     if (u.error) bits.push('update error: ' + u.error);
-    // 890: what the phone's last update check saw (app 0.1.20261220+); a newer build seen but not waiting = still downloading or failed
+    // 890: what the phone's last update check saw (app 0.1.20261219.2356+); a newer build seen but not waiting = still downloading or failed
     if (u.seen || u.checkedDay) {
       const behind = u.seen && u.seen !== d.version && u.seen !== u.waiting;
       bits.push('update check ' + (u.checkedDay || 'day unknown') + ': saw ' + (u.seen || 'nothing') + (behind ? ' (NEWER than the app, not downloaded yet)' : ''));
-    } else if (d.version) bits.push('update check: not reported (app older than 0.1.20261220)');
+    } else if (d.version) bits.push('update check: not reported (app older than 0.1.20261219.2356)');
   }
   return 'PHONE: ' + bits.join('; ');
 }
