@@ -76,6 +76,31 @@ const A = require('../../../tests/lib/a11y.cjs');
     await page.clock.setFixedTime(new Date(2026, 11, 24, 10, 0));
     await page.goto(base + '#home'); await page.goto(base + '#workout'); await page.waitForSelector('#wo-quick-on');
   });
+  await t.step('893: Home\'s Move card offers it too (holidays / from 8 pm): one tap picks it and opens Move as the 15-minute day', async () => {
+    await page.clock.setFixedTime(new Date(2026, 11, 26, 10, 0));
+    await page.goto(base + '#workout'); await page.goto(base + '#home');
+    await page.waitForSelector('#wo-home-quick');
+    await page.click('#wo-home-quick');
+    await page.waitForSelector('#wo-quick-off');
+    assert.strictEqual(await page.locator('#ex-0 .setchips .sc').count(), 1);
+    assert.strictEqual((await state()).quickDay, '2026-12-26');
+    await page.goto(base + '#home'); await page.waitForSelector('.home-card');
+    assert.strictEqual(await page.$('#wo-home-quick'), null, 'picked already: Start opens it');
+    // not on an ordinary afternoon
+    await page.clock.setFixedTime(new Date(2027, 0, 5, 15, 0));
+    await page.goto(base + '#workout'); await page.goto(base + '#home'); await page.waitForSelector('.home-card');
+    assert.strictEqual(await page.$('#wo-home-quick'), null);
+    // 320 px, 1.3x: the card's buttons fit and are 44 px
+    await page.clock.setFixedTime(new Date(2027, 0, 5, 20, 30));
+    await page.setViewportSize({ width: 320, height: 700 });
+    for (const th of ['light', 'dark', 'night']) {
+      await A.auditContainers(page, th, 1.3, ['.home-card[data-module="workout"]']);
+      await page.waitForSelector('#wo-home-quick');
+      const r = { over: await A.overflow(page), small: await A.smallTargets(page, '#wo-home-quick', { hidden: 'none', round: false }) };
+      assert.deepStrictEqual(r, { over: 0, small: [] }, th);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+  });
   await t.step('no errors', async () => { assert.deepStrictEqual(t.errors, []); });
   await t.close('workout quick');
 })().catch((e) => { console.error(String(e && e.stack || e).slice(0, 3000)); process.exit(1); });
