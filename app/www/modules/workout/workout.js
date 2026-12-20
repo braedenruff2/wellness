@@ -100,9 +100,15 @@
       '<div class="row"><button class="primary" id="wo-db-yes">Yes, switch</button><button id="wo-db-no">Not yet</button></div></div>';
     if (!open && W.offerTwo(S, now())) h += '<div class="card ui" id="wo-two"><p><b>Busy weeks lately.</b> Would 2 workouts a week fit better right now? Full-body days still work every muscle twice a week. You can change it back in Setup.</p>' +
       '<div class="row"><button class="primary" id="wo-two-yes">Yes, 2 a week</button><button id="wo-two-no">Not now</button></div></div>';
+    // 892: the 15-minute version (one round of each superset): offered over the holidays and from 8 pm; on until he switches back
+    var quick = W.isQuick(S, now()), its = W.items(day, quick);
+    if (quick) h += '<div class="card ui" id="wo-quick"><p><b>15-minute version:</b> one round of each superset, same moves and weights. It counts as a full workout.</p>' +
+      '<div class="row"><button id="wo-quick-off">Do the full workout</button></div></div>';
+    else if (!open && W.offerQuick(now())) h += '<div class="card ui" id="wo-quick"><p>Short on time? The <b>15-minute version</b> is one round of each superset, same moves and weights. It counts as a full workout.</p>' +
+      '<div class="row"><button class="primary" id="wo-quick-on">15-minute version</button></div></div>';
     h += '<p class="meta ui">Warm up 2 minutes first: march on the spot, arm circles, 10 easy squats. Letters are supersets: one set of each, then rest.</p>';
     var groupSeen = {};
-    plan.items.forEach(function (it, idx) {
+    its.forEach(function (it, idx) {
       var e = W.EX[it.ex], lp = W.last(S, it.ex, open && open.id);
       var done = open ? open.sets.filter(function (x) { return x.i === idx; }) : [];
       var full = done.length >= it.sets;
@@ -181,6 +187,9 @@
     $$('[data-rest]').forEach(function (b) { b.onclick = function () { W.logRest(S, W.iso(now()), b.dataset.rest, new Date()); save(); renderToday(); if (WL.refreshToday) WL.refreshToday(); }; });
     $$('[data-sore]').forEach(function (b) { b.onclick = function () { W.setSore(S, W.iso(now()), b.dataset.sore, new Date()); save(); renderToday(); }; });
     var ru = $('#wo-rest-undo'); if (ru) ru.onclick = function () { W.clearRest(S, W.iso(now())); save(); renderToday(); var rs = $('#wo-rest summary'); if (rs && rs.focus) rs.focus(); if (WL.refreshToday) WL.refreshToday(); };
+    var qOn = $('#wo-quick-on'), qOff = $('#wo-quick-off');
+    if (qOn) qOn.onclick = function () { W.setQuick(S, true, now()); save(); renderToday(); var b = $('#wo-quick-off'); if (b) b.focus(); };
+    if (qOff) qOff.onclick = function () { W.setQuick(S, false, now()); save(); renderToday(); var b = $('#wo-quick-on') || $('.logbtn'); if (b && b.focus) b.focus(); };
     var ty = $('#wo-two-yes'); if (ty) ty.onclick = function () { S.target = 2; save(); WL.toast('2 workouts a week'); renderToday(); if (WL.refreshToday) WL.refreshToday(); };
     var tn = $('#wo-two-no'); if (tn) tn.onclick = function () { S.twoAsked = W.iso(new Date()); save(); renderToday(); };
     var dn = $('#wo-db-no'); if (dn) dn.onclick = function () { S.dbAsked = W.iso(new Date()); save(); renderToday(); };

@@ -122,7 +122,7 @@
       if (okDate(w.end) && (w.sets || []).length) {
         var mins = workoutMins(w);
         // the end time is in the id: "Carry on" then Finish again sends the new end, and the PC keeps the newest
-        out.push({ id: 'workout/end/' + w.id + '/e' + Date.parse(w.end), at: w.end, part: 'workout', kind: 'workout-done', text: 'Day ' + w.day, data: { day: w.day, sets: w.sets.length, mins: mins } });
+        out.push({ id: 'workout/end/' + w.id + '/e' + Date.parse(w.end), at: w.end, part: 'workout', kind: 'workout-done', text: 'Day ' + w.day, data: w.quick ? { day: w.day, sets: w.sets.length, mins: mins, quick: true } : { day: w.day, sets: w.sets.length, mins: mins } }); // 892: quick = the 15-minute version
       }
     });
     // "sore from last time?" before a workout (changed: a newer /e<ms> id, the PC keeps the newest)
@@ -331,7 +331,7 @@
       case 'workout/sore': return 'Move: sore from last time: ' + (d.level || e.text || '');
       case 'workout/rest-day': return 'Move: rest day (' + (d.why || e.text || '') + ')';
       case 'coach/guide-bad': return 'Parenting: a guide arrived but could not be read (' + (e.text || '') + ')';
-      case 'workout/workout-done': return 'Move: finished workout ' + (d.day || '') + ' (' + d.sets + ' sets' + (d.mins != null ? ', ' + d.mins + ' min' : '') + ')';
+      case 'workout/workout-done': return 'Move: finished workout ' + (d.day || '') + (d.quick ? ' (15-minute version, one round)' : '') + ' (' + d.sets + ' sets' + (d.mins != null ? ', ' + d.mins + ' min' : '') + ')';
       case 'tagalog/lesson': return 'Tagalog: finished lesson ' + e.text;
       case 'tagalog/answer': return 'Tagalog: ' + (d.ok ? '✓ ' : '✗ ') + cut(d.prompt, 60);
       case 'tagalog/review': return 'Tagalog review' + (d.dir === 'say' ? ' (said it)' : '') + ': ' + (d.right ? '✓ ' : '✗ ') + d.tl;

@@ -149,6 +149,30 @@
   var idn = 0;
   function newId(now) { return (now || new Date()).getTime().toString(36) + '-' + (++idn); }
 
+  /* 892: the 15-minute version of a day: one round of each superset (sets: 1), same moves, weights and order. It
+     counts as a full workout (streaks, week dots, advice-free days). Offered over the holidays (23 Dec - 2 Jan) and
+     from 8 pm, when a full ~30 minutes is least likely to fit; he can pick it any time from Move. */
+  function items(day, quick) {
+    var p = PROGRAM[day]; if (!p) return [];
+    return quick ? p.items.map(function (it) { var o = {}; for (var k in it) o[k] = it[k]; o.sets = 1; return o; }) : p.items;
+  }
+  function offerQuick(now) {
+    now = now || new Date();
+    var m = now.getMonth() + 1, d = now.getDate();
+    return (m === 12 && d >= 23) || (m === 1 && d <= 2) || now.getHours() >= 20;
+  }
+  /* Is today's workout (the open one, or the next one he starts today) the 15-minute version? */
+  function isQuick(state, now) {
+    var open = openSession(state, now);
+    return open ? !!open.quick : state.quickDay === iso(now || new Date());
+  }
+  /* Picks the 15-minute version (on) or the full one for today: the open session, else the next one started today. */
+  function setQuick(state, on, now) {
+    var open = openSession(state, now);
+    if (open) { if (on) open.quick = true; else delete open.quick; }
+    if (on) state.quickDay = iso(now || new Date()); else delete state.quickDay;
+  }
+
   function sessionsWithSets(state) { return state.sessions.filter(function (s) { return s.sets && s.sets.length; }); }
   function historyWithSets(state) { return (state.history || []).filter(function (h) { return h && Array.isArray(h.sets) && h.sets.some(function (v) { return +v > 0; }); }); }
   function latestByDate(arr) {
@@ -223,6 +247,7 @@
     if (open) return open;
     closeStale(state, now);
     var s = { id: newId(now), date: iso(now), day: day, start: now.toISOString(), end: null, sets: [] };
+    if (state.quickDay === iso(now)) s.quick = true; // 892
     // an empty session left behind is replaced (one with removed sets is kept, closed, so the PC still hears of them)
     state.sessions = state.sessions.filter(function (x) { return x.sets.length || x.end || (x.removed && x.removed.length); });
     state.sessions.forEach(function (x) { if (!x.sets.length && !x.end) x.end = x.start; });
@@ -286,8 +311,8 @@
 
   /* After set n of item idx: a superset partner still due this round -> 20 s transition; another round -> rest;
      last round -> rest, then the next group. Same rules as the sheet's getRestInfo. */
-  function restInfo(day, idx, n) {
-    var plan = PROGRAM[day].items, cur = plan[idx];
+  function restInfo(day, idx, n, quick) {
+    var plan = items(day, quick), cur = plan[idx];
     if (!cur || !cur.rest) return { secs: 0, label: '' };
     var group = plan.filter(function (e) { return e.group === cur.group; });
     var pos = group.indexOf(cur);
@@ -308,13 +333,13 @@
 
   function logSet(state, day, idx, val, weight, now) {
     now = now || new Date();
-    var s = startSession(state, day, now), item = PROGRAM[day].items[idx];
+    var s = startSession(state, day, now), item = items(day, s.quick)[idx];
     var n = s.sets.filter(function (x) { return x.i === idx; }).length + 1;
     var set = { i: idx, ex: item.ex, n: n, val: +val, w: cleanWeight(weight), at: now.toISOString() };
     s.sets.push(set);
     if (set.w != null) state.weights[item.ex] = set.w;
     clearRest(state, s.date); // he trained after all: that day isn't a rest day any more (the PC drops it too)
-    return { set: set, rest: n <= item.sets ? restInfo(day, idx, n) : { secs: 0, label: '' } };
+    return { set: set, rest: n <= item.sets ? restInfo(day, idx, n, s.quick) : { secs: 0, label: '' } };
   }
 
   function undoSet(state, now) {
@@ -387,13 +412,17 @@
     });
     state.sessions.forEach(function (s) {
       var sets = s.sets.filter(function (x) { return x.ex === name; });
-      if (sets.length) out.push({ date: s.date, sets: sets.map(function (x) { return x.val; }), w: sets[sets.length - 1].w, session: s.id });
+      if (sets.length) { var pf = { date: s.date, sets: sets.map(function (x) { return x.val; }), w: sets[sets.length - 1].w, session: s.id }; if (s.quick) pf.quick = true; out.push(pf); }
     });
     out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
     return out;
   }
+  /* The newest performance advice builds on: a full workout's, not a 15-minute one's (892: one fresh set says nothing
+     about "top of the range on every set"), unless he has only done the short version of it. */
   function last(state, name, exceptSession) {
     var p = performances(state, name).filter(function (x) { return !exceptSession || x.session !== exceptSession; });
+    var full = p.filter(function (x) { return !x.quick; });
+    if (full.length) return full[full.length - 1];
     return p.length ? p[p.length - 1] : null;
   }
   /* Best single set for an exercise across app sessions and non-duplicate sheet rows: heaviest weight first,
@@ -862,6 +891,7 @@
     if (s.weightStepKg === 1 || s.weightStepKg === 2 || s.weightStepKg === 2.5) d.weightStepKg = s.weightStepKg;
     if (isDate(s.dbAsked)) d.dbAsked = s.dbAsked;
     if (s.target === 2) d.target = 2;
+    if (isDate(s.quickDay)) d.quickDay = s.quickDay; // 892
     if (isDate(s.twoAsked)) d.twoAsked = s.twoAsked;
     if (typeof s.age === 'number') { var ag = cleanAge(s.age); if (ag != null) d.age = ag; }
     Object.keys(s.weights || {}).forEach(function (k) { var w = cleanWeight(s.weights[k]); if (EX[k] && typeof s.weights[k] === 'number' && w != null) d.weights[k] = w; });
@@ -892,6 +922,7 @@
       var rm = (Array.isArray(x.removed) ? x.removed : []).filter(function (r) { return r && typeof r.at === 'string' && !isNaN(Date.parse(r.at)); })
         .slice(-50).map(function (r) { return { at: r.at, i: +r.i || 0 }; });
       if (rm.length) ses.removed = rm; // as the app keeps it: only when a set was taken back (a restore comes back unchanged)
+      if (x.quick === true) ses.quick = true; // 892: the 15-minute version
       d.sessions.push(ses);
     });
     (Array.isArray(s.history) ? s.history : []).forEach(function (h) {
@@ -919,7 +950,7 @@
     return d;
   }
 
-  var api = { adviceKinds: adviceKinds, lastDoneAt: lastDoneAt, fourWeeks: fourWeeks, SORE_LEVELS: SORE_LEVELS, askSore: askSore, setSore: setSore, soreOn: soreOn, targetOf: targetOf, offerTwo: offerTwo, REST_REASONS: REST_REASONS, restOn: restOn, logRest: logRest, clearRest: clearRest, restThisWeek: restThisWeek, askDumbbells: askDumbbells, today: today, EX: EX, PROGRAM: PROGRAM, ORDER: ORDER, WEEK_TARGET: WEEK_TARGET, ARCHIVE_DAYS: ARCHIVE_DAYS, defaults: defaults, nextDay: nextDay, openSession: openSession, activeTime: activeTime, finishedToday: finishedToday, reopen: reopen, editSet: editSet,
+  var api = { items: items, offerQuick: offerQuick, isQuick: isQuick, setQuick: setQuick, adviceKinds: adviceKinds, lastDoneAt: lastDoneAt, fourWeeks: fourWeeks, SORE_LEVELS: SORE_LEVELS, askSore: askSore, setSore: setSore, soreOn: soreOn, targetOf: targetOf, offerTwo: offerTwo, REST_REASONS: REST_REASONS, restOn: restOn, logRest: logRest, clearRest: clearRest, restThisWeek: restThisWeek, askDumbbells: askDumbbells, today: today, EX: EX, PROGRAM: PROGRAM, ORDER: ORDER, WEEK_TARGET: WEEK_TARGET, ARCHIVE_DAYS: ARCHIVE_DAYS, defaults: defaults, nextDay: nextDay, openSession: openSession, activeTime: activeTime, finishedToday: finishedToday, reopen: reopen, editSet: editSet,
     editPastSet: editPastSet, recentFinished: recentFinished, startSession: startSession, endSession: endSession, compact: compact, restInfo: restInfo, logSet: logSet, undoSet: undoSet, performances: performances,
     last: last, bestSet: bestSet, ready: ready, hardSteps: hardSteps, hardLevel: hardLevel, nextHard: nextHard, setHard: setHard, doingText: doingText, stepFor: stepFor, LB_PER_KG: LB_PER_KG, wUnit: wUnit, showW: showW, toLb: toLb, wText: wText, stepKg: stepKg, nextWeight: nextWeight, lighterWeight: lighterWeight, advice: advice, weekStats: weekStats, weekVolume: weekVolume, volumeAdvice: volumeAdvice, AREA: AREA, AREAS: AREAS, coach: coach, parseCsv: parseCsv, importSheetCsv: importSheetCsv,
     AGE_NORMS: AGE_NORMS, cleanAge: cleanAge, ageBracket: ageBracket, benchmark: benchmark, weeklyTrend: weeklyTrend, exerciseSeries: exerciseSeries,
