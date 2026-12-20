@@ -682,7 +682,13 @@
         '<p class="meta ui">Finished ' + esc(W.PROGRAM[fin.day].title) + '. Next: ' + esc(plan.title) + '.</p><div class="row ui"><a class="btn" href="#workout">Open</a></div>';
     }
     return '<div class="meta ui">Workout</div><div class="row"><h3 class="grow">' + (open ? 'In progress: ' : 'Next: ') + esc(plan.title) + '</h3>' + weekDots() + '</div>' +
-      '<p class="meta ui">' + esc(W.coach(S, now(), meOpts())) + '</p><div class="row ui"><a class="btn primary" href="#workout">' + (open ? 'Carry on' : 'Start') + '</a>' + roughRest(open) + '</div>';
+      '<p class="meta ui">' + esc(W.coach(S, now(), meOpts())) + '</p><div class="row ui" style="flex-wrap:wrap"><a class="btn primary" href="#workout">' + (open ? 'Carry on' : 'Start') + '</a>' + quickLink(open) + roughRest(open) + '</div>';
+  }
+  /* 893: the 15-minute version (892) from Home: over the holidays and from 8 pm, before a workout is under way and
+     unless today is a rest day; one tap picks it and opens Move. Once picked, Start opens it as is. */
+  function quickLink(open) {
+    if (open || W.restOn(S, W.iso(now())) || W.isQuick(S, now()) || !W.offerQuick(now())) return '';
+    return '<a class="btn" href="#workout" id="wo-home-quick" data-wo-quick="1">15-minute version</a>';
   }
   /* A rough night (today's check-in: very short sleep or low energy): one tap makes today a rest day ("Tired"),
      never a missed workout. Not once he has said "Not for me" to it, nor with a workout under way or a rest logged. */
@@ -697,6 +703,8 @@
   }
   function wireCard(el) {
     el.addEventListener('click', function (e) {
+      var q = e.target.closest('[data-wo-quick]');
+      if (q) { W.setQuick(S, true, now()); save(); return; } // the link then opens Move as the 15-minute day
       var b = e.target.closest('[data-rough-rest]'); if (!b) return;
       var why = b.dataset.roughRest === 'Sick' ? 'Sick' : 'Tired';
       W.logRest(S, W.iso(now()), why, new Date(), why === 'Sick' ? { fromCheckin: true } : null); save();
