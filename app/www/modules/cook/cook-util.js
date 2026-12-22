@@ -1,4 +1,4 @@
-/* Cooking helpers with no Cooking state: shrink a photo for Claude, copy text to the clipboard.
+/* Cooking helpers with no Cooking state: shrink a photo for Claude (and a chat-bubble preview), copy text to the clipboard.
    Moved out of cook.js for code health (704); loaded before cook.js in index.html. */
 (function (root) {
   'use strict';
@@ -36,6 +36,26 @@
       reader.readAsDataURL(file);
     });
   }
+  // 899: a small preview of a photo for his chat bubble (data: URL, ~240 px); null when the browser can't draw it
+  function thumbFromB64(b64, maxDim) {
+    return new Promise(function (res) {
+      if (typeof b64 !== 'string' || !b64) return res(null);
+      var img = new Image(), md = maxDim || 240;
+      img.onerror = function () { res(null); };
+      img.onload = function () {
+        try {
+          var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+          if (!w || !h) return res(null);
+          var k = Math.min(1, md / Math.max(w, h));
+          var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          var out = c.toDataURL('image/jpeg', 0.6);
+          res(/^data:image\/jpeg;base64,/.test(out) && out.length <= 30000 ? out : null);
+        } catch (e) { res(null); }
+      };
+      img.src = 'data:image/jpeg;base64,' + b64;
+    });
+  }
   function copyToClipboard(txt, okMsg, badMsg) {
     if (!txt) return;
     var p = navigator.clipboard && typeof navigator.clipboard.writeText === 'function'
@@ -54,5 +74,5 @@
     p.then(function () { root.WL.toast(okMsg); }, function () { root.WL.toast(badMsg); });
   }
 
-  root.CookUtil = { compressImage: compressImage, copyToClipboard: copyToClipboard };
+  root.CookUtil = { compressImage: compressImage, thumbFromB64: thumbFromB64, copyToClipboard: copyToClipboard };
 })(typeof window !== 'undefined' ? window : this);

@@ -12,6 +12,7 @@
   loadFix();
   var targetWho = 'me', targetRange = 'day', logDateOverride = null, foodKeyFn = null, foodTrigger = null;
   var chatBusy = false, chatWait = 0, chatDraft = '', chatResult = '', peopleOpen = false;
+  var chatPic = null, chatPicBusy = false; // 899: the photo picked for his next chat message ({img, thumb}), not saved
   var planBusy = false, photoBusy = false, photoErr = '', planErr = '', nutriBusyId = '', nutriErr = '', pendingNutriId = '';
   var shopBusy = false, shopErr = '', shopEditing = false; // cook-shop: prices at his stores
   var say = { text: '', res: null, done: null, listening: false, error: '' }; // 744: #cook/say (Tell Cooking)
@@ -318,6 +319,7 @@
     if (!r.ok) { P.addMessage(S, 'claude', 'Sorry, my reply came out garbled. Could you say that again?', realNow(), { err: true }); chatResult = ''; }
     else chatResult = r.planned ? 'Updated the week’s meals' + (r.marked ? ' and ' + r.marked + ' change' + (r.marked === 1 ? '' : 's') : '') + '.'
       : r.marked ? 'Marked ' + r.marked + ' meal' + (r.marked === 1 ? '' : 's') + ' on the week.' : r.people ? 'Updated who’s eating.' : '';
+    if (r.ok && P.dropChatImages) P.dropChatImages(S, askedAt); // 899: Claude has seen the photo; its preview stays
     return r;
   }
   function askChat() {
@@ -346,8 +348,12 @@
     });
   }
   function sendChat(text) {
-    text = String(text || '').trim(); if (!text || P.get(S).waiting && chatBusy) return;
-    P.addMessage(S, 'me', text, realNow()); chatDraft = ''; save();
+    text = String(text || '').trim();
+    var pic = chatPic;
+    if ((!text && !pic) || chatPicBusy || P.get(S).waiting && chatBusy) return;
+    // 899: a photo goes with this message (a photo on its own is fine too)
+    P.addMessage(S, 'me', text || '📷 Photo', realNow(), pic ? { photo: pic.thumb || true, img: pic.img } : null);
+    chatDraft = ''; chatPic = null; save();
     askChat();
     if (curTab === 'chat') scrollChat();
   }
@@ -466,6 +472,7 @@
       planBusy: planBusy, planErr: planErr, photoBusy: photoBusy, photoErr: photoErr,
       nutriBusyId: nutriBusyId, nutriErr: nutriErr,
       peopleOpen: peopleOpen, chatBusy: chatBusy, chatWait: chatWait, chatDraft: chatDraft, chatResult: chatResult,
+      chatPic: chatPic, chatPicBusy: chatPicBusy,
       queuedChatText: queuedChatText(),
       shop: { busy: shopBusy, err: shopErr, editing: shopEditing, now: rn, queued: queuedFor('cook-shop'),
         queuedText: WL.pc && WL.pc.queuedText ? WL.pc.queuedText() : '', cancelHtml: WL.pc && WL.pc.cancelHtml }
@@ -1157,6 +1164,27 @@
       if (form) form.onsubmit = function (e) { e.preventDefault(); if (ta) sendChat(ta.value); var t2 = $('#ck-chat-in', view); if (t2) t2.focus(); };
       if (ta) ta.onkeydown = function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit ? form.requestSubmit() : form.onsubmit(e); } };
       $$('[data-chat-chip]', view).forEach(function (b) { b.onclick = function () { sendChat(b.dataset.chatChip); }; });
+      // 899: a photo for the next message: shrunk like the fridge photo, shown above Send until it goes or is removed
+      var cpi = $('#ck-chat-photo-in', view);
+      if (cpi) cpi.onchange = function () {
+        var f = cpi.files && cpi.files[0]; cpi.value = '';
+        if (!f || chatPicBusy) return;
+        chatPicBusy = true; chatRender();
+        compressImage(f).then(function (b64) {
+          clearNativePhoto();
+          return window.CookUtil.thumbFromB64(b64).then(function (thumb) { return { img: b64, thumb: thumb }; });
+        }).then(function (pic) {
+          chatPicBusy = false; chatPic = pic;
+          // then the box, so he can say what the photo is about (unless he's typing there already)
+          if (onCook() && curTab === 'chat') { chatRender(); var ci = $('#ck-chat-in', view); if (ci && document.activeElement !== ci) try { ci.focus({ preventScroll: true }); } catch (e) {} }
+        }, function (err) {
+          clearNativePhoto(); chatPicBusy = false;
+          if (onCook() && curTab === 'chat') chatRender();
+          WL.toast((err && err.message) || 'Could not use that photo.');
+        });
+      };
+      var cpr = $('#ck-chat-photo-rm', view);
+      if (cpr) cpr.onclick = function () { chatPic = null; chatRender(); var l = $('#ck-chat-photo-lbl', view); if (l) l.focus(); };
       var rt = $('#ck-chat-retry', view); if (rt) rt.onclick = function () { askChat(); };
       var ag = $('#ck-chat-again', view); if (ag) ag.onclick = function () { askChat(); };
       var cp = $('#ck-chat-price', view); if (cp) cp.onclick = function () { askPrices(); location.hash = '#cook/pantry'; };

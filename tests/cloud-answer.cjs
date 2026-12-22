@@ -394,4 +394,22 @@ test('858: rows: answers/guide-<slug>.json becomes a coach-guide row, and a guid
   assert.deepStrictEqual(back['guide-sleep-and-cups'].answer, g);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+test('899: a queued cook-chat message with a photo: the photo is saved next to the prompt and Claude may Read it; a phone-sent path is ignored', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chatpic-')), sf = path.join(dir, 'sync.json');
+  const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0xff, 0xd9]).toString('base64');
+  const msgs = [{ who: 'him', text: 'What can I make with this?', at: '2026-12-22T15:00:00Z', photo: true }];
+  fs.writeFileSync(sf, JSON.stringify({ app: 'wellness', stores: {}, acked: [], requests: [
+    { id: 'cpic', task: 'cook-chat', at: '2026-12-22T15:00:05Z', input: { today: '2026-12-22', messages: msgs, imageBase64: jpg, photoAt: '2026-12-22T15:00:00Z' } },
+    { id: 'cnopic', task: 'cook-chat', at: '2026-12-22T15:01:00Z', input: { today: '2026-12-22', messages: msgs, photopath: '/etc/passwd' } }
+  ] }));
+  const l = T.prepare(sf, dir, null, new Date('2026-12-22T15:02:00Z'));
+  const a = l.find((x) => x.id === 'cpic'), b = l.find((x) => x.id === 'cnopic');
+  assert.strictEqual(a.tools, 'Read'); assert.strictEqual(b.tools, '');
+  const pa = fs.readFileSync(path.join(dir, 'cpic.prompt.md'), 'utf8'), pb = fs.readFileSync(path.join(dir, 'cnopic.prompt.md'), 'utf8');
+  const pic = path.join(path.resolve(dir), 'cpic.jpg');
+  assert.ok(pa.includes('Read at: ' + pic) && fs.readFileSync(pic).equals(Buffer.from(jpg, 'base64')), pa.slice(0, 300));
+  assert.ok(!pb.includes('/etc/passwd') && !pb.includes('Read at:'));
+  assert.ok(!/\{\{[a-z]+\}\}/.test(pa + pb), 'every placeholder filled');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
 console.log(n + ' cloud-answer tests passed');

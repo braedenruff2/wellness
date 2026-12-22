@@ -62,7 +62,7 @@
         { id: 'child', name: '{child}', kind: 'toddler', eats: true }
       ],
       household: '',   // free text from the chat ("Lola eats with us on Sundays")
-      chat: [],        // {id, who: 'me'|'claude', text, at, chips?}
+      chat: [],        // {id, who: 'me'|'claude', text, at, chips?, photo? (preview data: URL, or true), img? (899: the photo sent, until Claude answers)}
       waiting: null,   // {id (cloud request id or 'pc'), at, text}
       meals: {},       // 'YYYY-MM-DD|meal' -> {title, adult: {...}, child: {...}} (Claude's estimates per serving)
       days: {},        // 'YYYY-MM-DD' -> {out: bool, note, snack: {title, adult, child}}
@@ -109,6 +109,12 @@
   }
 
   var CHAT_MAX = 80, CHAT_FULL = 30, CHAT_SHORT = 600;
+  // 899: photos in the chat. The preview (a small JPEG data: URL) stays on the newest 8 photo messages (older ones keep
+  // only "there was a photo"); the photo itself (base64 JPEG, as the fridge photo) is kept only on the newest message
+  // that has one, and only until Claude answers (dropChatImages), so storage and the sync file stay small.
+  var THUMB_RE = /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/, IMG_RE = /^[A-Za-z0-9+\/=]+$/, THUMB_MAX = 30000, IMG_MAX = 750000, THUMBS_KEPT = 8;
+  function cleanThumb(t) { return typeof t === 'string' && t.length <= THUMB_MAX && THUMB_RE.test(t) ? t : (t ? true : null); }
+  function cleanImg(t) { return typeof t === 'string' && t.length >= 16 && t.length <= IMG_MAX && IMG_RE.test(t) ? t : null; }
   // 639: keep the newest 30 chat messages whole; older ones trim to 600 chars so 80 long messages never crowd WebView storage
   function trimChat(chat) {
     if (chat.length > CHAT_MAX) chat.splice(0, chat.length - CHAT_MAX);
@@ -119,6 +125,12 @@
         m.text = m.text.slice(0, CHAT_SHORT).replace(/\s+$/, '');
         m.cut = true;
       }
+    }
+    var thumbs = 0, img = false;
+    for (var j = chat.length - 1; j >= 0; j--) {
+      var c = chat[j]; if (!c) continue;
+      if (typeof c.photo === 'string' && ++thumbs > THUMBS_KEPT) c.photo = true;
+      if (c.img) { if (img) delete c.img; img = true; }
     }
   }
 
@@ -136,6 +148,10 @@
       if (m.err) x.err = true;
       if (m.cut) x.cut = true;
       if (m.planned) x.planned = true;
+      if (m.who === 'me') {
+        var ph = cleanThumb(m.photo); if (ph) x.photo = ph;
+        var im = cleanImg(m.img); if (im) { x.img = im; if (!x.photo) x.photo = true; }
+      }
       d.chat.push(x);
     });
     trimChat(d.chat);
@@ -814,6 +830,23 @@
   /* ---- the chat ---- */
   var idSeq = 0;
   function msgId(now) { return 'm' + now.getTime().toString(36) + (++idSeq); }
+  // 899: his newest message with a photo that Claude hasn't answered yet (or null)
+  function chatPhoto(state) {
+    var chat = get(state).chat;
+    for (var i = chat.length - 1; i >= 0; i--) {
+      var m = chat[i];
+      if (m.who === 'claude' && !m.err) return null;
+      if (m.who === 'me' && m.img) return m;
+    }
+    return null;
+  }
+  // 899: once Claude has answered, the photos he has seen go (the previews stay). askedAt: when that question was sent;
+  // a photo sent after it (still waiting for its own answer) stays
+  function dropChatImages(state, askedAt) {
+    var n = 0, cut = Date.parse(askedAt);
+    get(state).chat.forEach(function (m) { if (m.img && (isNaN(cut) || Date.parse(m.at) <= cut)) { delete m.img; n++; } });
+    return n;
+  }
   function addMessage(state, who, text, now, extra) {
     var p = get(state);
     var t = cleanMultiline(text, 3000); if (!t) return null;
@@ -821,6 +854,11 @@
     if (extra && Array.isArray(extra.chips)) { var ch = extra.chips.map(function (c) { return cleanText(c, 80); }).filter(Boolean).slice(0, 4); if (ch.length) m.chips = ch; }
     if (extra && extra.err) m.err = true;
     if (extra && extra.planned) m.planned = true;
+    if (who === 'me' && extra && (extra.photo || extra.img)) {
+      var ph = cleanThumb(extra.photo), im = cleanImg(extra.img);
+      if (ph || im) m.photo = ph || true;
+      if (im) m.img = im;
+    }
     p.chat.push(m);
     trimChat(p.chat);
     return m;
@@ -874,8 +912,16 @@
       pantry: (state.pantry || []).filter(function (x) { return x.status !== 'out' && !isCookedFrozen(x); }).slice(0, 25).map(function (x) { var dl = Kc.daysUntilExpiry(x, now); return x.name + (dl != null && dl <= 3 ? ' (use in ' + Math.max(0, dl) + ' d)' : ''); }),
       workout: ex.workout || {},
       recentMeals: (state.logs || []).slice(0, 10).map(function (l) { return l.who === 'child' ? 'child ' + l.date + ': ' + l.offered + ' (' + l.ate + ')' : 'me ' + l.date + ': ' + l.text; }),
-      messages: p.chat.filter(function (m) { return !m.err; }).slice(-16).map(function (m) { return { who: m.who === 'me' ? 'him' : 'claude', text: m.text.slice(0, 1500), at: m.at }; })
+      messages: p.chat.filter(function (m) { return !m.err; }).slice(-16).map(function (m) {
+        var x = { who: m.who === 'me' ? 'him' : 'claude', text: m.text.slice(0, 1500), at: m.at };
+        if (m.photo) x.photo = true; // 899: this message came with a photo
+        return x;
+      })
     };
+    // 899: the photo of his newest message(s) since Claude's last reply goes with the request (the PC link and the
+    // cloud save it to a file Claude reads); older photos were already seen
+    var pm = chatPhoto(state);
+    if (pm) { out.imageBase64 = pm.img; out.photoAt = pm.at; }
     // 692: he chose ¾ size (684): the app shrinks the amounts itself, so Claude writes normal ones
     if (Kc.cookSmaller && Kc.cookSmaller(state)) out.cookSmaller = true;
     return out;
@@ -1009,7 +1055,7 @@
     defaults: defaults, validate: validate, get: get, cleanEst: cleanEst,
     setPerson: setPerson, removePerson: removePerson, setGuests: setGuests, eaters: eaters, markDayOut: markDayOut,
     slotEstimate: slotEstimate, targetsFor: targetsFor, pastSlotConfirmed: pastSlotConfirmed, weekNutrition: weekNutrition, gaps: gaps,
-    addMessage: addMessage, chatInput: chatInput, applyChat: applyChat, prune: prune,
+    addMessage: addMessage, chatInput: chatInput, chatPhoto: chatPhoto, dropChatImages: dropChatImages, applyChat: applyChat, prune: prune,
     COOKED_DAYS: COOKED_DAYS, setCooked: setCooked, freezeCooked: freezeCooked, thawCooked: thawCooked, madeFromFreezer: madeFromFreezer, unmadeFromFreezer: unmadeFromFreezer, freezerDish: freezerDish, isCookedFrozen: isCookedFrozen, freezerItemFor: freezerItemFor, cookedAsked: cookedAsked, eatCooked: eatCooked, cookedList: cookedList,
     clearTakenFrom: clearTakenFrom, dropCooked: dropCooked, planCookedFirst: planCookedFirst, holidayDay: holidayDay, setHoliday: setHoliday, setLightDay: setLightDay, feastDishes: feastDishes, bringRecipe: bringRecipe, shortTitle: shortTitle, HOLIDAY_KINDS: HOLIDAY_KINDS, suggestSmaller: suggestSmaller, hideSmaller: hideSmaller, takeCookedForSlot: takeCookedForSlot, releaseCookedForSlot: releaseCookedForSlot, fromFridge: fromFridge, goneCooked: goneCooked, wasteCount: wasteCount, wasteLine: wasteLine, tooMuchFood: tooMuchFood, mostWasted: mostWasted, setDishSmaller: setDishSmaller
   };

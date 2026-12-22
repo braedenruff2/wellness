@@ -1565,4 +1565,60 @@ test('844: every field chatInput can send is named in the cook-chat prompt (a ne
   const missing = [...keys].filter((k) => PLAIN.indexOf(k) < 0 && !new RegExp('`' + k + '[`:]').test(prompt));
   assert.deepStrictEqual(missing, []);
 });
+// 899: photos in the chat
+const IMG = 'A'.repeat(4000) + '==', THUMB = 'data:image/jpeg;base64,' + 'B'.repeat(200);
+test('899: a photo goes with his message, only until Claude answers; the preview stays', () => {
+  const s = fresh();
+  const t0 = new Date(2026, 11, 9, 9, 0), t1 = new Date(2026, 11, 9, 9, 1), t2 = new Date(2026, 11, 9, 9, 5);
+  P.addMessage(s, 'me', 'What can I make with this?', t0, { photo: THUMB, img: IMG });
+  const m = P.get(s).chat[0];
+  assert.strictEqual(m.photo, THUMB); assert.strictEqual(m.img, IMG);
+  let inp = P.chatInput(s, NOW);
+  assert.strictEqual(inp.imageBase64, IMG); assert.strictEqual(inp.photoAt, t0.toISOString());
+  assert.strictEqual(inp.messages[0].photo, true);
+  assert.ok(!JSON.stringify(inp.messages).includes(IMG) && !JSON.stringify(inp.messages).includes(THUMB), 'messages carry only a flag');
+  // an error reply doesn't count as seen: "Ask again" sends the photo again
+  P.addMessage(s, 'claude', 'Could not reach Claude.', t1, { err: true });
+  assert.strictEqual(P.chatInput(s, NOW).imageBase64, IMG);
+  assert.ok(P.applyChat(s, { reply: 'That looks like pechay: a quick garlic stir-fry.' }, t2, t1.toISOString()).ok);
+  assert.strictEqual(P.dropChatImages(s, t1.toISOString()), 1);
+  assert.strictEqual(P.get(s).chat[0].img, undefined); assert.strictEqual(P.get(s).chat[0].photo, THUMB);
+  inp = P.chatInput(s, NOW);
+  assert.strictEqual(inp.imageBase64, undefined); assert.strictEqual(inp.photoAt, undefined);
+  assert.strictEqual(inp.messages[0].photo, true);
+});
+test('899: a photo sent after the question that was answered stays for its own answer; only the newest is sent', () => {
+  const s = fresh();
+  const a = new Date(2026, 11, 9, 9, 0), b = new Date(2026, 11, 9, 9, 2), c = new Date(2026, 11, 9, 9, 3);
+  P.addMessage(s, 'me', 'one', a, { photo: THUMB, img: IMG });
+  P.addMessage(s, 'me', 'two', c, { photo: THUMB, img: IMG.replace(/^A/, 'C') });
+  assert.strictEqual(P.get(s).chat.filter((m) => m.img).length, 1, 'only the newest photo is kept');
+  assert.ok(P.get(s).chat[0].photo, 'the older one keeps its preview');
+  assert.strictEqual(P.chatInput(s, NOW).imageBase64[0], 'C');
+  assert.strictEqual(P.dropChatImages(s, b.toISOString()), 0, 'the answer to an earlier question leaves the newer photo');
+  assert.strictEqual(P.dropChatImages(s, 'garbage'), 1, 'no time: all go');
+});
+test('899: bad photo data is never kept; only his messages carry photos; old previews let go past 8', () => {
+  const s = fresh();
+  assert.ok(P.addMessage(s, 'me', 'x', NOW, { photo: 'javascript:alert(1)', img: '<script>' }));
+  let m = P.get(s).chat[0];
+  assert.strictEqual(m.img, undefined); assert.strictEqual(m.photo, true, 'a bad preview becomes "there was a photo"');
+  assert.strictEqual(P.addMessage(s, 'claude', 'hi', NOW, { photo: THUMB, img: IMG }).photo, undefined, 'only his messages have photos');
+  assert.strictEqual(P.addMessage(s, 'me', 'plain', NOW).photo, undefined);
+  assert.strictEqual(P.addMessage(s, 'me', 'big', NOW, { photo: 'data:image/jpeg;base64,' + 'A'.repeat(40000) }).photo, true, 'an oversized preview is let go');
+  for (let i = 0; i < 12; i++) P.addMessage(s, 'me', 'p' + i, new Date(NOW.getTime() + i * 1000), { photo: THUMB });
+  const thumbs = P.get(s).chat.filter((x) => typeof x.photo === 'string');
+  assert.strictEqual(thumbs.length, 8); assert.strictEqual(thumbs[7].text, 'p11');
+  assert.ok(P.get(s).chat.filter((x) => x.photo === true).length >= 5);
+});
+test('899: a backup round trip keeps previews and an unanswered photo, drops junk', () => {
+  const s = fresh();
+  P.addMessage(s, 'me', 'with photo', NOW, { photo: THUMB, img: IMG });
+  P.get(s).chat.push({ id: 'z1', who: 'me', text: 'hostile', at: NOW.toISOString(), photo: 'data:text/html;base64,AAAA', img: 'not base64!' });
+  P.get(s).chat.push({ id: 'z2', who: 'claude', text: 'reply', at: NOW.toISOString(), photo: THUMB, img: IMG });
+  const v = P.validate(JSON.parse(JSON.stringify(P.get(s))));
+  assert.strictEqual(v.chat[0].photo, THUMB); assert.strictEqual(v.chat[0].img, IMG);
+  assert.strictEqual(v.chat[1].photo, true); assert.strictEqual(v.chat[1].img, undefined);
+  assert.strictEqual(v.chat[2].photo, undefined); assert.strictEqual(v.chat[2].img, undefined);
+});
 console.log(n + ' planner unit tests passed');

@@ -24,9 +24,10 @@ def main():
         try:
             if task not in W.TASKS: raise ValueError("unknown task " + str(task))
             if not isinstance(inp, dict): raise ValueError("input must be an object")
-            photo_b64 = inp.get("imageBase64") if task == "cook-photo" and isinstance(inp.get("imageBase64"), str) else None
-            inp = {k: (v[:W.MAX_TEXT] if isinstance(v, str) else v) for k, v in list(inp.items())[:20] if k != "imageBase64"}
-            if task == "cook-photo" and photo_b64:
+            # cook-photo's photo, or one sent with a cook-chat message (899): saved for Claude to Read
+            photo_b64 = inp.get("imageBase64") if task in ("cook-photo", "cook-chat") and isinstance(inp.get("imageBase64"), str) else None
+            inp = {k: (v[:W.MAX_TEXT] if isinstance(v, str) else v) for k, v in list(inp.items())[:20] if k not in ("imageBase64", "photopath")}
+            if photo_b64:
                 import base64
                 raw = base64.b64decode(photo_b64)
                 pfile = os.path.join(work, str(r["id"]) + ".jpg")

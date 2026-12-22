@@ -243,8 +243,12 @@
   function bubble(m, ctx) {
     var mine = m.who === 'me';
     var cutHtml = m.cut ? (/\u2026$/.test(m.text) ? ' ' : '… ') + '<span class="ck-cut">(shortened)</span>' : '';
-    return '<li class="ck-msg ' + (mine ? 'ck-me' : 'ck-claude') + (m.err ? ' ck-err' : '') + '" data-msg="' + esc(m.id) + '">' +
-      '<span class="sr">' + (mine ? 'You' : 'Claude') + ': </span>' + esc(ctx.pers(m.text)).replace(/\n/g, '<br>') + cutHtml + '</li>';
+    // 899: a photo he sent: its preview (or a plain "Photo" line once the preview has been let go)
+    var pic = !mine || !m.photo ? '' : typeof m.photo === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(m.photo)
+      ? '<img class="ck-msg-img" src="' + m.photo + '" alt="Your photo">' : '<span class="ck-msg-nopic" aria-hidden="true">📷</span><span class="sr">(with a photo)</span> ';
+    var txt = mine && m.photo && m.text === '📷 Photo' ? (pic && /<img/.test(pic) ? '' : 'Photo') : ctx.pers(m.text);
+    return '<li class="ck-msg ' + (mine ? 'ck-me' : 'ck-claude') + (m.err ? ' ck-err' : '') + (pic ? ' ck-has-pic' : '') + '" data-msg="' + esc(m.id) + '">' +
+      '<span class="sr">' + (mine ? 'You' : 'Claude') + ': </span>' + pic + esc(txt).replace(/\n/g, '<br>') + cutHtml + '</li>';
   }
   function chatHtml(S, ctx) {
     var P = root.CookPlan, WL = root.WL, p = P.get(S), msgs = p.chat;
@@ -288,8 +292,13 @@
     if (chips.length) h += '<div class="chips ui" id="ck-chat-chips" style="margin-bottom:8px">' + chips.map(function (c) { return '<button class="chip" type="button" data-chat-chip="' + esc(ctx.pers(c)) + '">' + esc(ctx.pers(c)) + '</button>'; }).join('') + '</div>';
     if (!ctx.askable()) h += '<p class="no ui">To chat with Claude, pair the PC link (Settings › PC link) or turn on Settings › Sync with Google Drive.</p>';
     h += '<form id="ck-chat-form" class="ui"><label class="sr" for="ck-chat-in">Message to Claude</label><textarea id="ck-chat-in" rows="3" maxlength="1500" placeholder="E.g. It’s me, Mama and the baby. Mama cooks Tuesday and Thursday, party Saturday…">' + esc(ctx.chatDraft || '') + '</textarea>' +
+      // 899: a photo for the next message (camera or gallery), with a preview and Remove until it's sent
+      (ctx.chatPic ? '<div class="ck-chat-pic" id="ck-chat-pic">' + (ctx.chatPic.thumb ? '<img src="' + ctx.chatPic.thumb + '" alt="Photo to send">' : '<span aria-hidden="true">📷</span>') +
+        ' <span class="meta">Photo ready: it goes with your message.</span> <button class="link" type="button" id="ck-chat-photo-rm">Remove photo</button></div>' : '') +
       // 848: only while the PC is answering; a reply that didn't come back (app closed) must not lock Send for good
-      '<div class="row" style="margin-top:6px"><button class="primary" type="submit" id="ck-chat-send"' + ((w && w.id === 'pc' && ctx.chatBusy) || !ctx.askable() ? ' disabled' : '') + '>Send</button>' +
+      '<div class="row" style="margin-top:6px"><button class="primary" type="submit" id="ck-chat-send"' + ((w && w.id === 'pc' && ctx.chatBusy) || !ctx.askable() || ctx.chatPicBusy ? ' disabled' : '') + '>Send</button>' +
+      (ctx.askable() ? '<label class="btn ghost" for="ck-chat-photo-in" id="ck-chat-photo-lbl">' + (ctx.chatPicBusy ? 'Getting the photo ready…' : ctx.chatPic ? '📷 Change photo' : '📷 Add a photo') + '</label>' +
+        '<input type="file" id="ck-chat-photo-in" accept="image/*" class="sr"' + (ctx.chatPicBusy ? ' disabled' : '') + '>' : '') +
       (msgs.length ? '<button class="link" type="button" id="ck-chat-clear">Start a new chat</button>' : '') + '</div></form>' +
       '<p class="meta ui" style="margin-top:10px">General everyday family nutrition, not medical or paediatric advice. At home Claude answers through your PC in about a minute; away from home the next cloud run answers.</p>';
     return h;
