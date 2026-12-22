@@ -14,6 +14,7 @@ with exactly the same text, so both paths give the same JSON shape.
 - `{{recent}}`, `{{avoid}}`: JSON lists (`[]` when missing).
 - `{{plandata}}` (cook-chat): the Cooking planner's input as JSON (today, people, the week with each meal's status, nutrition gaps,
   pantry, workout, recent logs, the chat's messages); oldest messages dropped first past 30000 characters.
+- `{{chatphoto}}` (cook-chat, 899): empty, or a paragraph saying his newest message came with a photo and where to Read it (the task then gets the Read tool).
 - `{{phone}}`: `{"checkins": ..., "feedback": ...}` from the input, as JSON, at most 20000 characters (always valid JSON: the oldest feedback, then the oldest check-ins, are left out first).
 - `{{moveadvice}}` (weekly-plan, 863): the phone's `moveAdvice` (Move's per-exercise advice: `[{ex, kind: up/down/same/new, to, last}]`) as JSON, at most 3000 characters; "none sent (older app)" when missing.
 - `{{can}}`: the "what she can already do" sentence (`can_do()` in wellness_pc.py), empty when the input has no `can`.

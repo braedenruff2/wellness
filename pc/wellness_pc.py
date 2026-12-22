@@ -1117,6 +1117,13 @@ def prompt_values(task, inp):
     sd = {k: inp.get(k) for k in ("today", "stores", "items") if k in inp}
     v["shopdata"] = fit_json(sd, 20000, ("items",))
     v["photopath"] = str(inp.get("photopath") or "(photo attached in request)")
+    # 899: a photo he sent with his newest chat message (saved to a file by Jobs.start / cloud_prompts.py)
+    v["chatphoto"] = ""
+    if task == "cook-chat" and inp.get("photopath"):
+        at = str(inp.get("photoAt") or "last")[:40]
+        v["chatphoto"] = (f"His newest message came with a photo (the message with photo: true, sent {at}). "
+                          f"Look at it with Read at: {inp['photopath']}\nSay briefly what you see when it matters to his question, "
+                          "and use it (a dish, a recipe card, the fridge, a receipt, a label). Never guess at things you can't see clearly.\n\n")
     v["can"] = can_do(inp); v["tips"] = tip_notes(inp); v["skills"] = j(SKILLS); v["rules"] = read_prompt("rules")
     v["practising"] = practising(inp)
     return v
@@ -1149,7 +1156,9 @@ def read_prompt(name):
 def prompt_for(task, inp):
     """(prompt, tools allowed) for a task. inp is the phone's checked input. The text is pc/prompts/<task>.md."""
     if task not in TASKS: raise ValueError("unknown task")
-    return fill(read_prompt(task), prompt_values(task, inp)), TOOLS.get(task, "")
+    tools = TOOLS.get(task, "")
+    if task == "cook-chat" and inp.get("photopath"): tools = "Read"   # 899: his message came with a photo to look at
+    return fill(read_prompt(task), prompt_values(task, inp)), tools
 
 
 def run_claude(prompt, tools, turns=12, timeout=None):
@@ -1383,12 +1392,14 @@ class Jobs:
     def start(cls, task, inp):
         if task not in TASKS: raise ValueError("unknown task")
         if not isinstance(inp, dict): raise ValueError("input must be an object")
-        photo_b64 = inp.get("imageBase64") if task == "cook-photo" and isinstance(inp.get("imageBase64"), str) else None
-        inp = {k: (v[:MAX_TEXT] if isinstance(v, str) else v) for k, v in list(inp.items())[:20] if k != "imageBase64"}
+        # cook-photo needs one; a cook-chat message may have one (899)
+        photo_b64 = inp.get("imageBase64") if task in ("cook-photo", "cook-chat") and isinstance(inp.get("imageBase64"), str) else None
+        # the photo's path is only ever the one saved here (899: a path sent by the phone would let Claude Read any file)
+        inp = {k: (v[:MAX_TEXT] if isinstance(v, str) else v) for k, v in list(inp.items())[:20] if k not in ("imageBase64", "photopath")}
         if task in ("advice", "weekly-plan"): inp["summary"] = summarize(14)
         jid = secrets.token_hex(8)
         photo_path = None
-        if task == "cook-photo":
+        if task == "cook-photo" or photo_b64:
             if not photo_b64 or len(photo_b64) > MAX_PHOTO_B64: raise ValueError("photo is missing or too large")
             try: raw = base64.b64decode(photo_b64, validate=True)
             except Exception: raise ValueError("photo data is not valid base64")

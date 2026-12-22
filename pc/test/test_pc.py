@@ -42,7 +42,12 @@ if 'CLAUDE-SESSION-LIMIT' in p:
     print(json.dumps({"type": "result", "subtype": "success", "is_error": True, "result": "You've hit your session limit · resets 12:40am (America/Halifax)"})); sys.exit(1)
 if 'NOT-JSON' in p:
     print('Invalid API key'); sys.exit(1)
-if 'writing his plan for the coming week' in p:
+if 'Look at it with Read at:' in p:  # 899: a cook-chat message with a photo
+    import re as _re
+    m = _re.search(r'Read at:\\s*(\\S+)', p)
+    exists = bool(m and os.path.exists(m.group(1)))
+    ans = json.dumps({"reply": "chat-photo-exists=" + str(exists) + " path=" + (m.group(1) if m else "")})
+elif 'writing his plan for the coming week' in p:
     ans = json.dumps({"headline": "plan " + ("SAW-CHECKIN" if "teething-note" in p else "") + (" SAW-NOTFIT" if "NOT FOR ME" in p else ""),
                       "parts": {"calm": {"focus": "f", "why": "w", "prefer": ["body"]}}, "check": "c"})
 elif 'practical coach' in p:
@@ -613,6 +618,26 @@ args = json.load(open(FAKE + ".args"))
 check("cook-photo allows Read tool only", args[args.index("--tools") + 1] == "Read" and args[args.index("--allowedTools") + 1] == "Read", args)
 check("cook-photo cleans up temp image files after job", not any(f.startswith("cook-photo-") for f in os.listdir(W.STATE)))
 check("cook-photo keeps the usual 12 turns", args[args.index("--max-turns") + 1] == "12", args)
+# 899: a cook-chat message with a photo: saved for Claude to Read, Read only, the file gone after; without one, no tools
+st, r = ask("cook-chat", {"today": "2026-12-22", "messages": [{"who": "him", "text": "What can I make with this?", "at": "2026-12-22T15:00:00Z", "photo": True}],
+                          "imageBase64": _tiny_jpg, "photoAt": "2026-12-22T15:00:00Z"})
+_rep = (r.get("answer") or {}).get("reply", "")
+check("899: cook-chat with a photo saves it for Claude to Read", r.get("state") == "done" and "chat-photo-exists=True" in _rep, r)
+args = json.load(open(FAKE + ".args"))
+check("899: cook-chat with a photo may only Read", args[args.index("--tools") + 1] == "Read" and args[args.index("--allowedTools") + 1] == "Read", args)
+_pp = _rep.split("path=")[-1]
+check("899: the chat photo is deleted after the job", bool(_pp) and not os.path.exists(_pp), _pp)
+st, r = ask("cook-chat", {"today": "2026-12-22", "messages": [{"who": "him", "text": "hi"}], "imageBase64": "!!not base64!!"})
+check("899: cook-chat refuses a broken photo", st == 400 or r.get("state") == "error" or "base64" in json.dumps(r), (st, r))
+st, r = ask("cook-chat", {"today": "2026-12-22", "messages": [{"who": "him", "text": "hi"}], "imageBase64": "A" * (W.MAX_PHOTO_B64 + 4)})
+check("899: cook-chat refuses an oversized photo", st == 400 or r.get("state") == "error" or "too large" in json.dumps(r), (st, r))
+st, r = ask("cook-chat", {"today": "2026-12-22", "messages": [{"who": "him", "text": "hi"}], "photopath": "/etc/passwd"})
+args = json.load(open(FAKE + ".args"))
+check("899: a photopath sent by the phone is ignored (no Read, no path in the prompt)", r.get("state") == "done" and args[args.index("--tools") + 1] == "" and "/etc/passwd" not in json.dumps(r), (args, r))
+_cc0 = W.prompt_for("cook-chat", {"today": "2026-12-22", "messages": [{"who": "him", "text": "hi"}]})
+_cc1 = W.prompt_for("cook-chat", {"today": "2026-12-22", "messages": [{"who": "him", "text": "hi", "photo": True}], "photopath": "/x/p.jpg", "photoAt": "2026-12-22T15:00:00Z"})
+check("899: no photo, no Read and no photo paragraph", _cc0[1] == "" and "Read at:" not in _cc0[0] and "{{" not in _cc0[0], _cc0[1])
+check("899: the photo paragraph names the file and the message", _cc1[1] == "Read" and "Read at: /x/p.jpg" in _cc1[0] and "2026-12-22T15:00:00Z" in _cc1[0], _cc1[1])
 # cook-shop: his stores' prices for what's left to buy: web tools, more turns and time (LIMITS), stores and list in the prompt
 st, r = ask("cook-shop", {"today": "2026-12-14", "stores": [{"name": "Store A", "worth": 0}, {"name": "Store B", "worth": 25}],
                           "items": [{"item": "chicken thighs", "amount": "2 kg chicken thighs", "cat": "meat"}]})

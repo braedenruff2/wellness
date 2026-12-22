@@ -285,3 +285,6 @@ summary { min-height: 44px; box-sizing: border-box; padding: 10px 0; cursor: poi
 .ck-claude.ck-err-old { border-style: dashed; }
 .ck-cut { font-size: .88em; color: var(--soft); }
 .ck-me .ck-cut { color: var(--accent-ink); }
+.ck-msg-img { display: block; max-width: 100%; width: 200px; height: auto; border-radius: 10px; margin: 0 0 6px; }
+.ck-chat-pic { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.ck-chat-pic img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
