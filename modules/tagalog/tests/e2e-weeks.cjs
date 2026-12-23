@@ -99,7 +99,9 @@ const Wb = require('../../../tests/lib/web.cjs');
     await seed(['2026-12-16/1']);
     await page.reload(); await page.waitForSelector('#tl-card-thisweek');
     assert.strictEqual(await page.getAttribute('#tl-card-thisweek', 'href'), '#tagalog/l/2026-12-16/2');
-    // Thu 24 Dec: week 4 is more than a week old: no offer
+    // Thu 24 Dec: week 4 is more than a week old: no offer (a newer bundled week, e.g. 23 Dec, is marked done so it
+    // isn't offered as this week's instead)
+    await seed(['2026-12-16/1'].concat(...packs.filter((p) => p.id > '2026-12-16').map((p) => Array.from({ length: p.n }, (_, d) => p.id + '/' + (d + 1)))));
     await page.clock.setSystemTime(new Date(2026, 11, 24, 18, 0));
     await page.reload(); await page.waitForTimeout(150);
     assert.strictEqual(await page.$('#tl-card-thisweek'), null);
