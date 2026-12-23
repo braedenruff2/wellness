@@ -92,11 +92,10 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.evaluate(() => {
       const tl = JSON.parse(localStorage.getItem('wl.tagalog.v1') || '{"cards":{},"done":{},"answers":[],"reviews":[],"packs":{},"settings":{"slow":true}}');
       tl.done = {};
-      (window.TL_PACKS || []).forEach((p, pi) => {
-        p.lessons.forEach((l, li) => {
-          tl.done[p.id + '/' + l.day] = new Date(2026, 10, 1 + pi * 7 + li, 10, 0).toISOString();
-        });
-      });
+      // every bundled lesson done, spread evenly from 1 to 28 Nov (before today, however many weeks are bundled)
+      const all = []; (window.TL_PACKS || []).forEach((p) => p.lessons.forEach((l) => all.push(p.id + '/' + l.day)));
+      const t0 = new Date(2026, 10, 1, 10, 0).getTime(), span = new Date(2026, 10, 28, 10, 0).getTime() - t0;
+      all.forEach((k, i) => { tl.done[k] = new Date(t0 + Math.round(span * i / Math.max(1, all.length - 1))).toISOString(); });
       tl.cards = { salamat: { en: 'thank you', box: 1, due: '2026-11-20', seen: 2, right: 1, wrong: 1, from: '2026-11-18/1' } };
       delete tl.listened;
       localStorage.setItem('wl.tagalog.v1', JSON.stringify(tl));
@@ -120,11 +119,10 @@ const Wb = require('../../../tests/lib/web.cjs');
       localStorage.removeItem('wl.tagalog.sitting');
       const tl = JSON.parse(localStorage.getItem('wl.tagalog.v1'));
       tl.done = {};
-      (window.TL_PACKS || []).forEach((p, pi) => {
-        p.lessons.forEach((l, li) => {
-          tl.done[p.id + '/' + l.day] = new Date(2026, 10, 1 + pi * 7 + li, 10, 0).toISOString();
-        });
-      });
+      // every bundled lesson done, spread evenly from 1 to 28 Nov (before today, however many weeks are bundled)
+      const all = []; (window.TL_PACKS || []).forEach((p) => p.lessons.forEach((l) => all.push(p.id + '/' + l.day)));
+      const t0 = new Date(2026, 10, 1, 10, 0).getTime(), span = new Date(2026, 10, 28, 10, 0).getTime() - t0;
+      all.forEach((k, i) => { tl.done[k] = new Date(t0 + Math.round(span * i / Math.max(1, all.length - 1))).toISOString(); });
       tl.cards = {
         salamat: { en: 'thank you', box: 1, due: '2026-11-20', seen: 2, right: 1, wrong: 1, from: '2026-11-18/1' },
         tubig: { en: 'water', box: 2, due: '2026-11-20', seen: 2, right: 2, wrong: 0, from: '2026-11-18/1' }

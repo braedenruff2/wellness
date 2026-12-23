@@ -1,0 +1,1219 @@
+{
+ "id": "2026-12-23",
+ "week": 5,
+ "title": "New Year: just now and right now",
+ "level": "Understands some, speaking in short sentences",
+ "made": "2026-12-23, written by Claude for week 5 from his recent progress (weeks 3-4 still waiting, reviews piling up, a question about kaka- and naka-) and his conversation-practice error patterns",
+ "focus": "A light, review-first week for the holidays: kaka- (just did it) and naka- (in that state) explained slowly, the slips that keep coming back (kumakain na ako, palagi kaming, wala akong, baka, gusto kong + base form) and last time's missed lines, all in New Year talk with family.",
+ "lessons": [
+  {
+   "day": 1,
+   "title": "Welcome back: na and pa go first",
+   "intro": "Welcome back! The last few weeks were busy, so this week is light: short lessons, few new words, and the lines that slipped last time for one more go. The trick in most of them: the tiny words na and pa slide in before ako and siya.",
+   "words": [
+    {
+     "tl": "Kumakain na ako.",
+     "en": "I'm eating now."
+    },
+    {
+     "tl": "Hindi pa siya natutulog.",
+     "en": "She hasn't slept yet."
+    },
+    {
+     "tl": "Bakit siya umiiyak?",
+     "en": "Why is she crying?"
+    },
+    {
+     "tl": "Umiinom ng gatas ang baby.",
+     "en": "The baby is drinking milk."
+    },
+    {
+     "tl": "Ayoko na.",
+     "en": "I don't want any more."
+    },
+    {
+     "tl": "Nag-aaral pa po ako.",
+     "en": "I'm still learning. (polite)"
+    },
+    {
+     "tl": "Mamaya na.",
+     "en": "Later."
+    }
+   ],
+   "dialogue": [
+    {
+     "who": "Wife",
+     "tl": "Kumain ka na ba?",
+     "en": "Have you eaten yet?"
+    },
+    {
+     "who": "You",
+     "tl": "Kumakain na ako. Ikaw?",
+     "en": "I'm eating now. You?"
+    },
+    {
+     "who": "Wife",
+     "tl": "Mamaya na. Tulog na ba si {child}?",
+     "en": "Later. Is {child} asleep yet?"
+    },
+    {
+     "who": "You",
+     "tl": "Hindi pa siya natutulog. Umiinom pa siya ng gatas.",
+     "en": "She hasn't slept yet. She's still drinking milk."
+    },
+    {
+     "who": "Wife",
+     "tl": "Bakit siya umiiyak?",
+     "en": "Why is she crying?"
+    },
+    {
+     "who": "You",
+     "tl": "Ayaw na niya ng gatas. Inaantok na siya.",
+     "en": "She doesn't want any more milk. She's sleepy now."
+    }
+   ],
+   "grammar": {
+    "title": "Na and pa go before ako and siya",
+    "explain": "Na (now, already) and pa (still, yet) are tiny, so they squeeze in right after the first word, before ako, siya and kami: Kumakain na ako (not kumakain ako na), Gising pa siya, Hindi pa siya natutulog. Only ka is shorter still, so it goes first: Kumain ka na ba? Memory hook: in the queue after the first word, the shortest word stands at the front.",
+    "examples": [
+     {
+      "tl": "Kumakain na ako.",
+      "en": "I'm eating now."
+     },
+     {
+      "tl": "Gising pa siya.",
+      "en": "She's still awake."
+     },
+     {
+      "tl": "Hindi pa siya natutulog.",
+      "en": "She hasn't slept yet."
+     },
+     {
+      "tl": "Kumain ka na ba?",
+      "en": "Have you eaten yet?"
+     },
+     {
+      "tl": "Nag-aaral pa po ako.",
+      "en": "I'm still learning."
+     }
+    ]
+   },
+   "culture": "'Kumain ka na?' (Have you eaten?) is how many Filipino families say hello and 'I care about you'. Answer it even when you're not hungry: 'Opo, kumain na po ako' or 'Mamaya na po.'",
+   "exercises": [
+    {
+     "type": "type",
+     "prompt": "I'm eating now.",
+     "answer": "Kumakain na ako.",
+     "accept": [
+      "kumakain na ako",
+      "kumakain na po ako"
+     ]
+    },
+    {
+     "type": "build",
+     "prompt": "She hasn't slept yet.",
+     "words": [
+      "Hindi",
+      "pa",
+      "siya",
+      "natutulog."
+     ],
+     "answer": "Hindi pa siya natutulog."
+    },
+    {
+     "type": "mc",
+     "prompt": "Which one is right?",
+     "options": [
+      "Gising pa siya.",
+      "Gising siya pa.",
+      "Pa gising siya.",
+      "Gising siya na pa."
+     ],
+     "answer": "Gising pa siya."
+    },
+    {
+     "type": "listen",
+     "say": "Umiinom ng gatas ang baby.",
+     "options": [
+      "The baby is drinking milk.",
+      "The baby wants milk.",
+      "The baby drank all the milk.",
+      "The baby is sleeping."
+     ],
+     "answer": "The baby is drinking milk."
+    },
+    {
+     "type": "type",
+     "prompt": "Why is she crying?",
+     "answer": "Bakit siya umiiyak?",
+     "accept": [
+      "bakit siya umiiyak",
+      "bakit po siya umiiyak"
+     ]
+    },
+    {
+     "type": "build",
+     "prompt": "I'm still learning. (to an elder)",
+     "words": [
+      "Nag-aaral",
+      "pa",
+      "po",
+      "ako."
+     ],
+     "answer": "Nag-aaral pa po ako."
+    },
+    {
+     "type": "mc",
+     "prompt": "'Ayoko na.' means:",
+     "options": [
+      "I don't want any more.",
+      "I don't know.",
+      "I'm not done yet.",
+      "I like it."
+     ],
+     "answer": "I don't want any more."
+    }
+   ]
+  },
+  {
+   "day": 2,
+   "title": "Kaka-: it just happened",
+   "intro": "Two little prefixes come up all the time and are easy to mix up: kaka- and naka-. Each gets a slow lesson this week. Today kaka-: something JUST happened, a minute or an hour ago. You'll hear it everywhere: 'Kakagising ko lang' (I just woke up).",
+   "words": [
+    {
+     "tl": "kaka- ... lang",
+     "en": "just (did it)"
+    },
+    {
+     "tl": "Kakakain ko lang.",
+     "en": "I just ate."
+    },
+    {
+     "tl": "Kakagising ko lang.",
+     "en": "I just woke up."
+    },
+    {
+     "tl": "Kakatulog lang niya.",
+     "en": "She just fell asleep."
+    },
+    {
+     "tl": "Kakarating lang nila.",
+     "en": "They just arrived."
+    },
+    {
+     "tl": "Kakaligo ko lang.",
+     "en": "I just showered."
+    },
+    {
+     "tl": "Kakauwi lang namin.",
+     "en": "We just got home."
+    }
+   ],
+   "dialogue": [
+    {
+     "who": "Tita",
+     "tl": "Kumain ka na ba? Kain tayo!",
+     "en": "Have you eaten? Let's eat!"
+    },
+    {
+     "who": "You",
+     "tl": "Kakakain ko lang po. Busog pa po ako.",
+     "en": "I just ate. I'm still full."
+    },
+    {
+     "who": "Tita",
+     "tl": "Nasaan si {child}?",
+     "en": "Where's {child}?"
+    },
+    {
+     "who": "You",
+     "tl": "Kakatulog lang po niya.",
+     "en": "She just fell asleep."
+    },
+    {
+     "who": "Tita",
+     "tl": "Sayang! Kakarating lang namin.",
+     "en": "Too bad! We just got here."
+    },
+    {
+     "who": "You",
+     "tl": "Gigising din po siya mamaya.",
+     "en": "She'll wake up in a while."
+    }
+   ],
+   "grammar": {
+    "title": "Kaka- + root + lang = just did it",
+    "explain": "Take a verb's root, put kaka- in front and add lang: kain (eat) becomes kakakain lang (just ate), gising (wake) becomes kakagising lang (just woke up), tulog (sleep) becomes kakatulog lang (just fell asleep). The doer uses the ko / niya / namin set, not ako / siya: Kakakain KO lang, Kakatulog lang NIYA. Careful with the count of ka: kakain (one extra ka) means 'will eat', kakakain (two) means 'just ate'. In careful writing you'll also see kagigising and kararating (the root's first syllable doubled instead): same meaning.",
+    "examples": [
+     {
+      "tl": "Kakakain ko lang.",
+      "en": "I just ate."
+     },
+     {
+      "tl": "Kakain ako mamaya.",
+      "en": "I'll eat later. (will, not just)"
+     },
+     {
+      "tl": "Kakagising lang niya.",
+      "en": "She just woke up."
+     },
+     {
+      "tl": "Kakarating lang nila.",
+      "en": "They just arrived."
+     },
+     {
+      "tl": "Kaka-birthday lang niya.",
+      "en": "She just had her birthday."
+     }
+    ]
+   },
+   "culture": "'Kakakain ko lang po' is the polite way out of a second (or third) plate at a family gathering. Expect a cheerful 'Kain pa!' anyway; 'Busog na po ako, salamat po' finishes it.",
+   "exercises": [
+    {
+     "type": "mc",
+     "prompt": "'Kakakain ko lang.' means:",
+     "options": [
+      "I just ate.",
+      "I will eat.",
+      "I'm eating.",
+      "I didn't eat."
+     ],
+     "answer": "I just ate."
+    },
+    {
+     "type": "mc",
+     "prompt": "Which one means 'I will eat'?",
+     "options": [
+      "Kakain ako.",
+      "Kakakain ko lang.",
+      "Kumain ako.",
+      "Kumakain ako."
+     ],
+     "answer": "Kakain ako."
+    },
+    {
+     "type": "build",
+     "prompt": "She just fell asleep.",
+     "words": [
+      "Kakatulog",
+      "lang",
+      "niya."
+     ],
+     "answer": "Kakatulog lang niya."
+    },
+    {
+     "type": "listen",
+     "say": "Kakarating lang namin.",
+     "options": [
+      "We just arrived.",
+      "We're arriving later.",
+      "They just left.",
+      "We're still on the way."
+     ],
+     "answer": "We just arrived."
+    },
+    {
+     "type": "type",
+     "prompt": "I just woke up.",
+     "answer": "Kakagising ko lang.",
+     "accept": [
+      "kakagising ko lang",
+      "kagigising ko lang",
+      "kakagising ko lang po",
+      "kagigising ko lang po"
+     ]
+    },
+    {
+     "type": "type",
+     "prompt": "I just showered.",
+     "answer": "Kakaligo ko lang.",
+     "accept": [
+      "kakaligo ko lang",
+      "kaliligo ko lang",
+      "kakaligo ko lang po"
+     ]
+    },
+    {
+     "type": "build",
+     "prompt": "We just got home.",
+     "words": [
+      "Kakauwi",
+      "lang",
+      "namin."
+     ],
+     "answer": "Kakauwi lang namin."
+    }
+   ]
+  },
+  {
+   "day": 3,
+   "title": "Naka-: how it is right now",
+   "intro": "Naka- describes a state: how someone or something is right now. Nakaupo is seated, nakahiga is lying down, naka-jacket is wearing a jacket. You've already met two: naka-leave (on leave) and nakatira (living somewhere).",
+   "words": [
+    {
+     "tl": "nakaupo",
+     "en": "sitting, seated"
+    },
+    {
+     "tl": "nakatayo",
+     "en": "standing"
+    },
+    {
+     "tl": "nakahiga",
+     "en": "lying down"
+    },
+    {
+     "tl": "nakabukas",
+     "en": "open, switched on"
+    },
+    {
+     "tl": "nakasara",
+     "en": "closed, shut"
+    },
+    {
+     "tl": "pinto",
+     "en": "door"
+    },
+    {
+     "tl": "naka-jacket",
+     "en": "wearing a jacket"
+    },
+    {
+     "tl": "Nakabukas pa ang ilaw.",
+     "en": "The light is still on."
+    },
+    {
+     "tl": "Nakahiga na siya.",
+     "en": "She's lying down now."
+    }
+   ],
+   "dialogue": [
+    {
+     "who": "Wife",
+     "tl": "Nasaan si Lola?",
+     "en": "Where's Lola?"
+    },
+    {
+     "who": "You",
+     "tl": "Nakaupo siya sa sala.",
+     "en": "She's sitting in the living room."
+    },
+    {
+     "who": "Wife",
+     "tl": "Si {child}?",
+     "en": "And {child}?"
+    },
+    {
+     "who": "You",
+     "tl": "Nakahiga na siya, pero gising pa.",
+     "en": "She's lying down now, but still awake."
+    },
+    {
+     "who": "Wife",
+     "tl": "Nakabukas pa ang ilaw sa kuwarto niya.",
+     "en": "The light in her room is still on."
+    },
+    {
+     "who": "You",
+     "tl": "Sige, papatayin ko.",
+     "en": "Okay, I'll switch it off."
+    }
+   ],
+   "grammar": {
+    "title": "Naka- = in that state right now",
+    "explain": "Naka- + a root describes how something is at the moment, often the result of an action: upo (sit) gives nakaupo (seated), higa (lie down) gives nakahiga, bukas (open) gives nakabukas (open / on), sara (shut) gives nakasara. With clothes it means wearing: naka-jacket, naka-pajama. It works like a describing word, so it doesn't change for past or future. Two look-alikes to keep apart: nakatulog (no doubling) means 'managed to fall asleep' (Nakatulog ka ba? = Did you get any sleep?), and nakaka- with a doubled ka means 'able to': Nakakatulog na siya = she can sleep now.",
+    "examples": [
+     {
+      "tl": "Nakaupo si Lola.",
+      "en": "Lola is sitting down."
+     },
+     {
+      "tl": "Nakabukas pa ang ilaw.",
+      "en": "The light is still on."
+     },
+     {
+      "tl": "Nakasara ang pinto.",
+      "en": "The door is closed."
+     },
+     {
+      "tl": "Naka-jacket ka ba?",
+      "en": "Are you wearing a jacket?"
+     },
+     {
+      "tl": "Nakatulog ka ba?",
+      "en": "Did you get any sleep?"
+     }
+    ]
+   },
+   "culture": "Elders keep an eye on the cold: 'Naka-jacket ka ba?' or 'Nakamedyas ba ang baby?' (Is the baby wearing socks?). A cold December gives them plenty to check, and 'Opo, naka-jacket po ako' keeps everyone happy.",
+   "exercises": [
+    {
+     "type": "mc",
+     "prompt": "'nakaupo' means:",
+     "options": [
+      "sitting",
+      "standing",
+      "lying down",
+      "sleeping"
+     ],
+     "answer": "sitting"
+    },
+    {
+     "type": "listen",
+     "say": "Nakabukas pa ang ilaw.",
+     "options": [
+      "The light is still on.",
+      "The light is off now.",
+      "Turn on the light.",
+      "The door is still open."
+     ],
+     "answer": "The light is still on."
+    },
+    {
+     "type": "build",
+     "prompt": "She's lying down now.",
+     "words": [
+      "Nakahiga",
+      "na",
+      "siya."
+     ],
+     "answer": "Nakahiga na siya."
+    },
+    {
+     "type": "type",
+     "prompt": "The door is closed.",
+     "answer": "Nakasara ang pinto.",
+     "accept": [
+      "nakasara ang pinto",
+      "sarado ang pinto",
+      "nakasara na ang pinto"
+     ]
+    },
+    {
+     "type": "mc",
+     "prompt": "Which one means 'Did you get any sleep?'",
+     "options": [
+      "Nakatulog ka ba?",
+      "Nakahiga ka ba?",
+      "Natutulog ka ba?",
+      "Matutulog ka ba?"
+     ],
+     "answer": "Nakatulog ka ba?"
+    },
+    {
+     "type": "type",
+     "prompt": "Are you wearing a jacket?",
+     "answer": "Naka-jacket ka ba?",
+     "accept": [
+      "naka-jacket ka ba",
+      "naka jacket ka ba",
+      "nakajacket ka ba"
+     ]
+    }
+   ]
+  },
+  {
+   "day": 4,
+   "title": "Hindi ako, palagi kaming: pull it forward",
+   "intro": "The slip that keeps coming back: 'palagi naglalaro kami' instead of 'palagi kaming naglalaro'. Hindi, palagi, madalas and wala pull the short pronoun up next to them. One more round, plus baka (maybe), which keeps slipping too.",
+   "words": [
+    {
+     "tl": "Hindi ako pagod.",
+     "en": "I'm not tired."
+    },
+    {
+     "tl": "Palagi kaming naglalaro.",
+     "en": "We always play."
+    },
+    {
+     "tl": "Palagi siyang masaya.",
+     "en": "She's always happy."
+    },
+    {
+     "tl": "Wala akong tulog.",
+     "en": "I got no sleep."
+    },
+    {
+     "tl": "Madalas siyang gising sa gabi.",
+     "en": "She's often awake at night."
+    },
+    {
+     "tl": "minsan",
+     "en": "sometimes"
+    },
+    {
+     "tl": "baka",
+     "en": "maybe, might"
+    },
+    {
+     "tl": "Baka gutom siya.",
+     "en": "Maybe she's hungry."
+    },
+    {
+     "tl": "Baka pagod na siya.",
+     "en": "She might be tired already."
+    }
+   ],
+   "dialogue": [
+    {
+     "who": "Lola",
+     "tl": "Bakit umiiyak si {child}?",
+     "en": "Why is {child} crying?"
+    },
+    {
+     "who": "You",
+     "tl": "Baka gutom po siya.",
+     "en": "Maybe she's hungry."
+    },
+    {
+     "who": "Lola",
+     "tl": "Hindi siya gutom. Kakakain lang niya.",
+     "en": "She's not hungry. She just ate."
+    },
+    {
+     "who": "You",
+     "tl": "Baka pagod na po siya. Palagi po siyang inaantok sa hapon.",
+     "en": "Maybe she's tired. She's always sleepy in the afternoon."
+    },
+    {
+     "who": "Lola",
+     "tl": "Ako na. Halika, apo.",
+     "en": "Let me. Come here, apo (grandchild)."
+    },
+    {
+     "who": "You",
+     "tl": "Salamat po, Lola!",
+     "en": "Thank you, Lola!"
+    }
+   ],
+   "grammar": {
+    "title": "The first word pulls the pronoun forward",
+    "explain": "Hindi, palagi, madalas and wala grab the short pronoun and pull it right after themselves: Hindi ako pagod (not Hindi pagod ako), Wala akong tulog. After palagi, madalas and wala the pronoun picks up a linker (-ng): palagi kaming, madalas siyang, wala akong. Two easy ones: minsan and baka. Say them, then carry on in the normal order: Minsan, umiiyak siya. Baka gutom siya.",
+    "examples": [
+     {
+      "tl": "Hindi ako pagod.",
+      "en": "I'm not tired."
+     },
+     {
+      "tl": "Palagi kaming naglalaro.",
+      "en": "We always play."
+     },
+     {
+      "tl": "Wala akong tulog.",
+      "en": "I got no sleep."
+     },
+     {
+      "tl": "Madalas siyang gising sa gabi.",
+      "en": "She's often awake at night."
+     },
+     {
+      "tl": "Baka gutom siya.",
+      "en": "Maybe she's hungry."
+     }
+    ]
+   },
+   "culture": "Grandparents step in fast: 'Ako na' (let me, I've got it) usually comes with arms already reaching for the baby. Many call a grandchild 'apo' as a pet name, and it's a happy moment, not a criticism of your parenting.",
+   "exercises": [
+    {
+     "type": "type",
+     "prompt": "I'm not tired.",
+     "answer": "Hindi ako pagod.",
+     "accept": [
+      "hindi ako pagod",
+      "hindi po ako pagod",
+      "di ako pagod"
+     ]
+    },
+    {
+     "type": "build",
+     "prompt": "We always play.",
+     "words": [
+      "Palagi",
+      "kaming",
+      "naglalaro."
+     ],
+     "answer": "Palagi kaming naglalaro."
+    },
+    {
+     "type": "mc",
+     "prompt": "Which one is right?",
+     "options": [
+      "Palagi siyang masaya.",
+      "Palagi masaya siya.",
+      "Palagi siya masaya.",
+      "Siyang palagi masaya."
+     ],
+     "answer": "Palagi siyang masaya."
+    },
+    {
+     "type": "listen",
+     "say": "Baka pagod na siya.",
+     "options": [
+      "She might be tired already.",
+      "She's not tired yet.",
+      "She's always tired.",
+      "Maybe she's hungry."
+     ],
+     "answer": "She might be tired already."
+    },
+    {
+     "type": "mc",
+     "prompt": "'minsan' means:",
+     "options": [
+      "sometimes",
+      "often",
+      "always",
+      "never"
+     ],
+     "answer": "sometimes"
+    },
+    {
+     "type": "type",
+     "prompt": "I got no sleep.",
+     "answer": "Wala akong tulog.",
+     "accept": [
+      "wala akong tulog",
+      "wala po akong tulog",
+      "wala akong tulog kagabi"
+     ]
+    },
+    {
+     "type": "build",
+     "prompt": "Maybe she's hungry.",
+     "words": [
+      "Baka",
+      "gutom",
+      "siya."
+     ],
+     "answer": "Baka gutom siya."
+    }
+   ]
+  },
+  {
+   "day": 5,
+   "title": "Manigong Bagong Taon!",
+   "intro": "New Year's Eve is next week: a big family night with a midnight feast (Media Noche), lots of noise and round fruit on the table. Here's how to greet everyone, say who's with you and what you want to do.",
+   "words": [
+    {
+     "tl": "Manigong Bagong Taon!",
+     "en": "Happy New Year!"
+    },
+    {
+     "tl": "Bagong Taon",
+     "en": "New Year"
+    },
+    {
+     "tl": "Media Noche",
+     "en": "the midnight feast on New Year's Eve"
+    },
+    {
+     "tl": "hatinggabi",
+     "en": "midnight"
+    },
+    {
+     "tl": "paputok",
+     "en": "firecrackers"
+    },
+    {
+     "tl": "handa",
+     "en": "party food (what a host serves)"
+    },
+    {
+     "tl": "bilog na prutas",
+     "en": "round fruit (for luck)"
+    },
+    {
+     "tl": "Kasama namin si Lola.",
+     "en": "Lola is with us."
+    },
+    {
+     "tl": "Gusto kong manood ng fireworks.",
+     "en": "I want to watch the fireworks."
+    }
+   ],
+   "dialogue": [
+    {
+     "who": "Tita",
+     "tl": "Saan kayo sa Bagong Taon?",
+     "en": "Where will you be for New Year?"
+    },
+    {
+     "who": "You",
+     "tl": "Sa bahay lang po. Kasama namin si Lola.",
+     "en": "Just at home. Lola is with us."
+    },
+    {
+     "who": "Tita",
+     "tl": "Ano ang handa ninyo?",
+     "en": "What food are you making?"
+    },
+    {
+     "who": "You",
+     "tl": "Pancit at maraming bilog na prutas po!",
+     "en": "Pancit and lots of round fruit!"
+    },
+    {
+     "who": "Tita",
+     "tl": "Ang galing! Manigong Bagong Taon sa inyo!",
+     "en": "Great! Happy New Year to you all!"
+    },
+    {
+     "who": "You",
+     "tl": "Manigong Bagong Taon din po!",
+     "en": "Happy New Year to you too!"
+    }
+   ],
+   "grammar": {
+    "title": "Gusto kong + the base form",
+    "explain": "Gusto (want), ayaw (don't want), kailangan (need) and puwede (can) already carry the time, so the verb after them stays in its plain base form: Gusto kong manood (not nanood or nanonood), Kailangan kong bumili (not binili). Join them with -ng on the pronoun: gusto kong, gusto naming, ayaw niyang. Base forms worth knowing: manood (watch), kumain (eat), matulog (sleep), magsimba (go to church), bumili (buy).",
+    "examples": [
+     {
+      "tl": "Gusto kong manood ng fireworks.",
+      "en": "I want to watch the fireworks."
+     },
+     {
+      "tl": "Gusto naming magsimba sa Bagong Taon.",
+      "en": "We want to go to church at New Year."
+     },
+     {
+      "tl": "Ayaw niyang matulog.",
+      "en": "She doesn't want to sleep."
+     },
+     {
+      "tl": "Kailangan kong bumili ng prutas.",
+      "en": "I need to buy fruit."
+     }
+    ]
+   },
+   "culture": "At Media Noche many families set out twelve round fruits (one for each month, for money and luck), wear polka dots, and the kids jump at midnight so they'll grow taller. Noise scares off bad luck, so pots, horns and paputok all count.",
+   "exercises": [
+    {
+     "type": "mc",
+     "prompt": "What do you say at midnight on New Year's Eve?",
+     "options": [
+      "Manigong Bagong Taon!",
+      "Maligayang Pasko!",
+      "Maligayang kaarawan!",
+      "Magandang umaga!"
+     ],
+     "answer": "Manigong Bagong Taon!"
+    },
+    {
+     "type": "listen",
+     "say": "Kasama namin si Lola.",
+     "options": [
+      "Lola is with us.",
+      "We're going to Lola's.",
+      "Lola is cooking for us.",
+      "We miss Lola."
+     ],
+     "answer": "Lola is with us."
+    },
+    {
+     "type": "build",
+     "prompt": "I want to watch the fireworks.",
+     "words": [
+      "Gusto",
+      "kong",
+      "manood",
+      "ng",
+      "fireworks."
+     ],
+     "answer": "Gusto kong manood ng fireworks."
+    },
+    {
+     "type": "mc",
+     "prompt": "Gusto kong ___ ng prutas. (buy)",
+     "options": [
+      "bumili",
+      "bumibili",
+      "binili",
+      "bibili"
+     ],
+     "answer": "bumili"
+    },
+    {
+     "type": "type",
+     "prompt": "Happy New Year to you too! (to an elder)",
+     "answer": "Manigong Bagong Taon din po!",
+     "accept": [
+      "manigong bagong taon din po",
+      "manigong bagong taon din po sa inyo",
+      "manigong bagong taon po"
+     ]
+    },
+    {
+     "type": "type",
+     "prompt": "midnight",
+     "answer": "hatinggabi",
+     "accept": [
+      "hatinggabi",
+      "hating gabi",
+      "hating-gabi"
+     ]
+    },
+    {
+     "type": "build",
+     "prompt": "Lola is with us.",
+     "words": [
+      "Kasama",
+      "namin",
+      "si",
+      "Lola."
+     ],
+     "answer": "Kasama namin si Lola."
+    }
+   ]
+  },
+  {
+   "day": 6,
+   "title": "Pakiulit po: when you miss it",
+   "intro": "At a noisy family party you'll miss things, and that's fine. These lines keep the talk going in Tagalog instead of switching to English: ask them to say it again, to slow down, or what a word means.",
+   "words": [
+    {
+     "tl": "Pakiulit po.",
+     "en": "Please say it again."
+    },
+    {
+     "tl": "Dahan-dahan lang po.",
+     "en": "Slowly, please."
+    },
+    {
+     "tl": "Hindi ko po naintindihan.",
+     "en": "I didn't understand."
+    },
+    {
+     "tl": "Naiintindihan ko po.",
+     "en": "I understand."
+    },
+    {
+     "tl": "Ano po ulit?",
+     "en": "What was that again?"
+    },
+    {
+     "tl": "Ano po ang ibig sabihin ng ...?",
+     "en": "What does ... mean?"
+    },
+    {
+     "tl": "Paano po sabihin ang bottle sa Tagalog?",
+     "en": "How do you say 'bottle' in Tagalog?"
+    },
+    {
+     "tl": "bote",
+     "en": "bottle"
+    }
+   ],
+   "dialogue": [
+    {
+     "who": "Tito",
+     "tl": "Kailan ka babalik sa trabaho?",
+     "en": "When are you going back to work?"
+    },
+    {
+     "who": "You",
+     "tl": "Pakiulit po? Dahan-dahan lang po. Nag-aaral pa po ako.",
+     "en": "Sorry, again please? Slowly. I'm still learning."
+    },
+    {
+     "who": "Tito",
+     "tl": "Kailan... ka... babalik... sa trabaho?",
+     "en": "When... are you... going back... to work?"
+    },
+    {
+     "who": "You",
+     "tl": "Ah, naiintindihan ko na po! Sa susunod na taon po.",
+     "en": "Ah, I understand now! Next year."
+    },
+    {
+     "who": "Tito",
+     "tl": "Ang galing mo na sa Tagalog!",
+     "en": "You're getting good at Tagalog!"
+    },
+    {
+     "who": "You",
+     "tl": "Konti lang po. Salamat po!",
+     "en": "Just a little. Thank you!"
+    }
+   ],
+   "grammar": {
+    "title": "Paki-: the polite please",
+    "explain": "Put paki- in front of a verb root to ask nicely: ulit (repeat) becomes pakiulit (please say it again), abot (pass) becomes pakiabot (please pass), hawak (hold) becomes pakihawak (please hold). Add po for elders. It's softer than a plain command and works with anyone, from Lola to the cashier.",
+    "examples": [
+     {
+      "tl": "Pakiulit po.",
+      "en": "Please say it again."
+     },
+     {
+      "tl": "Pakiabot po ng kanin.",
+      "en": "Please pass the rice."
+     },
+     {
+      "tl": "Pakisara ang pinto.",
+      "en": "Please close the door."
+     },
+     {
+      "tl": "Pakihawak muna.",
+      "en": "Please hold this for a moment."
+     }
+    ]
+   },
+   "culture": "Family will happily slow down and repeat for someone who's trying. 'Nag-aaral pa po ako' (I'm still learning) usually earns a smile, some cheering, and often a new word or two.",
+   "exercises": [
+    {
+     "type": "mc",
+     "prompt": "'Pakiulit po.' means:",
+     "options": [
+      "Please say it again.",
+      "Please pass it.",
+      "Please slow down.",
+      "Please wait."
+     ],
+     "answer": "Please say it again."
+    },
+    {
+     "type": "type",
+     "prompt": "Slowly, please. (to an elder)",
+     "answer": "Dahan-dahan lang po.",
+     "accept": [
+      "dahan-dahan lang po",
+      "dahan dahan lang po",
+      "dahan-dahan po"
+     ]
+    },
+    {
+     "type": "build",
+     "prompt": "I didn't understand. (to an elder)",
+     "words": [
+      "Hindi",
+      "ko",
+      "po",
+      "naintindihan."
+     ],
+     "answer": "Hindi ko po naintindihan."
+    },
+    {
+     "type": "listen",
+     "say": "Ano po ang ibig sabihin ng hipag?",
+     "options": [
+      "What does 'hipag' mean?",
+      "How do you say 'hipag'?",
+      "Who is your hipag?",
+      "Where is your hipag?"
+     ],
+     "answer": "What does 'hipag' mean?"
+    },
+    {
+     "type": "mc",
+     "prompt": "'hipag' is your:",
+     "options": [
+      "sister-in-law",
+      "brother-in-law",
+      "niece or nephew",
+      "cousin"
+     ],
+     "answer": "sister-in-law"
+    },
+    {
+     "type": "type",
+     "prompt": "Ask an elder how to say 'bottle' in Tagalog.",
+     "answer": "Paano po sabihin ang bottle sa Tagalog?",
+     "accept": [
+      "paano po sabihin ang bottle sa tagalog",
+      "paano po sasabihin ang bottle sa tagalog",
+      "paano po sabihin sa tagalog ang bottle",
+      "ano po ang bottle sa tagalog",
+      "ano po sa tagalog ang bottle"
+     ]
+    },
+    {
+     "type": "mc",
+     "prompt": "Which one means 'I understand'?",
+     "options": [
+      "Naiintindihan ko po.",
+      "Hindi ko po naintindihan.",
+      "Ano po ulit?",
+      "Pakiulit po."
+     ],
+     "answer": "Naiintindihan ko po."
+    }
+   ]
+  },
+  {
+   "day": 7,
+   "title": "New Year's Day: slow morning",
+   "intro": "Last one: a slow New Year's Day at home after a late night. The whole week in one easy story (kaka-, naka-, the little words, base forms), plus pamangkin, maligo and magpahinga for one more round.",
+   "words": [
+    {
+     "tl": "Puyat kami.",
+     "en": "We stayed up late (and we're tired)."
+    },
+    {
+     "tl": "Kakagising lang namin.",
+     "en": "We just woke up."
+    },
+    {
+     "tl": "Nakahiga pa siya.",
+     "en": "She's still lying down."
+    },
+    {
+     "tl": "pamangkin",
+     "en": "niece, nephew"
+    },
+    {
+     "tl": "maligo",
+     "en": "to take a bath or shower"
+    },
+    {
+     "tl": "Maliligo muna ako.",
+     "en": "I'll shower first."
+    },
+    {
+     "tl": "magpahinga",
+     "en": "to rest"
+    },
+    {
+     "tl": "Magpahinga muna tayo.",
+     "en": "Let's rest first."
+    },
+    {
+     "tl": "matulog",
+     "en": "to sleep"
+    }
+   ],
+   "dialogue": [
+    {
+     "who": "Wife",
+     "tl": "Puyat tayo kagabi!",
+     "en": "We stayed up so late last night!"
+    },
+    {
+     "who": "You",
+     "tl": "Oo. Kakagising ko lang. Nakahiga pa si {child}.",
+     "en": "Yeah. I just woke up. {child} is still lying down."
+    },
+    {
+     "who": "Wife",
+     "tl": "Darating ang mga pamangkin mo mamaya.",
+     "en": "Your nieces and nephews are coming later."
+    },
+    {
+     "who": "You",
+     "tl": "Talaga? Maliligo muna ako.",
+     "en": "Really? I'll shower first."
+    },
+    {
+     "who": "Wife",
+     "tl": "Sige. Pagkatapos, magpahinga muna tayo.",
+     "en": "Okay. After that, let's rest for a bit."
+    },
+    {
+     "who": "You",
+     "tl": "Magandang ideya! Manigong Bagong Taon, mahal!",
+     "en": "Good idea! Happy New Year, love!"
+    }
+   ],
+   "grammar": {
+    "title": "Base form or 'will' form: matulog or matutulog",
+    "explain": "Every verb has a plain base form for after gusto / kailangan and for 'let's' with tayo: matulog, maligo, magpahinga (Magpahinga muna tayo, Gusto kong matulog). For 'will', double the first syllable of the root: maliligo (will shower), matutulog (will sleep), magpapahinga (will rest). Hook: base form = the idea, doubled = it's going to happen.",
+    "examples": [
+     {
+      "tl": "Magpahinga muna tayo.",
+      "en": "Let's rest first."
+     },
+     {
+      "tl": "Gusto kong matulog.",
+      "en": "I want to sleep."
+     },
+     {
+      "tl": "Maliligo muna ako.",
+      "en": "I'll shower first."
+     },
+     {
+      "tl": "Matutulog na siya.",
+      "en": "She's going to sleep now."
+     },
+     {
+      "tl": "Darating ang mga pamangkin mamaya.",
+      "en": "The nieces and nephews are coming later."
+     }
+    ]
+   },
+   "culture": "New Year's Day is for visiting, being visited and Media Noche leftovers. Children greet each elder with 'Mano po', taking the elder's hand to their forehead, and many get a little money from their ninong and ninang for the new year.",
+   "exercises": [
+    {
+     "type": "listen",
+     "say": "Puyat kami kagabi.",
+     "options": [
+      "We stayed up late last night.",
+      "We slept early last night.",
+      "We ate a lot last night.",
+      "We were busy last night."
+     ],
+     "answer": "We stayed up late last night."
+    },
+    {
+     "type": "mc",
+     "prompt": "'pamangkin' means:",
+     "options": [
+      "niece or nephew",
+      "cousin",
+      "grandchild",
+      "godchild"
+     ],
+     "answer": "niece or nephew"
+    },
+    {
+     "type": "build",
+     "prompt": "Let's rest first.",
+     "words": [
+      "Magpahinga",
+      "muna",
+      "tayo."
+     ],
+     "answer": "Magpahinga muna tayo."
+    },
+    {
+     "type": "type",
+     "prompt": "I'll shower first.",
+     "answer": "Maliligo muna ako.",
+     "accept": [
+      "maliligo muna ako",
+      "maliligo muna po ako",
+      "maliligo na muna ako"
+     ]
+    },
+    {
+     "type": "mc",
+     "prompt": "Gusto kong ___. (sleep)",
+     "options": [
+      "matulog",
+      "natulog",
+      "natutulog",
+      "matutulog"
+     ],
+     "answer": "matulog"
+    },
+    {
+     "type": "type",
+     "prompt": "We just woke up.",
+     "answer": "Kakagising lang namin.",
+     "accept": [
+      "kakagising lang namin",
+      "kagigising lang namin",
+      "kakagising lang po namin"
+     ]
+    },
+    {
+     "type": "build",
+     "prompt": "She's still lying down.",
+     "words": [
+      "Nakahiga",
+      "pa",
+      "siya."
+     ],
+     "answer": "Nakahiga pa siya."
+    }
+   ]
+  }
+ ]
+}
