@@ -908,3 +908,9 @@
 - 2026-12-26 15:25 AST: done 901. The last sync file says Drive refuses wellness-answers-doc (last good read 23 Dec), which only Settings showed. Home now has a card after 2 days of refusals, with "Pick it again" (opens the picker directly). The error text now also says whether the permission is gone or still there (Sync.withGrant), so the next sync file tells the two causes apart (902). Tests: e2e-syncnudge, SyncTest.
 - 15:25 AST: [drive] 0 queued requests; his 24 Dec note answered (notes-ack-20261226190552 in the Sheet and the Doc, with the 21 Dec reply again since the phone never read it). guide-time-cup-sleep and cc-2026-12-19 were taken by the phone.
 - Check on the phone: after updating, Home should show "Answers from Claude can't reach this phone" > Pick it again > wellness-answers-doc; the two note replies then appear.
+- 2026-12-26 16:20 AST: done 903, from an independent review of 900:
+  bug: Move left open on an earlier day past the 2-hour limit: a tap ("fill it in", Log set, Finish) worked on today / fixed: the page is drawn again for today and that tap does nothing.
+  bug: a workout opened again (Edit or add sets, Carry on) got an end earlier than the one already sent, so the PC kept the old set count / fixed: session.ended, the next end is always later; one left without Finish is finished as it was.
+  bug: a second workout added for an earlier day started at the present time of day (wrong order, day B again next, 0 minutes) / fixed: it starts at its first set's stamp.
+  bug: "fill it in like last time" took the current weight, not that time's (a record never lifted) / fixed.
+  bug: filling in near midnight put the last sets on the next day in the PC log / fixed: shorter steps.

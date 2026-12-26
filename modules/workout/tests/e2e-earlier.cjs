@@ -84,6 +84,21 @@ const A = require('../../../tests/lib/a11y.cjs');
     assert.match(await page.textContent('#logday'), /Thursday/); assert.ok(await page.$('#wo-finish'));
     await page.click('#wo-finish'); await page.click('#logday-back');
   });
+  await t.step('903: the page left open past the 2 hours: a tap logs nothing, it shows today again', async () => {
+    await seed([old, half]); await page.click('#wo-left-add'); await page.waitForSelector('#wo-fill');
+    const was = JSON.stringify((await state()).sessions);
+    await page.clock.fastForward(3 * 3600e3);
+    await page.click('#wo-fill'); await page.waitForSelector('#wo-leftopen');
+    assert.strictEqual(JSON.stringify((await state()).sessions), was, 'no made-up workout today'); await page.waitForFunction(() => document.getElementById('logday').hidden);
+    await page.click('#wo-left-add'); await page.click('#ex-0 [data-edit="0"]'); await page.fill('#ex-0 .ed-val', '9');
+    await page.clock.fastForward(3 * 3600e3); await page.press('#ex-0 .ed-val', 'Enter'); await page.waitForSelector('#wo-leftopen');
+    assert.strictEqual(JSON.stringify((await state()).sessions), was);
+  });
+  await t.step('903: Add sets on a finished workout, then Back to today: still finished', async () => {
+    await seed([old]); await page.goto(base + '#workout/history'); await page.click('#wo-pastfix summary'); await page.click('[data-pfadd="o1"]');
+    await page.waitForSelector('#wo-pastcard'); await page.click('#logday-back'); await page.waitForSelector('#ex-0');
+    const s = (await state()).sessions[0]; assert.ok(s.end > old.end && !s.ended, s.end); assert.strictEqual(await page.$('#wo-leftopen'), null);
+  });
   await t.step('a11y: 44 px, contrast, no sideways scroll at 320 px / 1.3x, light, dark and night', async () => {
     await seed([old, half]); await page.setViewportSize({ width: 320, height: 700 });
     for (const th of ['light', 'dark', 'night']) {

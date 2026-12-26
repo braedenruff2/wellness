@@ -3,7 +3,7 @@
   'use strict';
   var W = window.WorkoutCore, esc = WL.esc, $ = WL.$, $$ = WL.$$;
   var store = WL.store('wl.workout.v1', W.defaults);
-  var S = store.load(), view = null, dayChoice = null, forceAhead = false, chartEx = '', chartMetric = 'best', pastOpen = false, filled = null; // filled: sets added by "Fill in the rest" (900), for Undo
+  var S = store.load(), view = null, dayChoice = null, forceAhead = false, chartEx = '', chartMetric = 'best', pastOpen = false, filled = null, drawn; // drawn: the earlier day (or null) the page shows, undefined when it isn't Move's Today; filled: sets added by "Fill in the rest" (900), for Undo
   var rest = null, restTimer = null, restHideTimer = null, clockTimer = null; // rest = {end, label, next, set}
   function save() { store.save(S); }
 
@@ -39,6 +39,17 @@
   function now() { return WL.logNow ? WL.logNow() : new Date(); }
   /* 900: the earlier day being logged for ('2026-12-23'), or null for today; and the time its next set gets. */
   function pastDay() { return WL.logDay ? WL.logDay() : null; }
+  /* 903: "Logging for <day>" ends by itself after 2 hours, while the page may still show that day (the phone lay there):
+     a tap then would log it for today. So the page is drawn again for today and that tap does nothing. */
+  function outOfDate() {
+    if (drawn === undefined || pastDay() === drawn) return false;
+    rest = null; alarm(); dayChoice = null; filled = null; renderToday();
+    return true;
+  }
+  document.addEventListener('click', function (e) {
+    if (drawn === undefined || !view || !view.contains(e.target) || !e.target.closest('button')) return;
+    if (outOfDate()) { e.stopPropagation(); e.preventDefault(); WL.toast('Move shows today again. Pick the day once more to log for it.'); }
+  }, true);
   function stamp() { return pastDay() ? W.stampAt(S, now()) : undefined; }
   function weekday(iso) { var p = iso.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString(undefined, { weekday: 'long' }); }
   function dayName(iso) { return iso === W.iso(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - 1)) ? 'Yesterday' : weekday(iso); }
@@ -147,7 +158,7 @@
       var e = W.EX[it.ex], lp = W.last(S, it.ex, open && open.id, past);
       var done = open ? open.sets.filter(function (x) { return x.i === idx; }) : [];
       var full = done.length >= it.sets;
-      var sg = W.suggest(S, it, done, lp), w = W.showW(S, sg.w != null ? sg.w : '');
+      var sg = W.suggest(S, it, done, lp, !!past), w = W.showW(S, sg.w != null ? sg.w : '');
       var U = W.wUnit(S);
       var showWtIn = e.track === 'reps' && ((e.load && (!e.bodyweightFirst || S.equipment === 'adjustable')) || w !== '');
       var nw = !done.length && W.nextWeight ? W.nextWeight(S, it, lp) : null;
@@ -210,6 +221,8 @@
   }
 
   function renderToday() {
+    if (!pastDay() && W.closeLeft(S, now())) save();
+    drawn = pastDay();
     var open = !!W.openSession(S, now());
     document.body.classList.toggle('hide-bar', open);
     view.innerHTML = today(); wireToday(); showRest(); clock();
@@ -284,6 +297,7 @@
           if (focusNext) focusNext();
         };
         var doSave = function () {
+          if (outOfDate()) return;
           if (!(+v.value > 0)) { v.focus(); return; }
           W.editSet(S, idx, k, v.value, wt ? W.toLb(S, wt.value) : undefined, now()); save();
           y(function () {
@@ -713,11 +727,11 @@
     if (v) view = v;
     leave();
     var p = parts && parts[0] || '';
-    if (p === 'history') { view.innerHTML = history(); wireHistory(); }
+    if (p === 'history') { if (!pastDay() && W.closeLeft(S, now())) save(); view.innerHTML = history(); wireHistory(); }
     else if (p === 'settings') { view.innerHTML = settings(); wireSettings(); }
     else renderToday();
   }
-  function leave() { forceAhead = false; clearInterval(restTimer); clearTimeout(restHideTimer); restHideTimer = null; clearInterval(clockTimer); }
+  function leave() { drawn = undefined; forceAhead = false; clearInterval(restTimer); clearTimeout(restHideTimer); restHideTimer = null; clearInterval(clockTimer); }
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden && rest && $('#restbar')) showRest();
   });
