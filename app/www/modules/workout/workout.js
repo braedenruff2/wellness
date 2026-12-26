@@ -3,7 +3,7 @@
   'use strict';
   var W = window.WorkoutCore, esc = WL.esc, $ = WL.$, $$ = WL.$$;
   var store = WL.store('wl.workout.v1', W.defaults);
-  var S = store.load(), view = null, dayChoice = null, forceAhead = false, chartEx = '', chartMetric = 'best', pastOpen = false;
+  var S = store.load(), view = null, dayChoice = null, forceAhead = false, chartEx = '', chartMetric = 'best', pastOpen = false, filled = null; // filled: sets added by "Fill in the rest" (900), for Undo
   var rest = null, restTimer = null, restHideTimer = null, clockTimer = null; // rest = {end, label, next, set}
   function save() { store.save(S); }
 
@@ -37,6 +37,35 @@
 
   /* Logged for the day picked on Home ("Log for an earlier day"), or now. */
   function now() { return WL.logNow ? WL.logNow() : new Date(); }
+  /* 900: the earlier day being logged for ('2026-12-23'), or null for today; and the time its next set gets. */
+  function pastDay() { return WL.logDay ? WL.logDay() : null; }
+  function stamp() { return pastDay() ? W.stampAt(S, now()) : undefined; }
+  function weekday(iso) { var p = iso.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString(undefined, { weekday: 'long' }); }
+  function dayName(iso) { return iso === W.iso(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - 1)) ? 'Yesterday' : weekday(iso); }
+
+  /* 900: "Log or edit an earlier day" on Move itself: the last 7 days with what's logged on each. */
+  function earlierHtml() {
+    var t = new Date(), h = '';
+    for (var i = 1; i <= 7; i++) {
+      var iso = W.iso(new Date(t.getFullYear(), t.getMonth(), t.getDate() - i)), r = W.restOn(S, iso);
+      var ses = S.sessions.filter(function (x) { return x.date === iso && x.sets.length; }), n = ses.reduce(function (a, x) { return a + x.sets.length; }, 0);
+      h += '<li><button class="chip wo-early" type="button" data-early="' + iso + '"><b>' + esc(dayName(iso)) + '</b> <span class="meta">' + esc(shortDate(iso)) + ' · ' +
+        esc(ses.length ? W.PROGRAM[ses[ses.length - 1].day].title.replace('Full body ', 'Day ') + ', ' + n + ' set' + (n === 1 ? '' : 's') : r ? 'rest day (' + r.toLowerCase() + ')' : 'nothing logged') + '</span></button></li>';
+    }
+    return '<details class="ui" id="wo-earlier"><summary class="meta">Log or edit an earlier day</summary><ul class="wo-earlier">' + h + '</ul></details>';
+  }
+  /* 900: a workout from the last days that stops part way: he may have done the rest without logging it. */
+  function leftOpenHtml() {
+    var lo = pastDay() ? null : W.leftOpen(S, now()); if (!lo) return '';
+    return '<div class="card ui" id="wo-leftopen" style="margin-top:8px"><p><b>' + esc(dayName(lo.session.date)) + '’s workout has ' + lo.done + ' of ' + lo.total + ' sets logged.</b> Did you do the rest?</p>' +
+      '<div class="row"><button class="primary" id="wo-left-add" data-date="' + esc(lo.session.date) + '" data-id="' + esc(lo.session.id) + '">Add the rest</button><button id="wo-left-ok" data-id="' + esc(lo.session.id) + '">That’s all I did</button></div></div>';
+  }
+  function goDay(iso, id) {
+    WL.setLogDay(iso); if (id) { W.reopen(S, id); save(); }
+    rest = null; alarm(); dayChoice = null; forceAhead = false; filled = null;
+    renderToday(); window.scrollTo(0, 0);
+    var h1 = $('h1', view); if (h1) { h1.tabIndex = -1; try { h1.focus({ preventScroll: true }); } catch (e) {} }
+  }
 
   function weekDots(when) {
     var st = W.weekStats(S, when), h = '<span class="dots" aria-label="' + st.thisWeek + ' of ' + st.target + ' workouts this week">';
@@ -61,25 +90,25 @@
       (down ? ' data-down="1"' : '') + ' data-reps="' + esc(e.range[0]) + '">' + label + ' (aim for ' + esc(e.range[0]) + ')</button></div>';
   }
   function today() {
-    var open = W.openSession(S, now()), fin = !open && W.finishedToday(S, now());
+    var open = W.openSession(S, now()), fin = !open && W.finishedToday(S, now()), past = pastDay();
     var day = open ? open.day : (dayChoice || W.nextDay(S, now())), plan = W.PROGRAM[day];
     var M = window.WLMe, co = W.coach(S, now(), meOpts());
     if (fin && !forceAhead) {
-      var h0 = subnav('') + '<div class="row ui"><h1 class="grow" style="margin:0">Done for today \u2713</h1>' + weekDots(now()) + '</div>';
-      if (!coachHidden(co)) h0 += '<p class="meta ui">' + esc(co) + (M ? ' ' + M.fitLink('workout', coachKey(co), co) : '') + '</p>';
-      if (M) h0 += M.planLine('workout', { lastAt: W.lastDoneAt(S) });
+      var h0 = subnav('') + '<div class="row ui"><h1 class="grow" style="margin:0">' + (past ? esc(weekday(past)) + '’s workout' : 'Done for today') + ' \u2713</h1>' + weekDots(now()) + '</div>';
+      if (!past && !coachHidden(co)) h0 += '<p class="meta ui">' + esc(co) + (M ? ' ' + M.fitLink('workout', coachKey(co), co) : '') + '</p>';
+      if (M && !past) h0 += M.planLine('workout', { lastAt: W.lastDoneAt(S) });
       if (M) h0 += M.askHtml('workout', fin.id, 'Workout done \u2713 Quick questions (optional): they shape your next workouts');
-      h0 += '<div class="card done-banner ui" id="wo-done-today"><p style="margin-bottom:6px"><b>Finished ' + esc(W.PROGRAM[fin.day].title) + '</b> (' + fin.sets.length + ' set' + (fin.sets.length === 1 ? '' : 's') + '). Next time: <b>' + esc(plan.title) + '</b>.</p>' +
-        '<div class="row"><button id="wo-reopen" data-id="' + esc(fin.id) + '">Carry on with it</button><button class="link" id="wo-ahead">Start ' + esc(plan.title) + ' anyway</button></div></div>';
-      return h0;
+      h0 += '<div class="card done-banner ui" id="wo-done-today"><p style="margin-bottom:6px"><b>Finished ' + esc(W.PROGRAM[fin.day].title) + '</b> (' + fin.sets.length + ' set' + (fin.sets.length === 1 ? '' : 's') + ').' + (past ? '' : ' Next time: <b>' + esc(plan.title) + '</b>.') + '</p>' +
+        '<div class="row"><button id="wo-reopen" data-id="' + esc(fin.id) + '">' + (past ? 'Edit or add sets' : 'Carry on with it') + '</button><button class="link" id="wo-ahead">' + (past ? 'Log another workout' : 'Start ' + esc(plan.title) + ' anyway') + '</button></div></div>';
+      return h0 + earlierHtml();
     }
-    var h = subnav('') + '<div class="row ui"><h1 class="grow" style="margin:0">' + esc(plan.title) + '</h1>' + weekDots(now()) + '</div>';
-    if (!coachHidden(co)) h += '<p class="meta ui">' + esc(co) + (M ? ' ' + M.fitLink('workout', coachKey(co), co) : '') + '</p>';
+    var h = subnav('') + '<div class="row ui"><h1 class="grow" style="margin:0">' + esc(plan.title) + '</h1>' + weekDots(now()) + '</div>' + leftOpenHtml();
+    if (!past && !coachHidden(co)) h += '<p class="meta ui">' + esc(co) + (M ? ' ' + M.fitLink('workout', coachKey(co), co) : '') + '</p>';
     if (M && M.painNote && M.painNote()) {
       var pn = 'Pain came up after two workouts lately. Go lighter on the moves that hurt and check your form (the “How” notes). If it keeps up or is sharp, see a doctor or physio.';
       h += '<p class="gentle ui" id="wo-pain">' + esc(pn) + ' ' + M.fitLink('workout', 'guide:pain', pn) + '</p>';
     }
-    if (M) h += M.planLine('workout', { lastAt: W.lastDoneAt(S) });
+    if (M && !past) h += M.planLine('workout', { lastAt: W.lastDoneAt(S) });
     var dIso = W.iso(now()), worked = S.sessions.some(function (x) { return x.date === dIso && x.sets && x.sets.length; });
     if (W.askSore(S, now())) h += '<div class="card ui" id="wo-sore"><div class="meta">Sore from last time? (optional)</div><div class="chips">' + W.SORE_LEVELS.map(function (l) {
       return '<button class="chip" data-sore="' + esc(l) + '">' + esc(l) + '</button>'; }).join('') + '</div></div>';
@@ -89,10 +118,11 @@
         : (function () {
           // the picked day's check-in says unwell (487/489): the sheet is open with "Sick" first and highlighted
           var sk = !!(window.WLMe && (WLMe.unwellOn ? WLMe.unwellOn(dIso) : WLMe.unwell && WLMe.unwell())), rs = sk ? ['Sick'].concat(W.REST_REASONS.filter(function (r) { return r !== 'Sick'; })) : W.REST_REASONS;
-          return '<details class="ui" id="wo-rest"' + (sk ? ' open' : '') + '><summary class="meta">Not training today?</summary><div class="chips" style="margin-top:6px">' + rs.map(function (r) {
+          return '<details class="ui" id="wo-rest"' + (sk ? ' open' : '') + '><summary class="meta">' + (past ? 'Rested that day?' : 'Not training today?') + '</summary><div class="chips" style="margin-top:6px">' + rs.map(function (r) {
             return '<button class="chip' + (sk && r === 'Sick' ? ' primary' : '') + '" data-rest="' + esc(r) + '">' + esc(r) + '</button>'; }).join('');
         })() + '</div><p class="meta">It’s kept as a rest day with your reason, not a missed workout.</p></details>';
     }
+    if (!open || past) h += earlierHtml();
     if (!open) h += '<div class="chips ui" style="margin-bottom:10px">' + W.ORDER.map(function (d) {
       return '<button class="chip" data-day="' + d + '" aria-pressed="' + (d === day) + '">' + W.PROGRAM[d].title.replace('Full body ', 'Day ') + '</button>';
     }).join('') + '</div>';
@@ -106,20 +136,24 @@
       '<div class="row"><button id="wo-quick-off">Do the full workout</button></div></div>';
     else if (!open && W.offerQuick(now())) h += '<div class="card ui" id="wo-quick"><p>Short on time? The <b>15-minute version</b> is one round of each superset, same moves and weights. It counts as a full workout.</p>' +
       '<div class="row"><button class="primary" id="wo-quick-on">15-minute version</button></div></div>';
-    h += '<p class="meta ui">Warm up 2 minutes first: march on the spot, arm circles, 10 easy squats. Letters are supersets: one set of each, then rest.</p>';
+    if (past) {
+      var pr = open ? W.progressOf(open) : null, undoable = filled && open && filled.id === open.id && filled.sets.some(function (x) { return open.sets.indexOf(x) >= 0; });
+      h += '<div class="card ui" id="wo-pastcard"><p>Log what you did' + (open ? ', or tap a set’s number to change it' : '') + '. No rest timer for an earlier day.</p><div class="row">' +
+        (undoable ? '<span class="grow">Filled in ' + filled.sets.length + ' set' + (filled.sets.length === 1 ? '' : 's') + ' with last time’s numbers. Fix any that were different, then Finish.</span><button id="wo-unfill">Undo</button>'
+          : !pr || pr.done < pr.total ? '<button id="wo-fill">' + (pr && pr.done ? 'I did the rest: fill it in like last time' : 'I did it all: fill it in like last time') + '</button>' : '<span class="meta">Every set is logged. Finish when it looks right.</span>') + '</div></div>';
+    } else h += '<p class="meta ui">Warm up 2 minutes first: march on the spot, arm circles, 10 easy squats. Letters are supersets: one set of each, then rest.</p>';
     var groupSeen = {};
     its.forEach(function (it, idx) {
-      var e = W.EX[it.ex], lp = W.last(S, it.ex, open && open.id);
+      var e = W.EX[it.ex], lp = W.last(S, it.ex, open && open.id, past);
       var done = open ? open.sets.filter(function (x) { return x.i === idx; }) : [];
       var full = done.length >= it.sets;
-      var w = W.showW(S, S.weights[it.ex] != null ? S.weights[it.ex] : lp && lp.w != null ? lp.w : (e.track === 'reps' && e.load && !e.bodyweightFirst ? 10 : ''));
+      var sg = W.suggest(S, it, done, lp), w = W.showW(S, sg.w != null ? sg.w : '');
       var U = W.wUnit(S);
       var showWtIn = e.track === 'reps' && ((e.load && (!e.bodyweightFirst || S.equipment === 'adjustable')) || w !== '');
       var nw = !done.length && W.nextWeight ? W.nextWeight(S, it, lp) : null;
       // 859: every set below the range last time: one dumbbell step lighter (0 = without the dumbbell)
       var down = nw == null && !done.length && W.lighterWeight ? W.lighterWeight(S, it, lp) : null;
       if (down != null) nw = down;
-      var suggest = done.length ? done[done.length - 1].val : lp && lp.sets[Math.min(done.length, lp.sets.length - 1)] != null ? lp.sets[Math.min(done.length, lp.sets.length - 1)] : e.range[0];
       var head = it.group !== 'Z' && !groupSeen[it.group] ? '<div class="sslabel ui">Superset ' + it.group + '</div>' : '';
       groupSeen[it.group] = 1;
       h += head + '<div class="card ex' + (full ? ' ex-done' : '') + '" data-i="' + idx + '" id="ex-' + idx + '">' +
@@ -130,7 +164,7 @@
         '<p class="meta ui adv">' + esc(W.advice(S, it, lp)) + (done.length ? ' <span class="meta">Tap a set’s number to fix it.</span>' : '') + '</p>' +
         (nw != null && !full ? chipHtml(e, idx, nw, down != null, U) : '') +
         '<details class="ui"><summary class="meta">How</summary><p class="meta">' + esc(e.cue || '') + (W.doingText(S, it.ex) ? ' Now doing: ' + esc(W.doingText(S, it.ex)) + '.' : '') + (window.WLMe ? ' ' + WLMe.fitLink('workout', 'ex:' + it.ex, it.ex + ': ' + (e.cue || '')) : '') + '</p></details>' +
-        (full ? '' : '<div class="row ui logrow"><button class="step" data-d="-1" aria-label="One less">−</button><input type="number" inputmode="numeric" class="val" value="' + esc(suggest) + '" aria-label="' + esc(unit(e)) + '"><button class="step" data-d="1" aria-label="One more">+</button><span class="meta">' + unit(e) + '</span>' +
+        (full ? '' : '<div class="row ui logrow"><button class="step" data-d="-1" aria-label="One less">−</button><input type="number" inputmode="numeric" class="val" value="' + esc(sg.val) + '" aria-label="' + esc(unit(e)) + '"><button class="step" data-d="1" aria-label="One more">+</button><span class="meta">' + unit(e) + '</span>' +
           (showWtIn ? '<input type="number" inputmode="decimal" class="wt" value="' + esc(w) + '" aria-label="Weight in ' + U + '"><span class="meta">' + U + '</span>' : '') +
           '<button class="primary logbtn">Log set ' + (done.length + 1) + '</button></div>') + '</div>';
     });
@@ -182,6 +216,16 @@
   }
 
   function wireToday() {
+    $$('[data-early]').forEach(function (b) { b.onclick = function () { goDay(b.dataset.early); }; });
+    var la = $('#wo-left-add'); if (la) la.onclick = function () { goDay(la.dataset.date, la.dataset.id); };
+    var lk = $('#wo-left-ok'); if (lk) lk.onclick = function () { W.closeAsIs(S, lk.dataset.id); save(); renderToday(); WL.toast('Kept as it is. It counts as a workout.'); };
+    var fl = $('#wo-fill'); if (fl) fl.onclick = function (ev) {
+      if (ev && ev.detail > 1) return;
+      var o = W.openSession(S, now()), sets = W.fillRest(S, o ? o.day : (dayChoice || W.nextDay(S, now())), now());
+      o = W.openSession(S, now()); filled = o && sets.length ? { id: o.id, sets: sets } : null;
+      save(); renderToday(); var ub = $('#wo-unfill'); if (ub) ub.focus();
+    };
+    var uf = $('#wo-unfill'); if (uf) uf.onclick = function () { if (filled) W.unfill(S, filled.sets); filled = null; save(); renderToday(); var fb = $('#wo-fill'); if (fb) fb.focus(); };
     $$('[data-day]').forEach(function (b) { b.onclick = function () { dayChoice = b.dataset.day; renderToday(); }; });
     var dy = $('#wo-db-yes'); if (dy) dy.onclick = function () { S.equipment = 'adjustable'; save(); WL.toast('Switched to adjustable dumbbells'); renderToday(); };
     $$('[data-rest]').forEach(function (b) { b.onclick = function () { W.logRest(S, W.iso(now()), b.dataset.rest, new Date()); save(); renderToday(); if (WL.refreshToday) WL.refreshToday(); }; });
@@ -211,9 +255,10 @@
         var v = +val.value; if (!(v > 0)) { val.focus(); return; }
         var day = W.openSession(S, now()) ? W.openSession(S, now()).day : (dayChoice || W.nextDay(S, now()));
         var wt = card.querySelector('.wt');
-        var r = W.logSet(S, day, idx, v, wt ? W.toLb(S, wt.value) : null, now());
+        var r = W.logSet(S, day, idx, v, wt ? W.toLb(S, wt.value) : null, now(), stamp());
         save();
-        rest = r.rest.secs ? { end: Date.now() + r.rest.secs * 1000, label: r.rest.label, next: r.rest.next } : null;
+        rest = r.rest.secs && !pastDay() ? // (900: nothing to rest for when it's an earlier day)
+          { end: Date.now() + r.rest.secs * 1000, label: r.rest.label, next: r.rest.next } : null;
         alarm();
         var y = window.scrollY;
         renderToday();
@@ -280,7 +325,7 @@
     var u = $('#wo-undo'); if (u) u.onclick = function () { var s = W.undoSet(S, now()); save(); rest = null; alarm(); renderToday(); if (s) WL.toast('Removed ' + s.ex + ' set ' + s.n); };
     var f = $('#wo-finish'); if (f) f.onclick = function () {
       var open = W.openSession(S, now()), n = open ? open.sets.length : 0;
-      W.endSession(S, now()); save(); rest = null; alarm(); dayChoice = null; forceAhead = false;
+      W.endSession(S, now(), stamp()); save(); rest = null; filled = null; alarm(); dayChoice = null; forceAhead = false;
       WL.toast(n ? 'Workout saved: ' + n + ' sets. Well done.' : 'Nothing logged');
       renderToday(); window.scrollTo(0, 0);
     };
@@ -449,7 +494,8 @@
       ses.map(function (s) {
         var byEx = [];
         s.sets.forEach(function (x, j) { var g = byEx.filter(function (b) { return b.ex === x.ex; })[0]; if (!g) byEx.push(g = { ex: x.ex, js: [] }); g.js.push(j); });
-        return '<div class="wo-pf" data-ses="' + esc(s.id) + '"><p class="meta" style="margin:.6em 0 .2em"><b>' + esc(shortDate(s.date)) + '</b> · ' + esc(W.PROGRAM[s.day].title) + '</p>' +
+        return '<div class="wo-pf" data-ses="' + esc(s.id) + '"><p class="meta" style="margin:.6em 0 .2em"><b>' + esc(shortDate(s.date)) + '</b> · ' + esc(W.PROGRAM[s.day].title) +
+          (s.date >= W.iso(new Date(Date.now() - 7 * 864e5)) ? ' · <button class="link" type="button" data-pfadd="' + esc(s.id) + '" data-date="' + esc(s.date) + '" aria-label="Add sets to ' + esc(shortDate(s.date)) + '">Add sets</button>' : '') + '</p>' +
           byEx.map(function (g) {
             return '<div class="row" style="flex-wrap:wrap;gap:4px;align-items:center"><span class="grow">' + esc(g.ex) + '</span>' + g.js.map(function (j) {
               var x = s.sets[j];
@@ -462,6 +508,8 @@
   function wirePastFix() {
     var det = $('#wo-pastfix'); if (!det) return;
     det.addEventListener('toggle', function () { pastOpen = det.open; });
+    // 900: a set that was never logged: that day opens on Move
+    $$('[data-pfadd]', det).forEach(function (b) { b.onclick = function () { var id = b.dataset.pfadd; WL.setLogDay(b.dataset.date); W.reopen(S, id); save(); filled = null; dayChoice = null; location.hash = '#workout'; window.scrollTo(0, 0); }; });
     $$('[data-pfix]', det).forEach(function (b) {
       b.onclick = function () {
         var box = b.closest('.wo-pf'), id = box.dataset.ses, j = +b.dataset.pfix, row = box.querySelector('.pf-edit');

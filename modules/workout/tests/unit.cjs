@@ -993,4 +993,60 @@ t('892: the 15-minute version: one round of each superset, offered over the holi
   W.setQuick(s2, false, now); assert.strictEqual(s2.sessions[0].quick, undefined); assert.strictEqual(s2.quickDay, undefined);
   assert.strictEqual(W.logSet(s2, 'B', 1, 8, null, now).rest.next, 0, 'full again: round 2');
 });
+// ---- 900: a workout finished without logging the rest, added the next day ----
+const half = (st, d) => { // Superset A of day B, 21:16-21:34
+  let m = 16;
+  for (let k = 0; k < 3; k++) { W.logSet(st, 'B', 0, 12 - k, 15, at(d, 21, m)); W.logSet(st, 'B', 1, 11, null, at(d, 21, m + 2)); m += 8; }
+};
+const pastNow = at(23, 10, 49); // the next morning's 10:49, on the 23rd (WL.logNow)
+t('900: a workout that stops part way is offered the next days, not once finished, replaced or a week old', () => {
+  const st = W.defaults(); half(st, 23);
+  assert.strictEqual(W.leftOpen(st, at(23, 21, 40)), null, 'still doing it');
+  assert.strictEqual(W.leftOpen(st, at(24, 1)), null, 'past midnight it is still open');
+  const lo = W.leftOpen(st, at(24, 10, 49));
+  assert.deepStrictEqual([lo.session.date, lo.done, lo.total], ['2026-11-23', 6, 13]);
+  assert.ok(W.leftOpen(st, at(30, 9)), '7 days back'); assert.strictEqual(W.leftOpen(st, new Date(2026, 11, 1, 9)), null, '8 days back');
+  const a = W.validate(JSON.parse(JSON.stringify(st))); W.closeAsIs(a, a.sessions[0].id);
+  assert.strictEqual(W.leftOpen(W.validate(JSON.parse(JSON.stringify(a))), at(24, 10)), null, "that's all I did");
+  const b = W.validate(JSON.parse(JSON.stringify(st))); W.endSession(b, at(23, 21, 50));
+  assert.strictEqual(W.leftOpen(b, at(24, 10)), null, 'he pressed Finish');
+  const c = W.validate(JSON.parse(JSON.stringify(st))); W.logSet(c, 'C', 0, 10, 15, at(24, 18));
+  assert.strictEqual(W.leftOpen(c, at(24, 18, 5)), null); assert.strictEqual(W.leftOpen(c, at(25, 9)).session.date, '2026-11-24', 'only the latest workout');
+});
+t('900: sets added for an earlier day come after its last set, never at a time already used or removed', () => {
+  const st = W.defaults(); half(st, 23);
+  const lastAt = Date.parse(st.sessions[0].sets[5].at);
+  W.logSet(st, 'B', 2, 13, 15, pastNow, W.stampAt(st, pastNow));
+  const x = st.sessions[0].sets[6]; assert.strictEqual(st.sessions.length, 1);
+  assert.strictEqual(Date.parse(x.at), lastAt + 60e3);
+  W.undoSet(st, pastNow); W.logSet(st, 'B', 2, 14, 15, pastNow, W.stampAt(st, pastNow));
+  assert.notStrictEqual(st.sessions[0].sets[6].at, st.sessions[0].removed[0].at, 'the PC drops a removed time');
+  W.endSession(st, pastNow, W.stampAt(st, pastNow));
+  const s = st.sessions[0]; assert.ok(Date.parse(s.end) > Date.parse(s.sets[6].at) && W.activeTime(s).secs < 1800, 'ends after it started, no 13-hour gap');
+  assert.strictEqual(W.stampAt(W.defaults(), pastNow), pastNow, 'nothing logged that day: that day at this time');
+});
+t('900: fill in the rest like last time (round by round, no walk), and Undo', () => {
+  const st = W.defaults(); st.equipment = 'adjustable';
+  [[2, 13, 15], [3, 8, 10], [2, 12, 15], [3, 6, 10], [3, 5, 10], [4, 8, null], [4, 3, null]].forEach(([i, v, w], k) => W.logSet(st, 'B', i, v, w, at(13, 18, k)));
+  W.endSession(st, at(13, 19)); half(st, 23);
+  const added = W.fillRest(st, 'B', pastNow), s = st.sessions[1];
+  assert.deepStrictEqual(added.map((x) => [x.i, x.n, x.val, x.w]), [[2, 1, 13, 15], [3, 1, 8, 10], [2, 2, 12, 15], [3, 2, 6, 10], [3, 3, 5, 10], [4, 1, 8, null], [4, 2, 3, null]]);
+  assert.strictEqual(s.sets.length, 13); assert.strictEqual(new Set(s.sets.map((x) => x.at)).size, 13);
+  assert.deepStrictEqual(W.progressOf(s), { done: 13, total: 13 });
+  assert.strictEqual(W.fillRest(st, 'B', pastNow).length, 0, 'nothing left');
+  W.unfill(st, added); assert.strictEqual(s.sets.length, 6); assert.strictEqual(s.removed.length, 7);
+  // never done before: the bottom of the range; a set he logged himself is repeated for that move
+  const f = W.defaults(); W.logSet(f, 'A', 0, 9, 20, at(23, 8)); const fa = W.fillRest(f, 'A', pastNow);
+  assert.strictEqual(fa.length, 13); assert.deepStrictEqual(fa.filter((x) => x.i === 0).map((x) => [x.val, x.w]), [[9, 20], [9, 20]]);
+  assert.strictEqual(fa.filter((x) => x.i === 1)[0].val, 8); assert.ok(!fa.some((x) => x.ex === 'Walk'));
+});
+t('900: an earlier day never changes the current weight, and "last time" is not a later workout', () => {
+  const st = W.defaults(); W.logSet(st, 'B', 0, 10, 20, at(25, 18)); W.endSession(st, at(25, 19));
+  W.logSet(st, 'B', 0, 10, 12, at(23, 18), W.stampAt(st, at(23, 18)));
+  assert.strictEqual(st.weights['Single Leg RDL'], 20, 'a later workout has it at 20');
+  W.editSet(st, 0, 0, 10, 14, at(23, 18)); assert.strictEqual(st.weights['Single Leg RDL'], 20);
+  assert.strictEqual(W.last(st, 'Single Leg RDL', st.sessions[0].id, '2026-11-23'), null);
+  assert.strictEqual(W.last(st, 'Single Leg RDL').w, 20);
+  W.logSet(st, 'B', 0, 10, 25, at(26, 18)); assert.strictEqual(st.weights['Single Leg RDL'], 25);
+});
 console.log(n + ' workout unit tests passed');

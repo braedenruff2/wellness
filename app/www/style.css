@@ -153,6 +153,8 @@ body.in-session { padding-bottom: 0; }
 .restbar[hidden] { display: none; }
 .rest-time { font-size: 2em; font-variant-numeric: tabular-nums; color: var(--accent); line-height: 1.1; }
 .sessclock { text-align: center; }
+.wo-earlier { list-style: none; padding: 0; margin: 6px 0 10px; display: grid; gap: 6px; }
+.wo-earlier .wo-early { width: 100%; justify-content: flex-start; flex-wrap: wrap; text-align: left; gap: 2px 8px; }
 .spark { color: var(--accent); }
 
 /* calm */
