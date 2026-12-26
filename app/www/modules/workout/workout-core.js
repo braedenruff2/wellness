@@ -225,8 +225,20 @@
     var day = iso(now || new Date()), open = openSession(state, now);
     state.sessions.forEach(function (s) {
       if (s.end || s === open || s.date >= day) return;
-      s.end = s.sets.length ? s.sets[s.sets.length - 1].at : s.start;
+      if (s.ended) closeReopened(s); else s.end = s.sets.length ? s.sets[s.sets.length - 1].at : s.start;
     });
+  }
+  /* 903: a finished workout opened again (Carry on, Edit or add sets) remembers when it had ended (s.ended): its next
+     end is always a later one, because the PC keeps the newest end and would drop the new set count otherwise. */
+  function laterEnd(s, t) { var e = Date.parse(s.ended); delete s.ended; return new Date(isNaN(e) ? t : Math.max(t, e + 1000)).toISOString(); }
+  function closeReopened(s) {
+    s.end = laterEnd(s, Math.max.apply(null, [Date.parse(s.start) || 0].concat(s.sets.map(function (x) { return (Date.parse(x.at) || 0) + 1000; }))));
+  }
+  /* One he opened again on an earlier day and left without Finish: finished as it is. True when one was. */
+  function closeLeft(state, now) {
+    var day = iso(now || new Date()), open = openSession(state, now), n = 0;
+    state.sessions.forEach(function (s) { if (!s.end && s.ended && s !== open && s.date < day) { closeReopened(s); n++; } });
+    return n > 0;
   }
 
   /* The last session with sets that was finished on now's day: "Carry on" reopens it (finished by mistake). */
@@ -237,16 +249,20 @@
   }
   function reopen(state, id) {
     var s = state.sessions.filter(function (x) { return x.id === id; })[0];
-    if (s) s.end = null;
+    if (s && s.end) {
+      // (one closed at its last set by closeStale was never finished by him: leftOpen may ask about it again)
+      if (!s.sets.length || s.end !== s.sets[s.sets.length - 1].at) s.ended = s.end;
+      s.end = null;
+    }
     return s || null;
   }
 
-  function startSession(state, day, now) {
+  function startSession(state, day, now, at) { // at: its start, if not now (903: a second workout added for an earlier day)
     now = now || new Date();
     var open = openSession(state, now);
     if (open) return open;
     closeStale(state, now);
-    var s = { id: newId(now), date: iso(now), day: day, start: now.toISOString(), end: null, sets: [] };
+    var s = { id: newId(now), date: iso(now), day: day, start: (at || now).toISOString(), end: null, sets: [] };
     if (state.quickDay === iso(now)) s.quick = true; // 892
     // an empty session left behind is replaced (one with removed sets is kept, closed, so the PC still hears of them)
     state.sessions = state.sessions.filter(function (x) { return x.sets.length || x.end || (x.removed && x.removed.length); });
@@ -305,8 +321,8 @@
   function endSession(state, now, at) {
     var s = now ? openSession(state, now, true) : lastUnfinished(state);
     if (!s) return;
-    if (!s.sets.length) { if (s.removed && s.removed.length) s.end = s.start; else state.sessions.splice(state.sessions.indexOf(s), 1); }
-    else s.end = (at || now || new Date()).toISOString();
+    if (!s.sets.length) { delete s.ended; if (s.removed && s.removed.length) s.end = s.start; else state.sessions.splice(state.sessions.indexOf(s), 1); }
+    else s.end = laterEnd(s, (at || now || new Date()).getTime());
     compact(state, now || (s.date || new Date()));
   }
 
@@ -336,13 +352,17 @@
      evening workout finished the next morning doesn't get sets "before" it started. now = that day at the present time
      of day (WL.logNow). Never a time a set of that session has or had (a removed set's time tells the PC to drop it). */
   function stampAt(state, now) {
-    var day = iso(now), s = openSession(state, now, true) || finishedToday(state, now), used = {}, t = 0;
-    if (!s || s.date !== day || !s.sets.length) return now;
-    s.sets.concat(s.removed || []).forEach(function (x) { var a = Date.parse(x.at); if (!isNaN(a)) used[a] = 1; });
-    s.sets.forEach(function (x) { t = Math.max(t, Date.parse(x.at) || 0); });
+    var day = iso(now), open = openSession(state, now), used = {}, t = 0;
+    (open ? [open] : state.sessions.filter(function (s) { return s.date === day; })).forEach(function (s) {
+      if (s.date !== day) return;
+      s.sets.concat(s.removed || []).forEach(function (x) { var a = Date.parse(x.at); if (!isNaN(a)) used[a] = 1; });
+      s.sets.forEach(function (x) { t = Math.max(t, Date.parse(x.at) || 0); });
+    });
     if (!t) return now;
-    t += 60e3;
-    while (used[t]) t += 1000;
+    // near midnight the steps get shorter, so they stay on that day (the PC files a set by its own time)
+    var d = new Date(t), room = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() - t;
+    t += Math.min(60e3, Math.max(20, Math.floor(room / 25)));
+    while (used[t]) t += 7;
     return new Date(t);
   }
   /* Does a later workout have this exercise? Then an older one's weight isn't his current weight. */
@@ -351,11 +371,11 @@
   }
 
   /* The number and weight (lb) offered for an item's next set: this workout's last set, else the same set last time. */
-  function suggest(state, it, done, lp) {
+  function suggest(state, it, done, lp, past) { // past: an earlier day, so last time's weight, not today's (903)
     var e = EX[it.ex];
     return {
       val: done.length ? done[done.length - 1].val : lp && lp.sets[Math.min(done.length, lp.sets.length - 1)] != null ? lp.sets[Math.min(done.length, lp.sets.length - 1)] : e.range[0],
-      w: done.length && done[done.length - 1].w != null ? done[done.length - 1].w : state.weights[it.ex] != null ? state.weights[it.ex] : lp && lp.w != null ? lp.w : (e.track === 'reps' && e.load && !e.bodyweightFirst ? 10 : null)
+      w: done.length && done[done.length - 1].w != null ? done[done.length - 1].w : past && lp ? lp.w : state.weights[it.ex] != null ? state.weights[it.ex] : lp && lp.w != null ? lp.w : (e.track === 'reps' && e.load && !e.bodyweightFirst ? 10 : null)
     };
   }
 
@@ -376,7 +396,7 @@
     if (openSession(state, now)) return null;
     var day = iso(now), s = latestByDate(sessionsWithSets(state).filter(function (x) { return x.date <= day; }));
     if (!s || s.date === day || s.date < WLD.addDays(day, -7)) return null;
-    if (s.end && s.end !== s.sets[s.sets.length - 1].at) return null;
+    if (s.ended || (s.end && s.end !== s.sets[s.sets.length - 1].at)) return null;
     var p = progressOf(s);
     return p.done < p.total ? { session: s, done: p.done, total: p.total } : null;
   }
@@ -384,7 +404,7 @@
   function closeAsIs(state, id) {
     var s = state.sessions.filter(function (x) { return x.id === id; })[0]; if (!s || !s.sets.length) return null;
     var t = Math.max.apply(null, s.sets.map(function (x) { return Date.parse(x.at) || 0; }));
-    s.end = new Date(t + 60e3).toISOString();
+    s.end = laterEnd(s, t + 60e3);
     return s;
   }
   /* 900: log every set still missing on now's day (not the walk) with the suggested numbers, in workout order (round by
@@ -398,7 +418,7 @@
         if (it.group !== g || it.sets < n) return;
         var cur = openSession(state, now), done = cur ? cur.sets.filter(function (x) { return x.i === i; }) : [];
         if (done.length >= n) return;
-        var lp = last(state, it.ex, cur && cur.id, iso(now)), sg = suggest(state, it, done, lp);
+        var lp = last(state, it.ex, cur && cur.id, iso(now)), sg = suggest(state, it, done, lp, true);
         // each set takes last time's number for that set, not a copy of the one before it
         if (lp && lp.sets[n - 1] != null && !done.some(function (x) { return added.indexOf(x) < 0; })) sg.val = lp.sets[n - 1];
         added.push(logSet(state, day, i, sg.val, EX[it.ex].track === 'reps' ? sg.w : null, now, stampAt(state, now)).set);
@@ -419,7 +439,7 @@
   /* at: the set's time, if not now (900, see stampAt). */
   function logSet(state, day, idx, val, weight, now, at) {
     now = now || new Date();
-    var s = startSession(state, day, now), item = items(day, s.quick)[idx];
+    var s = startSession(state, day, now, at), item = items(day, s.quick)[idx];
     var n = s.sets.filter(function (x) { return x.i === idx; }).length + 1;
     var set = { i: idx, ex: item.ex, n: n, val: +val, w: cleanWeight(weight), at: (at || now).toISOString() };
     s.sets.push(set);
@@ -1006,6 +1026,7 @@
         }) };
       var rm = (Array.isArray(x.removed) ? x.removed : []).filter(function (r) { return r && typeof r.at === 'string' && !isNaN(Date.parse(r.at)); })
         .slice(-50).map(function (r) { return { at: r.at, i: +r.i || 0 }; });
+      if (!ses.end && typeof x.ended === 'string' && !isNaN(Date.parse(x.ended))) ses.ended = x.ended; // 903
       if (rm.length) ses.removed = rm; // as the app keeps it: only when a set was taken back (a restore comes back unchanged)
       if (x.quick === true) ses.quick = true; // 892: the 15-minute version
       d.sessions.push(ses);
@@ -1036,7 +1057,7 @@
   }
 
   var api = { items: items, offerQuick: offerQuick, isQuick: isQuick, setQuick: setQuick, adviceKinds: adviceKinds, lastDoneAt: lastDoneAt, fourWeeks: fourWeeks, SORE_LEVELS: SORE_LEVELS, askSore: askSore, setSore: setSore, soreOn: soreOn, targetOf: targetOf, offerTwo: offerTwo, REST_REASONS: REST_REASONS, restOn: restOn, logRest: logRest, clearRest: clearRest, restThisWeek: restThisWeek, askDumbbells: askDumbbells, today: today, EX: EX, PROGRAM: PROGRAM, ORDER: ORDER, WEEK_TARGET: WEEK_TARGET, ARCHIVE_DAYS: ARCHIVE_DAYS, defaults: defaults, nextDay: nextDay, openSession: openSession, activeTime: activeTime, finishedToday: finishedToday, reopen: reopen, editSet: editSet,
-    editPastSet: editPastSet, recentFinished: recentFinished, startSession: startSession, endSession: endSession, compact: compact, restInfo: restInfo, stampAt: stampAt, suggest: suggest, progressOf: progressOf, leftOpen: leftOpen, closeAsIs: closeAsIs, fillRest: fillRest, unfill: unfill, logSet: logSet, undoSet: undoSet, performances: performances,
+    editPastSet: editPastSet, recentFinished: recentFinished, startSession: startSession, endSession: endSession, compact: compact, restInfo: restInfo, stampAt: stampAt, suggest: suggest, progressOf: progressOf, leftOpen: leftOpen, closeAsIs: closeAsIs, closeLeft: closeLeft, fillRest: fillRest, unfill: unfill, logSet: logSet, undoSet: undoSet, performances: performances,
     last: last, bestSet: bestSet, ready: ready, hardSteps: hardSteps, hardLevel: hardLevel, nextHard: nextHard, setHard: setHard, doingText: doingText, stepFor: stepFor, LB_PER_KG: LB_PER_KG, wUnit: wUnit, showW: showW, toLb: toLb, wText: wText, stepKg: stepKg, nextWeight: nextWeight, lighterWeight: lighterWeight, advice: advice, weekStats: weekStats, weekVolume: weekVolume, volumeAdvice: volumeAdvice, AREA: AREA, AREAS: AREAS, coach: coach, parseCsv: parseCsv, importSheetCsv: importSheetCsv,
     AGE_NORMS: AGE_NORMS, cleanAge: cleanAge, ageBracket: ageBracket, benchmark: benchmark, weeklyTrend: weeklyTrend, exerciseSeries: exerciseSeries,
     validate: validate, iso: iso };
