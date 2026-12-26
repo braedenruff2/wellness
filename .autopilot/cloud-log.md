@@ -905,3 +905,6 @@
   bug: a set logged or fixed for an earlier day replaced the current weight of a newer workout, and "last time" could be a later workout / fixed: newerHas, last(..., upTo).
   Tests: unit 900 (4), e2e-earlier (7 steps, 320 px 1.3x light/dark/night), e2e-logday updated (no rest timer).
 - Check on the phone: Move shows the card for the unfinished workout; Add the rest > fill in > Finish; the day then reads "✓".
+- 2026-12-26 15:25 AST: done 901. The last sync file says Drive refuses wellness-answers-doc (last good read 23 Dec), which only Settings showed. Home now has a card after 2 days of refusals, with "Pick it again" (opens the picker directly). The error text now also says whether the permission is gone or still there (Sync.withGrant), so the next sync file tells the two causes apart (902). Tests: e2e-syncnudge, SyncTest.
+- 15:25 AST: [drive] 0 queued requests; his 24 Dec note answered (notes-ack-20261226190552 in the Sheet and the Doc, with the 21 Dec reply again since the phone never read it). guide-time-cup-sleep and cc-2026-12-19 were taken by the phone.
+- Check on the phone: after updating, Home should show "Answers from Claude can't reach this phone" > Pick it again > wellness-answers-doc; the two note replies then appear.

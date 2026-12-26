@@ -96,6 +96,7 @@
       answersName: ns.answersConfigured ? (ns.answersName || 'wellness-answers') : '',
       answersPlain: !!ns.answersConfigured && C.plainAnswersFile(ns.answersName),
       answersError: S.answersError || ns.answersError || '',
+      answersReadDay: S.answersReadDay || null,
       restoreSupported: !!(x && x.syncPickRestore)
     };
   }

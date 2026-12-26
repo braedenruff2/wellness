@@ -211,6 +211,11 @@ public class SyncTest {
         ok(eeSecDenied.contains("refused permission") && eeSecDenied.contains("pick the Google Doc wellness-answers-doc"), "true permission refusal keeps the permission message and points to the answers Doc (854): " + eeSecDenied);
         ok(eeSecDenied.equals("Google Drive refused permission to read the answers sheet. Drive offered: application/pdf. " + Sync.PICK_DOC), "854: the owner's phone message now names the Doc: " + eeSecDenied);
         ok(Sync.friendlyAnswersError(new SecurityException("revoked")).contains("wellness-answers-doc"), "854: a SecurityException reading answers names the Doc");
+        String g = Sync.withGrant(eeSecDenied, new SecurityException("revoked"), false);
+        ok(g.contains("application/pdf (permission gone). Tap Change answers sheet") && g.length() <= 300, "901: refused, permission gone: " + g);
+        ok(Sync.withGrant(eeSecDenied, new SecurityException("x"), true).contains("(permission still there). Tap"), "901: refused by Drive itself");
+        ok(Sync.withGrant(eeSecDenied, new SecurityException("x"), null).equals(eeSecDenied), "901: couldn't tell");
+        ok(Sync.withGrant(ee, new java.io.FileNotFoundException("x"), false).equals(ee), "901: not a refusal");
         ok(Sync.exportError(null, new java.io.FileNotFoundException("gone")).contains("wellness-answers-doc"), "854: nothing offered still names the Doc");
         answersDoc();
 

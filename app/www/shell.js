@@ -300,11 +300,18 @@
   function notAnswersDoc(st) {
     return !!(st && st.answersConfigured && !st.answersPlain && st.answersError && !/answers-doc/i.test(st.answersName || ''));
   }
+  /* 901: the answers Doc is chosen, but Drive has refused it for 2+ days (it drops the app's permission now and then):
+     nothing Claude answers or replies reaches the phone until he picks the Doc again. One refusal can be a passing one. */
+  function docRefused(st, now) {
+    if (!st || !st.answersConfigured || !/answers-doc/i.test(st.answersName || '') || !/refused (permission|access)/i.test(st.answersError || '')) return false;
+    var d = st.answersReadDay; if (!d) return true;
+    return isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 2)) >= d;
+  }
   function syncNudge(now) {
     now = now || new Date();
     var st = driveState(); if (!st) return '';
     var step = !st.configured ? 'file' : st.answersSupported && !st.answersConfigured ? 'sheet'
-      : st.answersSupported && st.answersPlain ? 'plain' : st.answersSupported && notAnswersDoc(st) ? 'notdoc' : '';
+      : st.answersSupported && st.answersPlain ? 'plain' : st.answersSupported && notAnswersDoc(st) ? 'notdoc' : st.answersSupported && docRefused(st, now) ? 'refused' : '';
     if (!step) return '';
     // questions already waiting for the cloud can't come back without the sheet: then the card stays (no "Not now")
     var waiting = step !== 'file' ? st.pendingRequests || 0 : 0;
@@ -315,6 +322,14 @@
         '</b>, a plain file that never gets answers. Cloud answers go to the Google Doc <b>wellness-answers-doc</b> (blue doc icon)' +
         (waiting ? ', and ' + waiting + (waiting === 1 ? ' question is' : ' questions are') + ' waiting for it' : '') + '.</p>' +
         '<div class="row"><a class="btn primary" href="#settings/sync" id="wl-sync-nudge-go">Fix it</a>' + (waiting ? '' : '<button class="link" id="wl-sync-later">Not now</button>') + '</div></div>';
+    }
+    if (step === 'refused') {
+      if (backupDue(now)) return '';
+      if (!waiting && SH.syncLater && now.getTime() - Date.parse(SH.syncLater) < 7 * 864e5 && now.getTime() >= Date.parse(SH.syncLater)) return '';
+      return '<div class="card ui" id="wl-sync-nudge"><p><b>Answers from Claude can’t reach this phone.</b> Google Drive stopped letting the app read <b>' + esc(st.answersName) +
+        '</b>' + (st.answersReadDay ? ' (last read ' + esc(new Date(st.answersReadDay + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) + ')' : '') +
+        '. Pick the same Doc once more and it works again' + (waiting ? '; ' + waiting + (waiting === 1 ? ' question is' : ' questions are') + ' waiting for it' : '') + '.</p>' +
+        '<div class="row"><button class="primary" id="wl-sync-repick" type="button">Pick it again</button>' + (waiting ? '' : '<button class="link" id="wl-sync-later">Not now</button>') + '</div></div>';
     }
     if (step === 'notdoc') {
       // 854: the old answers Sheet can't be read any more (Drive refuses it, or gives only a PDF that cuts answers off);
@@ -745,6 +760,8 @@
     });
     wireUpdate(); wireVoice(); wireSync();
     wireUpdNudge();
+    // 901: the picker from Home; the card goes once the Doc is read again (or comes back with the next refusal)
+    var rp = $('#wl-sync-repick'); if (rp) rp.onclick = function () { WL.driveSync.pickAnswers(); };
     var sl = $('#wl-sync-later'); if (sl) sl.onclick = function () { saveShellField('syncLater', new Date().toISOString()); var c = $('#wl-sync-nudge'); if (c) c.remove(); };
     var ld = $('#wl-logday'); if (ld) ld.onchange = function () { setLogDay(ld.value || null); toast(ld.value ? 'Logging for ' + dayLabel(ld.value) : 'Logging for today'); };
     var ex = $('#wl-export'); if (ex) ex.onclick = function () {

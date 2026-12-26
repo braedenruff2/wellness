@@ -211,6 +211,25 @@ const FAKE_DRIVE = `
     await page.evaluate(() => WL.driveSync.sync({ auto: false }).catch(() => {}));
     await page.goto(base + '#home');
     assert.strictEqual(await page.$('#wl-sync-nudge'), null, 'the Doc is chosen: no Doc card');
+    // 901: the Doc refused: one refusal the day it was last read isn't shown; after 2 days Home asks for it again
+    await page.evaluate(() => { window.__drive.failAnswers = null; return WL.driveSync.sync({ auto: false }); });
+    const REF = 'Google Drive refused permission to read the answers sheet. Drive offered: application/pdf (permission gone). Tap Change answers sheet and pick the Google Doc wellness-answers-doc (blue doc icon, in your Wellness folder).';
+    await page.evaluate((m) => { window.__drive.failAnswers = m; return WL.driveSync.sync({ auto: false }).catch(() => {}); }, REF);
+    await page.goto(base + '#settings'); await page.goto(base + '#home');
+    assert.strictEqual(await page.$('#wl-sync-nudge'), null, 'read fine earlier today: wait');
+    const day = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('wl.sync.v1')); return s.answersReadDay; });
+    assert.ok(day);
+    await page.clock.fastForward(2 * 864e5);
+    await page.evaluate(() => WL.driveSync.sync({ auto: false }).catch(() => {}));
+    await page.goto(base + '#settings'); await page.goto(base + '#home');
+    const rf = await page.textContent('#wl-sync-nudge');
+    assert.ok(/stopped letting the app read wellness-answers-doc \(last read \w+ \d+\)/.test(rf) && /Pick the same Doc once more/.test(rf), rf);
+    assert.ok(await page.$eval('#wl-sync-repick', (b) => b.getBoundingClientRect().height >= 43.5));
+    const reads = await page.evaluate(() => { window.__drive.failAnswers = null; return window.__drive.answersReads; });
+    await page.click('#wl-sync-repick'); // picked again: read at once, the card goes
+    await page.waitForFunction((n) => window.__drive.answersReads > n, reads);
+    await page.goto(base + '#settings'); await page.goto(base + '#home');
+    assert.strictEqual(await page.$('#wl-sync-nudge'), null, 'gone once it reads');
     // the Doc read fine: nothing
     await page.evaluate(() => { window.__drive.failAnswers = null; });
     await page.evaluate(() => WL.driveSync.sync({ auto: false }));

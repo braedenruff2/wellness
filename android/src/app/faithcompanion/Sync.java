@@ -741,7 +741,23 @@ final class Sync {
                 pdfReadable = afd != null;
             } catch (Exception ignored) { }
         }
-        throw new IOException(exportError(offered, last, pdfReadable), last);
+        throw new IOException(withGrant(exportError(offered, last, pdfReadable), last, grantHeld(cr, u)), last);
+    }
+
+    /** Does Android still list the lasting read permission he gave for this file? null = couldn't tell. */
+    private static Boolean grantHeld(ContentResolver cr, Uri u) {
+        try {
+            for (android.content.UriPermission p : cr.getPersistedUriPermissions()) if (p.isReadPermission() && u.equals(p.getUri())) return Boolean.TRUE;
+            return Boolean.FALSE;
+        } catch (Exception e) { return null; }
+    }
+
+    /** 901: a refusal says whether the permission is gone or still there (then Drive itself refuses), so a cloud run
+     *  reading the sync file can tell the two apart. */
+    static String withGrant(String msg, Throwable last, Boolean held) {
+        if (!(last instanceof SecurityException) || held == null) return msg;
+        int i = msg.indexOf(". Tap Change answers sheet");
+        return i < 0 ? msg : msg.substring(0, i) + (held ? " (permission still there)" : " (permission gone)") + msg.substring(i);
     }
 
     /** Drive gave the chosen file only as a PDF and it isn't the answers Doc (a Google Sheet's PDF cuts cells off). */
