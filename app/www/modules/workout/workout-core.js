@@ -301,11 +301,12 @@
     return moved;
   }
 
-  function endSession(state, now) {
+  /* at: when it ended, if not now (900: finishing an earlier day, see stampAt). */
+  function endSession(state, now, at) {
     var s = now ? openSession(state, now, true) : lastUnfinished(state);
     if (!s) return;
     if (!s.sets.length) { if (s.removed && s.removed.length) s.end = s.start; else state.sessions.splice(state.sessions.indexOf(s), 1); }
-    else s.end = (now || new Date()).toISOString();
+    else s.end = (at || now || new Date()).toISOString();
     compact(state, now || (s.date || new Date()));
   }
 
@@ -331,13 +332,98 @@
     return isFinite(n) && n >= 0 ? n : null;
   }
 
-  function logSet(state, day, idx, val, weight, now) {
+  /* 900: the time for a set (or the end) logged now for an earlier day: a minute after that day's last set, so an
+     evening workout finished the next morning doesn't get sets "before" it started. now = that day at the present time
+     of day (WL.logNow). Never a time a set of that session has or had (a removed set's time tells the PC to drop it). */
+  function stampAt(state, now) {
+    var day = iso(now), s = openSession(state, now, true) || finishedToday(state, now), used = {}, t = 0;
+    if (!s || s.date !== day || !s.sets.length) return now;
+    s.sets.concat(s.removed || []).forEach(function (x) { var a = Date.parse(x.at); if (!isNaN(a)) used[a] = 1; });
+    s.sets.forEach(function (x) { t = Math.max(t, Date.parse(x.at) || 0); });
+    if (!t) return now;
+    t += 60e3;
+    while (used[t]) t += 1000;
+    return new Date(t);
+  }
+  /* Does a later workout have this exercise? Then an older one's weight isn't his current weight. */
+  function newerHas(state, s, ex) {
+    return state.sessions.some(function (o) { return o !== s && o.date > s.date && o.sets.some(function (x) { return x.ex === ex; }); });
+  }
+
+  /* The number and weight (lb) offered for an item's next set: this workout's last set, else the same set last time. */
+  function suggest(state, it, done, lp) {
+    var e = EX[it.ex];
+    return {
+      val: done.length ? done[done.length - 1].val : lp && lp.sets[Math.min(done.length, lp.sets.length - 1)] != null ? lp.sets[Math.min(done.length, lp.sets.length - 1)] : e.range[0],
+      w: done.length && done[done.length - 1].w != null ? done[done.length - 1].w : state.weights[it.ex] != null ? state.weights[it.ex] : lp && lp.w != null ? lp.w : (e.track === 'reps' && e.load && !e.bodyweightFirst ? 10 : null)
+    };
+  }
+
+  /* 900: sets logged and planned (without the optional walk) for a session. */
+  function progressOf(s) {
+    var done = 0, total = 0;
+    items(s.day, s.quick).forEach(function (it, i) {
+      if (it.optional) return;
+      total += it.sets; done += Math.min(it.sets, s.sets.filter(function (x) { return x.i === i; }).length);
+    });
+    return { done: done, total: total };
+  }
+  /* 900: his latest workout, from the last 7 days before today, when it stops part way and he never pressed Finish
+     (still open, or closed by closeStale at its last set): he may have done the rest without logging it.
+     {session, done, total} or null. */
+  function leftOpen(state, now) {
+    now = now || new Date();
+    if (openSession(state, now)) return null;
+    var day = iso(now), s = latestByDate(sessionsWithSets(state).filter(function (x) { return x.date <= day; }));
+    if (!s || s.date === day || s.date < WLD.addDays(day, -7)) return null;
+    if (s.end && s.end !== s.sets[s.sets.length - 1].at) return null;
+    var p = progressOf(s);
+    return p.done < p.total ? { session: s, done: p.done, total: p.total } : null;
+  }
+  /* "That's all I did": finished as it is (a minute after its last set, so it reads as finished by him). */
+  function closeAsIs(state, id) {
+    var s = state.sessions.filter(function (x) { return x.id === id; })[0]; if (!s || !s.sets.length) return null;
+    var t = Math.max.apply(null, s.sets.map(function (x) { return Date.parse(x.at) || 0; }));
+    s.end = new Date(t + 60e3).toISOString();
+    return s;
+  }
+  /* 900: log every set still missing on now's day (not the walk) with the suggested numbers, in workout order (round by
+     round in each superset). Returns the sets added, for Undo (unfill). */
+  function fillRest(state, day, now) {
+    var open = openSession(state, now), quick = open ? !!open.quick : isQuick(state, now), plan = items(day, quick), added = [], groups = [];
+    plan.forEach(function (it) { if (!it.optional && groups.indexOf(it.group) < 0) groups.push(it.group); });
+    groups.forEach(function (g) {
+      var most = Math.max.apply(null, plan.map(function (it) { return it.group === g ? it.sets : 0; }));
+      for (var n = 1; n <= most; n++) plan.forEach(function (it, i) {
+        if (it.group !== g || it.sets < n) return;
+        var cur = openSession(state, now), done = cur ? cur.sets.filter(function (x) { return x.i === i; }) : [];
+        if (done.length >= n) return;
+        var lp = last(state, it.ex, cur && cur.id, iso(now)), sg = suggest(state, it, done, lp);
+        // each set takes last time's number for that set, not a copy of the one before it
+        if (lp && lp.sets[n - 1] != null && !done.some(function (x) { return added.indexOf(x) < 0; })) sg.val = lp.sets[n - 1];
+        added.push(logSet(state, day, i, sg.val, EX[it.ex].track === 'reps' ? sg.w : null, now, stampAt(state, now)).set);
+      });
+    });
+    return added;
+  }
+  function unfill(state, added) {
+    state.sessions.forEach(function (s) {
+      if (!s.sets.some(function (x) { return added.indexOf(x) >= 0; })) return;
+      s.sets = s.sets.filter(function (x) {
+        if (added.indexOf(x) < 0) return true;
+        (s.removed = s.removed || []).push({ at: x.at, i: x.i }); return false;
+      });
+    });
+  }
+
+  /* at: the set's time, if not now (900, see stampAt). */
+  function logSet(state, day, idx, val, weight, now, at) {
     now = now || new Date();
     var s = startSession(state, day, now), item = items(day, s.quick)[idx];
     var n = s.sets.filter(function (x) { return x.i === idx; }).length + 1;
-    var set = { i: idx, ex: item.ex, n: n, val: +val, w: cleanWeight(weight), at: now.toISOString() };
+    var set = { i: idx, ex: item.ex, n: n, val: +val, w: cleanWeight(weight), at: (at || now).toISOString() };
     s.sets.push(set);
-    if (set.w != null) state.weights[item.ex] = set.w;
+    if (set.w != null && !newerHas(state, s, item.ex)) state.weights[item.ex] = set.w;
     clearRest(state, s.date); // he trained after all: that day isn't a rest day any more (the PC drops it too)
     return { set: set, rest: n <= item.sets ? restInfo(day, idx, n, s.quick) : { secs: 0, label: '' } };
   }
@@ -363,7 +449,7 @@
       return set;
     }
     set.val = +val;
-    if (weight !== undefined) { set.w = cleanWeight(weight); if (set.w != null && k === mine.length - 1) state.weights[set.ex] = set.w; }
+    if (weight !== undefined) { set.w = cleanWeight(weight); if (set.w != null && k === mine.length - 1 && !newerHas(state, s, set.ex)) state.weights[set.ex] = set.w; }
     set.edited = (now || new Date()).toISOString();
     return set;
   }
@@ -385,8 +471,7 @@
     if (weight !== undefined) {
       set.w = cleanWeight(weight);
       var mine = s.sets.filter(function (x) { return x.ex === set.ex; });
-      var newer = state.sessions.some(function (o) { return o !== s && o.date > s.date && o.sets.some(function (x) { return x.ex === set.ex; }); });
-      if (set.w != null && !newer && mine[mine.length - 1] === set) state.weights[set.ex] = set.w;
+      if (set.w != null && !newerHas(state, s, set.ex) && mine[mine.length - 1] === set) state.weights[set.ex] = set.w;
     }
     set.edited = now.toISOString();
     return set;
@@ -419,8 +504,8 @@
   }
   /* The newest performance advice builds on: a full workout's, not a 15-minute one's (892: one fresh set says nothing
      about "top of the range on every set"), unless he has only done the short version of it. */
-  function last(state, name, exceptSession) {
-    var p = performances(state, name).filter(function (x) { return !exceptSession || x.session !== exceptSession; });
+  function last(state, name, exceptSession, upTo) { // upTo: 900, not after this day (logging for an earlier one)
+    var p = performances(state, name).filter(function (x) { return (!exceptSession || x.session !== exceptSession) && (!upTo || x.date <= upTo); });
     var full = p.filter(function (x) { return !x.quick; });
     if (full.length) return full[full.length - 1];
     return p.length ? p[p.length - 1] : null;
@@ -951,7 +1036,7 @@
   }
 
   var api = { items: items, offerQuick: offerQuick, isQuick: isQuick, setQuick: setQuick, adviceKinds: adviceKinds, lastDoneAt: lastDoneAt, fourWeeks: fourWeeks, SORE_LEVELS: SORE_LEVELS, askSore: askSore, setSore: setSore, soreOn: soreOn, targetOf: targetOf, offerTwo: offerTwo, REST_REASONS: REST_REASONS, restOn: restOn, logRest: logRest, clearRest: clearRest, restThisWeek: restThisWeek, askDumbbells: askDumbbells, today: today, EX: EX, PROGRAM: PROGRAM, ORDER: ORDER, WEEK_TARGET: WEEK_TARGET, ARCHIVE_DAYS: ARCHIVE_DAYS, defaults: defaults, nextDay: nextDay, openSession: openSession, activeTime: activeTime, finishedToday: finishedToday, reopen: reopen, editSet: editSet,
-    editPastSet: editPastSet, recentFinished: recentFinished, startSession: startSession, endSession: endSession, compact: compact, restInfo: restInfo, logSet: logSet, undoSet: undoSet, performances: performances,
+    editPastSet: editPastSet, recentFinished: recentFinished, startSession: startSession, endSession: endSession, compact: compact, restInfo: restInfo, stampAt: stampAt, suggest: suggest, progressOf: progressOf, leftOpen: leftOpen, closeAsIs: closeAsIs, fillRest: fillRest, unfill: unfill, logSet: logSet, undoSet: undoSet, performances: performances,
     last: last, bestSet: bestSet, ready: ready, hardSteps: hardSteps, hardLevel: hardLevel, nextHard: nextHard, setHard: setHard, doingText: doingText, stepFor: stepFor, LB_PER_KG: LB_PER_KG, wUnit: wUnit, showW: showW, toLb: toLb, wText: wText, stepKg: stepKg, nextWeight: nextWeight, lighterWeight: lighterWeight, advice: advice, weekStats: weekStats, weekVolume: weekVolume, volumeAdvice: volumeAdvice, AREA: AREA, AREAS: AREAS, coach: coach, parseCsv: parseCsv, importSheetCsv: importSheetCsv,
     AGE_NORMS: AGE_NORMS, cleanAge: cleanAge, ageBracket: ageBracket, benchmark: benchmark, weeklyTrend: weeklyTrend, exerciseSeries: exerciseSeries,
     validate: validate, iso: iso };
