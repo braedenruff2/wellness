@@ -247,6 +247,35 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.ok(q.val === 6 && !('mod' in q), JSON.stringify(q));
     await page.setViewportSize({ width: 412, height: 860 });
   });
+  await t.step('905: Day C offers the bench press; Yes puts it in place of pushups at his press weight; Setup changes it back', async () => {
+    const st = { equipment: 'adjustable', unit: 'kg', weights: { 'Overhead Press': 17.637 }, sessions: [], history: [], next: {} };
+    await setState(st);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto(base + '#workout'); await page.reload(); await page.waitForSelector('#ex-0');
+    assert.strictEqual(await page.locator('#wo-press').count(), 0, 'not on Day A');
+    await page.click('[data-day="C"]'); await page.waitForSelector('#wo-press');
+    for (const th of ['light', 'dark', 'night']) {
+      await page.evaluate((x) => { document.documentElement.dataset.theme = x; document.documentElement.style.fontSize = '130%'; }, th);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), th + ': no sideways scroll');
+    }
+    for (const id of ['#wo-press-yes', '#wo-press-no']) assert.ok((await page.locator(id).boundingBox()).height >= 44, id);
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/press.png' });
+    await page.click('#wo-press-yes');
+    assert.strictEqual(await page.locator('#wo-press').count(), 0);
+    assert.ok(/Dumbbell Bench Press/.test(await page.textContent('#ex-1 h3')));
+    assert.strictEqual(await page.inputValue('#ex-1 .wt'), '8');
+    await page.click('#ex-1 .logbtn');
+    const set = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.workout.v1')).sessions[0].sets[0]);
+    assert.strictEqual(set.ex, 'Dumbbell Bench Press');
+    await page.goto(base + '#workout/settings'); await page.waitForSelector('#wo-chest');
+    assert.strictEqual(await page.getAttribute('[data-press="1"]', 'aria-pressed'), 'true');
+    await page.click('[data-press="0"]');
+    await page.goto(base + '#workout'); await page.waitForSelector('#ex-1');
+    assert.ok(/Dumbbell Bench Press/.test(await page.textContent('#ex-1 h3')), 'today\'s workout keeps what he logged');
+    await setState(Object.assign({}, st, { benchAsked: '2026-12-13' })); await page.reload(); await page.click('[data-day="C"]');
+    assert.strictEqual(await page.locator('#wo-press').count(), 0, 'asked once'); assert.ok(/^Pushups/.test(await page.textContent('#ex-1 h3')));
+    await page.setViewportSize({ width: 412, height: 860 });
+  });
   await t.step('no overflow, no errors', async () => {
     await t.noOverflow(['#workout', '#workout/history', '#workout/settings']);
     assert.deepStrictEqual(t.errors, []);

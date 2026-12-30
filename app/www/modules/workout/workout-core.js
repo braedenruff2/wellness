@@ -4,7 +4,7 @@
    - Supersets with a short transition and one real rest per round (as in the sheet); target ranges per exercise.
    - Progression: with the 10 lb pair, hitting the top of the range on every set means "make it harder" (tempo,
      pauses, a harder variation); with adjustable dumbbells it means "add weight" (double progression).
-   Storage key 'wl.workout.v1': { equipment, bench (false = none; on by default), unit ('kg' = show and type kg; stored in lb anyway), weightStepKg, weights:{name:lb}, sessions:[{id, date, day, start, end, sets:[{ex, n, val, w, at, mod? ('' = standard; missing = logged before 904, not known)}]}],
+   Storage key 'wl.workout.v1': { equipment, bench (false = none; on by default), benchPress (true: Day C has the bench press instead of pushups), benchAsked (date he said no to that), unit ('kg' = show and type kg; stored in lb anyway), weightStepKg, weights:{name:lb}, sessions:[{id, date, day, start, end, sets:[{ex, n, val, w, at, mod? ('' = standard; missing = logged before 904, not known)}]}],
                                   history:[...imported rows], next: {name: variation note he switched to},
                                   rest: {date: {why, at}} days he chose not to train and why, restRemoved: [{date, at}] (undone; the PC drops them) }. */
 (function (root) {
@@ -16,6 +16,8 @@
   var EX = {
     'Bulgarian Split Squats': { track: 'reps', range: [8, 15], side: true, hard: 'elevate your front foot on a sturdy book or low step', load: 5, cue: 'Back foot on a chair. Most weight on the front leg; knee tracks over toes.' },
     'Pushups': { track: 'reps', range: [8, 20], hard: ['feet on a chair', 'close-grip (diamond) pushups'], cue: 'Body in one line, elbows about 45° from your sides, chest to a fist’s height from the floor.' },
+    // 905: Day C's chest move when he picks it (benchPress); like = the move whose weight it starts from (pressing overhead is harder)
+    'Dumbbell Bench Press': { track: 'reps', range: [8, 15], hard: 'one arm at a time (brace your core)', load: 5, like: 'Overhead Press', cue: 'Lying on your bench, feet flat, shoulder blades pulled together. Lower the dumbbells beside your chest with your elbows about 45° from your sides, then press up. Stop a rep or two early: to finish, bring them to your chest and sit up, or lower them to the floor beside you.' },
     'One-Arm Rows': { track: 'reps', range: [10, 20], side: true, hard: 'pull higher toward your chest for upper back', load: 5, cue: 'Hand and knee on a chair, flat back, pull the dumbbell to your hip.' },
     'Overhead Press': { track: 'reps', range: [10, 20], hard: 'half-kneeling (one knee on the floor)', load: 5, cue: 'Standing, ribs down, squeeze your glutes; press straight up.' },
     'Plank': { track: 'sec', range: [30, 90], hard: 'plank shoulder taps (keep hips still)', cue: 'Elbows under shoulders, straight line from head to heels.' },
@@ -152,10 +154,23 @@
   /* 892: the 15-minute version of a day: one round of each superset (sets: 1), same moves, weights and order. It
      counts as a full workout (streaks, week dots, advice-free days). Offered over the holidays (23 Dec - 2 Jan) and
      from 8 pm, when a full ~30 minutes is least likely to fit; he can pick it any time from Move. */
-  function items(day, quick) {
+  function pressOn(state) { return !!(state && state.benchPress === true && hasBench(state)); }
+  /* 905: with state, Day C's pushups become the bench press when he picked it; with the session s too, a place where he
+     already logged a set keeps that exercise (he can change his mind part way). */
+  function items(day, quick, state, s) {
     var p = PROGRAM[day]; if (!p) return [];
-    return quick ? p.items.map(function (it) { var o = {}; for (var k in it) o[k] = it[k]; o.sets = 1; return o; }) : p.items;
+    return p.items.map(function (it, i) {
+      var ex = day === 'C' && it.ex === 'Pushups' && pressOn(state) ? 'Dumbbell Bench Press' : it.ex;
+      var had = s ? (s.sets || []).filter(function (x) { return x.i === i && EX[x.ex]; })[0] : null;
+      if (had) ex = had.ex;
+      if (!quick && ex === it.ex) return it;
+      var o = {}; for (var k in it) o[k] = it[k];
+      o.ex = ex; if (quick) o.sets = 1;
+      return o;
+    });
   }
+  /* Offer the bench press once, on a Day C he hasn't started: he has a bench and hasn't picked or said no. */
+  function offerPress(state, day, s) { return day === 'C' && !s && hasBench(state) && state.benchPress !== true && !state.benchAsked; }
   function offerQuick(now) {
     now = now || new Date();
     var m = now.getMonth() + 1, d = now.getDate();
@@ -346,8 +361,8 @@
 
   /* After set n of item idx: a superset partner still due this round -> 20 s transition; another round -> rest;
      last round -> rest, then the next group. Same rules as the sheet's getRestInfo. */
-  function restInfo(day, idx, n, quick) {
-    var plan = items(day, quick), cur = plan[idx];
+  function restInfo(day, idx, n, quick, state, s) {
+    var plan = items(day, quick, state, s), cur = plan[idx];
     if (!cur || !cur.rest) return { secs: 0, label: '' };
     var group = plan.filter(function (e) { return e.group === cur.group; });
     var pos = group.indexOf(cur);
@@ -391,6 +406,8 @@
   /* The number and weight (lb) offered for an item's next set: this workout's last set, else the same set last time. */
   function suggest(state, it, done, lp, past) { // past: an earlier day, so last time's weight, not today's (903)
     var e = EX[it.ex];
+    // 905: a new move starts from a similar one's weight
+    if (!done.length && !lp && state.weights[it.ex] == null && e.like && state.weights[e.like] != null) return { val: e.range[0], w: state.weights[e.like] };
     // 904: another variation than last time: the same variation's last numbers, else the bottom of the range
     var prev = done.length ? { known: typeof done[done.length - 1].mod === 'string', mod: done[done.length - 1].mod } : lp;
     if (!past && switched(state, it.ex, prev)) {
@@ -436,7 +453,7 @@
   /* 900: log every set still missing on now's day (not the walk) with the suggested numbers, in workout order (round by
      round in each superset). Returns the sets added, for Undo (unfill). */
   function fillRest(state, day, now) {
-    var open = openSession(state, now), quick = open ? !!open.quick : isQuick(state, now), plan = items(day, quick), added = [], groups = [];
+    var open = openSession(state, now), quick = open ? !!open.quick : isQuick(state, now), plan = items(day, quick, state, open), added = [], groups = [];
     plan.forEach(function (it) { if (!it.optional && groups.indexOf(it.group) < 0) groups.push(it.group); });
     groups.forEach(function (g) {
       var most = Math.max.apply(null, plan.map(function (it) { return it.group === g ? it.sets : 0; }));
@@ -465,7 +482,7 @@
   /* at: the set's time, if not now (900, see stampAt). */
   function logSet(state, day, idx, val, weight, now, at, mod) { // mod: its variation, if not his current one; null = not known (904)
     now = now || new Date();
-    var s = startSession(state, day, now, at), item = items(day, s.quick)[idx];
+    var s = startSession(state, day, now, at), item = items(day, s.quick, state, s)[idx];
     var n = s.sets.filter(function (x) { return x.i === idx; }).length + 1;
     var set = { i: idx, ex: item.ex, n: n, val: +val, w: cleanWeight(weight), at: (at || now).toISOString() };
     if (mod === undefined) mod = hardSteps(item.ex).length ? doingText(state, item.ex) : null;
@@ -473,7 +490,7 @@
     s.sets.push(set);
     if (set.w != null && !newerHas(state, s, item.ex)) state.weights[item.ex] = set.w;
     clearRest(state, s.date); // he trained after all: that day isn't a rest day any more (the PC drops it too)
-    return { set: set, rest: n <= item.sets ? restInfo(day, idx, n, s.quick) : { secs: 0, label: '' } };
+    return { set: set, rest: n <= item.sets ? restInfo(day, idx, n, s.quick, state, s) : { secs: 0, label: '' } };
   }
 
   function undoSet(state, now) {
@@ -876,7 +893,7 @@
   function adviceKinds(state) {
     var out = [], seen = {};
     ORDER.forEach(function (d) {
-      PROGRAM[d].items.forEach(function (it) {
+      items(d, false, state).forEach(function (it) {
         var e = EX[it.ex];
         if (seen[it.ex] || !e || e.track === 'min') return;
         seen[it.ex] = 1;
@@ -946,7 +963,7 @@
   /* Weekly sets per body area (Mon-Sun), this week and last, from logged sessions and the imported sheet. About 6+
      hard sets per area a week is a sound beginner dose (general guidance). Walk is cardio, not counted. */
   var AREA = { 'Bulgarian Split Squats': 'legs', 'Single Leg RDL': 'legs', 'Reverse Lunges': 'legs', 'Split Squats': 'legs',
-    'Single Leg Glute Bridge': 'legs', 'Calf Raises': 'legs', 'Pushups': 'push', 'Overhead Press': 'push', 'Pike Pushups': 'push',
+    'Single Leg Glute Bridge': 'legs', 'Calf Raises': 'legs', 'Pushups': 'push', 'Dumbbell Bench Press': 'push', 'Overhead Press': 'push', 'Pike Pushups': 'push',
     'One-Arm Rows': 'pull', 'Rear Delt Flys': 'pull', 'Dumbbell Pullovers': 'pull', 'Hammer Curls': 'pull',
     'Plank': 'core', 'Dead Bug': 'core', 'Russian Twists': 'core' };
   var AREAS = ['legs', 'push', 'pull', 'core'], AREA_TARGET = { legs: 6, push: 6, pull: 6, core: 3 };
@@ -1194,6 +1211,8 @@
     var d = defaults(), isDate = WLD.isDate;
     d.equipment = s.equipment === 'adjustable' ? 'adjustable' : 'fixed10';
     if (s.bench === false) d.bench = false;
+    if (s.benchPress === true) d.benchPress = true;
+    if (isDate(s.benchAsked)) d.benchAsked = s.benchAsked;
     if (s.weightStep === 2.5 || s.weightStep === 5) d.weightStep = s.weightStep;
     if (s.unit === 'kg') d.unit = 'kg';
     if (KG_STEPS.indexOf(s.weightStepKg) >= 0) d.weightStepKg = s.weightStepKg;
@@ -1271,7 +1290,7 @@
 
   var api = { items: items, offerQuick: offerQuick, isQuick: isQuick, setQuick: setQuick, adviceKinds: adviceKinds, lastDoneAt: lastDoneAt, fourWeeks: fourWeeks, SORE_LEVELS: SORE_LEVELS, askSore: askSore, setSore: setSore, soreOn: soreOn, targetOf: targetOf, offerTwo: offerTwo, REST_REASONS: REST_REASONS, restOn: restOn, logRest: logRest, clearRest: clearRest, restThisWeek: restThisWeek, askDumbbells: askDumbbells, today: today, EX: EX, PROGRAM: PROGRAM, ORDER: ORDER, WEEK_TARGET: WEEK_TARGET, ARCHIVE_DAYS: ARCHIVE_DAYS, defaults: defaults, nextDay: nextDay, openSession: openSession, activeTime: activeTime, finishedToday: finishedToday, reopen: reopen, editSet: editSet,
     editPastSet: editPastSet, recentFinished: recentFinished, startSession: startSession, endSession: endSession, compact: compact, restInfo: restInfo, stampAt: stampAt, suggest: suggest, progressOf: progressOf, leftOpen: leftOpen, closeAsIs: closeAsIs, closeLeft: closeLeft, fillRest: fillRest, unfill: unfill, logSet: logSet, undoSet: undoSet, performances: performances, variations: variations,
-    last: last, bestSet: bestSet, ready: ready, hardSteps: hardSteps, hardLevel: hardLevel, nextHard: nextHard, setHard: setHard, doingText: doingText, doingLabel: doingLabel, switched: switched, lastSame: lastSame, modThen: modThen, untagged: untagged, tagPast: tagPast, hasBench: hasBench, byPlates: byPlates, plateLoad: plateLoad, platesText: platesText, PLATE_LOADS: PLATE_LOADS, cueFor: cueFor, stepLabel: stepLabel, BENCH_CUES: BENCH_CUES, KG_STEPS: KG_STEPS, stepFor: stepFor, LB_PER_KG: LB_PER_KG, wUnit: wUnit, showW: showW, toLb: toLb, wText: wText, stepKg: stepKg, nextWeight: nextWeight, lighterWeight: lighterWeight, advice: advice, weekStats: weekStats, weekVolume: weekVolume, volumeAdvice: volumeAdvice, AREA: AREA, AREAS: AREAS, coach: coach, parseCsv: parseCsv, importSheetCsv: importSheetCsv,
+    last: last, bestSet: bestSet, ready: ready, hardSteps: hardSteps, hardLevel: hardLevel, nextHard: nextHard, setHard: setHard, doingText: doingText, doingLabel: doingLabel, switched: switched, lastSame: lastSame, modThen: modThen, untagged: untagged, tagPast: tagPast, hasBench: hasBench, pressOn: pressOn, offerPress: offerPress, byPlates: byPlates, plateLoad: plateLoad, platesText: platesText, PLATE_LOADS: PLATE_LOADS, cueFor: cueFor, stepLabel: stepLabel, BENCH_CUES: BENCH_CUES, KG_STEPS: KG_STEPS, stepFor: stepFor, LB_PER_KG: LB_PER_KG, wUnit: wUnit, showW: showW, toLb: toLb, wText: wText, stepKg: stepKg, nextWeight: nextWeight, lighterWeight: lighterWeight, advice: advice, weekStats: weekStats, weekVolume: weekVolume, volumeAdvice: volumeAdvice, AREA: AREA, AREAS: AREAS, coach: coach, parseCsv: parseCsv, importSheetCsv: importSheetCsv,
     AGE_NORMS: AGE_NORMS, cleanAge: cleanAge, ageBracket: ageBracket, benchmark: benchmark, weeklyTrend: weeklyTrend, exerciseSeries: exerciseSeries,
     validate: validate, iso: iso };
   root.WorkoutCore = api;

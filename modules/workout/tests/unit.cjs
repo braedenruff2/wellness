@@ -759,8 +759,10 @@ t('ageBracket, benchmark, weeklyTrend, exerciseSeries, and age validation', () =
   const rowBm = W.benchmark('One-Arm Rows', 34);
   assert.strictEqual(rowBm.kind, 'age'); assert.strictEqual(rowBm.bracket, '30–39');
   // Every exercise in EX (all 17) has valid age-group norms across all 5 age brackets
-  const exNames = Object.keys(W.EX);
-  assert.strictEqual(exNames.length, 17, '17 exercises in WorkoutCore.EX');
+  // (905: not the bench press: reps mean nothing there without the weight, so it shows the program's target)
+  assert.strictEqual(W.benchmark('Dumbbell Bench Press', 34).kind, 'target');
+  const exNames = Object.keys(W.EX).filter((x) => x !== 'Dumbbell Bench Press');
+  assert.strictEqual(exNames.length, 17, '17 other exercises in WorkoutCore.EX');
   const ageCases = [[25, '20–29'], [34, '30–39'], [45, '40–49'], [55, '50–59'], [65, '60+']];
   for (const name of exNames) {
     const unit = W.EX[name].track === 'sec' ? 'sec' : W.EX[name].track === 'min' ? 'min' : 'reps';
@@ -1251,5 +1253,36 @@ t('904 review: earlier days keep that time\'s variation; a mixed workout is spli
   const r = W.validate(JSON.parse(JSON.stringify(a)));
   assert.deepStrictEqual(W.variations(r, 'Pushups'), [two]);
   assert.strictEqual(W.bestSet(r, 'Pushups', two).val, 15); assert.strictEqual(W.bestSet(r, 'Pushups', '').val, 30); assert.strictEqual(W.bestSet(r, 'Pushups').val, 30);
+});
+t('905: with a bench, Day C can have the bench press: his choice, its own history, a sensible first weight', () => {
+  const s = W.defaults(), D = (d, h, m) => new Date(2026, 11, d, h, m || 0); s.equipment = 'adjustable'; s.unit = 'kg';
+  s.weights['Overhead Press'] = W.toLb(s, 8); s.weights.Pushups = undefined;
+  const exs = (day, ses) => W.items(day, false, s, ses).map((x) => x.ex);
+  assert.ok(W.offerPress(s, 'C', null) && !W.offerPress(s, 'A', null) && !W.offerPress(s, 'C', { sets: [] }));
+  assert.strictEqual(exs('C')[1], 'Pushups', 'off until he picks it');
+  s.benchPress = true;
+  assert.ok(!W.offerPress(s, 'C', null));
+  assert.strictEqual(exs('C')[1], 'Dumbbell Bench Press'); assert.strictEqual(exs('A')[1], 'Pushups'); assert.strictEqual(exs('B')[1], 'Pike Pushups');
+  const q = W.items('C', true, s)[1]; assert.deepStrictEqual([q.ex, q.sets, q.group], ['Dumbbell Bench Press', 1, 'A']);
+  assert.strictEqual(W.PROGRAM.C.items[1].ex, 'Pushups', 'the plan itself is not changed');
+  const it = W.items('C', false, s)[1];
+  assert.deepStrictEqual(W.suggest(s, it, [], null, false), { val: 8, w: W.toLb(s, 8) }, 'starts at his overhead press weight');
+  const r = W.logSet(s, 'C', 0, 12, 10, D(10, 18)); assert.strictEqual(r.rest.label, 'Next: Dumbbell Bench Press (set 1)');
+  for (let k = 0; k < 3; k++) W.logSet(s, 'C', 1, 15, W.toLb(s, 8), D(10, 18, k + 1));
+  // he changes his mind part way: that place keeps what he logged
+  delete s.benchPress; assert.strictEqual(exs('C', s.sessions[0])[1], 'Dumbbell Bench Press'); assert.strictEqual(exs('C')[1], 'Pushups'); s.benchPress = true;
+  W.endSession(s, D(10, 19));
+  assert.ok(/go up to 10 kg/.test(W.advice(s, it, W.last(s, it.ex))));
+  assert.strictEqual(W.adviceKinds(s).find((x) => x.ex === 'Dumbbell Bench Press').kind, 'up');
+  assert.ok(W.adviceKinds(s).some((x) => x.ex === 'Pushups'), 'still on Day A');
+  assert.strictEqual(W.weekVolume(s, D(10, 20)).thisWeek.push, 3);
+  assert.deepStrictEqual(W.fillRest(s, 'C', D(13, 18)).filter((x) => x.i === 1).map((x) => x.ex), ['Dumbbell Bench Press', 'Dumbbell Bench Press', 'Dumbbell Bench Press']);
+  const v = W.validate(JSON.parse(JSON.stringify(s)));
+  assert.strictEqual(v.benchPress, true); assert.strictEqual(v.sessions[0].sets[1].ex, 'Dumbbell Bench Press');
+  // "No bench" (away from home): pushups again, his choice kept for later
+  s.bench = false; assert.strictEqual(exs('C')[1], 'Pushups'); assert.ok(!W.offerPress(Object.assign(W.defaults(), { bench: false }), 'C', null));
+  // an old session of Day C with pushups still reads as pushups
+  assert.strictEqual(W.items('C', false, v, { sets: [{ i: 1, ex: 'Pushups' }] })[1].ex, 'Pushups');
+  const no = W.defaults(); no.benchAsked = '2026-12-30'; assert.ok(!W.offerPress(W.validate(JSON.parse(JSON.stringify(no))), 'C', null));
 });
 console.log(n + ' workout unit tests passed');
