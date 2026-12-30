@@ -914,3 +914,11 @@
   bug: a second workout added for an earlier day started at the present time of day (wrong order, day B again next, 0 minutes) / fixed: it starts at its first set's stamp.
   bug: "fill it in like last time" took the current weight, not that time's (a record never lifted) / fixed.
   bug: filling in near midnight put the last sets on the next day in the PC log / fixed: shorter steps.
+- 2026-12-30 00:05 AST: done 904 (two in-app notes). Merged Gemini's PR 1 (branch gemini-workout-notes-20261230, rebased; PR 1 can be closed) after a review; its version chips, bench cues and "Fix a past set" version stay. Changed or fixed on top:
+  bug: sets from before the change had no version and showed as Standard, so the graph still fell where the version got harder / fixed: Progress asks once, all earlier workouts in one card with a guess from the drops, one Save (untagged/tagPast).
+  bug: after ticking a harder version the advice said "ready for harder" again, offered a step up from the old version's reps and prefilled them; the weekly plan's copy of the advice disagreed with Move's / fixed: switched(), lastSame().
+  bug: fixed 1.5 / 3 kg jumps suggest weights that pairs of plates can't make (8 -> 9 kg) / fixed: in kg the default is what 1.5 and 2.5 kg pairs make (3, 5, 6, 8, 10, 11, 13, 16), with the plates named.
+  From an independent review (9, each with a test): Progress crashed on a version that only the archive has; fixing the reps of an unrecorded set called it standard; sets for an earlier day got today's version; one new set relabelled an old workout; the card's picks were lost when the graph redrew; two versions in one workout; 15-minute workouts ignored after a switch; the wrong weight after switching back; one best per exercise in the archive.
+  Full suite 174/174, none skipped, + privacy with his private words.
+- 00:05 AST: APK 0.1.20261230.0402 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 904.
+- Check on the phone: Move > Progress > Pushups shows "Which Pushups were the harder version?"; Save, and the graph has a line per version.
