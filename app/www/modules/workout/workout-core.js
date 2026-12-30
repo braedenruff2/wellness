@@ -4,7 +4,7 @@
    - Supersets with a short transition and one real rest per round (as in the sheet); target ranges per exercise.
    - Progression: with the 10 lb pair, hitting the top of the range on every set means "make it harder" (tempo,
      pauses, a harder variation); with adjustable dumbbells it means "add weight" (double progression).
-   Storage key 'wl.workout.v1': { equipment, unit ('kg' = show and type kg; stored in lb anyway), weightStepKg, weights:{name:lb}, sessions:[{id, date, day, start, end, sets:[{ex, n, val, w, at}]}],
+   Storage key 'wl.workout.v1': { equipment, bench, unit ('kg' = show and type kg; stored in lb anyway), weightStepKg, weights:{name:lb}, sessions:[{id, date, day, start, end, sets:[{ex, n, val, w, at, mod?}]}],
                                   history:[...imported rows], next: {name: variation note he switched to},
                                   rest: {date: {why, at}} days he chose not to train and why, restRemoved: [{date, at}] (undone; the PC drops them) }. */
 (function (root) {
@@ -281,11 +281,17 @@
      storage stays well within WebView localStorage limits while keeping all-time PRs (bestSet), total workout days,
      and weekly streaks (weekStats) exact, and keeping the last 6 months of sessions in full for every chart and summary. */
   var ARCHIVE_DAYS = 180;
-  function betterSet(best, val, w, date) {
+  function cleanMod(v) { return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 120) : ''; }
+  function betterSet(best, val, w, date, mod) {
     val = +val; if (!(val > 0)) return best;
     var wt = w > 0 ? +w : 0;
     var bw = best && best.w > 0 ? best.w : 0;
-    if (!best || wt > bw || (wt === bw && val > best.val)) return { val: val, w: wt || null, date: date };
+    if (!best || wt > bw || (wt === bw && val > best.val)) {
+      var res = { val: val, w: wt || null, date: date };
+      var cm = cleanMod(mod);
+      if (cm) res.mod = cm;
+      return res;
+    }
     return best;
   }
   function compact(state, now) {
@@ -304,7 +310,7 @@
         var sets = (s.sets || []).filter(function (x) { return x && +x.val > 0 && Object.prototype.hasOwnProperty.call(EX, x.ex); });
         if (sets.length) {
           dayMap[s.date] = 1;
-          sets.forEach(function (x) { bests[x.ex] = betterSet(bests[x.ex] || null, x.val, x.w, s.date); });
+          sets.forEach(function (x) { bests[x.ex] = betterSet(bests[x.ex] || null, x.val, x.w, s.date, x.mod); });
         }
       } else {
         kept.push(s);
@@ -442,6 +448,8 @@
     var s = startSession(state, day, now, at), item = items(day, s.quick)[idx];
     var n = s.sets.filter(function (x) { return x.i === idx; }).length + 1;
     var set = { i: idx, ex: item.ex, n: n, val: +val, w: cleanWeight(weight), at: (at || now).toISOString() };
+    var mod = cleanMod(doingText(state, item.ex));
+    if (mod) set.mod = mod;
     s.sets.push(set);
     if (set.w != null && !newerHas(state, s, item.ex)) state.weights[item.ex] = set.w;
     clearRest(state, s.date); // he trained after all: that day isn't a rest day any more (the PC drops it too)
@@ -458,7 +466,7 @@
 
   /* Fix a logged set (mistyped reps): set k (0-based) of plan item idx in the open session. val <= 0 or null removes
      it; the later sets of that exercise are renumbered. Returns the set, or null. */
-  function editSet(state, idx, k, val, weight, now) {
+  function editSet(state, idx, k, val, weight, now, mod) {
     var s = now ? openSession(state, now) : lastUnfinished(state); if (!s) return null;
     var mine = s.sets.filter(function (x) { return x.i === idx; }), set = mine[k];
     if (!set) return null;
@@ -470,6 +478,7 @@
     }
     set.val = +val;
     if (weight !== undefined) { set.w = cleanWeight(weight); if (set.w != null && k === mine.length - 1 && !newerHas(state, s, set.ex)) state.weights[set.ex] = set.w; }
+    if (mod !== undefined) { var cm = cleanMod(mod); if (cm) set.mod = cm; else delete set.mod; }
     set.edited = (now || new Date()).toISOString();
     return set;
   }
@@ -477,7 +486,7 @@
   /* 780: fix a set of a finished workout without reopening it (Progress > Fix a past set). j = index in session.sets.
      val <= 0 removes it (kept in session.removed so the PC's log drops it). The weight becomes his current one for that
      exercise only when this is the newest workout with it and the set is its last there. */
-  function editPastSet(state, sesId, j, val, weight, now) {
+  function editPastSet(state, sesId, j, val, weight, now, mod) {
     var s = state.sessions.filter(function (x) { return x.id === sesId; })[0]; if (!s) return null;
     var set = s.sets[+j]; if (!set) return null;
     now = now || new Date();
@@ -493,6 +502,7 @@
       var mine = s.sets.filter(function (x) { return x.ex === set.ex; });
       if (set.w != null && !newerHas(state, s, set.ex) && mine[mine.length - 1] === set) state.weights[set.ex] = set.w;
     }
+    if (mod !== undefined) { var cm = cleanMod(mod); if (cm) set.mod = cm; else delete set.mod; }
     set.edited = now.toISOString();
     return set;
   }
@@ -517,9 +527,26 @@
     });
     state.sessions.forEach(function (s) {
       var sets = s.sets.filter(function (x) { return x.ex === name; });
-      if (sets.length) { var pf = { date: s.date, sets: sets.map(function (x) { return x.val; }), w: sets[sets.length - 1].w, session: s.id }; if (s.quick) pf.quick = true; out.push(pf); }
+      if (sets.length) {
+        var pf = { date: s.date, sets: sets.map(function (x) { return x.val; }), w: sets[sets.length - 1].w, session: s.id };
+        if (s.quick) pf.quick = true;
+        var mod = cleanMod(sets[sets.length - 1].mod);
+        if (mod) pf.mod = mod;
+        out.push(pf);
+      }
     });
     out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    return out;
+  }
+  /* Distinct variations recorded for an exercise ('' = standard), in chronological order. */
+  function variations(state, name) {
+    var seen = {}, out = [];
+    performances(state, name).forEach(function (p) {
+      var m = cleanMod(p.mod);
+      if (!seen[m]) { seen[m] = 1; out.push(m); }
+    });
+    var ab = state && state.archive && state.archive.bests && Object.prototype.hasOwnProperty.call(state.archive.bests, name) ? state.archive.bests[name] : null;
+    if (ab) { var am = cleanMod(ab.mod); if (!seen[am]) { seen[am] = 1; out.push(am); } }
     return out;
   }
   /* The newest performance advice builds on: a full workout's, not a 15-minute one's (892: one fresh set says nothing
@@ -531,18 +558,23 @@
     return p.length ? p[p.length - 1] : null;
   }
   /* Best single set for an exercise across app sessions and non-duplicate sheet rows: heaviest weight first,
-     then highest reps/sec/min at that weight. Returns {val, w, date} or null. */
-  function bestSet(state, name) {
-    var best = null, dup = appDone(state);
-    function consider(val, w, date) { best = betterSet(best, val, w, date); }
+     then highest reps/sec/min at that weight. Optional mod filters to one exact variation ('' = standard).
+     Returns {val, w, date, mod?} or null. */
+  function bestSet(state, name, mod) {
+    var best = null, dup = appDone(state), filter = typeof mod === 'string';
+    function consider(val, w, date, m) {
+      var cm = cleanMod(m);
+      if (filter && cm !== mod) return;
+      best = betterSet(best, val, w, date, cm);
+    }
     var ab = state.archive && state.archive.bests && Object.prototype.hasOwnProperty.call(state.archive.bests, name) ? state.archive.bests[name] : null;
-    if (ab) consider(ab.val, ab.w, ab.date);
+    if (ab) consider(ab.val, ab.w, ab.date, ab.mod);
     (state.history || []).forEach(function (h) {
       if (h.ex === name && !dup[h.date + '|' + name] && Array.isArray(h.sets))
-        h.sets.forEach(function (v) { consider(v, h.w, h.date); });
+        h.sets.forEach(function (v) { consider(v, h.w, h.date, ''); });
     });
     (state.sessions || []).forEach(function (s) {
-      (s.sets || []).forEach(function (x) { if (x.ex === name) consider(x.val, x.w, s.date); });
+      (s.sets || []).forEach(function (x) { if (x.ex === name) consider(x.val, x.w, s.date, x.mod); });
     });
     return best;
   }
@@ -582,6 +614,27 @@
     if (typeof cur === 'string' && !RETIRED_TEMPO.test(cur)) return cur;
     return '';
   }
+  /* Bench-aware display helpers (never alter stored state.next or set.mod strings). */
+  var BENCH_CUES = {
+    'Bulgarian Split Squats': 'Back foot on your bench. Most weight on the front leg; knee tracks over toes.',
+    'One-Arm Rows': 'Hand and knee on your bench, flat back, pull the dumbbell to your hip.',
+    'Single Leg RDL': 'Hinge at the hip with a soft knee; back flat; hold your bench for balance if needed.',
+    'Dumbbell Pullovers': 'Lying flat or across your bench, knees bent and feet flat, arms nearly straight, lower behind your head only as far as is comfortable.',
+    'Rear Delt Flys': 'Bent over (or chest-supported on an inclined bench), slight bend in the elbows, lead with the elbows.'
+  };
+  function cueFor(state, name) {
+    if (state && state.bench && BENCH_CUES[name]) return BENCH_CUES[name];
+    return (EX[name] && EX[name].cue) || '';
+  }
+  function stepLabel(state, step) {
+    var s = String(step || '');
+    if (!(state && state.bench) || !s) return s;
+    return s.replace(/an inclined chair back/g, 'an inclined bench').replace(/a chair/g, 'your bench');
+  }
+  function doingLabel(state, name, text) {
+    var t = text !== undefined ? cleanMod(text) : doingText(state, name);
+    return stepLabel(state, t);
+  }
   function setHard(state, name, level) {
     var steps = hardSteps(name);
     if (!state.next) state.next = {};
@@ -594,6 +647,7 @@
   /* 778: weights are always stored in lb (history, charts and the PC's weekly plan keep one unit); state.unit 'kg' only
      changes what he sees and types. A kg entry is stored to 0.001 lb so it shows back exactly (5 kg -> 11.023 lb -> 5 kg). */
   var LB_PER_KG = 2.20462262;
+  var KG_STEPS = [1, 1.5, 2, 2.5, 3];
   function wUnit(state) { return state && state.unit === 'kg' ? 'kg' : 'lb'; }
   /* A stored lb weight in his unit, to 0.1 (a kg entry seen in lb: 13.228 -> 13.2 lb); '' / null pass through. */
   function showW(state, lb) {
@@ -606,11 +660,11 @@
     return wUnit(state) === 'kg' ? Math.round(+v * LB_PER_KG * 1000) / 1000 : +v;
   }
   function wText(state, lb) { return showW(state, lb) + ' ' + wUnit(state); }
-  /* kg jump per dumbbell: his choice (1, 2 or 2.5 kg), else 2 kg (1 kg for small muscles, the lb default 2.5). */
+  /* kg jump per dumbbell: his choice (1, 1.5, 2, 2.5 or 3 kg), else 2 kg (1 kg for small muscles, the lb default 2.5). */
   function stepKg(state, name) {
     var e = EX[name];
     if (!e || !e.load) return 0;
-    if (state && (state.weightStepKg === 1 || state.weightStepKg === 2 || state.weightStepKg === 2.5)) return state.weightStepKg;
+    if (state && KG_STEPS.indexOf(state.weightStepKg) >= 0) return state.weightStepKg;
     return e.load >= 5 ? 2 : 1;
   }
 
@@ -661,14 +715,20 @@
     if (e.track === 'min') return 'Optional: ' + e.range[0] + '–' + e.range[1] + ' min.';
     var target = item.sets + ' × ' + e.range[0] + '–' + e.range[1] + ' ' + unit + (e.side ? ' each side' : '');
     if (!lastPerf) return target + '. Start comfortably; stop with 1–2 good reps left in the tank.';
-    var lastTxt = 'Last: ' + lastPerf.sets.join('/') + (lastPerf.w ? ' @ ' + wText(state, lastPerf.w) : '');
+    var lpMod = cleanMod(lastPerf.mod), curMod = doingText(state, item.ex);
+    var lastTxt = 'Last: ' + lastPerf.sets.join('/') + (lastPerf.w ? ' @ ' + wText(state, lastPerf.w) : '') +
+      (lpMod ? ' (' + stepLabel(state, lpMod) + ')' : '');
+    if (lpMod && lpMod !== curMod) {
+      var nextTxt = curMod ? stepLabel(state, curMod) : 'standard';
+      return target + '. ' + lastTxt + '. Now doing ' + nextTxt + ': aim for good reps across the range.';
+    }
     if (ready(item, lastPerf)) {
       var nw = nextWeight(state, item, lastPerf);
       if (nw != null) {
         return target + '. ' + lastTxt + '. ⬆ You hit the top on every set: go up to ' + nw + ' ' + wUnit(state) + ' and aim for the bottom of the range again.';
       }
       var nh = nextHard(state, item.ex);
-      if (nh) return target + '. ' + lastTxt + '. ⬆ Ready for harder: ' + nh + '.';
+      if (nh) return target + '. ' + lastTxt + '. ⬆ Ready for harder: ' + stepLabel(state, nh) + '.';
       return target + '. ' + lastTxt + '. ⬆ Top of the range: add a set or switch to a harder variation.';
     }
     var lw = lighterWeight(state, item, lastPerf);
@@ -977,13 +1037,20 @@
     return out;
   }
 
-  /* Chronological points for an exercise progress chart: [{date, sets, w, bestVal, totalReps, volume}]. */
-  function exerciseSeries(state, name) {
-    return performances(state, name).map(function (p) {
+  /* Chronological points for an exercise progress chart: [{date, sets, w, bestVal, totalReps, volume, mod?}].
+     Optional mod filters to one exact variation ('' = standard). */
+  function exerciseSeries(state, name, mod) {
+    var filter = typeof mod === 'string';
+    return performances(state, name).filter(function (p) {
+      return !filter || cleanMod(p.mod) === mod;
+    }).map(function (p) {
       var bestVal = Math.max.apply(null, p.sets.map(Number));
       var totalReps = p.sets.reduce(function (a, b) { return a + +b; }, 0);
       var w = p.w > 0 ? +p.w : null;
-      return { date: p.date, sets: p.sets, w: w, bestVal: bestVal, totalReps: totalReps, volume: Math.round(totalReps * (w || 1) * 10) / 10 };
+      var pt = { date: p.date, sets: p.sets, w: w, bestVal: bestVal, totalReps: totalReps, volume: Math.round(totalReps * (w || 1) * 10) / 10 };
+      var pm = cleanMod(p.mod);
+      if (pm) pt.mod = pm;
+      return pt;
     });
   }
 
@@ -991,9 +1058,10 @@
     if (!s || typeof s !== 'object' || !Array.isArray(s.sessions)) return null;
     var d = defaults(), isDate = WLD.isDate;
     d.equipment = s.equipment === 'adjustable' ? 'adjustable' : 'fixed10';
+    if (s.bench === true) d.bench = true;
     if (s.weightStep === 2.5 || s.weightStep === 5) d.weightStep = s.weightStep;
     if (s.unit === 'kg') d.unit = 'kg';
-    if (s.weightStepKg === 1 || s.weightStepKg === 2 || s.weightStepKg === 2.5) d.weightStepKg = s.weightStepKg;
+    if (KG_STEPS.indexOf(s.weightStepKg) >= 0) d.weightStepKg = s.weightStepKg;
     if (isDate(s.dbAsked)) d.dbAsked = s.dbAsked;
     if (s.target === 2) d.target = 2;
     if (isDate(s.quickDay)) d.quickDay = s.quickDay; // 892
@@ -1021,6 +1089,8 @@
       var ses = { id: String(x.id || newId()), date: x.date, day: x.day, start: String(x.start || ''), end: x.end ? String(x.end) : null,
         sets: x.sets.filter(function (t) { return t && EX[t.ex] && typeof t.val === 'number' && isFinite(t.val) && t.val > 0; }).map(function (t) {
           var o = { i: +t.i || 0, ex: t.ex, n: +t.n || 1, val: t.val, w: typeof t.w === 'number' ? cleanWeight(t.w) : null, at: String(t.at || '') };
+          var tm = cleanMod(t.mod);
+          if (tm) o.mod = tm;
           if (typeof t.edited === 'string' && !isNaN(Date.parse(t.edited))) o.edited = t.edited;
           return o;
         }) };
@@ -1047,7 +1117,10 @@
           if (!Object.prototype.hasOwnProperty.call(EX, k)) return;
           var b = s.archive.bests[k];
           if (b && typeof b === 'object' && typeof b.val === 'number' && isFinite(b.val) && b.val > 0 && isDate(b.date)) {
-            aBests[k] = { val: b.val, w: typeof b.w === 'number' && b.w > 0 ? cleanWeight(b.w) : null, date: b.date };
+            var ab = { val: b.val, w: typeof b.w === 'number' && b.w > 0 ? cleanWeight(b.w) : null, date: b.date };
+            var bm = cleanMod(b.mod);
+            if (bm) ab.mod = bm;
+            aBests[k] = ab;
           }
         });
       }
@@ -1057,8 +1130,8 @@
   }
 
   var api = { items: items, offerQuick: offerQuick, isQuick: isQuick, setQuick: setQuick, adviceKinds: adviceKinds, lastDoneAt: lastDoneAt, fourWeeks: fourWeeks, SORE_LEVELS: SORE_LEVELS, askSore: askSore, setSore: setSore, soreOn: soreOn, targetOf: targetOf, offerTwo: offerTwo, REST_REASONS: REST_REASONS, restOn: restOn, logRest: logRest, clearRest: clearRest, restThisWeek: restThisWeek, askDumbbells: askDumbbells, today: today, EX: EX, PROGRAM: PROGRAM, ORDER: ORDER, WEEK_TARGET: WEEK_TARGET, ARCHIVE_DAYS: ARCHIVE_DAYS, defaults: defaults, nextDay: nextDay, openSession: openSession, activeTime: activeTime, finishedToday: finishedToday, reopen: reopen, editSet: editSet,
-    editPastSet: editPastSet, recentFinished: recentFinished, startSession: startSession, endSession: endSession, compact: compact, restInfo: restInfo, stampAt: stampAt, suggest: suggest, progressOf: progressOf, leftOpen: leftOpen, closeAsIs: closeAsIs, closeLeft: closeLeft, fillRest: fillRest, unfill: unfill, logSet: logSet, undoSet: undoSet, performances: performances,
-    last: last, bestSet: bestSet, ready: ready, hardSteps: hardSteps, hardLevel: hardLevel, nextHard: nextHard, setHard: setHard, doingText: doingText, stepFor: stepFor, LB_PER_KG: LB_PER_KG, wUnit: wUnit, showW: showW, toLb: toLb, wText: wText, stepKg: stepKg, nextWeight: nextWeight, lighterWeight: lighterWeight, advice: advice, weekStats: weekStats, weekVolume: weekVolume, volumeAdvice: volumeAdvice, AREA: AREA, AREAS: AREAS, coach: coach, parseCsv: parseCsv, importSheetCsv: importSheetCsv,
+    editPastSet: editPastSet, recentFinished: recentFinished, startSession: startSession, endSession: endSession, compact: compact, restInfo: restInfo, stampAt: stampAt, suggest: suggest, progressOf: progressOf, leftOpen: leftOpen, closeAsIs: closeAsIs, closeLeft: closeLeft, fillRest: fillRest, unfill: unfill, logSet: logSet, undoSet: undoSet, performances: performances, variations: variations,
+    last: last, bestSet: bestSet, ready: ready, hardSteps: hardSteps, hardLevel: hardLevel, nextHard: nextHard, setHard: setHard, doingText: doingText, doingLabel: doingLabel, cueFor: cueFor, stepLabel: stepLabel, BENCH_CUES: BENCH_CUES, KG_STEPS: KG_STEPS, stepFor: stepFor, LB_PER_KG: LB_PER_KG, wUnit: wUnit, showW: showW, toLb: toLb, wText: wText, stepKg: stepKg, nextWeight: nextWeight, lighterWeight: lighterWeight, advice: advice, weekStats: weekStats, weekVolume: weekVolume, volumeAdvice: volumeAdvice, AREA: AREA, AREAS: AREAS, coach: coach, parseCsv: parseCsv, importSheetCsv: importSheetCsv,
     AGE_NORMS: AGE_NORMS, cleanAge: cleanAge, ageBracket: ageBracket, benchmark: benchmark, weeklyTrend: weeklyTrend, exerciseSeries: exerciseSeries,
     validate: validate, iso: iso };
   root.WorkoutCore = api;
