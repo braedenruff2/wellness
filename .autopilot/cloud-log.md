@@ -922,3 +922,6 @@
   Full suite 174/174, none skipped, + privacy with his private words.
 - 00:05 AST: APK 0.1.20261230.0402 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 904.
 - Check on the phone: Move > Progress > Pushups shows "Which Pushups were the harder version?"; Save, and the graph has a line per version.
+- 00:25 AST: done 905 (the rest of the bench note): on Day C, before a set is logged, Move offers "Yes, bench press" / "Keep pushups" once; Setup > Chest on Day C changes it any time; a place where he already logged a set keeps that exercise; "No bench" goes back to pushups. Full suite 174/174, none skipped, + privacy with his private words.
+- 00:25 AST: APK 0.1.20261230.0414 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 905.
+- Check on the phone: Move > Day C shows "Use your bench for chest?".
