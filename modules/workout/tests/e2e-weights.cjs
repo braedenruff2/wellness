@@ -147,6 +147,69 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0);
     await page.setViewportSize({ width: 412, height: 860 });
   });
+  await t.step('bench toggle updates Today cues and 1.5/3 kg steps appear with plate pairing note', async () => {
+    await setState({ equipment: 'adjustable', unit: 'kg', weights: {}, sessions: [], history: [], next: { Pushups: 'feet on a chair' } });
+    await page.goto(base + '#workout/settings'); await page.reload();
+    assert.ok(await page.isVisible('[data-wstepkg="1.5"]'));
+    assert.ok(await page.isVisible('[data-wstepkg="3"]'));
+    assert.ok(/2×1\.5 = 3 kg/.test(await page.textContent('#wo-plate-note')));
+    for (const sel of ['[data-bench="0"]', '[data-bench="1"]', '[data-wstepkg="1.5"]', '[data-wstepkg="3"]']) {
+      const bb = await page.locator(sel).boundingBox();
+      assert.ok(bb.height >= 44 && bb.width >= 44, sel + ' 44 px: ' + JSON.stringify(bb));
+    }
+    await page.click('[data-wstepkg="3"]');
+    assert.strictEqual(await page.getAttribute('[data-wstepkg="3"]', 'aria-pressed'), 'true');
+    await page.click('[data-bench="1"]');
+    assert.strictEqual(await page.getAttribute('[data-bench="1"]', 'aria-pressed'), 'true');
+    assert.ok(/feet on your bench/.test(await page.textContent('main')), 'Setup shows bench label');
+    await page.goto(base + '#workout'); await page.waitForSelector('#ex-0');
+    const cues = await page.evaluate(() => [...document.querySelectorAll('.ex details p')].map((p) => p.textContent));
+    assert.ok(cues[0].includes('Back foot on your bench'), cues[0]);
+    assert.ok(cues[1].includes('Now doing: feet on your bench.'), cues[1]);
+    assert.ok(cues[2].includes('Hand and knee on your bench'), cues[2]);
+    // Canonical stored string in state.next stays unchanged
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.workout.v1')));
+    assert.strictEqual(saved.next.Pushups, 'feet on a chair');
+    assert.strictEqual(saved.bench, true);
+    assert.strictEqual(saved.weightStepKg, 3);
+  });
+  await t.step('variation-aware progress graph, plates-only note, and Fix a past set variation selector', async () => {
+    const s1 = { id: 'p1', date: '2026-12-08', day: 'A', start: at(8, 17), end: at(8, 18), sets: [
+      { i: 1, ex: 'Pushups', n: 1, val: 18, w: null, at: at(8, 17) },
+      { i: 1, ex: 'Pushups', n: 2, val: 20, w: null, at: at(8, 17) }
+    ] };
+    const s2 = { id: 'p2', date: '2026-12-10', day: 'C', start: at(10, 17), end: at(10, 18), sets: [
+      { i: 1, ex: 'Pushups', n: 1, val: 20, w: null, at: at(10, 17) }
+    ] };
+    const s3 = { id: 'p3', date: '2026-12-12', day: 'A', start: at(12, 17), end: at(12, 18), sets: [
+      { i: 0, ex: 'Bulgarian Split Squats', n: 1, val: 12, w: 17.637, at: at(12, 17) },
+      { i: 1, ex: 'Pushups', n: 1, val: 6, w: null, at: at(12, 17), mod: 'feet on a chair + close-grip (diamond) pushups' }
+    ] };
+    await setState({ equipment: 'adjustable', unit: 'kg', age: 35, weights: {}, sessions: [s1, s2, s3], history: [], next: {} });
+    await page.goto(base + '#workout/history'); await page.reload();
+    await page.waitForSelector('#wo-chart-vars');
+    // Line breaks across variation switch (only 1 segment for the two standard points, none to the modified point)
+    assert.strictEqual(await page.locator('#wo-ex-svg polyline').count(), 1);
+    assert.ok(/standard variation only/i.test(await page.textContent('#wo-bench-note')));
+    assert.strictEqual(await page.locator('#wo-ex-svg line[stroke-dasharray]').count(), 0, 'no standard age line when mixed');
+    // Filter to Standard -> age norm returns
+    await page.locator('[data-wo-var=""]').click();
+    assert.strictEqual(await page.locator('#wo-ex-svg line[stroke-dasharray]').count(), 1);
+    assert.ok(/Typical 30–39 average: 13–24 reps/.test(await page.textContent('#wo-bench-note')));
+    // Weighted move clarifies plates-only assumption on age norm and volume
+    await page.selectOption('#wo-chart-ex', 'Bulgarian Split Squats');
+    assert.ok(/one dumbbell, plates only/.test(await page.textContent('#wo-bench-note')));
+    await page.click('[data-wo-metric="volume"]');
+    assert.ok(/one dumbbell, plates only/.test(await page.textContent('#wo-bench-note')));
+    // Fix a past set can retroactively change a Pushups set's variation
+    await page.click('#wo-pastfix summary');
+    const box = '#wo-pastfix .wo-pf[data-ses="p3"]';
+    await page.click(box + ' [data-pfix="1"]');
+    await page.selectOption(box + ' .pf-mod', 'feet on a chair');
+    await page.click(box + ' .pf-save');
+    const w = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.workout.v1')));
+    assert.strictEqual(w.sessions.find((x) => x.id === 'p3').sets[1].mod, 'feet on a chair');
+  });
   await t.step('no overflow, no errors', async () => {
     await t.noOverflow(['#workout', '#workout/history', '#workout/settings']);
     assert.deepStrictEqual(t.errors, []);
