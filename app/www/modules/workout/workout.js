@@ -142,7 +142,7 @@
     if (!open && W.offerTwo(S, now())) h += '<div class="card ui" id="wo-two"><p><b>Busy weeks lately.</b> Would 2 workouts a week fit better right now? Full-body days still work every muscle twice a week. You can change it back in Setup.</p>' +
       '<div class="row"><button class="primary" id="wo-two-yes">Yes, 2 a week</button><button id="wo-two-no">Not now</button></div></div>';
     // 892: the 15-minute version (one round of each superset): offered over the holidays and from 8 pm; on until he switches back
-    var quick = W.isQuick(S, now()), its = W.items(day, quick);
+    var quick = W.isQuick(S, now()), its = W.items(day, quick, S, open);
     if (quick) h += '<div class="card ui" id="wo-quick"><p><b>15-minute version:</b> one round of each superset, same moves and weights. It counts as a full workout.</p>' +
       '<div class="row"><button id="wo-quick-off">Do the full workout</button></div></div>';
     else if (!open && W.offerQuick(now())) h += '<div class="card ui" id="wo-quick"><p>Short on time? The <b>15-minute version</b> is one round of each superset, same moves and weights. It counts as a full workout.</p>' +
@@ -153,6 +153,8 @@
         (undoable ? '<span class="grow">Filled in ' + filled.sets.length + ' set' + (filled.sets.length === 1 ? '' : 's') + ' with last time’s numbers. Fix any that were different, then Finish.</span><button id="wo-unfill">Undo</button>'
           : !pr || pr.done < pr.total ? '<button id="wo-fill">' + (pr && pr.done ? 'I did the rest: fill it in like last time' : 'I did it all: fill it in like last time') + '</button>' : '<span class="meta">Every set is logged. Finish when it looks right.</span>') + '</div></div>';
     } else h += '<p class="meta ui">Warm up 2 minutes first: march on the spot, arm circles, 10 easy squats. Letters are supersets: one set of each, then rest.</p>';
+    if (W.offerPress(S, day, open)) h += '<div class="card ui" id="wo-press"><p><b>Use your bench for chest?</b> Day C can have the dumbbell bench press instead of pushups, so chest gets heavier by adding plates. Pushups stay on Day A.</p>' +
+      '<div class="row"><button class="primary" id="wo-press-yes">Yes, bench press</button><button id="wo-press-no">Keep pushups</button></div></div>';
     var groupSeen = {};
     its.forEach(function (it, idx) {
       var e = W.EX[it.ex], lp = W.last(S, it.ex, open && open.id, past);
@@ -249,6 +251,8 @@
     if (qOn) qOn.onclick = function () { W.setQuick(S, true, now()); save(); renderToday(); var b = $('#wo-quick-off'); if (b) b.focus(); };
     if (qOff) qOff.onclick = function () { W.setQuick(S, false, now()); save(); renderToday(); var b = $('#wo-quick-on') || $('.logbtn'); if (b && b.focus) b.focus(); };
     var ty = $('#wo-two-yes'); if (ty) ty.onclick = function () { S.target = 2; save(); WL.toast('2 workouts a week'); renderToday(); if (WL.refreshToday) WL.refreshToday(); };
+    var py = $('#wo-press-yes'); if (py) py.onclick = function () { S.benchPress = true; save(); renderToday(); var x = $('#ex-1 .logbtn'); if (x) x.focus(); WL.toast('Day C has the bench press now. Change it in Setup.'); };
+    var pn = $('#wo-press-no'); if (pn) pn.onclick = function () { S.benchAsked = W.iso(new Date()); save(); renderToday(); var x = $('#ex-1 .logbtn'); if (x) x.focus(); WL.toast('Pushups it is. You can change it in Setup.'); };
     var tn = $('#wo-two-no'); if (tn) tn.onclick = function () { S.twoAsked = W.iso(new Date()); save(); renderToday(); };
     var dn = $('#wo-db-no'); if (dn) dn.onclick = function () { S.dbAsked = W.iso(new Date()); save(); renderToday(); };
     $$('.ex').forEach(function (card) {
@@ -269,7 +273,7 @@
         var v = +val.value; if (!(v > 0)) { val.focus(); return; }
         var day = W.openSession(S, now()) ? W.openSession(S, now()).day : (dayChoice || W.nextDay(S, now()));
         var wt = card.querySelector('.wt');
-        var ver = card.querySelector('.ver'), exName = W.items(day, false)[idx].ex, op = W.openSession(S, now());
+        var ver = card.querySelector('.ver'), op = W.openSession(S, now()), exName = W.items(day, false, S, op)[idx].ex;
         // an earlier day: the version he picked, else that time's, not today's (904)
         var mod = !pastDay() ? undefined : ver ? (ver.value === '__none__' ? null : ver.value) : W.modThen(S, exName, W.last(S, exName, op && op.id, pastDay()));
         var r = W.logSet(S, day, idx, v, wt ? W.toLb(S, wt.value) : null, now(), stamp(), mod);
@@ -749,6 +753,8 @@
       [['fixed10', 'One pair of 10 lb' + (W.wUnit(S) === 'kg' ? ' (4.5 kg)' : '')], ['adjustable', 'Adjustable']].map(function (o) { return '<button class="chip" data-eq="' + o[0] + '" aria-pressed="' + (S.equipment === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
       '<div class="meta" style="margin:8px 0 4px">Bench</div><div class="chips" id="wo-bench">' +
         [['1', 'Workout bench'], ['0', 'No bench']].map(function (o) { return '<button class="chip" data-bench="' + o[0] + '" aria-pressed="' + (W.hasBench(S) === (o[0] === '1')) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
+      (W.hasBench(S) ? '<div class="meta" style="margin:8px 0 4px">Chest on Day C</div><div class="chips" id="wo-chest">' +
+        [['0', 'Pushups'], ['1', 'Dumbbell bench press']].map(function (o) { return '<button class="chip" data-press="' + o[0] + '" aria-pressed="' + (W.pressOn(S) === (o[0] === '1')) + '">' + o[1] + '</button>'; }).join('') + '</div>' : '') +
       '<div class="meta" style="margin:8px 0 4px">Weights in</div><div class="chips" id="wo-unit">' +
         [['lb', 'lb'], ['kg', 'kg']].map(function (o) { return '<button class="chip" style="min-width:44px" data-wunit="' + o[0] + '" aria-pressed="' + (W.wUnit(S) === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
       (S.equipment === 'adjustable' && W.wUnit(S) === 'lb' ? '<div class="meta" style="margin:8px 0 4px">Weight jump per dumbbell</div><div class="chips">' +
@@ -771,7 +777,7 @@
       '<button id="wo-age-save">Save</button>' + (S.age ? '<button class="link" id="wo-age-clear">Clear</button>' : '') + '</div>' +
       '<p class="meta" style="margin:.4em 0 0">Stays only on this phone. Shows an age-group average line on Move Progress graphs (general fitness reference, not medical advice).</p></div>';
     h += '<div class="card ui"><h3>Harder versions you’ve switched to</h3><p class="meta">When the app says “ready for harder” and you make the switch, tick it so it stops suggesting it.</p><ul class="list">' +
-      Object.keys(W.EX).filter(function (n) { return W.hardSteps(n).length; }).map(function (n) {
+      Object.keys(W.EX).filter(function (n) { return W.hardSteps(n).length && (n !== 'Dumbbell Bench Press' || W.pressOn(S)); }).map(function (n) {
         var steps = W.hardSteps(n), lvl = W.hardLevel(S, n);
         return steps.map(function (step, idx) {
           var stepNum = idx + 1, on = lvl >= stepNum;
@@ -792,6 +798,7 @@
     $$('[data-target]').forEach(function (b) { b.onclick = function () { if (+b.dataset.target === 2) S.target = 2; else delete S.target; save(); route(['settings']); }; });
     $$('[data-eq]').forEach(function (b) { b.onclick = function () { S.equipment = b.dataset.eq; save(); route(['settings']); }; });
     $$('[data-bench]').forEach(function (b) { b.onclick = function () { if (b.dataset.bench === '1') delete S.bench; else S.bench = false; save(); route(['settings']); WL.toast(W.hasBench(S) ? 'Moves use your bench' : 'Moves use a chair or the floor'); }; });
+    $$('[data-press]').forEach(function (b) { b.onclick = function () { if (b.dataset.press === '1') S.benchPress = true; else { delete S.benchPress; S.benchAsked = W.iso(new Date()); } save(); route(['settings']); }; });
     $$('[data-wunit]').forEach(function (b) { b.onclick = function () { if (b.dataset.wunit === 'kg') S.unit = 'kg'; else delete S.unit; save(); route(['settings']); WL.toast('Weights in ' + W.wUnit(S)); }; });
     $$('[data-wstepkg]').forEach(function (b) { b.onclick = function () { var v = +b.dataset.wstepkg; if (W.KG_STEPS.indexOf(v) >= 0) S.weightStepKg = v; else delete S.weightStepKg; save(); route(['settings']); }; });
     $$('[data-wstep]').forEach(function (b) { b.onclick = function () { var v = +b.dataset.wstep; if (v === 2.5 || v === 5) S.weightStep = v; else delete S.weightStep; save(); route(['settings']); }; });
