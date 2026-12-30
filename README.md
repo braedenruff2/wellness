@@ -40,6 +40,9 @@ Nothing personal goes to GitHub: journal, workouts, to-dos and progress stay on 
 Where its files go (11 Dec 2026): the folder named by the Windows user setting `WELLNESS_PROGRESS`; on the main PC that is
 `G:\My Drive\Wellness (private)\wellness-progress` (Google Drive for desktop), the ONLY copy, so cloud runs read it in
 Drive. Without the setting it is `Desktop\wellness-progress`.
+A backup PC (the home lab) uses the same Drive folder with the Windows setting `WELLNESS_BACKUP=home-lab`: it writes only files of its own
+(`activity\<date>.home-lab.jsonl`, `plans\weekly.home-lab.jsonl`, `coach\history.home-lab.jsonl`, `tagalog-week-<date>.home-lab.json`), so two PCs can
+never overwrite each other while Drive syncs. Whoever reads the folder reads every file of a day (`python pc\wellness_pc.py summary` does).
 Double-click **Set up PC link.bat** once (it shows a code; later, to pair again, **Pair a phone.bat**). On the phone:
 Settings > PC link > Find my PC, type the code, Pair. Same home Wi-Fi only.
 - The phone then sends what you do in every part (faith days, guided prayers, calm sessions with stress ratings, every

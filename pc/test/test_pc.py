@@ -1142,6 +1142,42 @@ check("692: cook-chat prompt carries cookSmaller and says not to shrink amounts"
 check("700: cook-chat prompt says a fromFridge meal already eats a serving", "`fromFridge: true`" in _pr692[0], "")
 check("716: cook-chat prompt points him to the Week page's ¾ size switch", "Cook ¾ size" in _pr692[0] and "Back to full size" in _pr692[0], "")
 
+# a backup PC (WELLNESS_BACKUP) shares the folder through Google Drive: it writes only its own files, never the main
+# PC's, and both PCs read all of them (30 Dec 2026)
+def _tree():
+    out = {}
+    for r_, _, fs in os.walk(W.PROGRESS):
+        for f_ in fs:
+            if "claude-work" in r_: continue
+            q_ = os.path.join(r_, f_)
+            with open(q_, "rb") as fh: out[os.path.relpath(q_, W.PROGRESS).replace("\\", "/")] = fh.read()
+    return out
+_day = (datetime.date.today() - datetime.timedelta(days=3)).isoformat()
+_e = lambda i, hh, **k: dict({"id": i, "at": f"{_day}T{hh}:00:00-04:00", "part": "calm", "kind": "session", "data": {"mins": 5}}, **k)
+W.save_events([_e("bk/1", "08"), _e("bk/t1", "08", part="cook", kind="target", data={"n": 1})])
+_before = _tree()
+_was, W.BACKUP = W.BACKUP, "home-lab"
+_n = W.save_events([_e("bk/1", "08"), _e("bk/2", "10"), _e("bk/t2", "11", part="cook", kind="target", data={"n": 2})])
+check("backup PC: saves only what the main PC's file doesn't have", _n == 2, _n)
+W.save_events([_e("bk/t3", "12", part="cook", kind="target", data={"n": 3})])
+W.save_tagalog_week({"lessonsDone": [], "pace": {"from": "backup"}})
+W.Jobs.remember("weekly-plan", {}, {"headline": "x"}); W.Jobs.remember("coach-grade", {}, {"score": 1})
+_after = _tree()
+check("backup PC: the main PC's files are untouched", all(_after.get(k) == v for k, v in _before.items()), [k for k in _before if _after.get(k) != _before[k]])
+_newf = sorted(set(_after) - set(_before))
+check("backup PC: every new file is its own", len(_newf) == 4 and all(".home-lab.json" in k for k in _newf), _newf)
+check("backup PC: its own older target is replaced", b"bk/t2" not in _after[f"activity/{_day}.home-lab.jsonl"] and b"bk/t3" in _after[f"activity/{_day}.home-lab.jsonl"])
+check("a week with files from both PCs: the one written last", W._tagalog_pace_from_week_file() == {"from": "backup"}, W._tagalog_pace_from_week_file())
+W.BACKUP = _was
+_main = f"activity/{_day}.jsonl"
+W.save_events([_e("bk/2", "10"), _e("bk/3", "09")])
+check("main PC: sees the backup's events, adds only new ones, to its own file",
+      _tree()[f"activity/{_day}.home-lab.jsonl"] == _after[f"activity/{_day}.home-lab.jsonl"] and b"bk/3" in _tree()[_main] and b"bk/2" not in _tree()[_main])
+with open(os.path.join(W.PROGRESS, "activity", _day + " (1).jsonl"), "w", encoding="utf-8") as f: f.write(json.dumps(_e("bk/4", "13")) + "\n")
+_ids = [e["id"] for e in W.read_day(_day) if e["id"].startswith("bk/")]
+check("a day is read from every file, in time order, each event once (a Drive conflict copy too)", _ids == ["bk/1", "bk/t1", "bk/3", "bk/2", "bk/t3", "bk/4"], _ids)
+for k in _newf + [f"activity/{_day} (1).jsonl"]: os.remove(os.path.join(W.PROGRESS, k))
+
 # forget
 W.main(["x", "forget"])
 st, o, _ = req("GET", "/v1/health", token=token)
