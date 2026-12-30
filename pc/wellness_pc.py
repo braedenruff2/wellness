@@ -35,6 +35,10 @@ CLAUDE_TIMEOUT = int(os.environ.get("WELLNESS_CLAUDE_TIMEOUT", "300"))
 STATE = os.environ.get("WELLNESS_STATE") or os.path.join(
     os.environ.get("LOCALAPPDATA") or os.path.expanduser("~/.local/share"), "Wellness", "pc")
 PROGRESS = os.environ.get("WELLNESS_PROGRESS") or os.path.join(os.path.expanduser("~"), "Desktop", "wellness-progress")
+# A backup PC shares that folder through Google Drive. Two PCs adding to one file before Drive has synced would lose or
+# split it, so a backup PC (WELLNESS_BACKUP=home-lab) writes only files of its own (2026-12-30.home-lab.jsonl), never the
+# main PC's. Everything that reads puts all of a day's files together.
+BACKUP = re.sub(r"[^a-z0-9-]", "", os.environ.get("WELLNESS_BACKUP", "").lower())[:30]
 ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"   # no 0/O, 1/I/L
 # the app's newest build (tools/build-apk.sh writes it): the phone updates itself from here at home
 DIST = os.environ.get("WELLNESS_DIST") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dist")
@@ -127,6 +131,11 @@ def progress(*names):
     p = os.path.join(PROGRESS, *names)
     os.makedirs(os.path.dirname(p), exist_ok=True)
     return p
+
+
+def own(name, ext):
+    """The file this PC writes: name.ext on the main PC, name.<this PC>.ext on a backup PC."""
+    return name + ("." + BACKUP if BACKUP else "") + ext
 
 
 def b64(b): return base64.urlsafe_b64encode(b).decode().rstrip("=")
@@ -277,7 +286,18 @@ def clean_event(e):
     return out
 
 
-def day_file(day): return progress("activity", day + ".jsonl")
+def day_file(day): return progress("activity", own(day, ".jsonl"))
+
+
+DAY_NAME = re.compile(r"^(\d{4}-\d\d-\d\d)(?:\.[a-z0-9-]+| \(\d+\))?\.jsonl$")   # (" (1)": a copy Google Drive kept after a conflict)
+
+
+def day_files(day):
+    """Every PC's file of a day, the main PC's first."""
+    d = os.path.join(PROGRESS, "activity")
+    try: names = [n for n in os.listdir(d) if (DAY_NAME.match(n) or [None, None])[1] == day]
+    except OSError: return []
+    return [os.path.join(d, n) for n in sorted(names, key=lambda n: (n != day + ".jsonl", n))]
 
 
 def local_day(at):
@@ -320,17 +340,33 @@ def sit_times(sits):
             f"{SIT_PARTS[worst[0]][1]} {worst[2]} of {worst[1]})")
 
 
-def read_day(day):
+def read_lines(file):
     out = []
     try:
-        with open(day_file(day), encoding="utf-8") as f:
+        with open(file, encoding="utf-8") as f:
             for line in f:
                 line = line.strip()
                 if not line: continue
-                try: out.append(json.loads(line))
-                except ValueError: pass                       # a line cut short by a crash: skip it
+                try: e = json.loads(line)
+                except ValueError: continue                   # a line cut short by a crash: skip it
+                if isinstance(e, dict): out.append(e)
     except OSError: pass
     return out
+
+
+def read_day(day):
+    """A day's events from every PC, each once."""
+    files = day_files(day)
+    if len(files) < 2: return read_lines(files[0]) if files else []
+    out, ids = [], set()
+    for f in files:
+        for e in read_lines(f):
+            if e.get("id") in ids: continue
+            ids.add(e.get("id")); out.append(e)
+    def when(e):
+        try: return datetime.datetime.fromisoformat(str(e.get("at", "")).replace("Z", "+00:00")).timestamp()
+        except (ValueError, OverflowError, OSError): return 0.0
+    return sorted(out, key=when)                              # in time order, as one PC would have written them
 
 
 def append_lines(path, recs):
@@ -367,8 +403,8 @@ def save_events(events):
             # before east of it) is not saved again
             d0 = datetime.date.fromisoformat(day)
             nxt, prv = (d0 + datetime.timedelta(days=1)).isoformat(), (d0 - datetime.timedelta(days=1)).isoformat()
-            cur = read_day(day)
-            seen = {x.get("id") for x in cur + read_day(nxt) + read_day(prv)}
+            cur = read_lines(day_file(day))                   # this PC's own file: the only one it changes
+            seen = {x.get("id") for x in read_day(day) + read_day(nxt) + read_day(prv)}
             ordered = sorted(evs, key=lambda x: x["at"])
             last_tg = {}
             for i, e in enumerate(ordered):
@@ -424,8 +460,7 @@ def recent_events(days, today=None):
 def first_day():
     """The PC's local date of the first event it ever got (None before any). Older files were named by the UTC date,
     so the earliest two files are read and the earliest local date in them wins."""
-    try: names = sorted(f[:-6] for f in os.listdir(os.path.join(PROGRESS, "activity"))
-                        if re.match(r"^\d{4}-\d\d-\d\d\.jsonl$", f))
+    try: names = sorted({f[:10] for f in os.listdir(os.path.join(PROGRESS, "activity")) if DAY_NAME.match(f)})
     except OSError: return None
     days = [local_day(e["at"]) for n in names[:2] for e in read_day(n) if e.get("at")]
     return min(days) if days else None
@@ -452,7 +487,9 @@ def _fmt_tagalog_pace(p):
 def _tagalog_pace_from_week_file():
     """644: fallback Tagalog pace from the newest tagalog-week-*.json (weeklySummary saved on the PC)."""
     try:
-        names = sorted(f for f in os.listdir(PROGRESS) if re.match(r"^tagalog-week-\d{4}-\d\d-\d\d\.json$", f))
+        names = [f for f in os.listdir(PROGRESS) if re.match(r"^tagalog-week-\d{4}-\d\d-\d\d(\.[a-z0-9-]+)?\.json$", f)]
+        # (a week can have the main PC's file and a backup PC's: the one written last)
+        names.sort(key=lambda f: (f[:23], os.path.getmtime(os.path.join(PROGRESS, f))))
     except OSError:
         return None
     if not names: return None
@@ -1452,12 +1489,12 @@ class Jobs:
             # kept on the PC (his progress folder) so autopilot runs and later plans can see what was planned
             rec = {"at": now_iso(), "answer": ans}
             if provider != "claude": rec["provider"] = provider
-            with activity_lock: append_lines(progress("plans", "weekly.jsonl"), [rec])
+            with activity_lock: append_lines(progress("plans", own("weekly", ".jsonl")), [rec])
             return
         if not task.startswith("coach"): return
         rec = {"at": now_iso(), "task": task, "input": {k: v for k, v in inp.items() if k != "summary"}, "answer": ans}
         if provider != "claude": rec["provider"] = provider
-        with activity_lock: append_lines(progress("coach", "history.jsonl"), [rec])
+        with activity_lock: append_lines(progress("coach", own("history", ".jsonl")), [rec])
 
     @classmethod
     def get(cls, jid):
@@ -1646,7 +1683,7 @@ def save_tagalog_week(summary):
     if len(s) > MAX_BODY: return
     d = datetime.date.today()
     monday = d - datetime.timedelta(days=d.weekday())
-    with open(progress(f"tagalog-week-{monday.isoformat()}.json"), "w", encoding="utf-8") as f: f.write(s)
+    with open(progress(own(f"tagalog-week-{monday.isoformat()}", ".json")), "w", encoding="utf-8") as f: f.write(s)
 
 
 class Server(http.server.ThreadingHTTPServer):
