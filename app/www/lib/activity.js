@@ -114,7 +114,9 @@
       (w.sets || []).forEach(function (x) {
         if (!x || !okDate(x.at)) return;
         // a fixed set gets a new id ending /e<ms>: the PC keeps the newest of them
-        out.push({ id: 'workout/' + w.id + '/' + x.at + '/' + x.i + (x.edited && okDate(x.edited) ? '/e' + Date.parse(x.edited) : ''), at: x.at, part: 'workout', kind: 'set', data: { day: w.day, ex: x.ex, n: x.n, val: x.val, w: x.w } });
+        var sdata = { day: w.day, ex: x.ex, n: x.n, val: x.val, w: x.w };
+        if (typeof x.mod === 'string' && x.mod) sdata.mod = x.mod.slice(0, 120);
+        out.push({ id: 'workout/' + w.id + '/' + x.at + '/' + x.i + (x.edited && okDate(x.edited) ? '/e' + Date.parse(x.edited) : ''), at: x.at, part: 'workout', kind: 'set', data: sdata });
       });
       (w.removed || []).forEach(function (r) {
         if (r && okDate(r.at)) out.push({ id: 'workout/' + w.id + '/' + r.at + '/' + r.i + '/x', at: r.at, part: 'workout', kind: 'set-removed' });
@@ -326,7 +328,7 @@
       case 'calm/session': return 'Calm: ' + (e.text || 'session') + ' ' + (d.mins || 0) + ' min' + (d.before && d.after ? ', stress ' + d.before + '→' + d.after : '') +
         (d.focus ? ', attention ' + ['', 'mostly lost in thought', 'some steady stretches', 'mostly steady'][d.focus] : '') + (d.hind ? ' (' + d.hind.join(', ') + ')' : '');
       case 'calm/target': return d.aim === 'train' ? 'Calm: training the mind (meditation path, stage ' + (d.stage || 'count') + ')' : 'Calm: mainly for feeling calmer';
-      case 'workout/set': return 'Move: ' + d.ex + ' set ' + d.n + ': ' + d.val + (d.w ? ' @ ' + Math.round(d.w * 10) / 10 + ' lb' : '');
+      case 'workout/set': return 'Move: ' + d.ex + ' set ' + d.n + ': ' + d.val + (d.w ? ' @ ' + Math.round(d.w * 10) / 10 + ' lb' : '') + (d.mod ? ' (' + d.mod + ')' : '');
       case 'workout/target': return 'Move: aiming for ' + d.perWeek + ' workouts a week';
       case 'workout/sore': return 'Move: sore from last time: ' + (d.level || e.text || '');
       case 'workout/rest-day': return 'Move: rest day (' + (d.why || e.text || '') + ')';

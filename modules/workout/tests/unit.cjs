@@ -264,8 +264,10 @@ t('778: kg option: stored in lb, shown and typed in kg, kg step-up', () => {
   assert.ok(/@ 6\.8 kg/.test(W.advice(s, it, { sets: [10, 10, 10], w: 15 })));
   const v = W.validate(JSON.parse(JSON.stringify(s)));
   assert.strictEqual(v.unit, 'kg'); assert.strictEqual(v.weightStepKg, 2.5);
-  assert.strictEqual(W.validate({ sessions: [], unit: 'stone', weightStepKg: 3 }).unit, undefined, 'only kg is kept');
-  assert.strictEqual(W.validate({ sessions: [], weightStepKg: 3 }).weightStepKg, undefined);
+  assert.strictEqual(W.validate({ sessions: [], unit: 'stone', weightStepKg: 7 }).unit, undefined, 'only kg is kept');
+  assert.strictEqual(W.validate({ sessions: [], weightStepKg: 7 }).weightStepKg, undefined);
+  assert.strictEqual(W.validate({ sessions: [], weightStepKg: 1.5 }).weightStepKg, 1.5);
+  assert.strictEqual(W.validate({ sessions: [], weightStepKg: 3 }).weightStepKg, 3);
 });
 
 t('780: fix a set of a finished workout without reopening it', () => {
@@ -1081,5 +1083,72 @@ t('903: filled in with last time\'s weight, not a later one; stamps stay on the 
   const l = W.defaults(); W.fillRest(l, 'C', at(23, 23, 52)); W.endSession(l, at(23, 23, 52), W.stampAt(l, at(23, 23, 52)));
   const s = l.sessions[0]; assert.strictEqual(s.sets.length, 15); assert.strictEqual(new Set(s.sets.map((x) => x.at)).size, 15);
   assert.ok(s.sets.every((x) => W.iso(new Date(x.at)) === '2026-11-23') && W.iso(new Date(s.end)) === '2026-11-23' && s.end > s.sets[14].at, s.end);
+});
+t('bench toggle, 1.5/3 kg plate steps, and per-variation tracking', () => {
+  // Bench flag + display-only labels keep canonical state.next intact
+  const s = W.defaults();
+  assert.ok(/chair/.test(W.cueFor(s, 'One-Arm Rows')));
+  assert.ok(/floor/.test(W.cueFor(s, 'Dumbbell Pullovers')));
+  W.setHard(s, 'Pushups', 2);
+  assert.strictEqual(W.doingText(s, 'Pushups'), 'feet on a chair + close-grip (diamond) pushups');
+  s.bench = true;
+  assert.strictEqual(W.validate(JSON.parse(JSON.stringify(s))).bench, true);
+  assert.strictEqual(W.validate({ sessions: [], bench: 'yes' }).bench, undefined);
+  assert.ok(/your bench/.test(W.cueFor(s, 'One-Arm Rows')));
+  assert.ok(/your bench/.test(W.cueFor(s, 'Dumbbell Pullovers')));
+  assert.strictEqual(W.doingLabel(s, 'Pushups'), 'feet on your bench + close-grip (diamond) pushups');
+  assert.strictEqual(W.stepLabel(s, 'chest supported on an inclined chair back'), 'chest supported on an inclined bench');
+  assert.strictEqual(W.doingText(s, 'Pushups'), 'feet on a chair + close-grip (diamond) pushups');
+
+  // 1.5 kg and 3 kg progression steps
+  s.equipment = 'adjustable'; s.unit = 'kg'; s.weightStepKg = 3;
+  const row = W.PROGRAM.A.items[2];
+  assert.strictEqual(W.stepKg(s, row.ex), 3);
+  assert.strictEqual(W.nextWeight(s, row, { sets: [20, 20, 20], w: W.toLb(s, 5) }), 6);
+  assert.strictEqual(W.nextWeight(s, row, { sets: [20, 20, 20], w: W.toLb(s, 8) }), 9);
+  assert.strictEqual(W.lighterWeight(s, row, { sets: [8, 8, 8], w: W.toLb(s, 8) }), 6);
+  s.weightStepKg = 1.5;
+  assert.strictEqual(W.nextWeight(s, row, { sets: [20, 20, 20], w: W.toLb(s, 8) }), 9);
+  assert.strictEqual(W.lighterWeight(s, row, { sets: [8, 8, 8], w: W.toLb(s, 8) }), 7.5);
+
+  // Per-variation set.mod logging, editing, validation, archiving, filtering, and advice
+  const v = W.defaults();
+  W.logSet(v, 'A', 1, 20, null, at(10, 18)); W.endSession(v, at(10, 19));
+  assert.strictEqual(v.sessions[0].sets[0].mod, undefined, 'standard set omits mod');
+  W.setHard(v, 'Pushups', 1);
+  W.logSet(v, 'C', 1, 15, null, at(14, 18)); W.endSession(v, at(14, 19));
+  assert.strictEqual(v.sessions[1].sets[0].mod, 'feet on a chair');
+  W.setHard(v, 'Pushups', 2);
+  W.logSet(v, 'A', 1, 6, null, at(18, 18)); W.endSession(v, at(18, 19));
+  const lastMod = 'feet on a chair + close-grip (diamond) pushups';
+  assert.strictEqual(v.sessions[2].sets[0].mod, lastMod);
+  assert.deepStrictEqual(W.variations(v, 'Pushups'), ['', 'feet on a chair', lastMod]);
+  assert.strictEqual(W.bestSet(v, 'Pushups').val, 20);
+  assert.strictEqual(W.bestSet(v, 'Pushups', '').val, 20);
+  assert.strictEqual(W.bestSet(v, 'Pushups', 'feet on a chair').val, 15);
+  assert.strictEqual(W.bestSet(v, 'Pushups', lastMod).val, 6);
+  assert.strictEqual(W.exerciseSeries(v, 'Pushups', lastMod).length, 1);
+  assert.strictEqual(W.exerciseSeries(v, 'Pushups', lastMod)[0].mod, lastMod);
+  // Advice shows recorded variation and warns on switch instead of saying "Ready for harder"
+  const lpStep1 = W.performances(v, 'Pushups')[1];
+  const advSwitch = W.advice(v, W.PROGRAM.A.items[1], lpStep1);
+  assert.ok(/\(feet on a chair\)/.test(advSwitch) && /Now doing feet on a chair \+ close-grip/.test(advSwitch), advSwitch);
+  // editPastSet updates and clears mod
+  W.editPastSet(v, v.sessions[2].id, 0, 7, undefined, at(18, 20), 'feet on a chair');
+  assert.strictEqual(v.sessions[2].sets[0].mod, 'feet on a chair');
+  W.editPastSet(v, v.sessions[2].id, 0, 7, undefined, at(18, 21), '');
+  assert.strictEqual('mod' in v.sessions[2].sets[0], false);
+  // validate keeps mod on sets and archive bests
+  W.editPastSet(v, v.sessions[2].id, 0, 7, undefined, at(18, 22), lastMod);
+  const vs = W.validate(JSON.parse(JSON.stringify(v)));
+  assert.strictEqual(vs.sessions[2].sets[0].mod, lastMod);
+  W.compact(vs, '2027-08-01');
+  assert.strictEqual(vs.archive.bests.Pushups.val, 20);
+  assert.strictEqual(vs.archive.bests.Pushups.mod, undefined);
+  const vsModOnly = W.defaults();
+  W.setHard(vsModOnly, 'Pushups', 1);
+  W.logSet(vsModOnly, 'A', 1, 12, null, at(10, 18)); W.endSession(vsModOnly, at(10, 19));
+  W.compact(vsModOnly, '2027-08-01');
+  assert.strictEqual(W.validate(JSON.parse(JSON.stringify(vsModOnly))).archive.bests.Pushups.mod, 'feet on a chair');
 });
 console.log(n + ' workout unit tests passed');
