@@ -179,10 +179,10 @@ t('859: lighter dumbbell when every set was below the range (his rear delt flys 
   assert.ok(/try it without the dumbbell/.test(W.advice(s, bug, { sets: [5, 3], w: 5 })));
   // timed moves never get a weight
   assert.strictEqual(W.lighterWeight(s, W.PROGRAM.A.items.filter((x) => x.ex === 'Plank')[0], { sets: [10, 10], w: 10 }), null);
-  // kg: 10 lb (4.5 kg) with the 1 kg small-muscle step -> 4 kg; 6.8 kg with 2 kg -> 6 kg
+  // kg: by his plates (904) 10 lb (4.5 kg) -> 3 kg; 6.8 kg with 2 kg -> 6 kg
   delete s.weightStep; s.unit = 'kg';
-  assert.strictEqual(W.lighterWeight(s, fly, his), 4);
-  assert.ok(/go down to 4 kg/.test(W.advice(s, fly, his)));
+  assert.strictEqual(W.lighterWeight(s, fly, his), 3);
+  assert.ok(/go down to 3 kg \(2×1\.5\)/.test(W.advice(s, fly, his)));
   s.weightStepKg = 2;
   assert.strictEqual(W.lighterWeight(s, fly, { sets: [8, 6, 5], w: W.toLb(s, 6.8) }), 6);
   // the fixed 10 lb pair has no lighter dumbbell
@@ -251,13 +251,13 @@ t('778: kg option: stored in lb, shown and typed in kg, kg step-up', () => {
   W.logSet(s, 'A', 0, 10, W.toLb(s, '5'), new Date(2026, 11, 14, 9, 0));
   assert.strictEqual(s.sessions[0].sets[0].w, 11.023);
   assert.strictEqual(W.showW(s, s.weights['Bulgarian Split Squats']), 5);
-  // step-up in kg: auto 2 kg (1 kg small muscles), to the next whole step
+  // step-up in kg: to the next weight his 1.5 and 2.5 kg plates make (904)
   const it = W.PROGRAM.A.items[0], fly = W.PROGRAM.B.items[3], bug = W.PROGRAM.B.items[4];
   assert.strictEqual(W.stepKg(s, it.ex), 2); assert.strictEqual(W.stepKg(s, fly.ex), 1);
   assert.strictEqual(W.nextWeight(s, it, { sets: [15, 15, 15], w: 15 }), 8, '6.8 kg -> 8 kg');
   assert.strictEqual(W.nextWeight(s, it, { sets: [15, 15, 15], w: W.toLb(s, 8) }), 10, '8 kg -> 10 kg');
   assert.strictEqual(W.nextWeight(s, fly, { sets: [25, 25, 25], w: 10 }), 5, '4.5 kg -> 5 kg');
-  assert.strictEqual(W.nextWeight(s, bug, { sets: [16, 16], w: null }), 4, 'bodyweight first -> 4 kg');
+  assert.strictEqual(W.nextWeight(s, bug, { sets: [16, 16], w: null }), 3, 'bodyweight first -> 3 kg');
   s.weightStepKg = 2.5;
   assert.strictEqual(W.nextWeight(s, it, { sets: [15, 15, 15], w: 15 }), 7.5, '2.5 kg steps: 6.8 -> 7.5');
   assert.ok(/go up to 7\.5 kg/.test(W.advice(s, it, { sets: [15, 15, 15], w: 15 })));
@@ -266,8 +266,7 @@ t('778: kg option: stored in lb, shown and typed in kg, kg step-up', () => {
   assert.strictEqual(v.unit, 'kg'); assert.strictEqual(v.weightStepKg, 2.5);
   assert.strictEqual(W.validate({ sessions: [], unit: 'stone', weightStepKg: 7 }).unit, undefined, 'only kg is kept');
   assert.strictEqual(W.validate({ sessions: [], weightStepKg: 7 }).weightStepKg, undefined);
-  assert.strictEqual(W.validate({ sessions: [], weightStepKg: 1.5 }).weightStepKg, 1.5);
-  assert.strictEqual(W.validate({ sessions: [], weightStepKg: 3 }).weightStepKg, 3);
+  assert.strictEqual(W.validate({ sessions: [], weightStepKg: 1.5 }).weightStepKg, undefined, 'a fixed 1.5 kg jump would suggest weights paired plates can\'t make');
 });
 
 t('780: fix a set of a finished workout without reopening it', () => {
@@ -855,7 +854,7 @@ t('a workout from 23:30 Sunday to 00:20 Monday counts for Sunday everywhere (las
 t('Pushups two-step harder progression: steps through feet on a chair then close-grip (diamond) pushups, and stays compatible with legacy saves', () => {
   assert.deepStrictEqual(W.hardSteps('Pushups'), ['feet on a chair', 'close-grip (diamond) pushups']);
   assert.deepStrictEqual(W.hardSteps('Walk'), []);
-  const s = W.defaults(), it = W.PROGRAM.A.items[1], top = { sets: [20, 20, 20], w: null };
+  const s = W.defaults(), it = W.PROGRAM.A.items[1], top = { sets: [20, 20, 20], w: null }; s.bench = false;
   assert.strictEqual(W.hardLevel(s, 'Pushups'), 0);
   assert.ok(/Ready for harder: feet on a chair\./.test(W.advice(s, it, top)), W.advice(s, it, top));
   W.setHard(s, 'Pushups', 1);
@@ -1084,15 +1083,16 @@ t('903: filled in with last time\'s weight, not a later one; stamps stay on the 
   const s = l.sessions[0]; assert.strictEqual(s.sets.length, 15); assert.strictEqual(new Set(s.sets.map((x) => x.at)).size, 15);
   assert.ok(s.sets.every((x) => W.iso(new Date(x.at)) === '2026-11-23') && W.iso(new Date(s.end)) === '2026-11-23' && s.end > s.sets[14].at, s.end);
 });
-t('bench toggle, 1.5/3 kg plate steps, and per-variation tracking', () => {
+t('bench, plates, and per-variation tracking', () => {
   // Bench flag + display-only labels keep canonical state.next intact
-  const s = W.defaults();
+  const s = W.defaults(); s.bench = false;
+  assert.strictEqual(W.validate(JSON.parse(JSON.stringify(s))).bench, false, 'No bench is kept');
   assert.ok(/chair/.test(W.cueFor(s, 'One-Arm Rows')));
   assert.ok(/floor/.test(W.cueFor(s, 'Dumbbell Pullovers')));
   W.setHard(s, 'Pushups', 2);
   assert.strictEqual(W.doingText(s, 'Pushups'), 'feet on a chair + close-grip (diamond) pushups');
-  s.bench = true;
-  assert.strictEqual(W.validate(JSON.parse(JSON.stringify(s))).bench, true);
+  delete s.bench; // on unless he says no (904: he has one)
+  assert.strictEqual(W.hasBench(W.validate(JSON.parse(JSON.stringify(s)))), true);
   assert.strictEqual(W.validate({ sessions: [], bench: 'yes' }).bench, undefined);
   assert.ok(/your bench/.test(W.cueFor(s, 'One-Arm Rows')));
   assert.ok(/your bench/.test(W.cueFor(s, 'Dumbbell Pullovers')));
@@ -1100,21 +1100,24 @@ t('bench toggle, 1.5/3 kg plate steps, and per-variation tracking', () => {
   assert.strictEqual(W.stepLabel(s, 'chest supported on an inclined chair back'), 'chest supported on an inclined bench');
   assert.strictEqual(W.doingText(s, 'Pushups'), 'feet on a chair + close-grip (diamond) pushups');
 
-  // 1.5 kg and 3 kg progression steps
-  s.equipment = 'adjustable'; s.unit = 'kg'; s.weightStepKg = 3;
+  // his plates: only weights that pairs of 1.5 and 2.5 kg make
+  s.equipment = 'adjustable'; s.unit = 'kg';
   const row = W.PROGRAM.A.items[2];
-  assert.strictEqual(W.stepKg(s, row.ex), 3);
   assert.strictEqual(W.nextWeight(s, row, { sets: [20, 20, 20], w: W.toLb(s, 5) }), 6);
-  assert.strictEqual(W.nextWeight(s, row, { sets: [20, 20, 20], w: W.toLb(s, 8) }), 9);
+  assert.strictEqual(W.nextWeight(s, row, { sets: [20, 20, 20], w: W.toLb(s, 8) }), 10);
   assert.strictEqual(W.lighterWeight(s, row, { sets: [8, 8, 8], w: W.toLb(s, 8) }), 6);
-  s.weightStepKg = 1.5;
-  assert.strictEqual(W.nextWeight(s, row, { sets: [20, 20, 20], w: W.toLb(s, 8) }), 9);
-  assert.strictEqual(W.lighterWeight(s, row, { sets: [8, 8, 8], w: W.toLb(s, 8) }), 7.5);
+  assert.strictEqual(W.lighterWeight(s, row, { sets: [8, 8, 8], w: W.toLb(s, 3) }), null, 'nothing lighter than one pair of 1.5');
+  assert.deepStrictEqual(W.PLATE_LOADS.slice(0, 8), [3, 5, 6, 8, 10, 11, 13, 16]);
+  W.PLATE_LOADS.forEach((kg) => assert.ok(W.platesText(kg), kg + ' kg can be made'));
+  assert.ok(W.PLATE_LOADS.every((x, i, a) => !i || x > a[i - 1]) && W.plateLoad(32, 1) === null, 'rising, and nothing past the heaviest');
+  assert.strictEqual(W.platesText(8), '2×2.5 + 2×1.5'); assert.strictEqual(W.platesText(7), '');
+  assert.ok(/go up to 10 kg \(4×2\.5\)/.test(W.advice(s, row, { sets: [20, 20, 20], w: W.toLb(s, 8) })));
 
   // Per-variation set.mod logging, editing, validation, archiving, filtering, and advice
   const v = W.defaults();
   W.logSet(v, 'A', 1, 20, null, at(10, 18)); W.endSession(v, at(10, 19));
-  assert.strictEqual(v.sessions[0].sets[0].mod, undefined, 'standard set omits mod');
+  assert.strictEqual(v.sessions[0].sets[0].mod, '', 'a standard set says so (missing = not known)');
+  assert.strictEqual(W.validate(JSON.parse(JSON.stringify(v))).sessions[0].sets[0].mod, '');
   W.setHard(v, 'Pushups', 1);
   W.logSet(v, 'C', 1, 15, null, at(14, 18)); W.endSession(v, at(14, 19));
   assert.strictEqual(v.sessions[1].sets[0].mod, 'feet on a chair');
@@ -1132,12 +1135,12 @@ t('bench toggle, 1.5/3 kg plate steps, and per-variation tracking', () => {
   // Advice shows recorded variation and warns on switch instead of saying "Ready for harder"
   const lpStep1 = W.performances(v, 'Pushups')[1];
   const advSwitch = W.advice(v, W.PROGRAM.A.items[1], lpStep1);
-  assert.ok(/\(feet on a chair\)/.test(advSwitch) && /Now doing feet on a chair \+ close-grip/.test(advSwitch), advSwitch);
+  assert.ok(/\(feet on your bench\)/.test(advSwitch) && /Now doing feet on your bench \+ close-grip/.test(advSwitch), advSwitch);
   // editPastSet updates and clears mod
   W.editPastSet(v, v.sessions[2].id, 0, 7, undefined, at(18, 20), 'feet on a chair');
   assert.strictEqual(v.sessions[2].sets[0].mod, 'feet on a chair');
   W.editPastSet(v, v.sessions[2].id, 0, 7, undefined, at(18, 21), '');
-  assert.strictEqual('mod' in v.sessions[2].sets[0], false);
+  assert.strictEqual(v.sessions[2].sets[0].mod, '');
   // validate keeps mod on sets and archive bests
   W.editPastSet(v, v.sessions[2].id, 0, 7, undefined, at(18, 22), lastMod);
   const vs = W.validate(JSON.parse(JSON.stringify(v)));
@@ -1150,5 +1153,103 @@ t('bench toggle, 1.5/3 kg plate steps, and per-variation tracking', () => {
   W.logSet(vsModOnly, 'A', 1, 12, null, at(10, 18)); W.endSession(vsModOnly, at(10, 19));
   W.compact(vsModOnly, '2027-08-01');
   assert.strictEqual(W.validate(JSON.parse(JSON.stringify(vsModOnly))).archive.bests.Pushups.mod, 'feet on a chair');
+});
+t('904: a variation he just switched to: no step up, numbers from the same variation, the plan agrees', () => {
+  const s = W.defaults(); s.equipment = 'adjustable';
+  const it = W.PROGRAM.A.items[1], log = (d, v) => { for (let k = 0; k < 3; k++) W.logSet(s, 'A', 1, v, null, new Date(2026, 11, d, 18, k)); W.endSession(s, new Date(2026, 11, d, 19)); };
+  log(10, 20);
+  let lp = W.last(s, 'Pushups');
+  assert.ok(/Ready for harder: feet on your bench/.test(W.advice(s, it, lp)));
+  assert.strictEqual(W.adviceKinds(s).find((x) => x.ex === 'Pushups').to, 'feet on your bench');
+  W.setHard(s, 'Pushups', 1); // he does what it says: the next step isn't offered on the strength of the old one
+  assert.ok(/20\/20\/20 \(standard\)\. Now doing feet on your bench: start at the bottom/.test(W.advice(s, it, lp)), W.advice(s, it, lp));
+  assert.deepStrictEqual(W.adviceKinds(s).find((x) => x.ex === 'Pushups'), { ex: 'Pushups', kind: 'new', last: '20/20/20', to: 'feet on your bench' });
+  assert.strictEqual(W.suggest(s, it, [], lp, false).val, 8, 'the bottom of the range, not 20');
+  log(12, 11); W.setHard(s, 'Pushups', 0); lp = W.last(s, 'Pushups');
+  assert.ok(/Now doing the standard version: last time that was 20\/20\/20 \(2026-12-10\)/.test(W.advice(s, it, lp)), W.advice(s, it, lp));
+  assert.strictEqual(W.suggest(s, it, [], lp, false).val, 20);
+  // below the range on the second step: the step under it by name
+  W.setHard(s, 'Pushups', 2); log(14, 5); lp = W.last(s, 'Pushups');
+  assert.ok(/go back to feet on your bench for now/.test(W.advice(s, it, lp)), W.advice(s, it, lp));
+  // a weighted move switched to a harder variation keeps its weight
+  const sq = W.PROGRAM.A.items[0];
+  for (let k = 0; k < 3; k++) W.logSet(s, 'A', 0, 15, 20, new Date(2026, 11, 16, 18, k));
+  W.endSession(s, new Date(2026, 11, 16, 19)); lp = W.last(s, sq.ex);
+  assert.strictEqual(W.nextWeight(s, sq, lp), 25);
+  W.setHard(s, sq.ex, 1); assert.strictEqual(W.nextWeight(s, sq, lp), null);
+  assert.strictEqual(W.suggest(s, sq, [], lp, false).w, 20);
+});
+
+t('904: workouts from before the variation was kept: a guess from the drops, saved in one go', () => {
+  const s = W.defaults(); s.equipment = 'adjustable';
+  const ses = (d, ex, vals, w) => ({ id: 's' + d + ex[0], date: '2026-12-' + String(d).padStart(2, '0'), day: 'A', start: new Date(2026, 11, d, 17).toISOString(), end: new Date(2026, 11, d, 18).toISOString(), sets: vals.map((v, k) => ({ i: 1, ex, n: k + 1, val: v, w: w || null, at: new Date(2026, 11, d, 17, k).toISOString() })) });
+  s.sessions = [ses(1, 'Pushups', [19, 19, 19]), ses(3, 'Pushups', [20, 20, 20]), ses(5, 'Pushups', [10, 10, 10]), ses(7, 'Pushups', [15, 14, 13]), ses(9, 'Pushups', [20, 20, 20]), ses(11, 'Pushups', [5, 5, 5])];
+  assert.deepStrictEqual(W.untagged(s, 'Pushups'), [], 'standard now: nothing to ask');
+  W.setHard(s, 'Pushups', 2);
+  const one = 'feet on a chair', two = one + ' + close-grip (diamond) pushups', g = W.untagged(s, 'Pushups');
+  assert.deepStrictEqual(g.map((x) => x.mod), ['', '', one, one, one, two]);
+  const mods = {}; g.forEach((x) => { mods[x.id] = x.mod; });
+  assert.strictEqual(W.tagPast(s, 'Pushups', mods, new Date(2026, 11, 12)), 18);
+  assert.ok(!s.sessions[0].sets[0].edited && s.sessions[5].sets[0].edited, 'only a changed one is sent to the PC again');
+  assert.deepStrictEqual(W.untagged(s, 'Pushups'), []);
+  assert.deepStrictEqual(W.variations(s, 'Pushups'), ['', one, two]);
+  assert.deepStrictEqual(W.validate(JSON.parse(JSON.stringify(s))).sessions, s.sessions, 'kept through a restart');
+  // fewer reps because the weight went up isn't a harder version
+  const b = W.defaults(); b.sessions = [ses(1, 'Bulgarian Split Squats', [18, 18], 10), ses(3, 'Bulgarian Split Squats', [9, 9], 15), ses(5, 'Bulgarian Split Squats', [12, 12], 15)];
+  W.setHard(b, 'Bulgarian Split Squats', 1);
+  assert.deepStrictEqual(W.untagged(b, 'Bulgarian Split Squats').map((x) => x.mod), ['', '', ''], 'no drop at the same weight: he picks');
+  // "hold a dumbbell": by the weight he logged
+  const g2 = W.defaults(); g2.sessions = [ses(1, 'Single Leg Glute Bridge', [14, 20]), ses(3, 'Single Leg Glute Bridge', [20, 20]), ses(5, 'Single Leg Glute Bridge', [10, 10], 17.637)];
+  W.setHard(g2, 'Single Leg Glute Bridge', 1);
+  assert.deepStrictEqual(W.untagged(g2, 'Single Leg Glute Bridge').map((x) => x.mod), ['', '', 'hold a dumbbell across your hips']);
+});
+t('904 review: earlier days keep that time\'s variation; a mixed workout is split; unknown stays unknown; bests per variation archived', () => {
+  const one = 'feet on a chair', two = one + ' + close-grip (diamond) pushups', it = W.PROGRAM.A.items[1];
+  const D = (d, h, m) => new Date(2026, 11, d, h, m || 0);
+  // 3: today he does diamond; the workout before the earlier day was feet up
+  const s = W.defaults(); W.setHard(s, 'Pushups', 1);
+  [15, 14, 13].forEach((v, k) => W.logSet(s, 'A', 1, v, null, D(10, 18, k))); W.endSession(s, D(10, 19));
+  W.setHard(s, 'Pushups', 2);
+  const added = W.fillRest(s, 'A', D(13, 18)).filter((x) => x.ex === 'Pushups');
+  assert.deepStrictEqual(added.map((x) => [x.val, x.mod]), [[15, one], [14, one], [13, one]]);
+  assert.strictEqual(W.bestSet(s, 'Pushups', two), null, 'no diamond best made up');
+  const u = W.defaults(); u.sessions = [{ id: 'o', date: '2026-12-10', day: 'A', start: D(10, 17).toISOString(), end: D(10, 18).toISOString(), sets: [{ i: 1, ex: 'Pushups', n: 1, val: 20, w: null, at: D(10, 17).toISOString() }, { i: 1, ex: 'Pushups', n: 2, val: 19, w: null, at: D(10, 17, 1).toISOString() }] }];
+  W.setHard(u, 'Pushups', 2);
+  assert.ok(W.fillRest(u, 'A', D(13, 18)).filter((x) => x.ex === 'Pushups').every((x) => !('mod' in x)), 'not known stays not known');
+  // 4: one new set on an old workout doesn't label the rest
+  u.sessions = u.sessions.slice(0, 1); u.sessions[0].sets.push({ i: 1, ex: 'Pushups', n: 3, val: 18, w: null, at: D(10, 17, 2).toISOString(), mod: two });
+  assert.strictEqual(W.last(u, 'Pushups').known, undefined); assert.strictEqual(W.untagged(u, 'Pushups').length, 1);
+  // 6: switched part way: two entries, and the next set starts from the new variation
+  const m = W.defaults();
+  [20, 19].forEach((v, k) => W.logSet(m, 'A', 1, v, null, D(10, 18, k)));
+  W.setHard(m, 'Pushups', 2);
+  assert.strictEqual(W.suggest(m, it, m.sessions[0].sets, null, false).val, 8);
+  W.logSet(m, 'A', 1, 6, null, D(10, 18, 5)); W.endSession(m, D(10, 19));
+  assert.deepStrictEqual(W.performances(m, 'Pushups').map((p) => [p.sets, p.mod]), [[[20, 19], undefined], [[6], two]]);
+  assert.strictEqual(W.exerciseSeries(m, 'Pushups', two)[0].bestVal, 6);
+  assert.strictEqual(W.suggest(m, it, [], W.last(m, 'Pushups'), false).val, 6);
+  // 7: only a 15-minute workout with the new variation so far: its numbers, not "start at the bottom"
+  const q = W.defaults();
+  [20, 20, 20].forEach((v, k) => W.logSet(q, 'A', 1, v, null, D(10, 18, k))); W.endSession(q, D(10, 19));
+  W.setHard(q, 'Pushups', 1); W.setQuick(q, true, D(12, 18)); W.logSet(q, 'A', 1, 14, null, D(12, 18)); W.endSession(q, D(12, 19));
+  assert.strictEqual(q.sessions[1].quick, true);
+  assert.strictEqual(W.suggest(q, it, [], W.last(q, 'Pushups'), false).val, 14);
+  assert.ok(/last time that was 14 \(2026-12-12\)/.test(W.advice(q, it, W.last(q, 'Pushups'))));
+  // 8: back to a variation: its own weight, and no dumbbell where it had none
+  const w = W.defaults(); w.equipment = 'adjustable'; const rdl = W.PROGRAM.B.items[0];
+  W.logSet(w, 'B', 0, 12, 20, D(10, 18)); W.endSession(w, D(10, 19));
+  W.setHard(w, rdl.ex, 1); W.logSet(w, 'B', 0, 9, 10, D(12, 18)); W.endSession(w, D(12, 19));
+  W.setHard(w, rdl.ex, 0);
+  assert.deepStrictEqual(W.suggest(w, rdl, [], W.last(w, rdl.ex), false), { val: 12, w: 20 });
+  const bug = W.PROGRAM.B.items[4]; W.setHard(w, bug.ex, 1); W.logSet(w, 'B', 4, 9, 10, D(14, 18)); W.endSession(w, D(14, 19)); W.setHard(w, bug.ex, 0);
+  assert.strictEqual(W.suggest(w, bug, [], W.last(w, bug.ex), false).w, null);
+  // 1 + 9: archived: the best of each variation is kept; nothing offered to draw that has no workouts left
+  const a = W.defaults(); W.logSet(a, 'A', 1, 30, null, D(1, 18)); W.endSession(a, D(1, 19));
+  W.setHard(a, 'Pushups', 2); W.logSet(a, 'A', 1, 15, null, D(3, 18)); W.endSession(a, D(3, 19));
+  W.compact(a, '2027-08-01'); assert.strictEqual(a.sessions.length, 0);
+  W.logSet(a, 'A', 1, 9, null, new Date(2027, 7, 1, 18)); W.endSession(a, new Date(2027, 7, 1, 19));
+  const r = W.validate(JSON.parse(JSON.stringify(a)));
+  assert.deepStrictEqual(W.variations(r, 'Pushups'), [two]);
+  assert.strictEqual(W.bestSet(r, 'Pushups', two).val, 15); assert.strictEqual(W.bestSet(r, 'Pushups', '').val, 30); assert.strictEqual(W.bestSet(r, 'Pushups').val, 30);
 });
 console.log(n + ' workout unit tests passed');

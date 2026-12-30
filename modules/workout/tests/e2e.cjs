@@ -207,7 +207,7 @@ const Wb = require('../../../tests/lib/web.cjs');
     const p1 = page.locator('[data-hard="Pushups"][data-hard-step="1"]');
     const p2 = page.locator('[data-hard="Pushups"][data-hard-step="2"]');
     assert.strictEqual(await page.locator('[data-hard="Pushups"]').count(), 2, 'two separate Pushups checkboxes');
-    assert.ok((await p1.locator('xpath=ancestor::label').textContent()).includes('feet on a chair'));
+    assert.ok((await p1.locator('xpath=ancestor::label').textContent()).includes('feet on your bench'));
     assert.ok((await p2.locator('xpath=ancestor::label').textContent()).includes('close-grip (diamond) pushups'));
     assert.strictEqual(await p1.isChecked(), false);
     assert.strictEqual(await p2.isChecked(), false);
@@ -266,7 +266,7 @@ const Wb = require('../../../tests/lib/web.cjs');
     const hasPush = await page.evaluate(() => Array.from(document.querySelectorAll('#view h3, #view b, #view .ex-name')).some((e) => e.textContent.trim() === 'Pushups'));
     if (hasPush || how.length) {
       assert.strictEqual(how.length, 1);
-      assert.ok(how[0].includes('Now doing: feet on a chair + close-grip (diamond) pushups.'), how[0]);
+      assert.ok(how[0].includes('Now doing: feet on your bench + close-grip (diamond) pushups.'), how[0]);
     }
     await page.goto(base + '#workout/settings');
     await page.waitForSelector('[data-hard="Pushups"][data-hard-step="1"]');
@@ -360,7 +360,7 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.waitForSelector('#ex-1 details summary');
     await page.evaluate(() => document.querySelectorAll('#view details').forEach((d) => { d.open = true; }));
     const todayTxt = await page.textContent('#view');
-    assert.ok(todayTxt.includes('Now doing: feet on a chair.'), 'Pushups Now doing keeps mechanical step');
+    assert.ok(todayTxt.includes('Now doing: feet on your bench.'), 'Pushups Now doing keeps mechanical step');
     assert.ok(!tempoRe.test(todayTxt), 'no tempo wording on Today: ' + todayTxt);
 
     // Switch to weightStep 5 in Setup, back up, reset, and restore -> verify weightStep 5 survives round-trip too

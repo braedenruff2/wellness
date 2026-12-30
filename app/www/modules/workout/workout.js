@@ -3,7 +3,7 @@
   'use strict';
   var W = window.WorkoutCore, esc = WL.esc, $ = WL.$, $$ = WL.$$;
   var store = WL.store('wl.workout.v1', W.defaults);
-  var S = store.load(), view = null, dayChoice = null, forceAhead = false, chartEx = '', chartMetric = 'best', chartVar = '__all__', pastOpen = false, filled = null, drawn; // drawn: the earlier day (or null) the page shows, undefined when it isn't Move's Today; filled: sets added by "Fill in the rest" (900), for Undo
+  var S = store.load(), view = null, dayChoice = null, forceAhead = false, chartEx = '', chartMetric = 'best', chartVar = '__all__', pastOpen = false, tagPicks = null, filled = null, drawn; // drawn: the earlier day (or null) the page shows, undefined when it isn't Move's Today; filled: sets added by "Fill in the rest" (900), for Undo
   var rest = null, restTimer = null, restHideTimer = null, clockTimer = null; // rest = {end, label, next, set}
   function save() { store.save(S); }
 
@@ -137,7 +137,7 @@
     if (!open) h += '<div class="chips ui" style="margin-bottom:10px">' + W.ORDER.map(function (d) {
       return '<button class="chip" data-day="' + d + '" aria-pressed="' + (d === day) + '">' + W.PROGRAM[d].title.replace('Full body ', 'Day ') + '</button>';
     }).join('') + '</div>';
-    if (W.askDumbbells(S, new Date())) h += '<div class="card ui" id="wo-db"><p><b>Got the adjustable dumbbells?</b> Switch to adding weight: when you hit the top of the range on every set, go up ' + (W.wUnit(S) === 'kg' ? '2 kg (1 kg' : '5 lb (2.5 lb') + ' for small muscles) and start again at the bottom.</p>' +
+    if (W.askDumbbells(S, new Date())) h += '<div class="card ui" id="wo-db"><p><b>Got the adjustable dumbbells?</b> Switch to adding weight: when you hit the top of the range on every set, go up ' + (W.byPlates(S) ? 'to the next weight your plates make' : (W.wUnit(S) === 'kg' ? '2 kg (1 kg' : '5 lb (2.5 lb') + ' for small muscles)') + ' and start again at the bottom.</p>' +
       '<div class="row"><button class="primary" id="wo-db-yes">Yes, switch</button><button id="wo-db-no">Not yet</button></div></div>';
     if (!open && W.offerTwo(S, now())) h += '<div class="card ui" id="wo-two"><p><b>Busy weeks lately.</b> Would 2 workouts a week fit better right now? Full-body days still work every muscle twice a week. You can change it back in Setup.</p>' +
       '<div class="row"><button class="primary" id="wo-two-yes">Yes, 2 a week</button><button id="wo-two-no">Not now</button></div></div>';
@@ -172,11 +172,12 @@
         '<span class="setchips ui">' + Array.apply(null, Array(Math.max(it.sets, done.length))).map(function (_, k) {
           return done[k] ? '<button class="sc on" data-edit="' + k + '" aria-label="Set ' + (k + 1) + ': ' + done[k].val + '. Tap to fix">' + done[k].val + '</button>' : '<span class="sc"></span>';
         }).join('') + '</span></div><div class="editrow ui" hidden></div>' +
-        '<p class="meta ui adv">' + esc(W.advice(S, it, lp)) + (done.length ? ' <span class="meta">Tap a set’s number to fix it.</span>' : '') + '</p>' +
+        '<p class="meta ui adv">' + esc(W.advice(S, it, lp, !!past)) + (done.length ? ' <span class="meta">Tap a set’s number to fix it.</span>' : '') + '</p>' +
         (nw != null && !full ? chipHtml(e, idx, nw, down != null, U) : '') +
         '<details class="ui"><summary class="meta">How</summary><p class="meta">' + esc(W.cueFor(S, it.ex)) + (W.doingText(S, it.ex) ? ' Now doing: ' + esc(W.doingLabel(S, it.ex)) + '.' : '') + (window.WLMe ? ' ' + WLMe.fitLink('workout', 'ex:' + it.ex, it.ex + ': ' + W.cueFor(S, it.ex)) : '') + '</p></details>' +
         (full ? '' : '<div class="row ui logrow"><button class="step" data-d="-1" aria-label="One less">−</button><input type="number" inputmode="numeric" class="val" value="' + esc(sg.val) + '" aria-label="' + esc(unit(e)) + '"><button class="step" data-d="1" aria-label="One more">+</button><span class="meta">' + unit(e) + '</span>' +
           (showWtIn ? '<input type="number" inputmode="decimal" class="wt" value="' + esc(w) + '" aria-label="Weight in ' + U + '"><span class="meta">' + U + '</span>' : '') +
+          (past && W.hardSteps(it.ex).length && (W.doingText(S, it.ex) || lp && lp.mod) ? verHtml(it.ex, done, lp) : '') +
           '<button class="primary logbtn">Log set ' + (done.length + 1) + '</button></div>') + '</div>';
     });
     var fin = !open && W.finishedToday(S, now());
@@ -268,7 +269,10 @@
         var v = +val.value; if (!(v > 0)) { val.focus(); return; }
         var day = W.openSession(S, now()) ? W.openSession(S, now()).day : (dayChoice || W.nextDay(S, now()));
         var wt = card.querySelector('.wt');
-        var r = W.logSet(S, day, idx, v, wt ? W.toLb(S, wt.value) : null, now(), stamp());
+        var ver = card.querySelector('.ver'), exName = W.items(day, false)[idx].ex, op = W.openSession(S, now());
+        // an earlier day: the version he picked, else that time's, not today's (904)
+        var mod = !pastDay() ? undefined : ver ? (ver.value === '__none__' ? null : ver.value) : W.modThen(S, exName, W.last(S, exName, op && op.id, pastDay()));
+        var r = W.logSet(S, day, idx, v, wt ? W.toLb(S, wt.value) : null, now(), stamp(), mod);
         save();
         rest = r.rest.secs && !pastDay() ? // (900: nothing to rest for when it's an earlier day)
           { end: Date.now() + r.rest.secs * 1000, label: r.rest.label, next: r.rest.next } : null;
@@ -420,15 +424,43 @@
     return svg;
   }
 
-  function varName(mod) { return mod ? W.stepLabel(S, mod) : 'Standard'; }
+  /* A variation's short name for chips, lists and the graph: "Feet up + diamond". */
+  function varName(mod) {
+    if (!mod) return 'Standard';
+    var t = String(mod).replace(/feet on a chair/g, 'feet up').replace(/close-grip \(diamond\) pushups/g, 'diamond');
+    t = W.stepLabel(S, t);
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  }
+  /* 904: which version, for a set of an earlier day: this workout's last set's, else the one of the workout before it. */
+  function verHtml(ex, done, lp) {
+    var m = done.length ? (typeof done[done.length - 1].mod === 'string' ? done[done.length - 1].mod : null) : W.modThen(S, ex, lp);
+    var o = modChoices(ex, m || '');
+    if (m === null) o.unshift({ val: '__none__', label: 'Version not recorded' });
+    return '<select class="ver" aria-label="Which version" style="flex-basis:100%">' + o.map(function (c) {
+      return '<option value="' + esc(c.val) + '"' + (c.val === (m === null ? '__none__' : m) ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('') + '</select>';
+  }
   function modChoices(ex, cur) {
     var steps = W.hardSteps(ex), out = [{ val: '', label: 'Standard' }];
     for (var i = 0; i < steps.length; i++) {
       var val = steps.slice(0, i + 1).join(' + ');
-      out.push({ val: val, label: W.stepLabel(S, val) });
+      out.push({ val: val, label: varName(val) });
     }
-    if (cur && !out.some(function (o) { return o.val === cur; })) out.push({ val: cur, label: W.stepLabel(S, cur) });
+    if (cur && !out.some(function (o) { return o.val === cur; })) out.push({ val: cur, label: varName(cur) });
     return out;
+  }
+
+  /* 904: workouts logged before the app kept the variation: one row each, filled in with a guess, saved in one go. */
+  function tagHtml(ex) {
+    var old = W.untagged(S, ex); if (!old.length) return '';
+    var picks = tagPicks && tagPicks.ex === ex ? tagPicks.mods : {}; // what he already changed, kept when the graph is redrawn
+    var e = W.EX[ex];
+    return '<div class="card ui" id="wo-tag" data-ex="' + esc(ex) + '"><p><b>Which ' + esc(ex) + ' were the harder version?</b> The app didn’t keep that before. Here’s a guess from where your numbers dropped: change any that are wrong, then Save.</p>' +
+      old.map(function (o) {
+        var pick = Object.prototype.hasOwnProperty.call(picks, o.id) ? picks[o.id] : o.mod;
+        var when = shortDate(o.date), txt = o.sets.join('/') + (o.w ? ' @ ' + W.wText(S, o.w) : '') + (e.track === 'sec' ? ' sec' : '');
+        return '<label class="wo-tagrow" style="display:block;margin:0 0 10px"><span class="meta">' + esc(when + ': ' + txt) + '</span><select data-tag="' + esc(o.id) + '">' + modChoices(ex, o.mod).map(function (c) {
+          return '<option value="' + esc(c.val) + '"' + (c.val === pick ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('') + '</select></label>';
+      }).join('') + '<div class="row"><button class="primary" id="wo-tag-save">Save</button></div></div>';
   }
 
   /* Interactive per-exercise SVG progress graph with variation filtering and an age-group average or target reference line. */
@@ -541,7 +573,7 @@
       rows.map(function (r) { return '<option value="' + esc(r.n) + '"' + (r.n === ex ? ' selected' : '') + '>' + esc(r.n) + ' (' + r.p.length + ')</option>'; }).join('') +
       '</select>' + varHtml +
       (hasWeight ? '<div class="chips" style="margin-top:8px"><button class="chip" data-wo-metric="best" aria-pressed="' + (metric === 'best') + '">Best set (' + esc(u) + ')</button><button class="chip" data-wo-metric="volume" aria-pressed="' + (metric === 'volume') + '">Total volume (reps × ' + WU + ')</button></div>' : '') +
-      svg + summary + note + '</div>';
+      svg + summary + note + '</div>' + tagHtml(ex);
   }
 
   /* 780: Fix a past set: the last 3 finished workouts, each set a button; tap one to change its number, weight or variation. */
@@ -573,11 +605,12 @@
         var ses = S.sessions.filter(function (x) { return x.id === id; })[0], set = ses && ses.sets[j]; if (!set) return;
         var e = W.EX[set.ex], U = W.wUnit(S), showWt = set.w != null || (e && e.track === 'reps' && e.load);
         var showMod = W.hardSteps(set.ex).length > 0 || !!set.mod;
-        var mOpts = showMod ? modChoices(set.ex, set.mod || '') : [];
+        var modWas = typeof set.mod === 'string' ? set.mod : '__none__', mOpts = showMod ? modChoices(set.ex, set.mod || '') : [];
+        if (showMod && modWas === '__none__') mOpts.unshift({ val: '__none__', label: 'Version not recorded' });
         row.hidden = false;
         row.innerHTML = '<div class="row" style="flex-wrap:wrap"><span class="meta">' + esc(set.ex + ' set ' + set.n) + '</span><input type="number" inputmode="numeric" class="pf-val" value="' + esc(set.val) + '" aria-label="Fixed number">' +
           (showWt ? '<input type="number" inputmode="decimal" class="pf-wt" value="' + esc(set.w != null ? W.showW(S, set.w) : '') + '" aria-label="Weight in ' + U + '"><span class="meta">' + U + '</span>' : '') +
-          (showMod ? '<select class="pf-mod" aria-label="Variation">' + mOpts.map(function (o) { return '<option value="' + esc(o.val) + '"' + ((set.mod || '') === o.val ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join('') + '</select>' : '') +
+          (showMod ? '<select class="pf-mod" aria-label="Variation">' + mOpts.map(function (o) { return '<option value="' + esc(o.val) + '"' + (modWas === o.val ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join('') + '</select>' : '') +
           '<button class="primary pf-save">Save</button><button class="pf-del">Remove</button><button class="link pf-cancel">Cancel</button></div>';
         var v = row.querySelector('.pf-val'), wt = row.querySelector('.pf-wt'), modEl = row.querySelector('.pf-mod');
         v.focus(); v.select();
@@ -589,7 +622,7 @@
         };
         row.querySelector('.pf-save').onclick = function () {
           if (!(+v.value > 0)) { v.focus(); return; }
-          W.editPastSet(S, id, j, v.value, wt ? W.toLb(S, wt.value) : undefined, new Date(), modEl ? modEl.value : undefined); save();
+          W.editPastSet(S, id, j, v.value, wt ? W.toLb(S, wt.value) : undefined, new Date(), modEl && modEl.value !== modWas ? modEl.value : undefined); save();
           redraw('Set fixed: ' + (+v.value) + (wt && wt.value !== '' ? ' @ ' + wt.value + ' ' + U : ''));
         };
         // 782: a finished workout has no Undo, so Remove asks for a second tap within 4 s (the PC log drops a removed set)
@@ -673,6 +706,18 @@
           redrawChart('[data-wo-metric="' + m + '"]');
         };
       });
+      $$('#wo-tag [data-tag]').forEach(function (x) {
+        x.onchange = function () { if (!tagPicks || tagPicks.ex !== chartEx) tagPicks = { ex: chartEx, mods: {} }; tagPicks.mods[x.dataset.tag] = x.value; };
+      });
+      var ts = $('#wo-tag-save');
+      if (ts) ts.onclick = function () {
+        var mods = {};
+        $$('#wo-tag [data-tag]').forEach(function (x) { mods[x.dataset.tag] = x.value; });
+        W.tagPast(S, $('#wo-tag').dataset.ex, mods, new Date()); save(); tagPicks = null;
+        view.innerHTML = history(); wireHistory();
+        var c = $('#wo-chart-ex'); if (c) c.focus();
+        WL.toast('Saved. The graph now keeps each version apart.');
+      };
       $$('[data-wo-var]').forEach(function (b) {
         b.onclick = function () {
           var v = b.dataset.woVar;
@@ -703,7 +748,7 @@
     var h = subnav('settings') + '<h1>Setup</h1><div class="card ui"><h3>Dumbbells &amp; bench</h3><div class="chips">' +
       [['fixed10', 'One pair of 10 lb' + (W.wUnit(S) === 'kg' ? ' (4.5 kg)' : '')], ['adjustable', 'Adjustable']].map(function (o) { return '<button class="chip" data-eq="' + o[0] + '" aria-pressed="' + (S.equipment === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
       '<div class="meta" style="margin:8px 0 4px">Bench</div><div class="chips" id="wo-bench">' +
-        [['0', 'No bench'], ['1', 'Workout bench']].map(function (o) { return '<button class="chip" data-bench="' + o[0] + '" aria-pressed="' + ((!!S.bench) === (o[0] === '1')) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
+        [['1', 'Workout bench'], ['0', 'No bench']].map(function (o) { return '<button class="chip" data-bench="' + o[0] + '" aria-pressed="' + (W.hasBench(S) === (o[0] === '1')) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
       '<div class="meta" style="margin:8px 0 4px">Weights in</div><div class="chips" id="wo-unit">' +
         [['lb', 'lb'], ['kg', 'kg']].map(function (o) { return '<button class="chip" style="min-width:44px" data-wunit="' + o[0] + '" aria-pressed="' + (W.wUnit(S) === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
       (S.equipment === 'adjustable' && W.wUnit(S) === 'lb' ? '<div class="meta" style="margin:8px 0 4px">Weight jump per dumbbell</div><div class="chips">' +
@@ -712,11 +757,11 @@
           return '<button class="chip" data-wstep="' + o[0] + '" aria-pressed="' + (cur === o[0]) + '">' + o[1] + '</button>';
         }).join('') + '</div>' : '') +
       (S.equipment === 'adjustable' && W.wUnit(S) === 'kg' ? '<div class="meta" style="margin:8px 0 4px">Weight jump per dumbbell</div><div class="chips">' +
-        [['auto', 'Auto (1 / 2 kg)'], ['1', '1 kg'], ['1.5', '1.5 kg'], ['2', '2 kg'], ['2.5', '2.5 kg'], ['3', '3 kg']].map(function (o) {
+        [['auto', 'My plates (1.5 + 2.5 kg)'], ['1', '1 kg'], ['2', '2 kg'], ['2.5', '2.5 kg']].map(function (o) {
           var cur = W.KG_STEPS.indexOf(S.weightStepKg) >= 0 ? String(S.weightStepKg) : 'auto';
           return '<button class="chip" data-wstepkg="' + o[0] + '" aria-pressed="' + (cur === o[0]) + '">' + o[1] + '</button>';
-        }).join('') + '</div><p class="meta" id="wo-plate-note">With 1.5 kg and 2.5 kg plates (paired on one dumbbell): 2×1.5 = 3 kg, 2×2.5 = 5 kg, 2×1.5 + 2×2.5 = 8 kg.</p>' : '') +
-      '<p class="meta">With the 10 lb pair, progress uses harder variations (like elevating your feet). With adjustable dumbbells, the app tells you when to add weight and lets you step up in one tap. Turning on Workout bench updates form cues for rows, split squats, pullovers, and elevated moves.</p>' +
+        }).join('') + '</div><p class="meta" id="wo-plate-note">' + (W.byPlates(S) ? 'Plates go on in pairs, so one dumbbell can be 3, 5, 6, 8, 10, 11, 13 or 16 kg (8 = 2×2.5 + 2×1.5). The app only suggests weights you can make.' : 'Your 1.5 and 2.5 kg plates can’t make every weight with this jump. “My plates” only suggests ones they can.') + '</p>' : '') +
+      '<p class="meta">With the 10 lb pair, progress uses harder variations (like elevating your feet). With adjustable dumbbells, the app tells you when to add weight and lets you step up in one tap. With a workout bench, the “How” notes and harder steps use it.</p>' +
       '<p class="meta" id="wo-wt-how">Weights are for one dumbbell, plates only (the handle isn’t counted), even on moves that use two. Log it the same way every time and the app compares like with like; age-group averages are only rough bodyweight or light-dumbbell references.</p></div>';
     h += '<div class="card ui"><h3>Workouts a week</h3><div class="chips">' + [3, 2].map(function (n) {
       return '<button class="chip" data-target="' + n + '" aria-pressed="' + (W.targetOf(S) === n) + '">' + n + ' a week</button>'; }).join('') + '</div>' +
@@ -739,14 +784,14 @@
       (S.history.length ? '<p class="meta">' + S.history.length + ' exercises imported from the sheet.</p>' : '') + '</div>';
     h += '<div class="card"><h2>Why this plan</h2><p>Your sheet trained each muscle once a week (push Monday, legs Tuesday...). For beginners, working each muscle two or three times a week builds strength and muscle faster for the same total work, and a missed day doesn’t leave a gap of two weeks.</p>' +
       '<p>So there are three full-body days, A, B and C, about 25–30 minutes each. Do them in order on any three days; the app always shows the next one. Supersets and rests are like your sheet. Stop each set with one or two good reps left: that is enough to grow, and kinder on sleep-deprived joints.</p>' +
-      '<p>Weight progression: once you hit the top of the rep range on every set with adjustable dumbbells, add weight (usually ' + (W.wUnit(S) === 'kg' ? '2 kg, or 1 kg' : '5 lb, or 2.5 lb') + ' on smaller moves) and start again at the bottom of the range. For bodyweight moves, harder variations (like ' + (S.bench ? 'feet on your bench' : 'feet on a chair') + ') keep things progressing without slow tempo counting.</p></div>';
+      '<p>Weight progression: once you hit the top of the rep range on every set with adjustable dumbbells, add weight (usually ' + (W.byPlates(S) ? 'the next weight your plates make' : (W.wUnit(S) === 'kg' ? '2 kg, or 1 kg' : '5 lb, or 2.5 lb') + ' on smaller moves') + ') and start again at the bottom of the range. For bodyweight moves, harder variations (like ' + (W.hasBench(S) ? 'feet on your bench' : 'feet on a chair') + ') keep things progressing without slow tempo counting.</p></div>';
     return h;
   }
 
   function wireSettings() {
     $$('[data-target]').forEach(function (b) { b.onclick = function () { if (+b.dataset.target === 2) S.target = 2; else delete S.target; save(); route(['settings']); }; });
     $$('[data-eq]').forEach(function (b) { b.onclick = function () { S.equipment = b.dataset.eq; save(); route(['settings']); }; });
-    $$('[data-bench]').forEach(function (b) { b.onclick = function () { if (b.dataset.bench === '1') S.bench = true; else delete S.bench; save(); route(['settings']); WL.toast(S.bench ? 'Bench cues on' : 'Bench cues off'); }; });
+    $$('[data-bench]').forEach(function (b) { b.onclick = function () { if (b.dataset.bench === '1') delete S.bench; else S.bench = false; save(); route(['settings']); WL.toast(W.hasBench(S) ? 'Moves use your bench' : 'Moves use a chair or the floor'); }; });
     $$('[data-wunit]').forEach(function (b) { b.onclick = function () { if (b.dataset.wunit === 'kg') S.unit = 'kg'; else delete S.unit; save(); route(['settings']); WL.toast('Weights in ' + W.wUnit(S)); }; });
     $$('[data-wstepkg]').forEach(function (b) { b.onclick = function () { var v = +b.dataset.wstepkg; if (W.KG_STEPS.indexOf(v) >= 0) S.weightStepKg = v; else delete S.weightStepKg; save(); route(['settings']); }; });
     $$('[data-wstep]').forEach(function (b) { b.onclick = function () { var v = +b.dataset.wstep; if (v === 2.5 || v === 5) S.weightStep = v; else delete S.weightStep; save(); route(['settings']); }; });

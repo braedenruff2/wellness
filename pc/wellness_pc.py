@@ -612,7 +612,11 @@ def summarize(days=7, today=None):
             for s in sets:
                 dd = s.get("data") or {}
                 ex.setdefault(dd.get("ex", "?"), []).append(dd)
-            extra = "; " + "; ".join(f"{name}: " + ", ".join(str(x.get("val")) + (f"@{round(float(x.get('w')), 1):g}lb" if x.get("w") else "") for x in v[-6:])
+            # 904: the variation after the last set of each run of it: fewer reps of a harder one isn't getting weaker
+            mixed = {name for name, v in ex.items() if any(x.get("mod") for x in v[-6:])}
+            mod = lambda x: str(x.get("mod") or ("standard" if x.get("ex") in mixed else ""))[:120]
+            extra = "; " + "; ".join(f"{name}: " + ", ".join(str(x.get("val")) + (f"@{round(float(x.get('w')), 1):g}lb" if x.get("w") else "")
+                                                             + (f" [{mod(x)}]" if mod(x) and (i + 1 == len(v[-6:]) or mod(v[-6:][i + 1]) != mod(x)) else "") for i, x in enumerate(v[-6:]))
                                      for name, v in list(ex.items())[:10]) if ex else ""
             sore = [e for e in es if e["kind"] == "sore" and (e.get("data") or {}).get("level") in ("A bit", "Very")]
             if sore:
