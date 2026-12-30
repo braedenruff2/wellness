@@ -247,6 +247,22 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.ok(q.val === 6 && !('mod' in q), JSON.stringify(q));
     await page.setViewportSize({ width: 412, height: 860 });
   });
+  await t.step('906: a version changed in Fix a past set goes on all sets of that exercise that day, unless unticked', async () => {
+    const two = 'feet on a chair + close-grip (diamond) pushups', one = 'feet on a chair';
+    const mk = () => ({ id: 'r1', date: '2026-12-12', day: 'A', start: at(12, 17), end: at(12, 18), sets: [0, 1, 2].map((k) => ({ i: 1, ex: 'Pushups', n: k + 1, val: 5, w: null, mod: one, at: new Date(2026, 11, 12, 17, k).toISOString() })) });
+    const mods = () => page.evaluate(() => JSON.parse(localStorage.getItem('wl.workout.v1')).sessions[0].sets.map((x) => x.mod));
+    for (const [untick, want] of [[false, [two, two, two]], [true, [one, two, one]]]) {
+      await setState({ equipment: 'adjustable', unit: 'kg', weights: {}, sessions: [mk()], history: [], next: { Pushups: 'close-grip (diamond) pushups' } });
+      await page.goto(base + '#workout/history'); await page.reload(); await page.click('#wo-pastfix summary');
+      await page.click('[data-pfix="1"]');
+      assert.strictEqual(await page.locator('.pf-all').isVisible(), false, 'only once the version changes');
+      await page.selectOption('.pf-mod', two);
+      assert.ok(await page.locator('.pf-all').isVisible()); assert.ok(/All 3 sets that day/.test(await page.textContent('.pf-all')));
+      if (untick) await page.uncheck('.pf-all input');
+      await page.click('.pf-save');
+      assert.deepStrictEqual(await mods(), want);
+    }
+  });
   await t.step('905: Day C offers the bench press; Yes puts it in place of pushups at his press weight; Setup changes it back', async () => {
     const st = { equipment: 'adjustable', unit: 'kg', weights: { 'Overhead Press': 17.637 }, sessions: [], history: [], next: {} };
     await setState(st);

@@ -925,3 +925,5 @@
 - 00:25 AST: done 905 (the rest of the bench note): on Day C, before a set is logged, Move offers "Yes, bench press" / "Keep pushups" once; Setup > Chest on Day C changes it any time; a place where he already logged a set keeps that exercise; "No bench" goes back to pushups. Full suite 174/174, none skipped, + privacy with his private words.
 - 00:25 AST: APK 0.1.20261230.0414 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 905.
 - Check on the phone: Move > Day C shows "Use your bench for chest?".
+- 00:23 AST: done 906 (Fix a past set: a changed version goes on all sets of that exercise that day, unless unticked), 879 (the cloud weekly plan's workout facts match the PC's: a test, no change needed), 897 (the 4-week view marks a 15-minute workout "15"). Full suite 174/174, none skipped, + privacy with his private words.
+- APK 0.1.20261230.0423 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 906, 897.

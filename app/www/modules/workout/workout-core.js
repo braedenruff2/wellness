@@ -951,11 +951,12 @@
      chose, with why) | 'none' | 'future'. For Progress; no streaks. */
   function fourWeeks(state, now) {
     now = now || new Date();
-    var ws = weekStart(now), todayIso = iso(now), days = {}, out = [];
-    sessionsWithSets(state).forEach(function (s) { days[s.date] = 1; }); historyWithSets(state).forEach(function (h) { days[h.date] = 1; });
+    var ws = weekStart(now), todayIso = iso(now), days = {}, full = {}, out = [];
+    // full: that day had more than the 15-minute version (897)
+    sessionsWithSets(state).forEach(function (s) { days[s.date] = 1; if (!s.quick) full[s.date] = 1; }); historyWithSets(state).forEach(function (h) { days[h.date] = 1; full[h.date] = 1; });
     for (var i = 0; i < 28; i++) {
       var d = iso(new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() - 21 + i)), why = restOn(state, d);
-      out.push(d > todayIso ? { date: d, kind: 'future' } : days[d] ? { date: d, kind: 'workout' } : why ? { date: d, kind: 'rest', why: why } : { date: d, kind: 'none' });
+      out.push(d > todayIso ? { date: d, kind: 'future' } : days[d] ? full[d] ? { date: d, kind: 'workout' } : { date: d, kind: 'workout', quick: true } : why ? { date: d, kind: 'rest', why: why } : { date: d, kind: 'none' });
     }
     return out;
   }
