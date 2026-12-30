@@ -155,6 +155,13 @@ body.in-session { padding-bottom: 0; }
 .sessclock { text-align: center; }
 .wo-earlier { list-style: none; padding: 0; margin: 6px 0 10px; display: grid; gap: 6px; }
 .wo-earlier .wo-early { width: 100%; justify-content: flex-start; flex-wrap: wrap; text-align: left; gap: 2px 8px; }
+.wo-alldays { margin-top: 6px; }
+.wo-day { border-top: 1px solid var(--line); padding: 10px 0; }
+.wo-day:first-child { border-top: 0; padding-top: 4px; }
+.wo-day-ses { margin-top: 6px; }
+.wo-day-ses:first-of-type { margin-top: 4px; }
+.wo-day-sets { margin: 3px 0 0; font-size: .92em; overflow-wrap: anywhere; }
+.wo-day .wo-day-act { margin-top: 4px; }
 .spark { color: var(--accent); }
 
 /* calm */

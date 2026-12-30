@@ -1285,4 +1285,38 @@ t('905: with a bench, Day C can have the bench press: his choice, its own histor
   assert.strictEqual(W.items('C', false, v, { sets: [{ i: 1, ex: 'Pushups' }] })[1].ex, 'Pushups');
   const no = W.defaults(); no.benchAsked = '2026-12-30'; assert.ok(!W.offerPress(W.validate(JSON.parse(JSON.stringify(no))), 'C', null));
 });
+
+t('907: allDays merges sessions, non-duplicate sheet rows, rest days, soreness, and archived dates newest first', () => {
+  const s = W.defaults();
+  const t = (d, h, m) => new Date(2026, 10, d, h || 18, m || 0).toISOString();
+  s.sessions.push(
+    { id: 'empty', date: '2026-11-28', day: 'A', start: t(28), end: t(28, 19), sets: [] },
+    { id: 's1', date: '2026-11-25', day: 'A', start: t(25, 10), end: t(25, 11), sets: [{ i: 0, ex: 'Pushups', n: 1, val: 12, w: null, mod: 'feet up', at: t(25, 10, 1) }, { i: 0, ex: 'Pushups', n: 2, val: 10, w: null, mod: 'feet up + diamond', at: t(25, 10, 3) }] },
+    { id: 's2', date: '2026-11-25', day: 'C', start: t(25, 17), end: null, quick: true, sets: [{ i: 0, ex: 'Split Squats', n: 1, val: 10, w: 15, at: t(25, 17, 1) }] },
+    { id: 's3', date: '2026-11-10', day: 'B', start: t(10, 18), end: t(10, 19), sets: [{ i: 0, ex: 'Reverse Lunges', n: 1, val: 12, w: 10, at: t(10, 18, 1) }] }
+  );
+  s.history.push(
+    { date: '2026-11-25', ex: 'Pushups', sets: [8, 8], w: null, from: 'sheet' }, // duplicate of app session
+    { date: '2026-11-25', ex: 'Dead Bug', sets: [10, 0, 8], w: null, from: 'sheet' }, // distinct exercise on same day
+    { date: '2026-10-01', ex: 'Split Squats', sets: [12, 12], w: 10, from: 'sheet' }
+  );
+  s.rest = { '2026-11-20': { why: 'Busy day', at: t(20, 12) }, '2026-11-25': { why: 'Tired', at: t(25, 8) } };
+  s.sore = { '2026-11-25': { level: 'Mild', at: t(25, 9) } };
+  s.archive = { days: ['2026-11-10', '2026-09-15'], bests: {} };
+  const days = W.allDays(s);
+  assert.deepStrictEqual(days.map((d) => d.date), ['2026-11-25', '2026-11-20', '2026-11-10', '2026-10-01', '2026-09-15'], 'empty session skipped; newest first');
+  assert.deepStrictEqual(days[0].sessions.map((x) => x.id), ['s2', 's1'], 'same-day sessions sorted newest start first');
+  assert.strictEqual(days[0].sessions[0].open, true);
+  assert.strictEqual(days[0].sessions[0].quick, true);
+  assert.strictEqual(days[0].sessions[1].groups[0].sets.length, 2);
+  assert.deepStrictEqual(days[0].sheet, [{ ex: 'Dead Bug', sets: [10, 8], w: null }], 'duplicate Pushups dropped; zero filtered');
+  assert.strictEqual(days[0].rest, 'Tired');
+  assert.strictEqual(days[0].sore, 'Mild');
+  assert.strictEqual(days[0].archived, false);
+  assert.strictEqual(days[1].rest, 'Busy day');
+  assert.strictEqual(days[2].archived, false, 'session overrides archive marker');
+  assert.deepStrictEqual(days[3].sheet, [{ ex: 'Split Squats', sets: [12, 12], w: 10 }]);
+  assert.strictEqual(days[4].archived, true);
+  assert.deepStrictEqual(W.allDays(null), []);
+});
 console.log(n + ' workout unit tests passed');
