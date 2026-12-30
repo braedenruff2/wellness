@@ -549,6 +549,48 @@
       .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : String(b.start).localeCompare(String(a.start)); }).slice(0, n || 3);
   }
 
+  /* 907: every logged day (app sessions, non-duplicate imported sheet rows, rest days, archived dates), newest first. */
+  function allDays(state) {
+    if (!state || typeof state !== 'object') return [];
+    var byDate = {}, dup = appDone(state);
+    var ensure = function (d) {
+      if (!byDate[d]) byDate[d] = { date: d, sessions: [], sheet: [], rest: restOn(state, d), sore: soreOn(state, d), archived: false };
+      return byDate[d];
+    };
+    (Array.isArray(state.sessions) ? state.sessions : []).forEach(function (s) {
+      if (!s || !WLD.isDate(s.date) || !PROGRAM[s.day] || !Array.isArray(s.sets)) return;
+      var pos = s.sets.filter(function (x) { return x && EX[x.ex] && +x.val > 0; });
+      if (!pos.length) return;
+      var groups = [], gmap = {};
+      pos.forEach(function (x) {
+        if (!gmap[x.ex]) { gmap[x.ex] = { ex: x.ex, sets: [] }; groups.push(gmap[x.ex]); }
+        var item = { val: +x.val, w: typeof x.w === 'number' && x.w > 0 ? x.w : null };
+        if (typeof x.mod === 'string') item.mod = cleanMod(x.mod);
+        gmap[x.ex].sets.push(item);
+      });
+      ensure(s.date).sessions.push({ id: s.id, day: s.day, start: String(s.start || ''), quick: !!s.quick, open: !s.end, setsCount: pos.length, groups: groups });
+    });
+    (Array.isArray(state.history) ? state.history : []).forEach(function (h) {
+      if (!h || !WLD.isDate(h.date) || !EX[h.ex] || dup[h.date + '|' + h.ex] || !Array.isArray(h.sets)) return;
+      var sets = h.sets.filter(function (v) { return +v > 0; }).map(Number);
+      if (!sets.length) return;
+      ensure(h.date).sheet.push({ ex: h.ex, sets: sets, w: typeof h.w === 'number' && h.w > 0 ? h.w : null });
+    });
+    if (state.rest && typeof state.rest === 'object') Object.keys(state.rest).forEach(function (d) {
+      if (WLD.isDate(d) && restOn(state, d)) ensure(d);
+    });
+    if (state.archive && Array.isArray(state.archive.days)) state.archive.days.forEach(function (d) {
+      if (WLD.isDate(d)) ensure(d).archived = true;
+    });
+    return Object.keys(byDate).sort().reverse().map(function (d) {
+      var entry = byDate[d];
+      entry.sessions.sort(function (a, b) { return b.start.localeCompare(a.start); });
+      entry.sessions.forEach(function (s) { delete s.start; });
+      if (entry.sessions.length || entry.sheet.length) entry.archived = false;
+      return entry;
+    });
+  }
+
   /* Every performance of an exercise, newest last: [{date, sets:[vals], w}] from the app's sessions and the imported sheet. */
   /* "date|exercise" of every exercise done in the app: an imported sheet row for the same day and exercise is the same
      workout written twice (he kept the sheet going for a while), so the app's own sets win. */
@@ -1290,7 +1332,7 @@
   }
 
   var api = { items: items, offerQuick: offerQuick, isQuick: isQuick, setQuick: setQuick, adviceKinds: adviceKinds, lastDoneAt: lastDoneAt, fourWeeks: fourWeeks, SORE_LEVELS: SORE_LEVELS, askSore: askSore, setSore: setSore, soreOn: soreOn, targetOf: targetOf, offerTwo: offerTwo, REST_REASONS: REST_REASONS, restOn: restOn, logRest: logRest, clearRest: clearRest, restThisWeek: restThisWeek, askDumbbells: askDumbbells, today: today, EX: EX, PROGRAM: PROGRAM, ORDER: ORDER, WEEK_TARGET: WEEK_TARGET, ARCHIVE_DAYS: ARCHIVE_DAYS, defaults: defaults, nextDay: nextDay, openSession: openSession, activeTime: activeTime, finishedToday: finishedToday, reopen: reopen, editSet: editSet,
-    editPastSet: editPastSet, recentFinished: recentFinished, startSession: startSession, endSession: endSession, compact: compact, restInfo: restInfo, stampAt: stampAt, suggest: suggest, progressOf: progressOf, leftOpen: leftOpen, closeAsIs: closeAsIs, closeLeft: closeLeft, fillRest: fillRest, unfill: unfill, logSet: logSet, undoSet: undoSet, performances: performances, variations: variations,
+    editPastSet: editPastSet, recentFinished: recentFinished, allDays: allDays, startSession: startSession, endSession: endSession, compact: compact, restInfo: restInfo, stampAt: stampAt, suggest: suggest, progressOf: progressOf, leftOpen: leftOpen, closeAsIs: closeAsIs, closeLeft: closeLeft, fillRest: fillRest, unfill: unfill, logSet: logSet, undoSet: undoSet, performances: performances, variations: variations,
     last: last, bestSet: bestSet, ready: ready, hardSteps: hardSteps, hardLevel: hardLevel, nextHard: nextHard, setHard: setHard, doingText: doingText, doingLabel: doingLabel, switched: switched, lastSame: lastSame, modThen: modThen, untagged: untagged, tagPast: tagPast, hasBench: hasBench, pressOn: pressOn, offerPress: offerPress, byPlates: byPlates, plateLoad: plateLoad, platesText: platesText, PLATE_LOADS: PLATE_LOADS, cueFor: cueFor, stepLabel: stepLabel, BENCH_CUES: BENCH_CUES, KG_STEPS: KG_STEPS, stepFor: stepFor, LB_PER_KG: LB_PER_KG, wUnit: wUnit, showW: showW, toLb: toLb, wText: wText, stepKg: stepKg, nextWeight: nextWeight, lighterWeight: lighterWeight, advice: advice, weekStats: weekStats, weekVolume: weekVolume, volumeAdvice: volumeAdvice, AREA: AREA, AREAS: AREAS, coach: coach, parseCsv: parseCsv, importSheetCsv: importSheetCsv,
     AGE_NORMS: AGE_NORMS, cleanAge: cleanAge, ageBracket: ageBracket, benchmark: benchmark, weeklyTrend: weeklyTrend, exerciseSeries: exerciseSeries,
     validate: validate, iso: iso };

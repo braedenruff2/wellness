@@ -3,7 +3,7 @@
   'use strict';
   var W = window.WorkoutCore, esc = WL.esc, $ = WL.$, $$ = WL.$$;
   var store = WL.store('wl.workout.v1', W.defaults);
-  var S = store.load(), view = null, dayChoice = null, forceAhead = false, chartEx = '', chartMetric = 'best', chartVar = '__all__', pastOpen = false, tagPicks = null, filled = null, drawn; // drawn: the earlier day (or null) the page shows, undefined when it isn't Move's Today; filled: sets added by "Fill in the rest" (900), for Undo
+  var S = store.load(), view = null, dayChoice = null, forceAhead = false, chartEx = '', chartMetric = 'best', chartVar = '__all__', pastOpen = false, allDaysOpen = false, focusAllDays = false, allDaysLimit = 20, tagPicks = null, filled = null, drawn; // drawn: the earlier day (or null) the page shows, undefined when it isn't Move's Today; filled: sets added by "Fill in the rest" (900), for Undo
   var rest = null, restTimer = null, restHideTimer = null, clockTimer = null; // rest = {end, label, next, set}
   function save() { store.save(S); }
 
@@ -53,6 +53,16 @@
   function stamp() { return pastDay() ? W.stampAt(S, now()) : undefined; }
   function weekday(iso) { var p = iso.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString(undefined, { weekday: 'long' }); }
   function dayName(iso) { return iso === W.iso(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - 1)) ? 'Yesterday' : weekday(iso); }
+  function fullDate(iso) {
+    var t = new Date(), todayIso = W.iso(t), yestIso = W.iso(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 1));
+    if (iso === todayIso) return 'Today';
+    if (iso === yestIso) return 'Yesterday';
+    var p = String(iso || '').split('-');
+    if (p.length !== 3) return iso || '';
+    var opts = { weekday: 'short', month: 'short', day: 'numeric' };
+    if (+p[0] !== t.getFullYear()) opts.year = 'numeric';
+    return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString(undefined, opts);
+  }
 
   /* 900: "Log or edit an earlier day" on Move itself: the last 7 days with what's logged on each. */
   function earlierHtml() {
@@ -63,6 +73,8 @@
       h += '<li><button class="chip wo-early" type="button" data-early="' + iso + '"><b>' + esc(dayName(iso)) + '</b> <span class="meta">' + esc(shortDate(iso)) + ' · ' +
         esc(ses.length ? W.PROGRAM[ses[ses.length - 1].day].title.replace('Full body ', 'Day ') + ', ' + n + ' set' + (n === 1 ? '' : 's') : r ? 'rest day (' + r.toLowerCase() + ')' : 'nothing logged') + '</span></button></li>';
     }
+    var total = W.allDays(S).length;
+    if (total > 0) h += '<li><button class="chip wo-early" type="button" id="wo-all-days"><b>See all previous days</b> <span class="meta">' + total + ' day' + (total === 1 ? '' : 's') + ' logged in Progress</span></button></li>';
     return '<details class="ui" id="wo-earlier"><summary class="meta">Log or edit an earlier day</summary><ul class="wo-earlier">' + h + '</ul></details>';
   }
   /* 900: a workout from the last days that stops part way: he may have done the rest without logging it. */
@@ -233,6 +245,7 @@
 
   function wireToday() {
     $$('[data-early]').forEach(function (b) { b.onclick = function () { goDay(b.dataset.early); }; });
+    var ad = $('#wo-all-days'); if (ad) ad.onclick = function () { allDaysOpen = true; focusAllDays = true; allDaysLimit = 20; location.hash = '#workout/history'; };
     var la = $('#wo-left-add'); if (la) la.onclick = function () { goDay(la.dataset.date, la.dataset.id); };
     var lk = $('#wo-left-ok'); if (lk) lk.onclick = function () { W.closeAsIs(S, lk.dataset.id); save(); renderToday(); WL.toast('Kept as it is. It counts as a workout.'); };
     var fl = $('#wo-fill'); if (fl) fl.onclick = function (ev) {
@@ -654,6 +667,88 @@
     });
   }
 
+  /* 907: all previous days (sessions, non-duplicate imported sheet rows, rest days, archived dates), newest first. */
+  function formatDayGroup(g) {
+    var e = W.EX[g.ex], u = e && e.track !== 'reps' ? ' ' + unit(e) : '';
+    var w0 = g.sets[0].w, sameW = g.sets.every(function (x) { return x.w === w0; });
+    var m0 = typeof g.sets[0].mod === 'string' ? g.sets[0].mod : null;
+    var sameM = m0 !== null && g.sets.every(function (x) { return typeof x.mod === 'string' && x.mod === m0; });
+    var parts = g.sets.map(function (x) {
+      var s = String(x.val);
+      if (!sameW && x.w > 0) s += ' @ ' + W.wText(S, x.w);
+      if (!sameM && typeof x.mod === 'string' && x.mod) s += ' (' + varName(x.mod) + ')';
+      return s;
+    });
+    return '<b>' + esc(g.ex) + '</b>: ' + esc(parts.join(', ') + u + (sameW && w0 > 0 ? ' @ ' + W.wText(S, w0) : '') + (sameM && m0 ? ' (' + varName(m0) + ')' : ''));
+  }
+  function allDaysHtml() {
+    var days = W.allDays(S); if (!days.length) return '';
+    var todayIso = W.iso(new Date());
+    var shown = days.slice(0, allDaysLimit), left = days.length - shown.length;
+    var body = shown.map(function (d) {
+      var meta = [];
+      if (d.rest && !d.sessions.length && !d.sheet.length) meta.push('rest day (' + d.rest.toLowerCase() + ')');
+      if (d.archived) meta.push('workout logged');
+      if (d.sore) meta.push('soreness: ' + d.sore.toLowerCase());
+      var fd = fullDate(d.date);
+      var h = '<div class="wo-day" data-ad-row="' + esc(d.date) + '"><div class="row" style="flex-wrap:wrap;gap:2px 8px;align-items:baseline"><b>' + esc(fd) + '</b>' +
+        (fd === 'Today' || fd === 'Yesterday' ? ' <span class="meta">' + esc(shortDate(d.date)) + '</span>' : '') +
+        (meta.length ? ' <span class="meta">· ' + esc(meta.join(' · ')) + '</span>' : '') + '</div>';
+      d.sessions.forEach(function (ses) {
+        var title = W.PROGRAM[ses.day].title.replace('Full body ', 'Day ');
+        var sMeta = title + (ses.quick ? ' · 15-min' : '') + ' · ' + ses.setsCount + ' set' + (ses.setsCount === 1 ? '' : 's') + (ses.open ? ' · in progress' : '');
+        h += '<div class="wo-day-ses"><div class="meta">' + esc(sMeta) + '</div>' +
+          '<div class="wo-day-sets">' + ses.groups.map(formatDayGroup).join('<br>') + '</div>' +
+          '<div class="row wo-day-act"><button class="chip" type="button" data-ad-open="' + esc(ses.id) + '" data-ad-date="' + esc(d.date) + '" aria-label="' + esc((ses.open ? 'Carry on ' : 'Edit or add sets for ') + fullDate(d.date) + ' ' + title) + '">' + (ses.open ? 'Carry on' : 'Edit or add sets') + '</button></div></div>';
+      });
+      if (d.sheet.length) {
+        h += '<div class="wo-day-ses"><div class="meta">From sheet</div><div class="wo-day-sets">' + d.sheet.map(function (sh) {
+          var e = W.EX[sh.ex], u = e && e.track !== 'reps' ? ' ' + unit(e) : '';
+          return '<b>' + esc(sh.ex) + '</b>: ' + esc(sh.sets.join(', ') + u + (sh.w > 0 ? ' @ ' + W.wText(S, sh.w) : ''));
+        }).join('<br>') + '</div></div>';
+      }
+      if (d.rest && (d.sessions.length || d.sheet.length)) h += '<p class="meta" style="margin:4px 0 0">Rest note: ' + esc(d.rest) + '</p>';
+      if (d.archived) h += '<p class="meta" style="margin:4px 0 0">Older summary (sets were not kept).</p>';
+      if (!d.sessions.length && !d.sheet.length && d.date < todayIso) {
+        h += '<div class="row wo-day-act"><button class="chip" type="button" data-ad-day="' + esc(d.date) + '" aria-label="Open ' + esc(fullDate(d.date)) + '">Open day</button></div>';
+      }
+      return h + '</div>';
+    }).join('');
+    if (left > 0) body += '<div class="row" style="margin-top:8px"><button class="chip" type="button" id="wo-alldays-more">Show older (' + left + ' more)</button></div>';
+    return '<details class="card ui" id="wo-alldays"' + (allDaysOpen ? ' open' : '') + '><summary><b>All previous days</b> <span class="meta">(' + days.length + ' day' + (days.length === 1 ? '' : 's') + ')</span></summary><div class="wo-alldays">' + body + '</div></details>';
+  }
+  function wireAllDays() {
+    var det = $('#wo-alldays'); if (!det) return;
+    det.addEventListener('toggle', function () { allDaysOpen = det.open; });
+    $$('[data-ad-open]', det).forEach(function (b) {
+      b.onclick = function () {
+        var id = b.dataset.adOpen, d = b.dataset.adDate, todayIso = W.iso(new Date());
+        WL.setLogDay(d && d < todayIso ? d : null);
+        W.reopen(S, id); save();
+        filled = null; dayChoice = null; forceAhead = false;
+        location.hash = '#workout'; window.scrollTo(0, 0);
+      };
+    });
+    $$('[data-ad-day]', det).forEach(function (b) {
+      b.onclick = function () {
+        WL.setLogDay(b.dataset.adDay);
+        filled = null; dayChoice = null; forceAhead = false;
+        location.hash = '#workout'; window.scrollTo(0, 0);
+      };
+    });
+    var more = $('#wo-alldays-more', det);
+    if (more) more.onclick = function () {
+      var prev = allDaysLimit;
+      allDaysLimit += 50;
+      allDaysOpen = true;
+      var y = window.scrollY;
+      view.innerHTML = history(); wireHistory();
+      window.scrollTo(0, y);
+      var rows = $$('#wo-alldays [data-ad-row]'), firstNew = rows[prev];
+      if (firstNew) { firstNew.tabIndex = -1; try { firstNew.focus({ preventScroll: true }); } catch (e) {} }
+    };
+  }
+
   function history() {
     var st = W.weekStats(S);
     var h = subnav('history') + '<h1>Progress</h1><div class="card ui"><div class="row"><div class="grow"><b>' + st.thisWeek + '</b> of ' + st.target + ' this week</div>' + weekDots() + '</div>' +
@@ -663,10 +758,11 @@
       var p = W.performances(S, n), best = W.bestSet(S, n);
       return { n: n, p: p, best: best, area: W.AREA[n] || 'other' };
     }).filter(function (x) { return x.p.length || x.best; });
-    if (!rows.length) return h + '<p class="meta ui">Log a workout, or import your sheet under Setup, and your progress shows here.</p>';
+    if (!rows.length) return h + allDaysHtml() + '<p class="meta ui">Log a workout, or import your sheet under Setup, and your progress shows here.</p>';
     var chartRows = rows.filter(function (x) { return x.p.length; });
     if (chartRows.length) h += '<div id="wo-chart-wrap">' + exerciseChartHtml(chartRows) + '</div>';
     h += pastFixHtml();
+    h += allDaysHtml();
     var areas = W.AREAS.concat('other').filter(function (a) { return rows.some(function (x) { return x.area === a; }); });
     if (areas.length >= 2) {
       var label = function (a) { return a === 'other' ? 'Walk' : a.charAt(0).toUpperCase() + a.slice(1); };
@@ -697,6 +793,7 @@
 
   function wireHistory() {
     wirePastFix();
+    wireAllDays();
     var rows = Object.keys(W.EX).map(function (n) { return { n: n, p: W.performances(S, n), area: W.AREA[n] || 'other' }; }).filter(function (x) { return x.p.length; });
     function redrawChart(focusFn) {
       var wrap = $('#wo-chart-wrap'); if (!wrap) return;
@@ -847,7 +944,16 @@
     if (v) view = v;
     leave();
     var p = parts && parts[0] || '';
-    if (p === 'history') { if (!pastDay() && W.closeLeft(S, now())) save(); view.innerHTML = history(); wireHistory(); }
+    if (p === 'history') {
+      if (!pastDay() && W.closeLeft(S, now())) save();
+      view.innerHTML = history(); wireHistory();
+      if (focusAllDays) {
+        focusAllDays = false;
+        var adDet = $('#wo-alldays'), adSum = adDet && adDet.querySelector('summary');
+        if (adDet && adDet.scrollIntoView) adDet.scrollIntoView({ block: 'start' });
+        if (adSum && adSum.focus) try { adSum.focus({ preventScroll: true }); } catch (e) {}
+      }
+    }
     else if (p === 'settings') { view.innerHTML = settings(); wireSettings(); }
     else renderToday();
   }
