@@ -4,7 +4,7 @@
    - Supersets with a short transition and one real rest per round (as in the sheet); target ranges per exercise.
    - Progression: with the 10 lb pair, hitting the top of the range on every set means "make it harder" (tempo,
      pauses, a harder variation); with adjustable dumbbells it means "add weight" (double progression).
-   Storage key 'wl.workout.v1': { equipment, bench, unit ('kg' = show and type kg; stored in lb anyway), weightStepKg, weights:{name:lb}, sessions:[{id, date, day, start, end, sets:[{ex, n, val, w, at, mod?}]}],
+   Storage key 'wl.workout.v1': { equipment, bench (false = none; on by default), unit ('kg' = show and type kg; stored in lb anyway), weightStepKg, weights:{name:lb}, sessions:[{id, date, day, start, end, sets:[{ex, n, val, w, at, mod? ('' = standard; missing = logged before 904, not known)}]}],
                                   history:[...imported rows], next: {name: variation note he switched to},
                                   rest: {date: {why, at}} days he chose not to train and why, restRemoved: [{date, at}] (undone; the PC drops them) }. */
 (function (root) {
@@ -303,14 +303,24 @@
     var arch = state.archive && typeof state.archive === 'object' ? state.archive : { days: [], bests: {} };
     var dayMap = {}, bests = arch.bests && typeof arch.bests === 'object' ? arch.bests : {};
     (Array.isArray(arch.days) ? arch.days : []).forEach(function (d) { if (WLD.isDate(d)) dayMap[d] = 1; });
-    var kept = [], moved = 0;
+    var kept = [], moved = 0, modBests = arch.modBests && typeof arch.modBests === 'object' ? arch.modBests : {};
     state.sessions.forEach(function (s) {
       if (s && s.end && s.date && s.date < cutoff) {
         moved++;
         var sets = (s.sets || []).filter(function (x) { return x && +x.val > 0 && Object.prototype.hasOwnProperty.call(EX, x.ex); });
         if (sets.length) {
           dayMap[s.date] = 1;
-          sets.forEach(function (x) { bests[x.ex] = betterSet(bests[x.ex] || null, x.val, x.w, s.date, x.mod); });
+          sets.forEach(function (x) {
+            var m = cleanMod(x.mod), was = bests[x.ex] || null; // 904: and the best of each variation, once there is one
+            bests[x.ex] = betterSet(was, x.val, x.w, s.date, m);
+            if (!Object.prototype.hasOwnProperty.call(modBests, x.ex)) {
+              if (!m) return;
+              modBests[x.ex] = {};
+              if (was) modBests[x.ex][cleanMod(was.mod)] = was;
+            }
+            var mb = modBests[x.ex];
+            mb[m] = betterSet(Object.prototype.hasOwnProperty.call(mb, m) ? mb[m] : null, x.val, x.w, s.date, m);
+          });
         }
       } else {
         kept.push(s);
@@ -318,8 +328,10 @@
     });
     state.sessions = kept;
     var days = Object.keys(dayMap).sort();
-    if (days.length || Object.keys(bests).length) state.archive = { days: days, bests: bests };
-    else delete state.archive;
+    if (days.length || Object.keys(bests).length) {
+      state.archive = { days: days, bests: bests };
+      if (Object.keys(modBests).length) state.archive.modBests = modBests;
+    } else delete state.archive;
     return moved;
   }
 
@@ -379,6 +391,14 @@
   /* The number and weight (lb) offered for an item's next set: this workout's last set, else the same set last time. */
   function suggest(state, it, done, lp, past) { // past: an earlier day, so last time's weight, not today's (903)
     var e = EX[it.ex];
+    // 904: another variation than last time: the same variation's last numbers, else the bottom of the range
+    var prev = done.length ? { known: typeof done[done.length - 1].mod === 'string', mod: done[done.length - 1].mod } : lp;
+    if (!past && switched(state, it.ex, prev)) {
+      var same = lastSame(state, it.ex);
+      return { val: same ? same.sets[0] : e.range[0],
+        // that variation's own weight; a move that starts without a dumbbell goes back to none
+        w: same ? same.w : e.bodyweightFirst && !doingText(state, it.ex) ? null : state.weights[it.ex] != null ? state.weights[it.ex] : prev.w != null ? prev.w : e.track === 'reps' && e.load && !e.bodyweightFirst ? 10 : null };
+    }
     return {
       val: done.length ? done[done.length - 1].val : lp && lp.sets[Math.min(done.length, lp.sets.length - 1)] != null ? lp.sets[Math.min(done.length, lp.sets.length - 1)] : e.range[0],
       w: done.length && done[done.length - 1].w != null ? done[done.length - 1].w : past && lp ? lp.w : state.weights[it.ex] != null ? state.weights[it.ex] : lp && lp.w != null ? lp.w : (e.track === 'reps' && e.load && !e.bodyweightFirst ? 10 : null)
@@ -427,7 +447,7 @@
         var lp = last(state, it.ex, cur && cur.id, iso(now)), sg = suggest(state, it, done, lp, true);
         // each set takes last time's number for that set, not a copy of the one before it
         if (lp && lp.sets[n - 1] != null && !done.some(function (x) { return added.indexOf(x) < 0; })) sg.val = lp.sets[n - 1];
-        added.push(logSet(state, day, i, sg.val, EX[it.ex].track === 'reps' ? sg.w : null, now, stampAt(state, now)).set);
+        added.push(logSet(state, day, i, sg.val, EX[it.ex].track === 'reps' ? sg.w : null, now, stampAt(state, now), modThen(state, it.ex, lp)).set);
       });
     });
     return added;
@@ -443,13 +463,13 @@
   }
 
   /* at: the set's time, if not now (900, see stampAt). */
-  function logSet(state, day, idx, val, weight, now, at) {
+  function logSet(state, day, idx, val, weight, now, at, mod) { // mod: its variation, if not his current one; null = not known (904)
     now = now || new Date();
     var s = startSession(state, day, now, at), item = items(day, s.quick)[idx];
     var n = s.sets.filter(function (x) { return x.i === idx; }).length + 1;
     var set = { i: idx, ex: item.ex, n: n, val: +val, w: cleanWeight(weight), at: (at || now).toISOString() };
-    var mod = cleanMod(doingText(state, item.ex));
-    if (mod) set.mod = mod;
+    if (mod === undefined) mod = hardSteps(item.ex).length ? doingText(state, item.ex) : null;
+    if (mod !== null) set.mod = cleanMod(mod); // 904: '' = standard, on purpose
     s.sets.push(set);
     if (set.w != null && !newerHas(state, s, item.ex)) state.weights[item.ex] = set.w;
     clearRest(state, s.date); // he trained after all: that day isn't a rest day any more (the PC drops it too)
@@ -478,7 +498,7 @@
     }
     set.val = +val;
     if (weight !== undefined) { set.w = cleanWeight(weight); if (set.w != null && k === mine.length - 1 && !newerHas(state, s, set.ex)) state.weights[set.ex] = set.w; }
-    if (mod !== undefined) { var cm = cleanMod(mod); if (cm) set.mod = cm; else delete set.mod; }
+    if (mod !== undefined) set.mod = cleanMod(mod);
     set.edited = (now || new Date()).toISOString();
     return set;
   }
@@ -502,7 +522,7 @@
       var mine = s.sets.filter(function (x) { return x.ex === set.ex; });
       if (set.w != null && !newerHas(state, s, set.ex) && mine[mine.length - 1] === set) state.weights[set.ex] = set.w;
     }
-    if (mod !== undefined) { var cm = cleanMod(mod); if (cm) set.mod = cm; else delete set.mod; }
+    if (mod !== undefined) set.mod = cleanMod(mod);
     set.edited = now.toISOString();
     return set;
   }
@@ -528,25 +548,32 @@
     state.sessions.forEach(function (s) {
       var sets = s.sets.filter(function (x) { return x.ex === name; });
       if (sets.length) {
-        var pf = { date: s.date, sets: sets.map(function (x) { return x.val; }), w: sets[sets.length - 1].w, session: s.id };
-        if (s.quick) pf.quick = true;
-        var mod = cleanMod(sets[sets.length - 1].mod);
-        if (mod) pf.mod = mod;
-        out.push(pf);
+        // 904: known = every set says which variation it was; a workout with two of them (he switched part way) is two entries
+        var known = sets.every(function (x) { return typeof x.mod === 'string'; }), groups = [];
+        if (!known) groups.push(sets);
+        else sets.forEach(function (x) {
+          var g = groups.filter(function (y) { return cleanMod(y[0].mod) === cleanMod(x.mod); })[0];
+          if (g) g.push(x); else groups.push([x]);
+        });
+        groups.forEach(function (g) {
+          var pf = { date: s.date, sets: g.map(function (x) { return x.val; }), w: g[g.length - 1].w, session: s.id };
+          if (s.quick) pf.quick = true;
+          if (known) { pf.known = true; if (cleanMod(g[0].mod)) pf.mod = cleanMod(g[0].mod); }
+          out.push(pf);
+        });
       }
     });
     out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
     return out;
   }
-  /* Distinct variations recorded for an exercise ('' = standard), in chronological order. */
+  /* Distinct variations in an exercise's performances ('' = standard or not recorded), in chronological order (not the
+     archive's: there is nothing left to draw for those). */
   function variations(state, name) {
     var seen = {}, out = [];
     performances(state, name).forEach(function (p) {
       var m = cleanMod(p.mod);
       if (!seen[m]) { seen[m] = 1; out.push(m); }
     });
-    var ab = state && state.archive && state.archive.bests && Object.prototype.hasOwnProperty.call(state.archive.bests, name) ? state.archive.bests[name] : null;
-    if (ab) { var am = cleanMod(ab.mod); if (!seen[am]) { seen[am] = 1; out.push(am); } }
     return out;
   }
   /* The newest performance advice builds on: a full workout's, not a 15-minute one's (892: one fresh set says nothing
@@ -569,6 +596,8 @@
     }
     var ab = state.archive && state.archive.bests && Object.prototype.hasOwnProperty.call(state.archive.bests, name) ? state.archive.bests[name] : null;
     if (ab) consider(ab.val, ab.w, ab.date, ab.mod);
+    var mbs = state.archive && state.archive.modBests && Object.prototype.hasOwnProperty.call(state.archive.modBests, name) ? state.archive.modBests[name] : {};
+    Object.keys(mbs).forEach(function (m) { consider(mbs[m].val, mbs[m].w, mbs[m].date, m); });
     (state.history || []).forEach(function (h) {
       if (h.ex === name && !dup[h.date + '|' + name] && Array.isArray(h.sets))
         h.sets.forEach(function (v) { consider(v, h.w, h.date, ''); });
@@ -584,6 +613,71 @@
     if (!e || !e.range || !lastPerf) return false;
     var vals = lastPerf.sets.slice(0, item.sets);
     return vals.length >= item.sets && vals.every(function (v) { return +v >= e.range[1]; });
+  }
+
+  /* 904: he does another variation now than that time (only when that time's is recorded), so its numbers say nothing
+     about going up or down. */
+  function switched(state, name, lastPerf) {
+    return !!(lastPerf && lastPerf.known && cleanMod(lastPerf.mod) !== cleanMod(doingText(state, name)));
+  }
+  /* 904: the newest finished performance of the variation he does now (a full workout's if there is one), or null. */
+  function lastSame(state, name) {
+    var cur = cleanMod(doingText(state, name)), open = {};
+    state.sessions.forEach(function (s) { if (!s.end) open[s.id] = 1; });
+    var p = performances(state, name).filter(function (x) { return x.known && !open[x.session] && cleanMod(x.mod) === cur; });
+    var full = p.filter(function (x) { return !x.quick; });
+    p = full.length ? full : p;
+    return p.length ? p[p.length - 1] : null;
+  }
+  /* 904: the variation to put on a set logged for an earlier day: the one of the workout before it (lp), null when that
+     one's isn't recorded; his current one when there is none before it. */
+  function modThen(state, name, lp) {
+    if (!hardSteps(name).length) return null;
+    return lp ? (lp.known ? cleanMod(lp.mod) : null) : cleanMod(doingText(state, name));
+  }
+  /* 904: workouts of an exercise from before the variation was recorded, oldest first, with a guess at which one each
+     was: [{id, date, sets, w, mod}]. The steps up to his current one are placed at the biggest drops in his best set
+     (25% or more at the same weight or less); a step that is "hold a dumbbell" goes by the logged weight when there is
+     one. Empty when he does the standard version now (nothing to tell apart) or everything is recorded. */
+  function untagged(state, name) {
+    var lvl = hardLevel(state, name), steps = hardSteps(name);
+    if (!lvl) return [];
+    var ps = performances(state, name).filter(function (p) { return p.session; });
+    var old = ps.filter(function (p) { return !p.known; });
+    if (!old.length) return [];
+    var modAt = function (l) { return steps.slice(0, l).join(' + '); };
+    var best = function (p) { return Math.max.apply(null, p.sets.map(Number)); };
+    var byWeight = EX[name].bodyweightFirst && /dumbbell/.test(steps[0]) && old.some(function (p) { return p.w > 0; });
+    var ups = {};
+    if (!byWeight) {
+      var drops = [];
+      old.forEach(function (p, i) {
+        if (!i) return;
+        var q = old[i - 1], ratio = best(p) / best(q);
+        if (ratio <= 0.75 && !((p.w || 0) > (q.w || 0) * 1.02)) drops.push({ i: i, ratio: ratio });
+      });
+      drops.sort(function (a, b) { return a.ratio - b.ratio; }).slice(0, lvl).forEach(function (d) { ups[d.i] = 1; });
+    }
+    var l = 0;
+    return old.map(function (p, i) {
+      if (byWeight) l = p.w > 0 ? 1 : 0; else if (ups[i]) l++;
+      return { id: p.session, date: p.date, sets: p.sets, w: p.w, mod: modAt(l) };
+    });
+  }
+  /* 904: record the variation of every set of an exercise in the given workouts ({session id: variation, '' =
+     standard}). A set whose variation really changes is stamped as edited, so the PC's log gets it. */
+  function tagPast(state, name, mods, now) {
+    var n = 0;
+    state.sessions.forEach(function (s) {
+      if (!Object.prototype.hasOwnProperty.call(mods, s.id)) return;
+      var m = cleanMod(mods[s.id]);
+      s.sets.forEach(function (x) {
+        if (x.ex !== name) return;
+        if (cleanMod(x.mod) !== m) x.edited = (now || new Date()).toISOString();
+        x.mod = m; n++;
+      });
+    });
+    return n;
   }
 
   function hardSteps(name) {
@@ -622,13 +716,14 @@
     'Dumbbell Pullovers': 'Lying flat or across your bench, knees bent and feet flat, arms nearly straight, lower behind your head only as far as is comfortable.',
     'Rear Delt Flys': 'Bent over (or chest-supported on an inclined bench), slight bend in the elbows, lead with the elbows.'
   };
+  function hasBench(state) { return !!state && state.bench !== false; } // he has one (904); "No bench" in Setup
   function cueFor(state, name) {
-    if (state && state.bench && BENCH_CUES[name]) return BENCH_CUES[name];
+    if (hasBench(state) && BENCH_CUES[name]) return BENCH_CUES[name];
     return (EX[name] && EX[name].cue) || '';
   }
   function stepLabel(state, step) {
     var s = String(step || '');
-    if (!(state && state.bench) || !s) return s;
+    if (!hasBench(state) || !s) return s;
     return s.replace(/an inclined chair back/g, 'an inclined bench').replace(/a chair/g, 'your bench');
   }
   function doingLabel(state, name, text) {
@@ -647,7 +742,29 @@
   /* 778: weights are always stored in lb (history, charts and the PC's weekly plan keep one unit); state.unit 'kg' only
      changes what he sees and types. A kg entry is stored to 0.001 lb so it shows back exactly (5 kg -> 11.023 lb -> 5 kg). */
   var LB_PER_KG = 2.20462262;
-  var KG_STEPS = [1, 1.5, 2, 2.5, 3];
+  var KG_STEPS = [1, 2, 2.5];
+  /* 904: his plates are 1.5 and 2.5 kg and go on in pairs (one each side), so one dumbbell can only be 3, 5, 6, 8, 10,
+     11, 13 or 16 kg with up to two pairs of each; heavier, up to four pairs. */
+  var PLATE_LOADS = (function () {
+    var out = [];
+    for (var a = 0; a <= 4; a++) for (var b = 0; b <= 4; b++) {
+      var kg = 3 * a + 5 * b;
+      if (kg && (a <= 2 && b <= 2 || kg > 16) && out.indexOf(kg) < 0) out.push(kg);
+    }
+    return out.sort(function (x, y) { return x - y; });
+  })();
+  function byPlates(state) { return wUnit(state) === 'kg' && KG_STEPS.indexOf(state.weightStepKg) < 0; }
+  /* The next weight his plates can make above (dir 1) or below (dir -1) kg; null when there is none. */
+  function plateLoad(kg, dir) {
+    var l = PLATE_LOADS.filter(function (x) { return dir > 0 ? x > kg + 0.25 : x < kg - 0.25; });
+    return l.length ? l[dir > 0 ? 0 : l.length - 1] : null;
+  }
+  /* "2×2.5 + 2×1.5" for one dumbbell, with the fewest plates; '' when his plates can't make it. */
+  function platesText(kg) {
+    var best = null;
+    for (var a = 0; a <= 4; a++) for (var b = 0; b <= 4; b++) if (Math.abs(3 * a + 5 * b - kg) < 0.05 && a + b && (!best || a + b < best.a + best.b)) best = { a: a, b: b };
+    return best ? [best.b ? 2 * best.b + '×2.5' : '', best.a ? 2 * best.a + '×1.5' : ''].filter(Boolean).join(' + ') : '';
+  }
   function wUnit(state) { return state && state.unit === 'kg' ? 'kg' : 'lb'; }
   /* A stored lb weight in his unit, to 0.1 (a kg entry seen in lb: 13.228 -> 13.2 lb); '' / null pass through. */
   function showW(state, lb) {
@@ -660,7 +777,8 @@
     return wUnit(state) === 'kg' ? Math.round(+v * LB_PER_KG * 1000) / 1000 : +v;
   }
   function wText(state, lb) { return showW(state, lb) + ' ' + wUnit(state); }
-  /* kg jump per dumbbell: his choice (1, 1.5, 2, 2.5 or 3 kg), else 2 kg (1 kg for small muscles, the lb default 2.5). */
+  /* kg jump per dumbbell: his choice (1, 2 or 2.5 kg); without one the weights go by his plates (byPlates), and this is 2 kg
+     (1 kg for small muscles). */
   function stepKg(state, name) {
     var e = EX[name];
     if (!e || !e.load) return 0;
@@ -679,9 +797,10 @@
      up, else null. In kg it goes to the next whole step (6.8 kg + 2 kg steps -> 8 kg). */
   function nextWeight(state, item, lastPerf) {
     var e = item && EX[item.ex];
-    if (!state || state.equipment !== 'adjustable' || !e || !e.load || !ready(item, lastPerf)) return null;
+    if (!state || state.equipment !== 'adjustable' || !e || !e.load || !ready(item, lastPerf) || switched(state, item.ex, lastPerf)) return null;
     if (wUnit(state) === 'kg') {
       var sk = stepKg(state, item.ex);
+      if (byPlates(state)) return plateLoad(lastPerf && lastPerf.w > 0 ? showW(state, lastPerf.w) : (e.bodyweightFirst ? 0 : showW(state, 10)), 1);
       var ck = lastPerf && lastPerf.w > 0 ? showW(state, lastPerf.w) : (e.bodyweightFirst ? 0 : showW(state, 10));
       if (ck === 0) return Math.max(4, sk);
       return Math.round((Math.floor(ck / sk + 1e-6) * sk + sk) * 10) / 10;
@@ -696,10 +815,14 @@
      bodyweight (0); otherwise it never goes below one step. */
   function lighterWeight(state, item, lastPerf) {
     var e = item && EX[item.ex];
-    if (!state || state.equipment !== 'adjustable' || !e || !e.load || e.track !== 'reps' || !lastPerf || !(+lastPerf.w > 0)) return null;
+    if (!state || state.equipment !== 'adjustable' || !e || !e.load || e.track !== 'reps' || !lastPerf || !(+lastPerf.w > 0) || switched(state, item.ex, lastPerf)) return null;
     var vals = (lastPerf.sets || []).map(Number).filter(function (v) { return v > 0; });
     if (vals.length < 2 || !vals.every(function (v) { return v < e.range[0]; })) return null;
     var cur, step;
+    if (byPlates(state)) {
+      var pl = plateLoad(showW(state, lastPerf.w), -1);
+      return pl != null ? pl : e.bodyweightFirst ? 0 : null;
+    }
     if (wUnit(state) === 'kg') { cur = showW(state, lastPerf.w); step = stepKg(state, item.ex); }
     else { cur = +lastPerf.w; step = stepFor(state, item.ex); }
     // the step at or below what he used, minus one step (6.8 kg, 2 kg steps -> 6 kg; 12.5 lb, 5 lb steps -> 10 lb; 10 lb -> 5 lb)
@@ -708,8 +831,15 @@
     return down < cur ? down : null;
   }
 
+  /* 904: the step under his current one, by name ("go back to feet on your bench for now (in Setup)"). */
+  function easierText(state, name) {
+    var lvl = hardLevel(state, name), steps = hardSteps(name);
+    if (!lvl) return 'use the easier version';
+    return 'go back to ' + (lvl > 1 ? stepLabel(state, steps.slice(0, lvl - 1).join(' + ')) : 'the standard version') + ' for now (in Setup)';
+  }
+
   /* What to do this time, in plain words. */
-  function advice(state, item, lastPerf) {
+  function advice(state, item, lastPerf, past) { // past: logging for an earlier day (904)
     var e = EX[item.ex]; if (!e) return '';
     var unit = e.track === 'sec' ? 'sec' : e.track === 'min' ? 'min' : 'reps';
     if (e.track === 'min') return 'Optional: ' + e.range[0] + '–' + e.range[1] + ' min.';
@@ -718,23 +848,25 @@
     var lpMod = cleanMod(lastPerf.mod), curMod = doingText(state, item.ex);
     var lastTxt = 'Last: ' + lastPerf.sets.join('/') + (lastPerf.w ? ' @ ' + wText(state, lastPerf.w) : '') +
       (lpMod ? ' (' + stepLabel(state, lpMod) + ')' : '');
-    if (lpMod && lpMod !== curMod) {
-      var nextTxt = curMod ? stepLabel(state, curMod) : 'standard';
-      return target + '. ' + lastTxt + '. Now doing ' + nextTxt + ': aim for good reps across the range.';
+    if (switched(state, item.ex, lastPerf)) {
+      if (past) return target + '. ' + lastTxt + '.';
+      var same = lastSame(state, item.ex);
+      return target + '. ' + lastTxt + (lpMod ? '' : ' (standard)') + '. Now doing ' + (curMod ? stepLabel(state, curMod) : 'the standard version') + ': ' +
+        (same ? 'last time that was ' + same.sets.join('/') + (same.w ? ' @ ' + wText(state, same.w) : '') + ' (' + same.date + ').' : 'start at the bottom of the range.');
     }
     if (ready(item, lastPerf)) {
       var nw = nextWeight(state, item, lastPerf);
       if (nw != null) {
-        return target + '. ' + lastTxt + '. ⬆ You hit the top on every set: go up to ' + nw + ' ' + wUnit(state) + ' and aim for the bottom of the range again.';
+        return target + '. ' + lastTxt + '. ⬆ You hit the top on every set: go up to ' + nw + ' ' + wUnit(state) + (byPlates(state) && platesText(nw) ? ' (' + platesText(nw) + ')' : '') + ' and aim for the bottom of the range again.';
       }
       var nh = nextHard(state, item.ex);
       if (nh) return target + '. ' + lastTxt + '. ⬆ Ready for harder: ' + stepLabel(state, nh) + '.';
       return target + '. ' + lastTxt + '. ⬆ Top of the range: add a set or switch to a harder variation.';
     }
     var lw = lighterWeight(state, item, lastPerf);
-    if (lw != null) return target + '. ' + lastTxt + '. Every set was below the range: ' + (lw === 0 ? 'try it without the dumbbell' : 'go down to ' + lw + ' ' + wUnit(state)) + ' and aim for ' + e.range[0] + ' good reps.';
+    if (lw != null) return target + '. ' + lastTxt + '. Every set was below the range: ' + (lw === 0 ? 'try it without the dumbbell' : 'go down to ' + lw + ' ' + wUnit(state) + (byPlates(state) && platesText(lw) ? ' (' + platesText(lw) + ')' : '')) + ' and aim for ' + e.range[0] + ' good reps.';
     var lowest = Math.min.apply(null, lastPerf.sets.map(Number));
-    if (lowest < e.range[0] && lastPerf.sets.length) return target + '. ' + lastTxt + '. Below the range last time: same again, or use the easier version.';
+    if (lowest < e.range[0] && lastPerf.sets.length) return target + '. ' + lastTxt + '. Below the range last time: same again, or ' + easierText(state, item.ex) + '.';
     return target + '. ' + lastTxt + '. Try to beat it by one rep on at least one set.';
   }
 
@@ -750,11 +882,14 @@
         seen[it.ex] = 1;
         var lp = last(state, it.ex), o = { ex: it.ex, kind: 'new' };
         if (lp) {
-          o.last = lp.sets.join('/') + (lp.w ? ' @ ' + wText(state, lp.w) : '');
-          if (ready(it, lp)) {
+          o.last = lp.sets.join('/') + (lp.w ? ' @ ' + wText(state, lp.w) : '') + (lp.mod ? ' (' + stepLabel(state, lp.mod) + ')' : '');
+          if (switched(state, it.ex, lp)) {
+            o.kind = 'new'; // 904: a variation he just switched to: nothing to build on yet
+            o.to = doingLabel(state, it.ex) || 'the standard version';
+          } else if (ready(it, lp)) {
             o.kind = 'up';
             var nw = nextWeight(state, it, lp);
-            o.to = nw != null ? nw + ' ' + wUnit(state) : (nextHard(state, it.ex) || 'add a set or a harder variation');
+            o.to = nw != null ? nw + ' ' + wUnit(state) : (stepLabel(state, nextHard(state, it.ex)) || 'add a set or a harder variation');
           } else {
             var lw = lighterWeight(state, it, lp);
             if (lw != null) { o.kind = 'down'; o.to = lw === 0 ? 'no dumbbell' : lw + ' ' + wUnit(state); }
@@ -1058,7 +1193,7 @@
     if (!s || typeof s !== 'object' || !Array.isArray(s.sessions)) return null;
     var d = defaults(), isDate = WLD.isDate;
     d.equipment = s.equipment === 'adjustable' ? 'adjustable' : 'fixed10';
-    if (s.bench === true) d.bench = true;
+    if (s.bench === false) d.bench = false;
     if (s.weightStep === 2.5 || s.weightStep === 5) d.weightStep = s.weightStep;
     if (s.unit === 'kg') d.unit = 'kg';
     if (KG_STEPS.indexOf(s.weightStepKg) >= 0) d.weightStepKg = s.weightStepKg;
@@ -1089,8 +1224,7 @@
       var ses = { id: String(x.id || newId()), date: x.date, day: x.day, start: String(x.start || ''), end: x.end ? String(x.end) : null,
         sets: x.sets.filter(function (t) { return t && EX[t.ex] && typeof t.val === 'number' && isFinite(t.val) && t.val > 0; }).map(function (t) {
           var o = { i: +t.i || 0, ex: t.ex, n: +t.n || 1, val: t.val, w: typeof t.w === 'number' ? cleanWeight(t.w) : null, at: String(t.at || '') };
-          var tm = cleanMod(t.mod);
-          if (tm) o.mod = tm;
+          if (typeof t.mod === 'string') o.mod = cleanMod(t.mod);
           if (typeof t.edited === 'string' && !isNaN(Date.parse(t.edited))) o.edited = t.edited;
           return o;
         }) };
@@ -1111,27 +1245,33 @@
       var aDaysMap = {};
       (Array.isArray(s.archive.days) ? s.archive.days : []).slice(-4000).forEach(function (dt) { if (isDate(dt)) aDaysMap[dt] = 1; });
       var aDays = Object.keys(aDaysMap).sort();
-      var aBests = {};
-      if (s.archive.bests && typeof s.archive.bests === 'object') {
-        Object.keys(s.archive.bests).forEach(function (k) {
-          if (!Object.prototype.hasOwnProperty.call(EX, k)) return;
-          var b = s.archive.bests[k];
-          if (b && typeof b === 'object' && typeof b.val === 'number' && isFinite(b.val) && b.val > 0 && isDate(b.date)) {
-            var ab = { val: b.val, w: typeof b.w === 'number' && b.w > 0 ? cleanWeight(b.w) : null, date: b.date };
-            var bm = cleanMod(b.mod);
-            if (bm) ab.mod = bm;
-            aBests[k] = ab;
-          }
+      var aBests = {}, aMods = {};
+      var okBest = function (b) {
+        if (!(b && typeof b === 'object' && typeof b.val === 'number' && isFinite(b.val) && b.val > 0 && isDate(b.date))) return null;
+        var ab = { val: b.val, w: typeof b.w === 'number' && b.w > 0 ? cleanWeight(b.w) : null, date: b.date };
+        var bm = cleanMod(b.mod);
+        if (bm) ab.mod = bm;
+        return ab;
+      };
+      var eachEx = function (o, fn) { if (o && typeof o === 'object') Object.keys(o).forEach(function (k) { if (Object.prototype.hasOwnProperty.call(EX, k)) fn(k, o[k]); }); };
+      eachEx(s.archive.bests, function (k, b) { b = okBest(b); if (b) aBests[k] = b; });
+      eachEx(s.archive.modBests, function (k, by) {
+        if (!by || typeof by !== 'object') return;
+        Object.keys(by).slice(0, 12).forEach(function (m) {
+          var b = okBest(by[m]); if (!b) return;
+          if (!aMods[k]) aMods[k] = {};
+          aMods[k][cleanMod(b.mod)] = b;
         });
-      }
+      });
       if (aDays.length || Object.keys(aBests).length) d.archive = { days: aDays, bests: aBests };
+      if (d.archive && Object.keys(aMods).length) d.archive.modBests = aMods;
     }
     return d;
   }
 
   var api = { items: items, offerQuick: offerQuick, isQuick: isQuick, setQuick: setQuick, adviceKinds: adviceKinds, lastDoneAt: lastDoneAt, fourWeeks: fourWeeks, SORE_LEVELS: SORE_LEVELS, askSore: askSore, setSore: setSore, soreOn: soreOn, targetOf: targetOf, offerTwo: offerTwo, REST_REASONS: REST_REASONS, restOn: restOn, logRest: logRest, clearRest: clearRest, restThisWeek: restThisWeek, askDumbbells: askDumbbells, today: today, EX: EX, PROGRAM: PROGRAM, ORDER: ORDER, WEEK_TARGET: WEEK_TARGET, ARCHIVE_DAYS: ARCHIVE_DAYS, defaults: defaults, nextDay: nextDay, openSession: openSession, activeTime: activeTime, finishedToday: finishedToday, reopen: reopen, editSet: editSet,
     editPastSet: editPastSet, recentFinished: recentFinished, startSession: startSession, endSession: endSession, compact: compact, restInfo: restInfo, stampAt: stampAt, suggest: suggest, progressOf: progressOf, leftOpen: leftOpen, closeAsIs: closeAsIs, closeLeft: closeLeft, fillRest: fillRest, unfill: unfill, logSet: logSet, undoSet: undoSet, performances: performances, variations: variations,
-    last: last, bestSet: bestSet, ready: ready, hardSteps: hardSteps, hardLevel: hardLevel, nextHard: nextHard, setHard: setHard, doingText: doingText, doingLabel: doingLabel, cueFor: cueFor, stepLabel: stepLabel, BENCH_CUES: BENCH_CUES, KG_STEPS: KG_STEPS, stepFor: stepFor, LB_PER_KG: LB_PER_KG, wUnit: wUnit, showW: showW, toLb: toLb, wText: wText, stepKg: stepKg, nextWeight: nextWeight, lighterWeight: lighterWeight, advice: advice, weekStats: weekStats, weekVolume: weekVolume, volumeAdvice: volumeAdvice, AREA: AREA, AREAS: AREAS, coach: coach, parseCsv: parseCsv, importSheetCsv: importSheetCsv,
+    last: last, bestSet: bestSet, ready: ready, hardSteps: hardSteps, hardLevel: hardLevel, nextHard: nextHard, setHard: setHard, doingText: doingText, doingLabel: doingLabel, switched: switched, lastSame: lastSame, modThen: modThen, untagged: untagged, tagPast: tagPast, hasBench: hasBench, byPlates: byPlates, plateLoad: plateLoad, platesText: platesText, PLATE_LOADS: PLATE_LOADS, cueFor: cueFor, stepLabel: stepLabel, BENCH_CUES: BENCH_CUES, KG_STEPS: KG_STEPS, stepFor: stepFor, LB_PER_KG: LB_PER_KG, wUnit: wUnit, showW: showW, toLb: toLb, wText: wText, stepKg: stepKg, nextWeight: nextWeight, lighterWeight: lighterWeight, advice: advice, weekStats: weekStats, weekVolume: weekVolume, volumeAdvice: volumeAdvice, AREA: AREA, AREAS: AREAS, coach: coach, parseCsv: parseCsv, importSheetCsv: importSheetCsv,
     AGE_NORMS: AGE_NORMS, cleanAge: cleanAge, ageBracket: ageBracket, benchmark: benchmark, weeklyTrend: weeklyTrend, exerciseSeries: exerciseSeries,
     validate: validate, iso: iso };
   root.WorkoutCore = api;

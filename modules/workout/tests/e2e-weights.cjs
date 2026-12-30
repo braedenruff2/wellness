@@ -44,7 +44,7 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.click('[data-wunit="kg"]');
     assert.strictEqual(await page.getAttribute('[data-wunit="kg"]', 'aria-pressed'), 'true');
     assert.ok(await page.isVisible('[data-wstepkg="auto"]'), 'kg jump chips');
-    assert.ok(/usually 2 kg, or 1 kg/.test(await page.textContent('main')), '779: Why this plan in kg');
+    assert.ok(/the next weight your plates make/.test(await page.textContent('main')), '779: Why this plan in kg');
     for (const sel of ['[data-wunit="kg"]', '[data-wunit="lb"]', '[data-wstepkg="2.5"]']) {
       const b = await page.locator(sel).boundingBox();
       assert.ok(b.height >= 44 && b.width >= 44, sel + ' is a 44 px target: ' + JSON.stringify(b));
@@ -147,18 +147,19 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0);
     await page.setViewportSize({ width: 412, height: 860 });
   });
-  await t.step('bench toggle updates Today cues and 1.5/3 kg steps appear with plate pairing note', async () => {
+  await t.step('bench (on unless he says no) in the cues; weights by his plates, with the pairing note', async () => {
     await setState({ equipment: 'adjustable', unit: 'kg', weights: {}, sessions: [], history: [], next: { Pushups: 'feet on a chair' } });
     await page.goto(base + '#workout/settings'); await page.reload();
-    assert.ok(await page.isVisible('[data-wstepkg="1.5"]'));
-    assert.ok(await page.isVisible('[data-wstepkg="3"]'));
-    assert.ok(/2×1\.5 = 3 kg/.test(await page.textContent('#wo-plate-note')));
-    for (const sel of ['[data-bench="0"]', '[data-bench="1"]', '[data-wstepkg="1.5"]', '[data-wstepkg="3"]']) {
+    assert.strictEqual(await page.getAttribute('[data-wstepkg="auto"]', 'aria-pressed'), 'true');
+    assert.ok(/3, 5, 6, 8, 10, 11, 13 or 16 kg/.test(await page.textContent('#wo-plate-note')));
+    assert.strictEqual(await page.getAttribute('[data-bench="1"]', 'aria-pressed'), 'true');
+    await page.click('[data-bench="0"]');
+    assert.ok(/feet on a chair/.test(await page.textContent('main')) && !/your bench/.test(await page.textContent('main')), 'No bench: a chair again');
+    assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('wl.workout.v1')).bench), false);
+    for (const sel of ['[data-bench="0"]', '[data-bench="1"]', '[data-wstepkg="auto"]']) {
       const bb = await page.locator(sel).boundingBox();
       assert.ok(bb.height >= 44 && bb.width >= 44, sel + ' 44 px: ' + JSON.stringify(bb));
     }
-    await page.click('[data-wstepkg="3"]');
-    assert.strictEqual(await page.getAttribute('[data-wstepkg="3"]', 'aria-pressed'), 'true');
     await page.click('[data-bench="1"]');
     assert.strictEqual(await page.getAttribute('[data-bench="1"]', 'aria-pressed'), 'true');
     assert.ok(/feet on your bench/.test(await page.textContent('main')), 'Setup shows bench label');
@@ -170,8 +171,7 @@ const Wb = require('../../../tests/lib/web.cjs');
     // Canonical stored string in state.next stays unchanged
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.workout.v1')));
     assert.strictEqual(saved.next.Pushups, 'feet on a chair');
-    assert.strictEqual(saved.bench, true);
-    assert.strictEqual(saved.weightStepKg, 3);
+    assert.strictEqual(saved.bench, undefined);
   });
   await t.step('variation-aware progress graph, plates-only note, and Fix a past set variation selector', async () => {
     const s1 = { id: 'p1', date: '2026-12-08', day: 'A', start: at(8, 17), end: at(8, 18), sets: [
@@ -209,6 +209,43 @@ const Wb = require('../../../tests/lib/web.cjs');
     await page.click(box + ' .pf-save');
     const w = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.workout.v1')));
     assert.strictEqual(w.sessions.find((x) => x.id === 'p3').sets[1].mod, 'feet on a chair');
+  });
+  await t.step('904: earlier workouts: a guess per workout, one Save, the graph keeps the versions apart (320 px, 1.3x, light/dark/night)', async () => {
+    const mk = (d, v) => ({ id: 'q' + d, date: '2026-12-' + String(d).padStart(2, '0'), day: 'A', start: at(d, 17), end: at(d, 18), sets: v.map((x, k) => ({ i: 1, ex: 'Pushups', n: k + 1, val: x, w: null, at: new Date(2026, 11, d, 17, k).toISOString() })) });
+    await setState({ equipment: 'adjustable', unit: 'kg', age: 30, weights: {}, history: [], next: { Pushups: 'close-grip (diamond) pushups' }, sessions: [mk(2, [20, 20, 20]), mk(4, [10, 10, 10]), mk(6, [15, 15, 15]), mk(8, [20, 20, 20]), mk(10, [5, 5, 5])] });
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto(base + '#workout/history'); await page.reload(); await page.waitForSelector('#wo-tag');
+    assert.strictEqual(await page.locator('#wo-tag select').nth(4).evaluate((x) => x.selectedOptions[0].textContent), 'Feet up + diamond');
+    for (const th of ['light', 'dark', 'night']) {
+      await page.evaluate((x) => { document.documentElement.dataset.theme = x; document.documentElement.style.fontSize = '130%'; }, th);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), th + ': no sideways scroll');
+      const small = await page.evaluate(() => [...document.querySelectorAll('#wo-tag select, #wo-tag button, #wo-chart-vars button')].filter((x) => x.getBoundingClientRect().height < 43.5).length);
+      assert.strictEqual(small, 0, th + ': 44 px targets');
+      if (process.env.SHOTS) await page.locator('#wo-tag').screenshot({ path: process.env.SHOTS + '/tag-' + th + '.png' });
+    }
+    assert.deepStrictEqual(await page.$$eval('#wo-tag select', (l) => l.map((x) => x.selectedIndex)), [0, 1, 1, 1, 2]);
+    await page.locator('#wo-tag select').nth(1).selectOption({ index: 0 }); // he knows better about one of them
+    await page.click('[data-wo-var="__all__"]').catch(() => {});
+    await page.evaluate(() => WL.modules.workout && document.querySelector('#wo-chart-ex').onchange()); // the graph redrawn meanwhile
+    assert.strictEqual(await page.locator('#wo-tag select').nth(1).evaluate((x) => x.selectedIndex), 0, 'his choice is kept');
+    await page.click('#wo-tag-save');
+    assert.strictEqual(await page.locator('#wo-tag').count(), 0);
+    assert.strictEqual(await page.locator('[data-wo-var]').count(), 4, 'All + three versions');
+    assert.strictEqual(await page.locator('#wo-ex-svg polyline').count(), 2, 'a line for each run, none down to the diamond one');
+    if (process.env.SHOTS) await page.locator('#wo-chart-card').screenshot({ path: process.env.SHOTS + '/chart.png' });
+    const w = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.workout.v1')).sessions.map((x) => x.sets[2].mod));
+    assert.deepStrictEqual(w, ['', '', 'feet on a chair', 'feet on a chair', 'feet on a chair + close-grip (diamond) pushups']);
+    await page.reload(); await page.waitForSelector('#wo-chart-card');
+    assert.strictEqual(await page.locator('#wo-tag').count(), 0, 'asked once');
+    // fixing the reps of a set whose version isn't recorded doesn't call it standard
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('wl.workout.v1')); s.sessions[4].sets.forEach((x) => { delete x.mod; }); localStorage.setItem('wl.workout.v1', JSON.stringify(s)); });
+    await page.reload(); await page.waitForSelector('#wo-pastfix'); await page.click('#wo-pastfix summary');
+    await page.click('.wo-pf[data-ses="q10"] [data-pfix="0"]');
+    assert.strictEqual(await page.locator('.pf-mod').evaluate((x) => x.selectedOptions[0].textContent), 'Version not recorded');
+    await page.fill('.pf-val', '6'); await page.click('.pf-save');
+    const q = await page.evaluate(() => JSON.parse(localStorage.getItem('wl.workout.v1')).sessions[4].sets[0]);
+    assert.ok(q.val === 6 && !('mod' in q), JSON.stringify(q));
+    await page.setViewportSize({ width: 412, height: 860 });
   });
   await t.step('no overflow, no errors', async () => {
     await t.noOverflow(['#workout', '#workout/history', '#workout/settings']);

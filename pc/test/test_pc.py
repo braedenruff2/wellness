@@ -459,6 +459,12 @@ rests = [e for e in W.recent_events(7) if e["id"].startswith("workout/rest/")]
 check("rest day: the undone one and its /x are dropped", [e["data"]["why"] for e in rests] == ["Busy day"], rests)
 summ = W.summarize(7)
 check("summary: rest days named as not missed", "rest days he logged on purpose (not missed workouts): " + today + " Busy day" in summ and "Tired" not in summ, summ)
+# 904: fewer reps of a harder version are labelled, so the plan doesn't read them as getting weaker
+req("POST", "/v1/activity", {"events": [
+    {"id": f"workout/s904/{i}", "at": today + f"T20:1{i}:00-04:00", "part": "workout", "kind": "set", "data": dict({"ex": "Pushups", "n": i, "val": v}, **({"mod": m} if m else {}))}
+    for i, (v, m) in enumerate([(20, ""), (19, ""), (6, "diamond"), (5, "diamond")])]}, token=token)
+summ904 = W.summarize(7)
+check("904 summary: each run of a version is labelled", "Pushups: 20, 19 [standard], 6, 5 [diamond]" in summ904, summ904)
 # 894: a 15-minute workout (the app's one-round version) is named as a full workout he chose
 check("894 summary: no 15-minute line without one", "15-minute versions" not in summ, summ)
 req("POST", "/v1/activity", {"events": [
