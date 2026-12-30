@@ -932,3 +932,4 @@
 - 11:45 AST: APK 0.1.20261230.1540 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 907.
 - Check on the phone: Move > Log or edit an earlier day > See all previous days.
 - 2026-12-30 12:20 AST: Tagalog pack 2026-12-30 (week 6, "Bagong simula: little and often"): a light restart week, 7 short lessons (6-8 words, 7-8 exercises), new: rin/din, ngayong taon, video-call lines; review: baka/minsan/madalas, hindi/wala + pronoun, kasama ko, gusto kong + base form, ng/ang. checkPack + lintPack clean; full suite 175/175, none skipped (ANDROID_JAR set).
+- 12:45 AST: flaky, not caused by the pack: modules/cook/tests/e2e-cloud-ai.cjs step 676 timed out once (waitForSelector '#ck-chat-wait #ck-chat-check', 30 s) in a second full-suite run under load; passed in the first full run and 3/3 alone. Worth a longer wait or a sturdier signal there.
