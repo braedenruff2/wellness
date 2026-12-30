@@ -381,12 +381,12 @@
     for (var w = 0; w < 4; w++) {
       h += '<div class="wk4-row" role="list" aria-label="' + (w === 3 ? 'This week' : w === 2 ? 'Last week' : (3 - w) + ' weeks ago') + '">';
       days.slice(w * 7, w * 7 + 7).forEach(function (d) {
-        var label = name(d.date) + ': ' + (d.kind === 'workout' ? 'workout' : d.kind === 'rest' ? 'rest day (' + d.why.toLowerCase() + ')' : d.kind === 'future' ? 'still to come' : 'nothing logged');
-        h += '<span role="listitem" class="wk4-d wk4-' + d.kind + '" title="' + esc(label) + '" aria-label="' + esc(label) + '">' + (d.kind === 'rest' ? 'R' : '') + '</span>';
+        var label = name(d.date) + ': ' + (d.kind === 'workout' ? (d.quick ? '15-minute workout' : 'workout') : d.kind === 'rest' ? 'rest day (' + d.why.toLowerCase() + ')' : d.kind === 'future' ? 'still to come' : 'nothing logged');
+        h += '<span role="listitem" class="wk4-d wk4-' + d.kind + '" title="' + esc(label) + '" aria-label="' + esc(label) + '">' + (d.kind === 'rest' ? 'R' : d.quick ? '15' : '') + '</span>';
       });
       h += '</div>';
     }
-    return h + '<p class="meta" style="margin:.3em 0 0"><span class="wk4-d wk4-workout wk4-key" aria-hidden="true"></span> workout · <span class="wk4-d wk4-rest wk4-key" aria-hidden="true">R</span> rest day you chose</p></div>';
+    return h + '<p class="meta" style="margin:.3em 0 0"><span class="wk4-d wk4-workout wk4-key" aria-hidden="true"></span> workout · ' + (days.some(function (d) { return d.quick; }) ? '<span class="wk4-d wk4-workout wk4-key" aria-hidden="true">15</span> 15-minute version · ' : '') + '<span class="wk4-d wk4-rest wk4-key" aria-hidden="true">R</span> rest day you chose</p></div>';
   }
 
   function shortDate(iso) {
@@ -611,12 +611,17 @@
         var showMod = W.hardSteps(set.ex).length > 0 || !!set.mod;
         var modWas = typeof set.mod === 'string' ? set.mod : '__none__', mOpts = showMod ? modChoices(set.ex, set.mod || '') : [];
         if (showMod && modWas === '__none__') mOpts.unshift({ val: '__none__', label: 'Version not recorded' });
+        // 906: the other sets of this exercise that day with the same version: changed along with it unless he unticks
+        var sibs = ses.sets.filter(function (x) { return x !== set && x.ex === set.ex && (typeof x.mod === 'string' ? x.mod : '__none__') === modWas; });
         row.hidden = false;
         row.innerHTML = '<div class="row" style="flex-wrap:wrap"><span class="meta">' + esc(set.ex + ' set ' + set.n) + '</span><input type="number" inputmode="numeric" class="pf-val" value="' + esc(set.val) + '" aria-label="Fixed number">' +
           (showWt ? '<input type="number" inputmode="decimal" class="pf-wt" value="' + esc(set.w != null ? W.showW(S, set.w) : '') + '" aria-label="Weight in ' + U + '"><span class="meta">' + U + '</span>' : '') +
-          (showMod ? '<select class="pf-mod" aria-label="Variation">' + mOpts.map(function (o) { return '<option value="' + esc(o.val) + '"' + (modWas === o.val ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join('') + '</select>' : '') +
+          (showMod ? '<select class="pf-mod" aria-label="Variation">' + mOpts.map(function (o) { return '<option value="' + esc(o.val) + '"' + (modWas === o.val ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join('') + '</select>' +
+            (sibs.length ? '<label class="pf-all row" style="flex-basis:100%;min-height:44px" hidden><input type="checkbox" checked style="min-width:20px;min-height:20px"> <span>All ' + (sibs.length + 1) + ' sets that day</span></label>' : '') : '') +
           '<button class="primary pf-save">Save</button><button class="pf-del">Remove</button><button class="link pf-cancel">Cancel</button></div>';
         var v = row.querySelector('.pf-val'), wt = row.querySelector('.pf-wt'), modEl = row.querySelector('.pf-mod');
+        var all = row.querySelector('.pf-all');
+        if (all) { all.style.display = 'none'; modEl.onchange = function () { all.hidden = modEl.value === modWas; all.style.display = all.hidden ? 'none' : ''; }; }
         v.focus(); v.select();
         var redraw = function (toast) {
           var y = window.scrollY; pastOpen = true; view.innerHTML = history(); wireHistory(); window.scrollTo(0, y);
@@ -626,8 +631,11 @@
         };
         row.querySelector('.pf-save').onclick = function () {
           if (!(+v.value > 0)) { v.focus(); return; }
-          W.editPastSet(S, id, j, v.value, wt ? W.toLb(S, wt.value) : undefined, new Date(), modEl && modEl.value !== modWas ? modEl.value : undefined); save();
-          redraw('Set fixed: ' + (+v.value) + (wt && wt.value !== '' ? ' @ ' + wt.value + ' ' + U : ''));
+          var to = modEl && modEl.value !== modWas ? modEl.value : undefined, many = to !== undefined && all && all.querySelector('input').checked;
+          W.editPastSet(S, id, j, v.value, wt ? W.toLb(S, wt.value) : undefined, new Date(), to);
+          if (many) sibs.forEach(function (x) { W.editPastSet(S, id, ses.sets.indexOf(x), x.val, undefined, new Date(), to); });
+          save();
+          redraw(many ? 'All ' + (sibs.length + 1) + ' sets: ' + varName(to) : 'Set fixed: ' + (+v.value) + (wt && wt.value !== '' ? ' @ ' + wt.value + ' ' + U : ''));
         };
         // 782: a finished workout has no Undo, so Remove asks for a second tap within 4 s (the PC log drops a removed set)
         var del = row.querySelector('.pf-del'), armT = null;

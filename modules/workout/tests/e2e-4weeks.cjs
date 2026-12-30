@@ -27,6 +27,25 @@ const Wb = require('../../../tests/lib/web.cjs');
     const main = await page.textContent('main');
     assert.ok(!/in a row/.test(main.split('workout days logged')[1] || ''), 'the 4-week row counts no streaks');
   });
+  await t.step('897: a 15-minute workout is a workout day marked 15; a full one the same day wins', async () => {
+    const q = (d) => Object.assign(set(d), { quick: true });
+    await page.evaluate((s) => localStorage.setItem('wl.workout.v1', JSON.stringify(s)), { equipment: 'fixed10', weights: {}, history: [], next: {},
+      sessions: [q('2026-11-17'), set('2026-11-19'), Object.assign(q('2026-11-19'), { id: 'x2' })], rest: { '2026-11-21': { why: 'Busy day', at: '2026-11-21T23:00:00.000Z' } } });
+    await page.reload(); await page.waitForSelector('#wo-4w');
+    const d = await page.$$eval('#wo-4w .wk4-row[role=list] .wk4-workout', (l) => l.map((x) => [x.textContent, /15-minute workout/.test(x.getAttribute('aria-label'))]));
+    assert.deepStrictEqual(d, [['15', true], ['', false]]);
+    assert.ok(/15-minute version/.test(await page.textContent('#wo-4w')));
+    for (const theme of ['light', 'dark', 'night']) {
+      await look(1.3, theme); await page.reload(); await page.waitForSelector('#wo-4w');
+      const r = await page.evaluate(() => {
+        const e = document.querySelector('#wo-4w .wk4-row[role=list] .wk4-workout'), c = getComputedStyle(e);
+        const lum = (s) => { const v = s.match(/[\d.]+/g).slice(0, 3).map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+        const a = lum(c.color), b = lum(c.backgroundColor);
+        return { ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), fits: e.scrollWidth <= e.clientWidth + 1 };
+      });
+      assert.ok(r.ratio >= 4.5 && r.fits, theme + ' ' + JSON.stringify(r));
+    }
+  });
   for (const theme of ['light', 'dark', 'night']) {
     await t.step(theme + ': the R and the filled squares stand out from the card', async () => {
       await look(1, theme); await page.reload(); await page.waitForSelector('#wo-4w');

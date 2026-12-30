@@ -133,6 +133,21 @@ test('870: a queued weekly-plan with moveAdvice (863) fills {{moveadvice}}; one 
   assert.ok(p2.includes('none sent (older app)'));
   for (const p of [p1, p2]) assert.ok(!/\{\{[a-z]+\}\}/.test(p), 'no placeholder left');
 });
+test('879: the cloud weekly plan knows the same workout facts as the PC\'s: sets with weight and version, rest days, soreness, his weekly target', () => {
+  const s = JSON.parse(JSON.stringify(sync)); s.acked = [];
+  const day = (d, k) => '2026-11-' + d + 'T17:0' + k + ':00.000Z';
+  s.stores['wl.workout.v1'] = JSON.stringify({ equipment: 'adjustable', target: 2, weights: {}, next: {}, history: [],
+    sore: { '2026-11-20': { level: 'A bit', at: day(20, 0) } }, rest: { '2026-11-19': { why: 'Busy day', at: day(19, 0) } },
+    sessions: [{ id: 'w1', date: '2026-11-18', day: 'A', start: day(18, 0), end: day(18, 9), sets: [
+      { i: 0, ex: 'Bulgarian Split Squats', n: 1, val: 12, w: 17.637, mod: '', at: day(18, 1) },
+      { i: 1, ex: 'Pushups', n: 1, val: 20, w: null, mod: '', at: day(18, 2) }, { i: 1, ex: 'Pushups', n: 2, val: 6, w: null, mod: 'feet on a chair', at: day(18, 3) }] }] });
+  s.requests = [{ id: 'wf1', task: 'weekly-plan', input: { checkins: {}, feedback: [] }, at: now.toISOString() }];
+  const f = path.join(work, 'wf-sync.json'); fs.writeFileSync(f, JSON.stringify(s));
+  const w = path.join(work, 'wf'); T.prepare(f, w, now);
+  const p = fs.readFileSync(path.join(w, 'wf1.prompt.md'), 'utf8');
+  for (const x of ['Bulgarian Split Squats: 12@17.6lb', 'Pushups: 20 [standard], 6 [feet on a chair]', '2026-11-19 Busy day', '2026-11-20 A bit', 'he aims for 2 workouts a week'])
+    assert.ok(p.includes(x), x + '\n' + (p.match(/- workout.*/) || [''])[0]);
+});
 fs.rmSync(work, { recursive: true, force: true });
 test('ack-notes: the unread autopilot notes become one notes-ack row the phone reads back; none -> no row', () => {
   const w = fs.mkdtempSync(path.join(os.tmpdir(), 'cloud-notes-'));

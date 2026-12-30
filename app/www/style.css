@@ -217,7 +217,7 @@ summary { min-height: 44px; box-sizing: border-box; padding: 10px 0; cursor: poi
 .wk4-row { display: grid; grid-template-columns: repeat(7, 26px); gap: 6px; margin-bottom: 6px; }
 .wk4-head span { text-align: center; }
 .wk4-d { width: 26px; height: 26px; border-radius: 6px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: var(--accent); vertical-align: middle; }
-.wk4-workout { background: var(--accent); }
+.wk4-workout { background: var(--accent); color: var(--accent-ink); }
 .wk4-rest { border: 2px solid var(--accent); }
 .wk4-none { border: 1px solid var(--line); }
 .wk4-future { border: 1px dashed var(--line); opacity: .5; }
