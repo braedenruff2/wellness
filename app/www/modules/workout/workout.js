@@ -153,7 +153,7 @@
         (undoable ? '<span class="grow">Filled in ' + filled.sets.length + ' set' + (filled.sets.length === 1 ? '' : 's') + ' with last time’s numbers. Fix any that were different, then Finish.</span><button id="wo-unfill">Undo</button>'
           : !pr || pr.done < pr.total ? '<button id="wo-fill">' + (pr && pr.done ? 'I did the rest: fill it in like last time' : 'I did it all: fill it in like last time') + '</button>' : '<span class="meta">Every set is logged. Finish when it looks right.</span>') + '</div></div>';
     } else h += '<p class="meta ui">Warm up 2 minutes first: march on the spot, arm circles, 10 easy squats. Letters are supersets: one set of each, then rest.</p>';
-    if (W.offerPress(S, day, open)) h += '<div class="card ui" id="wo-press"><p><b>Use your bench for chest?</b> Day C can have the dumbbell bench press instead of pushups, so chest gets heavier by adding plates. Pushups stay on Day A.</p>' +
+    if (W.offerPress(S, day, open)) h += '<div class="card ui" id="wo-press"><p><b>Use your bench for chest?</b> Day C can have the dumbbell bench press instead of pushups, so you can keep making it harder by adding weight. Pushups stay on Day A.</p>' +
       '<div class="row"><button class="primary" id="wo-press-yes">Yes, bench press</button><button id="wo-press-no">Keep pushups</button></div></div>';
     var groupSeen = {};
     its.forEach(function (it, idx) {
