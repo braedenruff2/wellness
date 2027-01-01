@@ -167,6 +167,8 @@
     } else h += '<p class="meta ui">Warm up 2 minutes first: march on the spot, arm circles, 10 easy squats. Letters are supersets: one set of each, then rest.</p>';
     if (W.offerPress(S, day, open)) h += '<div class="card ui" id="wo-press"><p><b>Use your bench for chest?</b> Day C can have the dumbbell bench press instead of pushups, so you can keep making it harder by adding weight. Pushups stay on Day A.</p>' +
       '<div class="row"><button class="primary" id="wo-press-yes">Yes, bench press</button><button id="wo-press-no">Keep pushups</button></div></div>';
+    if (!open && !past && S.sessions.length && W.askBands(S)) h += '<div class="card ui" id="wo-bandask"><p><b>Use your resistance bands?</b> Which kind are they? One move changes to a band move, and it gets harder by going up a band.</p>' +
+      '<div class="chips">' + BAND_LABELS.map(function (o) { return '<button class="chip" data-bandkind="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '<button class="chip" data-bandkind="">Not now</button></div></div>';
     var groupSeen = {};
     its.forEach(function (it, idx) {
       var e = W.EX[it.ex], lp = W.last(S, it.ex, open && open.id, past);
@@ -191,7 +193,7 @@
         '<details class="ui"><summary class="meta">How</summary><p class="meta">' + esc(W.cueFor(S, it.ex)) + (W.doingText(S, it.ex) ? ' Now doing: ' + esc(W.doingLabel(S, it.ex)) + '.' : '') + (window.WLMe ? ' ' + WLMe.fitLink('workout', 'ex:' + it.ex, it.ex + ': ' + W.cueFor(S, it.ex)) : '') + '</p></details>' +
         (full ? '' : '<div class="row ui logrow"><button class="step" data-d="-1" aria-label="One less">−</button><input type="number" inputmode="numeric" class="val" value="' + esc(sg.val) + '" aria-label="' + esc(unit(e)) + '"><button class="step" data-d="1" aria-label="One more">+</button><span class="meta">' + unit(e) + '</span>' +
           (showWtIn ? '<input type="number" inputmode="decimal" class="wt" value="' + esc(w) + '" aria-label="Weight in ' + U + '"><span class="meta">' + U + '</span>' : '') +
-          (past && W.hardSteps(it.ex).length && (W.doingText(S, it.ex) || lp && lp.mod) ? verHtml(it.ex, done, lp) : '') +
+          (e.ladder && !past ? bandHtml(it.ex) : past && W.hardSteps(it.ex).length && (e.ladder || W.doingText(S, it.ex) || lp && lp.mod) ? verHtml(it.ex, done, lp) : '') +
           '<button class="primary logbtn">Log set ' + (done.length + 1) + '</button></div>') + '</div>';
     });
     var fin = !open && W.finishedToday(S, now());
@@ -266,6 +268,10 @@
     var ty = $('#wo-two-yes'); if (ty) ty.onclick = function () { S.target = 2; save(); WL.toast('2 workouts a week'); renderToday(); if (WL.refreshToday) WL.refreshToday(); };
     var py = $('#wo-press-yes'); if (py) py.onclick = function () { S.benchPress = true; save(); renderToday(); var x = $('#ex-1 .logbtn'); if (x) x.focus(); WL.toast('Day C has the bench press now. Change it in Setup.'); };
     var pn = $('#wo-press-no'); if (pn) pn.onclick = function () { S.benchAsked = W.iso(new Date()); save(); renderToday(); var x = $('#ex-1 .logbtn'); if (x) x.focus(); WL.toast('Pushups it is. You can change it in Setup.'); };
+    $$('[data-bandkind]').forEach(function (b) { b.onclick = function () {
+      S.bands = b.dataset.bandkind || false; save(); renderToday(); var x = $('.logbtn'); if (x) x.focus();
+      WL.toast(S.bands ? bandToast() : 'No bands for now. They’re in Setup when you want them.');
+    }; });
     var tn = $('#wo-two-no'); if (tn) tn.onclick = function () { S.twoAsked = W.iso(new Date()); save(); renderToday(); };
     var dn = $('#wo-db-no'); if (dn) dn.onclick = function () { S.dbAsked = W.iso(new Date()); save(); renderToday(); };
     $$('.ex').forEach(function (card) {
@@ -279,6 +285,12 @@
         WL.toast((su.dataset.w ? 'Set to ' + su.dataset.w + ' ' + W.wUnit(S) : 'No dumbbell') + ' · aim for ' + su.dataset.reps + ' reps');
         var lb0 = card.querySelector('.logbtn');
         if (lb0 && lb0.focus) try { lb0.focus(); } catch (e) {}
+      };
+      var bd = card.querySelector('.band');
+      if (bd) bd.onchange = function () {
+        var o = W.openSession(S, now()), ex = W.items(o ? o.day : (dayChoice || W.nextDay(S, now())), false, S, o)[idx].ex, y = window.scrollY;
+        W.setHard(S, ex, bd.selectedIndex); save(); renderToday(); window.scrollTo(0, y);
+        var again = $('#ex-' + idx + ' .band'); if (again) again.focus();
       };
       var lb = card.querySelector('.logbtn');
       if (lb) lb.onclick = function (ev) {
@@ -442,7 +454,8 @@
   }
 
   /* A variation's short name for chips, lists and the graph: "Feet up + diamond". */
-  function varName(mod) {
+  function varName(mod, ex) {
+    if (!mod && ex && W.EX[ex] && W.EX[ex].ladder) mod = W.stdText(ex); // 908: its lightest band
     if (!mod) return 'Standard';
     var t = String(mod).replace(/feet on a chair/g, 'feet up').replace(/close-grip \(diamond\) pushups/g, 'diamond');
     t = W.stepLabel(S, t);
@@ -456,10 +469,31 @@
     return '<select class="ver" aria-label="Which version" style="flex-basis:100%">' + o.map(function (c) {
       return '<option value="' + esc(c.val) + '"' + (c.val === (m === null ? '__none__' : m) ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('') + '</select>';
   }
+  /* 908: which band, on the log row of a band move: his choice is kept for the next sets and workouts. */
+  function bandHtml(ex) {
+    var cur = W.doingText(S, ex);
+    return '<label class="row" style="flex-basis:100%"><span class="meta">Band</span><select class="band grow" aria-label="Which band">' + modChoices(ex, cur).map(function (c) {
+      return '<option value="' + esc(c.val) + '"' + (c.val === cur ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('') + '</select></label>';
+  }
+  var BAND_LABELS = [['loops', 'Long loops'], ['handles', 'Tubes or flat bands'], ['mini', 'Short loops (mini)']];
+  function bandToast() {
+    var on = W.bandSwaps(S).filter(function (b) { return W.bandOn(S, b); });
+    return on.length ? 'Day ' + on[0].day + ' has ' + on[0].to.toLowerCase() + ' now. Change it in Setup.' : 'Your bands are saved. Pick moves for them in Setup.';
+  }
+  function bandSetupHtml() {
+    return '<div class="meta" style="margin:8px 0 4px">Resistance bands</div><div class="chips" id="wo-bands">' +
+      BAND_LABELS.concat([['', 'Not using bands']]).map(function (o) { return '<button class="chip" data-bands="' + o[0] + '" aria-pressed="' + ((W.bandKind(S) || (S.bands === false ? '' : null)) === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
+      W.bandSwaps(S).map(function (b) {
+        var on = W.bandOn(S, b);
+        return '<div class="meta" style="margin:8px 0 4px">' + esc(b.label) + '</div><div class="chips">' + [[0, b.ex], [1, b.to + (b.id === 'down' ? ' (needs a door anchor)' : '')]].map(function (o) {
+          return '<button class="chip" data-bandmove="' + b.id + '" data-on="' + o[0] + '" aria-pressed="' + (on === !!o[0]) + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>';
+      }).join('') +
+      (W.bandKind(S) ? '<p class="meta" id="wo-band-note">Band 1 is your lightest, band 5 your heaviest. Start light, and pick the band on the move itself. Look a band over for nicks before you pull on it.</p>' : '');
+  }
   function modChoices(ex, cur) {
-    var steps = W.hardSteps(ex), out = [{ val: '', label: 'Standard' }];
+    var steps = W.hardSteps(ex), out = [{ val: '', label: varName('', ex) }];
     for (var i = 0; i < steps.length; i++) {
-      var val = steps.slice(0, i + 1).join(' + ');
+      var val = W.stepsText(ex, i + 1);
       out.push({ val: val, label: varName(val) });
     }
     if (cur && !out.some(function (o) { return o.val === cur; })) out.push({ val: cur, label: varName(cur) });
@@ -544,7 +578,7 @@
     }
     vals.forEach(function (v, i) {
       var cx = xAt(i).toFixed(1), cy = yAt(v).toFixed(1), last = i === vals.length - 1, isMod = !!series[i].mod;
-      var tip = shortDate(series[i].date) + ': ' + v + (metric === 'volume' ? ' ' + WU + '·reps' : ' ' + u) + (isMod ? ' · ' + varName(series[i].mod) : hasMods ? ' · Standard' : '');
+      var tip = shortDate(series[i].date) + ': ' + v + (metric === 'volume' ? ' ' + WU + '·reps' : ' ' + u) + (isMod ? ' · ' + varName(series[i].mod) : hasMods ? ' · ' + varName('', ex) : '');
       var fill = isMod && chartVar === '__all__' ? 'var(--card)' : 'var(--accent)';
       var stroke = isMod && chartVar === '__all__' ? 'var(--accent)' : 'var(--card)';
       var sw = isMod && chartVar === '__all__' ? '2' : '1.5';
@@ -566,10 +600,12 @@
     }
     svg += '</svg>';
     var latest = series[series.length - 1], best = W.bestSet(S, ex, chartVar === '__all__' ? undefined : chartVar);
-    var summary = '<p class="meta" style="margin:.45em 0 0">Best set' + (chartVar !== '__all__' ? ' (' + esc(varName(chartVar)) + ')' : '') + ': <b>' + best.val + ' ' + u + (best.w ? ' @ ' + W.wText(S, best.w) : '') + (chartVar === '__all__' && hasMods ? ' (' + esc(varName(best.mod)) + ')' : '') + '</b> · Latest (' + esc(shortDate(latest.date)) + '): ' + latest.sets.join('/') + (latest.w ? ' @ ' + W.wText(S, latest.w) : '') + (latest.mod ? ' (' + esc(varName(latest.mod)) + ')' : '') + '.</p>';
+    var summary = '<p class="meta" style="margin:.45em 0 0">Best set' + (chartVar !== '__all__' ? ' (' + esc(varName(chartVar, ex)) + ')' : '') + ': <b>' + best.val + ' ' + u + (best.w ? ' @ ' + W.wText(S, best.w) : '') + (chartVar === '__all__' && hasMods ? ' (' + esc(varName(best.mod, ex)) + ')' : '') + '</b> · Latest (' + esc(shortDate(latest.date)) + '): ' + latest.sets.join('/') + (latest.w ? ' @ ' + W.wText(S, latest.w) : '') + (latest.mod ? ' (' + esc(varName(latest.mod)) + ')' : '') + '.</p>';
     var note = '';
     if (metric === 'volume') {
       note = '<p class="meta" id="wo-bench-note" style="margin:.25em 0 0">Total volume uses reps × logged weight (one dumbbell, plates only — the handle isn’t counted).</p>';
+    } else if (e.ladder) {
+      note = '<p class="meta" id="wo-bench-note" style="margin:.25em 0 0">Program set target: ' + e.range[0] + '–' + e.range[1] + ' ' + esc(u) + (hasMods ? ', then the next band. Lines break when the band changes.' : ', then the next band.') + '</p>';
     } else if (!isStandardOnly) {
       note = '<p class="meta" id="wo-bench-note" style="margin:.25em 0 0">Age-group averages are for the standard variation only, so modified sets aren’t compared against them.' + (vars.indexOf('') >= 0 ? ' Tap “Standard” above to compare standard sets.' : '') + ' Lines break when the variation changes.</p>';
     } else if (bm && bm.kind === 'age') {
@@ -583,7 +619,7 @@
     var varHtml = vars.length >= 2 ? '<div class="chips" id="wo-chart-vars" role="group" aria-label="Filter by variation" style="margin-top:8px">' +
       '<button class="chip" data-wo-var="__all__" aria-pressed="' + (chartVar === '__all__') + '">All variations</button>' +
       vars.map(function (m) {
-        return '<button class="chip" data-wo-var="' + esc(m) + '" aria-pressed="' + (chartVar === m) + '">' + esc(varName(m)) + '</button>';
+        return '<button class="chip" data-wo-var="' + esc(m) + '" aria-pressed="' + (chartVar === m) + '">' + esc(varName(m, ex)) + '</button>';
       }).join('') + '</div>' : '';
     return '<div class="card ui" id="wo-chart-card"><div class="row" style="margin-bottom:8px"><h3 class="grow" style="margin:0">Progress graph</h3></div>' +
       '<label class="sr" for="wo-chart-ex">Choose exercise to graph</label><select id="wo-chart-ex">' +
@@ -648,7 +684,7 @@
           W.editPastSet(S, id, j, v.value, wt ? W.toLb(S, wt.value) : undefined, new Date(), to);
           if (many) sibs.forEach(function (x) { W.editPastSet(S, id, ses.sets.indexOf(x), x.val, undefined, new Date(), to); });
           save();
-          redraw(many ? 'All ' + (sibs.length + 1) + ' sets: ' + varName(to) : 'Set fixed: ' + (+v.value) + (wt && wt.value !== '' ? ' @ ' + wt.value + ' ' + U : ''));
+          redraw(many ? 'All ' + (sibs.length + 1) + ' sets: ' + varName(to, set.ex) : 'Set fixed: ' + (+v.value) + (wt && wt.value !== '' ? ' @ ' + wt.value + ' ' + U : ''));
         };
         // 782: a finished workout has no Undo, so Remove asks for a second tap within 4 s (the PC log drops a removed set)
         var del = row.querySelector('.pf-del'), armT = null;
@@ -676,10 +712,10 @@
     var parts = g.sets.map(function (x) {
       var s = String(x.val);
       if (!sameW && x.w > 0) s += ' @ ' + W.wText(S, x.w);
-      if (!sameM && typeof x.mod === 'string' && x.mod) s += ' (' + varName(x.mod) + ')';
+      if (!sameM && typeof x.mod === 'string' && (x.mod || e && e.ladder)) s += ' (' + varName(x.mod, g.ex) + ')';
       return s;
     });
-    return '<b>' + esc(g.ex) + '</b>: ' + esc(parts.join(', ') + u + (sameW && w0 > 0 ? ' @ ' + W.wText(S, w0) : '') + (sameM && m0 ? ' (' + varName(m0) + ')' : ''));
+    return '<b>' + esc(g.ex) + '</b>: ' + esc(parts.join(', ') + u + (sameW && w0 > 0 ? ' @ ' + W.wText(S, w0) : '') + (sameM && (m0 || e && e.ladder) ? ' (' + varName(m0, g.ex) + ')' : ''));
   }
   function allDaysHtml() {
     var days = W.allDays(S); if (!days.length) return '';
@@ -780,8 +816,8 @@
         var spRows = mixed ? x.p.filter(function (p) { return (p.mod || '') === lpMod; }) : x.p;
         var tot = spRows.map(function (p) { return p.sets.reduce(function (a, b) { return a + +b; }, 0) * (p.w || 1); });
         h += '<div class="card wo-ex' + (x.n === chartEx ? ' wo-selected' : '') + '" data-area="' + esc(x.area) + '" data-ex="' + esc(x.n) + '"><div class="row"><h3 class="grow" style="margin:0">' + esc(x.n) + '</h3>' + sparkline(tot.slice(-12)) + '</div>' +
-          '<p class="meta ui" style="margin:.3em 0 0">Last ' + esc(lp.date) + ': ' + lp.sets.join('/') + (lp.w ? ' @ ' + W.wText(S, lp.w) : '') + ' ' + unit(e) + (lpMod ? ' (' + esc(varName(lpMod)) + ')' : '') +
-          (best ? ' · best set ' + best.val + (best.w ? ' @ ' + W.wText(S, best.w) : '') + (mixed ? ' (' + esc(varName(best.mod)) + ')' : '') : '') + ' · ' + x.p.length + ' times</p>' +
+          '<p class="meta ui" style="margin:.3em 0 0">Last ' + esc(lp.date) + ': ' + lp.sets.join('/') + (lp.w ? ' @ ' + W.wText(S, lp.w) : '') + ' ' + unit(e) + (lpMod || e.ladder ? ' (' + esc(varName(lpMod, x.n)) + ')' : '') +
+          (best ? ' · best set ' + best.val + (best.w ? ' @ ' + W.wText(S, best.w) : '') + (mixed ? ' (' + esc(varName(best.mod, x.n)) + ')' : '') : '') + ' · ' + x.p.length + ' times</p>' +
           '<div class="row ui" style="margin-top:2px"><button class="link" data-pick-ex="' + esc(x.n) + '">Show on graph</button></div></div>';
       } else if (best) {
         h += '<div class="card wo-ex wo-ex-archived" data-area="' + esc(x.area) + '" data-ex="' + esc(x.n) + '"><div class="row"><h3 class="grow" style="margin:0">' + esc(x.n) + '</h3></div>' +
@@ -856,12 +892,13 @@
   }
 
   function settings() {
-    var h = subnav('settings') + '<h1>Setup</h1><div class="card ui"><h3>Dumbbells &amp; bench</h3><div class="chips">' +
+    var h = subnav('settings') + '<h1>Setup</h1><div class="card ui"><h3>Your equipment</h3><div class="chips">' +
       [['fixed10', 'One pair of 10 lb' + (W.wUnit(S) === 'kg' ? ' (4.5 kg)' : '')], ['adjustable', 'Adjustable']].map(function (o) { return '<button class="chip" data-eq="' + o[0] + '" aria-pressed="' + (S.equipment === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
       '<div class="meta" style="margin:8px 0 4px">Bench</div><div class="chips" id="wo-bench">' +
         [['1', 'Workout bench'], ['0', 'No bench']].map(function (o) { return '<button class="chip" data-bench="' + o[0] + '" aria-pressed="' + (W.hasBench(S) === (o[0] === '1')) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
       (W.hasBench(S) ? '<div class="meta" style="margin:8px 0 4px">Chest on Day C</div><div class="chips" id="wo-chest">' +
         [['0', 'Pushups'], ['1', 'Dumbbell bench press']].map(function (o) { return '<button class="chip" data-press="' + o[0] + '" aria-pressed="' + (W.pressOn(S) === (o[0] === '1')) + '">' + o[1] + '</button>'; }).join('') + '</div>' : '') +
+      bandSetupHtml() +
       '<div class="meta" style="margin:8px 0 4px">Weights in</div><div class="chips" id="wo-unit">' +
         [['lb', 'lb'], ['kg', 'kg']].map(function (o) { return '<button class="chip" style="min-width:44px" data-wunit="' + o[0] + '" aria-pressed="' + (W.wUnit(S) === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>' +
       (S.equipment === 'adjustable' && W.wUnit(S) === 'lb' ? '<div class="meta" style="margin:8px 0 4px">Weight jump per dumbbell</div><div class="chips">' +
@@ -884,7 +921,7 @@
       '<button id="wo-age-save">Save</button>' + (S.age ? '<button class="link" id="wo-age-clear">Clear</button>' : '') + '</div>' +
       '<p class="meta" style="margin:.4em 0 0">Stays only on this phone. Shows an age-group average line on Move Progress graphs (general fitness reference, not medical advice).</p></div>';
     h += '<div class="card ui"><h3>Harder versions you’ve switched to</h3><p class="meta">When the app says “ready for harder” and you make the switch, tick it so it stops suggesting it.</p><ul class="list">' +
-      Object.keys(W.EX).filter(function (n) { return W.hardSteps(n).length && (n !== 'Dumbbell Bench Press' || W.pressOn(S)); }).map(function (n) {
+      Object.keys(W.EX).filter(function (n) { return W.hardSteps(n).length && !W.EX[n].ladder && (n !== 'Dumbbell Bench Press' || W.pressOn(S)); }).map(function (n) {
         var steps = W.hardSteps(n), lvl = W.hardLevel(S, n);
         return steps.map(function (step, idx) {
           var stepNum = idx + 1, on = lvl >= stepNum;
@@ -906,6 +943,8 @@
     $$('[data-eq]').forEach(function (b) { b.onclick = function () { S.equipment = b.dataset.eq; save(); route(['settings']); }; });
     $$('[data-bench]').forEach(function (b) { b.onclick = function () { if (b.dataset.bench === '1') delete S.bench; else S.bench = false; save(); route(['settings']); WL.toast(W.hasBench(S) ? 'Moves use your bench' : 'Moves use a chair or the floor'); }; });
     $$('[data-press]').forEach(function (b) { b.onclick = function () { if (b.dataset.press === '1') S.benchPress = true; else { delete S.benchPress; S.benchAsked = W.iso(new Date()); } save(); route(['settings']); }; });
+    $$('[data-bands]').forEach(function (b) { b.onclick = function () { S.bands = b.dataset.bands || false; save(); route(['settings']); var x = $('[data-bands="' + b.dataset.bands + '"]'); if (x) x.focus(); WL.toast(S.bands ? bandToast() : 'No band moves'); }; });
+    $$('[data-bandmove]').forEach(function (b) { b.onclick = function () { W.setBand(S, b.dataset.bandmove, b.dataset.on === '1'); save(); route(['settings']); var x = $('[data-bandmove="' + b.dataset.bandmove + '"][data-on="' + b.dataset.on + '"]'); if (x) x.focus(); }; });
     $$('[data-wunit]').forEach(function (b) { b.onclick = function () { if (b.dataset.wunit === 'kg') S.unit = 'kg'; else delete S.unit; save(); route(['settings']); WL.toast('Weights in ' + W.wUnit(S)); }; });
     $$('[data-wstepkg]').forEach(function (b) { b.onclick = function () { var v = +b.dataset.wstepkg; if (W.KG_STEPS.indexOf(v) >= 0) S.weightStepKg = v; else delete S.weightStepKg; save(); route(['settings']); }; });
     $$('[data-wstep]').forEach(function (b) { b.onclick = function () { var v = +b.dataset.wstep; if (v === 2.5 || v === 5) S.weightStep = v; else delete S.weightStep; save(); route(['settings']); }; });

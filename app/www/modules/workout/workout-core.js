@@ -4,7 +4,7 @@
    - Supersets with a short transition and one real rest per round (as in the sheet); target ranges per exercise.
    - Progression: with the 10 lb pair, hitting the top of the range on every set means "make it harder" (tempo,
      pauses, a harder variation); with adjustable dumbbells it means "add weight" (double progression).
-   Storage key 'wl.workout.v1': { equipment, bench (false = none; on by default), benchPress (true: Day C has the bench press instead of pushups), benchAsked (date he said no to that), unit ('kg' = show and type kg; stored in lb anyway), weightStepKg, weights:{name:lb}, sessions:[{id, date, day, start, end, sets:[{ex, n, val, w, at, mod? ('' = standard; missing = logged before 904, not known)}]}],
+   Storage key 'wl.workout.v1': { equipment, bench (false = none; on by default), benchPress (true: Day C has the bench press instead of pushups), benchAsked (date he said no to that), bands ('loops' | 'handles' | 'mini' = which kind he has; false = none; missing = not asked yet), bandMoves: {id: bool} his own choice per BAND_SWAPS, unit ('kg' = show and type kg; stored in lb anyway), weightStepKg, weights:{name:lb}, sessions:[{id, date, day, start, end, sets:[{ex, n, val, w, at, mod? ('' = standard; missing = logged before 904, not known)}]}],
                                   history:[...imported rows], next: {name: variation note he switched to},
                                   rest: {date: {why, at}} days he chose not to train and why, restRemoved: [{date, at}] (undone; the PC drops them) }. */
 (function (root) {
@@ -13,6 +13,7 @@
 
   /* track: reps | sec | min.  range = target per set.  hard = mechanical/load variation once every set reaches the top
      (no tempo/pause counting).  load: default lb step per dumbbell when adjustable.  side: true = each side counts separately. */
+  var BAND_STEPS = ['band 2 of 5', 'band 3 of 5', 'band 4 of 5', 'band 5 of 5 (heaviest)'];
   var EX = {
     'Bulgarian Split Squats': { track: 'reps', range: [8, 15], side: true, hard: 'elevate your front foot on a sturdy book or low step', load: 5, cue: 'Back foot on a chair. Most weight on the front leg; knee tracks over toes.' },
     'Pushups': { track: 'reps', range: [8, 20], hard: ['feet on a chair', 'close-grip (diamond) pushups'], cue: 'Body in one line, elbows about 45° from your sides, chest to a fist’s height from the floor.' },
@@ -32,6 +33,10 @@
     'Single Leg Glute Bridge': { track: 'reps', range: [10, 20], side: true, hard: 'hold a dumbbell across your hips', load: 5, bodyweightFirst: true, cue: 'Drive through the heel, lift your hips high, don’t arch your back.' },
     'Calf Raises': { track: 'reps', range: [15, 30], hard: 'single-leg, holding a dumbbell', load: 5, cue: 'Full stretch at the bottom, rise all the way onto the balls of your feet. Hold a wall for balance.' },
     'Russian Twists': { track: 'reps', range: [16, 40], hard: 'feet off the floor, holding a heavier dumbbell', load: 5, cue: 'Turn your chest, not just your arms.' },
+    // 908: band moves (BAND_SWAPS). ladder: the harder steps are heavier bands, so only the last one counts (they don't add up)
+    'Band Pull-Aparts': { track: 'reps', range: [12, 25], ladder: true, std: 'band 1 of 5 (lightest)', hard: BAND_STEPS, cue: 'Hold the band at chest height, hands shoulder-width apart, arms nearly straight. Pull it apart until it touches your chest, squeeze your shoulder blades, then let it back slowly. Hands closer together is harder, wider is easier.' },
+    'Band Pulldowns': { track: 'reps', range: [10, 20], ladder: true, std: 'band 1 of 5 (lightest)', hard: BAND_STEPS, cue: 'Fix the middle of the band at the top of a closed door with its door anchor. Use a door that opens away from you, so pulling keeps it shut, and give it a test tug. Kneel facing it, arms up, pull your elbows down to your ribs, then let it up slowly.' },
+    'Band Side Steps': { track: 'reps', range: [10, 20], side: true, ladder: true, std: 'band 1 of 5 (lightest)', hard: BAND_STEPS, cue: 'Band just above your knees, feet hip-width, knees a little bent. Step sideways, keeping the band tight and your toes forward: count the steps one way, then the same back. Around your ankles is harder.' },
     'Walk': { track: 'min', range: [10, 40], cue: 'Treadmill or a stroller walk with the baby. Brisk enough to breathe a little harder.' }
   };
 
@@ -157,10 +162,30 @@
   function pressOn(state) { return !!(state && state.benchPress === true && hasBench(state)); }
   /* 905: with state, Day C's pushups become the bench press when he picked it; with the session s too, a place where he
      already logged a set keeps that exercise (he can change his mind part way). */
+  /* 908: what his resistance bands can take the place of, by the kind he has. on = swapped once he says which kind;
+     the pulldowns need a door anchor, so those he turns on himself in Setup. */
+  var BAND_KINDS = ['loops', 'handles', 'mini'];
+  var BAND_SWAPS = [
+    { id: 'pull', day: 'B', ex: 'Rear Delt Flys', to: 'Band Pull-Aparts', kinds: ['loops', 'handles'], on: true, label: 'Rear shoulders on Day B' },
+    { id: 'down', day: 'C', ex: 'Dumbbell Pullovers', to: 'Band Pulldowns', kinds: ['loops', 'handles'], on: false, label: 'Back on Day C' },
+    { id: 'side', day: 'C', ex: 'Single Leg Glute Bridge', to: 'Band Side Steps', kinds: ['mini'], on: true, label: 'Hips on Day C' }
+  ];
+  function bandKind(state) { return state && BAND_KINDS.indexOf(state.bands) >= 0 ? state.bands : null; }
+  /* The swaps his kind of band allows. */
+  function bandSwaps(state) { var k = bandKind(state); return BAND_SWAPS.filter(function (b) { return k && b.kinds.indexOf(k) >= 0; }); }
+  function bandOn(state, b) { var m = state.bandMoves || {}; return typeof m[b.id] === 'boolean' ? m[b.id] : b.on; }
+  function setBand(state, id, on) { if (!state.bandMoves) state.bandMoves = {}; state.bandMoves[id] = !!on; }
+  /* Ask once which kind he has (false = he said he doesn't want them in his workouts). */
+  function askBands(state) { return !!state && state.bands == null; }
+  function swapped(state, day, ex) {
+    if (day === 'C' && ex === 'Pushups' && pressOn(state)) return 'Dumbbell Bench Press';
+    var b = bandSwaps(state).filter(function (x) { return x.day === day && x.ex === ex && bandOn(state, x); })[0];
+    return b ? b.to : ex;
+  }
   function items(day, quick, state, s) {
     var p = PROGRAM[day]; if (!p) return [];
     return p.items.map(function (it, i) {
-      var ex = day === 'C' && it.ex === 'Pushups' && pressOn(state) ? 'Dumbbell Bench Press' : it.ex;
+      var ex = swapped(state, day, it.ex);
       var had = s ? (s.sets || []).filter(function (x) { return x.i === i && EX[x.ex]; })[0] : null;
       if (had) ex = had.ex;
       if (!quick && ex === it.ex) return it;
@@ -651,6 +676,11 @@
     function consider(val, w, date, m) {
       var cm = cleanMod(m);
       if (filter && cm !== mod) return;
+      if (EX[name] && EX[name].ladder && best && cm !== cleanMod(best.mod)) { // 908: a heavier band beats more reps on a lighter one
+        var steps = hardSteps(name), up = steps.indexOf(cm) - steps.indexOf(cleanMod(best.mod));
+        if (up < 0) return;
+        if (up > 0) { if (+val > 0) best = null; }
+      }
       best = betterSet(best, val, w, date, cm);
     }
     var ab = state.archive && state.archive.bests && Object.prototype.hasOwnProperty.call(state.archive.bests, name) ? state.archive.bests[name] : null;
@@ -704,7 +734,7 @@
     var ps = performances(state, name).filter(function (p) { return p.session; });
     var old = ps.filter(function (p) { return !p.known; });
     if (!old.length) return [];
-    var modAt = function (l) { return steps.slice(0, l).join(' + '); };
+    var modAt = function (l) { return stepsText(name, l); };
     var best = function (p) { return Math.max.apply(null, p.sets.map(Number)); };
     var byWeight = EX[name].bodyweightFirst && /dumbbell/.test(steps[0]) && old.some(function (p) { return p.w > 0; });
     var ups = {};
@@ -744,6 +774,13 @@
     if (!e || !e.hard) return [];
     return Array.isArray(e.hard) ? e.hard.slice() : [e.hard];
   }
+  /* The stored text of an exercise's version at a level: the steps add up ("feet on a chair + close-grip..."), except on
+     a ladder (908: one band at a time). Level 0 is '' (its name: stdText). */
+  function stepsText(name, lvl) {
+    var steps = hardSteps(name);
+    return lvl <= 0 ? '' : EX[name].ladder ? steps[lvl - 1] : steps.slice(0, lvl).join(' + ');
+  }
+  function stdText(name) { return EX[name] && EX[name].std || 'the standard version'; }
   var RETIRED_TEMPO = /^(3-sec lowering|2-sec |1-sec |1\.5 reps|dumbbell on the hip \+ 2-sec)/i;
   function hardLevel(state, name) {
     var steps = hardSteps(name), cur = state && state.next && state.next[name];
@@ -762,8 +799,8 @@
   /* What he is doing now for an exercise's harder versions: every step up to his level ("feet on a chair +
      close-grip (diamond) pushups"), since the steps add up; '' if none or retired tempo cue. */
   function doingText(state, name) {
-    var steps = hardSteps(name), lvl = hardLevel(state, name), cur = state && state.next && state.next[name];
-    if (lvl > 0) return steps.slice(0, lvl).join(' + ');
+    var lvl = hardLevel(state, name), cur = state && state.next && state.next[name];
+    if (lvl > 0) return stepsText(name, lvl);
     if (typeof cur === 'string' && !RETIRED_TEMPO.test(cur)) return cur;
     return '';
   }
@@ -892,9 +929,9 @@
 
   /* 904: the step under his current one, by name ("go back to feet on your bench for now (in Setup)"). */
   function easierText(state, name) {
-    var lvl = hardLevel(state, name), steps = hardSteps(name);
-    if (!lvl) return 'use the easier version';
-    return 'go back to ' + (lvl > 1 ? stepLabel(state, steps.slice(0, lvl - 1).join(' + ')) : 'the standard version') + ' for now (in Setup)';
+    var lvl = hardLevel(state, name), lad = EX[name].ladder;
+    if (!lvl) return lad ? 'leave the band a little slacker' : 'use the easier version';
+    return 'go back to ' + (lvl > 1 ? stepLabel(state, stepsText(name, lvl - 1)) : stdText(name)) + ' for now' + (lad ? '' : ' (in Setup)');
   }
 
   /* What to do this time, in plain words. */
@@ -906,11 +943,11 @@
     if (!lastPerf) return target + '. Start comfortably; stop with 1–2 good reps left in the tank.';
     var lpMod = cleanMod(lastPerf.mod), curMod = doingText(state, item.ex);
     var lastTxt = 'Last: ' + lastPerf.sets.join('/') + (lastPerf.w ? ' @ ' + wText(state, lastPerf.w) : '') +
-      (lpMod ? ' (' + stepLabel(state, lpMod) + ')' : '');
+      (lpMod ? ' (' + stepLabel(state, lpMod) + ')' : e.ladder ? ' (' + e.std + ')' : '');
     if (switched(state, item.ex, lastPerf)) {
       if (past) return target + '. ' + lastTxt + '.';
       var same = lastSame(state, item.ex);
-      return target + '. ' + lastTxt + (lpMod ? '' : ' (standard)') + '. Now doing ' + (curMod ? stepLabel(state, curMod) : 'the standard version') + ': ' +
+      return target + '. ' + lastTxt + (lpMod || e.ladder ? '' : ' (standard)') + '. Now doing ' + (curMod ? stepLabel(state, curMod) : stdText(item.ex)) + ': ' +
         (same ? 'last time that was ' + same.sets.join('/') + (same.w ? ' @ ' + wText(state, same.w) : '') + ' (' + same.date + ').' : 'start at the bottom of the range.');
     }
     if (ready(item, lastPerf)) {
@@ -920,7 +957,7 @@
       }
       var nh = nextHard(state, item.ex);
       if (nh) return target + '. ' + lastTxt + '. ⬆ Ready for harder: ' + stepLabel(state, nh) + '.';
-      return target + '. ' + lastTxt + '. ⬆ Top of the range: add a set or switch to a harder variation.';
+      return target + '. ' + lastTxt + (e.ladder ? '. ⬆ Top of the range on your heaviest band: slow the way back down, or go for more reps.' : '. ⬆ Top of the range: add a set or switch to a harder variation.');
     }
     var lw = lighterWeight(state, item, lastPerf);
     if (lw != null) return target + '. ' + lastTxt + '. Every set was below the range: ' + (lw === 0 ? 'try it without the dumbbell' : 'go down to ' + lw + ' ' + wUnit(state) + (byPlates(state) && platesText(lw) ? ' (' + platesText(lw) + ')' : '')) + ' and aim for ' + e.range[0] + ' good reps.';
@@ -941,10 +978,10 @@
         seen[it.ex] = 1;
         var lp = last(state, it.ex), o = { ex: it.ex, kind: 'new' };
         if (lp) {
-          o.last = lp.sets.join('/') + (lp.w ? ' @ ' + wText(state, lp.w) : '') + (lp.mod ? ' (' + stepLabel(state, lp.mod) + ')' : '');
+          o.last = lp.sets.join('/') + (lp.w ? ' @ ' + wText(state, lp.w) : '') + (lp.mod ? ' (' + stepLabel(state, lp.mod) + ')' : e.ladder ? ' (' + e.std + ')' : '');
           if (switched(state, it.ex, lp)) {
             o.kind = 'new'; // 904: a variation he just switched to: nothing to build on yet
-            o.to = doingLabel(state, it.ex) || 'the standard version';
+            o.to = doingLabel(state, it.ex) || stdText(it.ex);
           } else if (ready(it, lp)) {
             o.kind = 'up';
             var nw = nextWeight(state, it, lp);
@@ -1008,6 +1045,7 @@
   var AREA = { 'Bulgarian Split Squats': 'legs', 'Single Leg RDL': 'legs', 'Reverse Lunges': 'legs', 'Split Squats': 'legs',
     'Single Leg Glute Bridge': 'legs', 'Calf Raises': 'legs', 'Pushups': 'push', 'Dumbbell Bench Press': 'push', 'Overhead Press': 'push', 'Pike Pushups': 'push',
     'One-Arm Rows': 'pull', 'Rear Delt Flys': 'pull', 'Dumbbell Pullovers': 'pull', 'Hammer Curls': 'pull',
+    'Band Pull-Aparts': 'pull', 'Band Pulldowns': 'pull', 'Band Side Steps': 'legs',
     'Plank': 'core', 'Dead Bug': 'core', 'Russian Twists': 'core' };
   var AREAS = ['legs', 'push', 'pull', 'core'], AREA_TARGET = { legs: 6, push: 6, pull: 6, core: 3 };
   function weekVolume(state, now) {
@@ -1256,6 +1294,8 @@
     if (s.bench === false) d.bench = false;
     if (s.benchPress === true) d.benchPress = true;
     if (isDate(s.benchAsked)) d.benchAsked = s.benchAsked;
+    if (s.bands === false || BAND_KINDS.indexOf(s.bands) >= 0) d.bands = s.bands; // 908
+    if (s.bandMoves && typeof s.bandMoves === 'object') BAND_SWAPS.forEach(function (b) { if (typeof s.bandMoves[b.id] === 'boolean') setBand(d, b.id, s.bandMoves[b.id]); });
     if (s.weightStep === 2.5 || s.weightStep === 5) d.weightStep = s.weightStep;
     if (s.unit === 'kg') d.unit = 'kg';
     if (KG_STEPS.indexOf(s.weightStepKg) >= 0) d.weightStepKg = s.weightStepKg;
@@ -1333,7 +1373,7 @@
 
   var api = { items: items, offerQuick: offerQuick, isQuick: isQuick, setQuick: setQuick, adviceKinds: adviceKinds, lastDoneAt: lastDoneAt, fourWeeks: fourWeeks, SORE_LEVELS: SORE_LEVELS, askSore: askSore, setSore: setSore, soreOn: soreOn, targetOf: targetOf, offerTwo: offerTwo, REST_REASONS: REST_REASONS, restOn: restOn, logRest: logRest, clearRest: clearRest, restThisWeek: restThisWeek, askDumbbells: askDumbbells, today: today, EX: EX, PROGRAM: PROGRAM, ORDER: ORDER, WEEK_TARGET: WEEK_TARGET, ARCHIVE_DAYS: ARCHIVE_DAYS, defaults: defaults, nextDay: nextDay, openSession: openSession, activeTime: activeTime, finishedToday: finishedToday, reopen: reopen, editSet: editSet,
     editPastSet: editPastSet, recentFinished: recentFinished, allDays: allDays, startSession: startSession, endSession: endSession, compact: compact, restInfo: restInfo, stampAt: stampAt, suggest: suggest, progressOf: progressOf, leftOpen: leftOpen, closeAsIs: closeAsIs, closeLeft: closeLeft, fillRest: fillRest, unfill: unfill, logSet: logSet, undoSet: undoSet, performances: performances, variations: variations,
-    last: last, bestSet: bestSet, ready: ready, hardSteps: hardSteps, hardLevel: hardLevel, nextHard: nextHard, setHard: setHard, doingText: doingText, doingLabel: doingLabel, switched: switched, lastSame: lastSame, modThen: modThen, untagged: untagged, tagPast: tagPast, hasBench: hasBench, pressOn: pressOn, offerPress: offerPress, byPlates: byPlates, plateLoad: plateLoad, platesText: platesText, PLATE_LOADS: PLATE_LOADS, cueFor: cueFor, stepLabel: stepLabel, BENCH_CUES: BENCH_CUES, KG_STEPS: KG_STEPS, stepFor: stepFor, LB_PER_KG: LB_PER_KG, wUnit: wUnit, showW: showW, toLb: toLb, wText: wText, stepKg: stepKg, nextWeight: nextWeight, lighterWeight: lighterWeight, advice: advice, weekStats: weekStats, weekVolume: weekVolume, volumeAdvice: volumeAdvice, AREA: AREA, AREAS: AREAS, coach: coach, parseCsv: parseCsv, importSheetCsv: importSheetCsv,
+    last: last, bestSet: bestSet, ready: ready, hardSteps: hardSteps, hardLevel: hardLevel, nextHard: nextHard, setHard: setHard, doingText: doingText, doingLabel: doingLabel, switched: switched, lastSame: lastSame, modThen: modThen, untagged: untagged, tagPast: tagPast, hasBench: hasBench, BAND_SWAPS: BAND_SWAPS, bandKind: bandKind, bandSwaps: bandSwaps, bandOn: bandOn, setBand: setBand, askBands: askBands, stepsText: stepsText, stdText: stdText, pressOn: pressOn, offerPress: offerPress, byPlates: byPlates, plateLoad: plateLoad, platesText: platesText, PLATE_LOADS: PLATE_LOADS, cueFor: cueFor, stepLabel: stepLabel, BENCH_CUES: BENCH_CUES, KG_STEPS: KG_STEPS, stepFor: stepFor, LB_PER_KG: LB_PER_KG, wUnit: wUnit, showW: showW, toLb: toLb, wText: wText, stepKg: stepKg, nextWeight: nextWeight, lighterWeight: lighterWeight, advice: advice, weekStats: weekStats, weekVolume: weekVolume, volumeAdvice: volumeAdvice, AREA: AREA, AREAS: AREAS, coach: coach, parseCsv: parseCsv, importSheetCsv: importSheetCsv,
     AGE_NORMS: AGE_NORMS, cleanAge: cleanAge, ageBracket: ageBracket, benchmark: benchmark, weeklyTrend: weeklyTrend, exerciseSeries: exerciseSeries,
     validate: validate, iso: iso };
   root.WorkoutCore = api;

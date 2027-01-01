@@ -761,7 +761,8 @@ t('ageBracket, benchmark, weeklyTrend, exerciseSeries, and age validation', () =
   // Every exercise in EX (all 17) has valid age-group norms across all 5 age brackets
   // (905: not the bench press: reps mean nothing there without the weight, so it shows the program's target)
   assert.strictEqual(W.benchmark('Dumbbell Bench Press', 34).kind, 'target');
-  const exNames = Object.keys(W.EX).filter((x) => x !== 'Dumbbell Bench Press');
+  const exNames = Object.keys(W.EX).filter((x) => x !== 'Dumbbell Bench Press' && !W.EX[x].ladder); // 908: nor the band moves
+  assert.strictEqual(W.benchmark('Band Pull-Aparts', 34).kind, 'target');
   assert.strictEqual(exNames.length, 17, '17 other exercises in WorkoutCore.EX');
   const ageCases = [[25, '20–29'], [34, '30–39'], [45, '40–49'], [55, '50–59'], [65, '60+']];
   for (const name of exNames) {
@@ -1284,6 +1285,42 @@ t('905: with a bench, Day C can have the bench press: his choice, its own histor
   // an old session of Day C with pushups still reads as pushups
   assert.strictEqual(W.items('C', false, v, { sets: [{ i: 1, ex: 'Pushups' }] })[1].ex, 'Pushups');
   const no = W.defaults(); no.benchAsked = '2026-12-30'; assert.ok(!W.offerPress(W.validate(JSON.parse(JSON.stringify(no))), 'C', null));
+});
+
+t('908: resistance bands: the kind he has decides the moves; one band at a time, heavier when ready', () => {
+  const s = W.defaults(), D = (d, h, m) => new Date(2027, 0, d, h, m || 0), ex = (day, ses) => W.items(day, false, s, ses).map((x) => x.ex);
+  assert.ok(W.askBands(s)); assert.deepStrictEqual(W.bandSwaps(s), []); assert.strictEqual(ex('B')[3], 'Rear Delt Flys', 'nothing changes until he says which kind');
+  s.bands = false; assert.ok(!W.askBands(s)); assert.strictEqual(ex('B')[3], 'Rear Delt Flys');
+  s.bands = 'mini'; assert.strictEqual(ex('B')[3], 'Rear Delt Flys'); assert.strictEqual(ex('C')[4], 'Band Side Steps');
+  for (const k of ['handles', 'loops']) { s.bands = k; assert.strictEqual(ex('B')[3], 'Band Pull-Aparts'); assert.strictEqual(ex('C')[2], 'Dumbbell Pullovers', 'pulldowns need a door anchor: off until he turns them on'); assert.strictEqual(ex('C')[4], 'Single Leg Glute Bridge'); }
+  W.setBand(s, 'down', true); assert.strictEqual(ex('C')[2], 'Band Pulldowns'); W.setBand(s, 'down', false);
+  assert.strictEqual(W.PROGRAM.B.items[3].ex, 'Rear Delt Flys', 'the plan itself is not changed');
+  for (const d of W.ORDER) assert.deepStrictEqual(W.items(d, false, s).map((x) => x.sets), W.PROGRAM[d].items.map((x) => x.sets));
+  const it = W.items('B', false, s)[3], log = (d, v) => { for (let k = 0; k < 3; k++) W.logSet(s, 'B', 3, v, null, D(d, 18, k)); W.endSession(s, D(d, 19)); };
+  assert.ok(!W.last(s, it.ex)); log(4, 25);
+  assert.strictEqual(s.sessions[0].sets[0].mod, ''); assert.strictEqual(s.sessions[0].sets[0].w, null);
+  const adv = W.advice(s, it, W.last(s, it.ex));
+  assert.ok(/Last: 25\/25\/25 \(band 1 of 5 \(lightest\)\)/.test(adv) && /Ready for harder: band 2 of 5\./.test(adv), adv);
+  assert.deepStrictEqual(W.adviceKinds(s).filter((x) => x.ex === it.ex).map((x) => [x.kind, x.to]), [['up', 'band 2 of 5']]);
+  W.setHard(s, it.ex, 2); assert.strictEqual(W.doingText(s, it.ex), 'band 3 of 5', 'bands do not add up');
+  const sw = W.advice(s, it, W.last(s, it.ex)); assert.ok(/Now doing band 3 of 5: start at the bottom/.test(sw) && !/standard/.test(sw), sw);
+  assert.strictEqual(W.suggest(s, it, [], W.last(s, it.ex), false).val, 12);
+  log(6, 10);
+  const low = W.advice(s, it, W.last(s, it.ex)); assert.ok(/go back to band 2 of 5 for now\./.test(low) && !/Setup/.test(low), low);
+  assert.strictEqual(W.bestSet(s, it.ex).val, 10, 'best = the heaviest band, not the most reps on a light one'); assert.strictEqual(W.bestSet(s, it.ex, '').val, 25);
+  W.setHard(s, it.ex, 0); log(8, 12); // back on the lightest: the record stays
+  assert.strictEqual(W.bestSet(s, it.ex).mod, 'band 3 of 5'); assert.ok(/Now|Last: 12/.test(W.advice(s, it, W.last(s, it.ex))));
+  assert.deepStrictEqual(W.variations(s, it.ex), ['', 'band 3 of 5']); assert.deepStrictEqual(W.untagged(s, it.ex), []);
+  W.setHard(s, it.ex, 4); log(10, 25); assert.ok(/heaviest band: slow/.test(W.advice(s, it, W.last(s, it.ex))));
+  assert.strictEqual(W.weekVolume(s, D(10, 20)).thisWeek.pull, 12);
+  // he changes his mind part way: that place keeps what he logged; an old flys session still reads as flys
+  W.logSet(s, 'B', 3, 12, null, D(12, 18)); s.bands = false; assert.strictEqual(W.items('B', false, s, s.sessions[s.sessions.length - 1])[3].ex, 'Band Pull-Aparts'); s.bands = 'loops';
+  assert.strictEqual(W.items('B', false, s, { sets: [{ i: 3, ex: 'Rear Delt Flys' }] })[3].ex, 'Rear Delt Flys');
+  const v = W.validate(JSON.parse(JSON.stringify(s))); assert.strictEqual(v.bands, 'loops'); assert.deepStrictEqual(v.bandMoves, { down: false }); assert.strictEqual(v.next[it.ex], 'band 5 of 5 (heaviest)');
+  const bad = W.validate({ sessions: [], bands: 'rope', bandMoves: { pull: 'x', nope: true } }); assert.ok(!('bands' in bad) && !('bandMoves' in bad));
+  assert.strictEqual(W.validate({ sessions: [], bands: false }).bands, false);
+  // the steps of the other moves still add up
+  const o = W.defaults(); W.setHard(o, 'Pushups', 2); assert.strictEqual(W.doingText(o, 'Pushups'), 'feet on a chair + close-grip (diamond) pushups');
 });
 
 t('907: allDays merges sessions, non-duplicate sheet rows, rest days, soreness, and archived dates newest first', () => {

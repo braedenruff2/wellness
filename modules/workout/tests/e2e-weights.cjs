@@ -292,6 +292,38 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual(await page.locator('#wo-press').count(), 0, 'asked once'); assert.ok(/^Pushups/.test(await page.textContent('#ex-1 h3')));
     await page.setViewportSize({ width: 412, height: 860 });
   });
+  await t.step('908: asks once which bands he has; Day B gets the band move with its own band picker; Setup changes it', async () => {
+    const d = new Date(await page.evaluate(() => Date.now()) - 2 * 864e5), day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const st = { equipment: 'adjustable', unit: 'kg', weights: {}, sessions: [{ id: 'a', date: day, day: 'A', start: d.toISOString(), end: new Date(+d + 9e5).toISOString(), sets: [{ i: 1, ex: 'Pushups', n: 1, val: 12, w: null, mod: '', at: d.toISOString() }] }], history: [], next: {} };
+    const ls = () => page.evaluate(() => JSON.parse(localStorage.getItem('wl.workout.v1')));
+    const fits = async (what) => { for (const th of ['light', 'dark', 'night']) {
+      await page.evaluate((x) => { document.documentElement.dataset.theme = x; document.documentElement.style.fontSize = '130%'; }, th);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), what + ' ' + th + ': no sideways scroll');
+    } };
+    await setState(st); await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto(base + '#workout'); await page.reload(); await page.waitForSelector('#wo-bandask');
+    assert.ok(/^Rear Delt Flys/.test(await page.textContent('#ex-3 h3')), await page.textContent('#ex-3 h3')); await fits('ask');
+    for (const b of await page.locator('[data-bandkind]').all()) assert.ok((await b.boundingBox()).height >= 44);
+    await page.click('[data-bandkind="loops"]');
+    assert.strictEqual(await page.locator('#wo-bandask').count(), 0); assert.ok(/^Band Pull-Aparts/.test(await page.textContent('#ex-3 h3')));
+    assert.strictEqual(await page.locator('#ex-3 .wt').count(), 0, 'no weight box'); assert.ok((await page.locator('#ex-3 .band').boundingBox()).height >= 44); await fits('picker');
+    assert.deepStrictEqual(await page.locator('#ex-3 .band option').allTextContents(), ['Band 1 of 5 (lightest)', 'Band 2 of 5', 'Band 3 of 5', 'Band 4 of 5', 'Band 5 of 5 (heaviest)']);
+    if (process.env.SHOTS) await page.locator('#ex-3').screenshot({ path: process.env.SHOTS + '/band.png' });
+    await page.selectOption('#ex-3 .band', 'band 2 of 5'); await page.click('#ex-3 .logbtn');
+    assert.strictEqual(await page.inputValue('#ex-3 .band'), 'band 2 of 5', 'kept for the next set');
+    let set = (await ls()).sessions[1].sets[0]; assert.deepStrictEqual([set.ex, set.mod, set.w, set.i], ['Band Pull-Aparts', 'band 2 of 5', null, 3]);
+    await page.click('#wo-finish'); await page.goto(base + '#workout/history'); await page.waitForSelector('#wo-alldays');
+    assert.ok(/Band Pull-Aparts.*Band 2 of 5/.test(await page.textContent('.wo-ex[data-ex="Band Pull-Aparts"]')));
+    await page.goto(base + '#workout/settings'); await page.waitForSelector('#wo-bands'); await fits('setup');
+    assert.strictEqual(await page.getAttribute('[data-bands="loops"]', 'aria-pressed'), 'true');
+    assert.strictEqual(await page.locator('[data-hard="Band Pull-Aparts"]').count(), 0, 'the band is picked on the move, not ticked here');
+    await page.click('[data-bandmove="down"][data-on="1"]'); assert.strictEqual((await ls()).bandMoves.down, true);
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/setup.png' });
+    await page.click('[data-bands=""]'); assert.strictEqual((await ls()).bands, false); assert.strictEqual(await page.locator('[data-bandmove]').count(), 0);
+    await setState(st); await page.goto(base + '#workout'); await page.reload(); await page.click('[data-bandkind=""]');
+    assert.strictEqual((await ls()).bands, false); await page.reload(); await page.waitForSelector('#ex-0'); assert.strictEqual(await page.locator('#wo-bandask').count(), 0, 'asked once');
+    await page.setViewportSize({ width: 412, height: 860 });
+  });
   await t.step('no overflow, no errors', async () => {
     await t.noOverflow(['#workout', '#workout/history', '#workout/settings']);
     assert.deepStrictEqual(t.errors, []);
