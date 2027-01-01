@@ -936,3 +936,9 @@
 - 2027-01-01 00:00 AST: done 908 (an in-app note: a set of five resistance bands). Move asks once which kind: long loops / tubes -> Band Pull-Aparts for the rear delt flys on Day B (and, if turned on in Setup, Band Pulldowns on Day C, they need a door anchor); mini loops -> Band Side Steps for the glute bridge on Day C. The band (1 to 5) is picked on the move, kept with each set, and "ready for harder" means the next band; the best set is the heaviest band's. Full suite 175/175, none skipped, + privacy with his private words.
 - 00:00 AST: APK 0.1.20270101.0359 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 908.
 - Check on the phone: Move shows "Use your resistance bands?"; after picking a kind, Day B (or C) has the band move.
+- 2027-01-01 02:00 AST: done 910, from an independent review of 908, each with a test:
+  bug: an earlier workout finished after he picked bands (or the bench press) got sets of a move he didn't do that day / cause: the swap ignored the date / fixed: each swap keeps the day it was turned on (swapSince).
+  bug: Move left open overnight: the band picker changed another exercise's harder version, and a tap on Log went to the next plan day's move / fixed: the page is drawn again for the new day first; a plan day picked yesterday isn't picked today.
+  bug: picking the band threw away the reps just typed / fixed.
+  Full suite 175/175, none skipped, + privacy with his private words.
+- 02:00 AST: APK 0.1.20270101.0527 (real key, cert 6795e499 verified, 16 KB aligned, keystore copy deleted): 910.
