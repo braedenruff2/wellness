@@ -324,6 +324,23 @@ const Wb = require('../../../tests/lib/web.cjs');
     assert.strictEqual((await ls()).bands, false); await page.reload(); await page.waitForSelector('#ex-0'); assert.strictEqual(await page.locator('#wo-bandask').count(), 0, 'asked once');
     await page.setViewportSize({ width: 412, height: 860 });
   });
+  await t.step('910: the band picker keeps the reps he typed; on a page left open overnight a tap never goes to another move', async () => {
+    const ls = () => page.evaluate(() => JSON.parse(localStorage.getItem('wl.workout.v1')));
+    const p2 = await page.context().newPage(); await p2.clock.install({ time: new Date(2027, 0, 1, 10, 0) });
+    await p2.goto(base + '#workout'); await p2.evaluate(() => localStorage.setItem('wl.workout.v1', JSON.stringify({ equipment: 'adjustable', unit: 'kg', bands: 'loops', weights: {}, sessions: [], history: [], next: {} })));
+    await p2.reload(); await p2.click('[data-day="B"]');
+    await p2.fill('#ex-3 .val', '18'); await p2.selectOption('#ex-3 .band', 'band 2 of 5');
+    assert.strictEqual(await p2.inputValue('#ex-3 .val'), '18'); await p2.click('#ex-3 .logbtn');
+    let set = (await ls()).sessions[0].sets[0]; assert.deepStrictEqual([set.ex, set.val, set.mod], ['Band Pull-Aparts', 18, 'band 2 of 5']);
+    await p2.clock.setSystemTime(new Date(2027, 0, 2, 9, 0));
+    await p2.selectOption('#ex-3 .band', 'band 3 of 5');
+    assert.deepStrictEqual((await ls()).next, { 'Band Pull-Aparts': 'band 3 of 5' }); assert.ok(/^Hammer Curls/.test(await p2.textContent('#ex-3 h3')), 'the next workout now');
+    await p2.clock.setSystemTime(new Date(2027, 0, 1, 11, 0)); await p2.reload(); await p2.waitForSelector('#ex-3 .band');
+    await p2.clock.setSystemTime(new Date(2027, 0, 2, 9, 0)); await p2.click('#ex-3 .logbtn');
+    assert.strictEqual((await ls()).sessions.reduce((n, x) => n + x.sets.length, 0), 1, 'nothing logged by that tap'); assert.ok(/A new day/.test(await p2.textContent('body')));
+    await p2.click('#ex-3 .logbtn'); assert.strictEqual((await ls()).sessions[1].sets[0].ex, 'Hammer Curls');
+    await p2.close();
+  });
   await t.step('no overflow, no errors', async () => {
     await t.noOverflow(['#workout', '#workout/history', '#workout/settings']);
     assert.deepStrictEqual(t.errors, []);

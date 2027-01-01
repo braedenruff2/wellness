@@ -1323,6 +1323,24 @@ t('908: resistance bands: the kind he has decides the moves; one band at a time,
   const o = W.defaults(); W.setHard(o, 'Pushups', 2); assert.strictEqual(W.doingText(o, 'Pushups'), 'feet on a chair + close-grip (diamond) pushups');
 });
 
+t('910: a day before he had the bands (or picked the bench press) keeps the moves it had', () => {
+  const s = W.defaults(), D = (d, h, m) => new Date(2026, 11, d, h, m || 0), at = (day, d, ses) => W.items(day, false, s, ses, d).map((x) => x.ex);
+  for (let k = 0; k < 3; k++) W.logSet(s, 'B', 3, 18 - k, 10, D(20, 18, k)); W.endSession(s, D(20, 19));
+  W.logSet(s, 'B', 0, 10, 10, D(28, 18)); s.sessions[1].end = s.sessions[1].sets[0].at;
+  W.changeMoves(s, '2026-12-30', () => { s.bands = 'loops'; });
+  assert.deepStrictEqual(s.swapSince, { pull: '2026-12-30' });
+  assert.strictEqual(at('B', '2026-12-29')[3], 'Rear Delt Flys'); assert.strictEqual(at('B', '2026-12-30')[3], 'Band Pull-Aparts'); assert.strictEqual(at('B')[3], 'Band Pull-Aparts');
+  W.reopen(s, s.sessions[1].id); const add = W.fillRest(s, 'B', D(28, 20)).filter((x) => x.i === 3);
+  assert.deepStrictEqual(add.map((x) => [x.ex, x.val, x.w]), [['Rear Delt Flys', 18, 10], ['Rear Delt Flys', 17, 10], ['Rear Delt Flys', 16, 10]]);
+  W.changeMoves(s, '2027-01-03', () => { W.setBand(s, 'down', true); s.benchPress = true; });
+  assert.deepStrictEqual(s.swapSince, { press: '2027-01-03', pull: '2026-12-30', down: '2027-01-03' }, 'the first one keeps its date');
+  assert.deepStrictEqual([at('C', '2027-01-02')[1], at('C', '2027-01-02')[2], at('C', '2027-01-03')[1], at('C', '2027-01-03')[2]], ['Pushups', 'Dumbbell Pullovers', 'Dumbbell Bench Press', 'Band Pulldowns']);
+  const v = W.validate(JSON.parse(JSON.stringify(s))); assert.deepStrictEqual(v.swapSince, s.swapSince);
+  assert.ok(!('swapSince' in W.validate({ sessions: [], swapSince: { pull: 'soon', x: '2027-01-01' } })));
+  W.changeMoves(s, '2027-01-04', () => { s.bands = false; delete s.benchPress; }); assert.ok(!('swapSince' in s));
+  const old = W.defaults(); old.benchPress = true; assert.strictEqual(W.items('C', false, old, null, '2026-12-01')[1].ex, 'Dumbbell Bench Press', 'picked before dates were kept: as it was');
+});
+
 t('907: allDays merges sessions, non-duplicate sheet rows, rest days, soreness, and archived dates newest first', () => {
   const s = W.defaults();
   const t = (d, h, m) => new Date(2026, 10, d, h || 18, m || 0).toISOString();

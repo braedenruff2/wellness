@@ -3,7 +3,7 @@
   'use strict';
   var W = window.WorkoutCore, esc = WL.esc, $ = WL.$, $$ = WL.$$;
   var store = WL.store('wl.workout.v1', W.defaults);
-  var S = store.load(), view = null, dayChoice = null, forceAhead = false, chartEx = '', chartMetric = 'best', chartVar = '__all__', pastOpen = false, allDaysOpen = false, focusAllDays = false, allDaysLimit = 20, tagPicks = null, filled = null, drawn; // drawn: the earlier day (or null) the page shows, undefined when it isn't Move's Today; filled: sets added by "Fill in the rest" (900), for Undo
+  var S = store.load(), view = null, dayChoice = null, forceAhead = false, chartEx = '', chartMetric = 'best', chartVar = '__all__', pastOpen = false, allDaysOpen = false, focusAllDays = false, allDaysLimit = 20, tagPicks = null, filled = null, drawnPlan = null, drawnOn = '', drawn; // drawnPlan, drawnOn: the plan day (A/B/C) on it and its date (a day he picked yesterday isn't picked today); drawn: the earlier day (or null) the page shows, undefined when it isn't Move's Today; filled: sets added by "Fill in the rest" (900), for Undo
   var rest = null, restTimer = null, restHideTimer = null, clockTimer = null; // rest = {end, label, next, set}
   function save() { store.save(S); }
 
@@ -42,13 +42,17 @@
   /* 903: "Logging for <day>" ends by itself after 2 hours, while the page may still show that day (the phone lay there):
      a tap then would log it for today. So the page is drawn again for today and that tap does nothing. */
   function outOfDate() {
-    if (drawn === undefined || pastDay() === drawn) return false;
+    if (drawn === undefined || pastDay() === drawn && (!drawnPlan || planDay() === drawnPlan && (!dayChoice || W.openSession(S, now()) || W.iso(now()) === drawnOn))) return false;
+    var was = drawn;
     rest = null; alarm(); dayChoice = null; filled = null; renderToday();
+    WL.toast(was ? 'Move shows today again. Pick the day once more to log for it.' : 'A new day: this is the workout that’s next.');
     return true;
   }
+  /* The plan a tap would log for. 910: the page left open overnight still shows yesterday's (drawnPlan). */
+  function planDay() { var o = W.openSession(S, now()); return o ? o.day : (dayChoice || W.nextDay(S, now())); }
   document.addEventListener('click', function (e) {
     if (drawn === undefined || !view || !view.contains(e.target) || !e.target.closest('button')) return;
-    if (outOfDate()) { e.stopPropagation(); e.preventDefault(); WL.toast('Move shows today again. Pick the day once more to log for it.'); }
+    if (outOfDate()) { e.stopPropagation(); e.preventDefault(); }
   }, true);
   function stamp() { return pastDay() ? W.stampAt(S, now()) : undefined; }
   function weekday(iso) { var p = iso.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString(undefined, { weekday: 'long' }); }
@@ -113,6 +117,7 @@
       (down ? ' data-down="1"' : '') + ' data-reps="' + esc(e.range[0]) + '">' + label + ' (aim for ' + esc(e.range[0]) + ')</button></div>';
   }
   function today() {
+    drawnPlan = null;
     var open = W.openSession(S, now()), fin = !open && W.finishedToday(S, now()), past = pastDay();
     var day = open ? open.day : (dayChoice || W.nextDay(S, now())), plan = W.PROGRAM[day];
     var M = window.WLMe, co = W.coach(S, now(), meOpts());
@@ -154,7 +159,8 @@
     if (!open && W.offerTwo(S, now())) h += '<div class="card ui" id="wo-two"><p><b>Busy weeks lately.</b> Would 2 workouts a week fit better right now? Full-body days still work every muscle twice a week. You can change it back in Setup.</p>' +
       '<div class="row"><button class="primary" id="wo-two-yes">Yes, 2 a week</button><button id="wo-two-no">Not now</button></div></div>';
     // 892: the 15-minute version (one round of each superset): offered over the holidays and from 8 pm; on until he switches back
-    var quick = W.isQuick(S, now()), its = W.items(day, quick, S, open);
+    var quick = W.isQuick(S, now()), its = W.items(day, quick, S, open, W.iso(now()));
+    drawnPlan = day; drawnOn = W.iso(now());
     if (quick) h += '<div class="card ui" id="wo-quick"><p><b>15-minute version:</b> one round of each superset, same moves and weights. It counts as a full workout.</p>' +
       '<div class="row"><button id="wo-quick-off">Do the full workout</button></div></div>';
     else if (!open && W.offerQuick(now())) h += '<div class="card ui" id="wo-quick"><p>Short on time? The <b>15-minute version</b> is one round of each superset, same moves and weights. It counts as a full workout.</p>' +
@@ -165,7 +171,7 @@
         (undoable ? '<span class="grow">Filled in ' + filled.sets.length + ' set' + (filled.sets.length === 1 ? '' : 's') + ' with last time’s numbers. Fix any that were different, then Finish.</span><button id="wo-unfill">Undo</button>'
           : !pr || pr.done < pr.total ? '<button id="wo-fill">' + (pr && pr.done ? 'I did the rest: fill it in like last time' : 'I did it all: fill it in like last time') + '</button>' : '<span class="meta">Every set is logged. Finish when it looks right.</span>') + '</div></div>';
     } else h += '<p class="meta ui">Warm up 2 minutes first: march on the spot, arm circles, 10 easy squats. Letters are supersets: one set of each, then rest.</p>';
-    if (W.offerPress(S, day, open)) h += '<div class="card ui" id="wo-press"><p><b>Use your bench for chest?</b> Day C can have the dumbbell bench press instead of pushups, so you can keep making it harder by adding weight. Pushups stay on Day A.</p>' +
+    if (!past && W.offerPress(S, day, open)) h += '<div class="card ui" id="wo-press"><p><b>Use your bench for chest?</b> Day C can have the dumbbell bench press instead of pushups, so you can keep making it harder by adding weight. Pushups stay on Day A.</p>' +
       '<div class="row"><button class="primary" id="wo-press-yes">Yes, bench press</button><button id="wo-press-no">Keep pushups</button></div></div>';
     if (!open && !past && S.sessions.length && W.askBands(S)) h += '<div class="card ui" id="wo-bandask"><p><b>Use your resistance bands?</b> Which kind are they? One move changes to a band move, and it gets harder by going up a band.</p>' +
       '<div class="chips">' + BAND_LABELS.map(function (o) { return '<button class="chip" data-bandkind="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '<button class="chip" data-bandkind="">Not now</button></div></div>';
@@ -183,7 +189,7 @@
       if (down != null) nw = down;
       var head = it.group !== 'Z' && !groupSeen[it.group] ? '<div class="sslabel ui">Superset ' + it.group + '</div>' : '';
       groupSeen[it.group] = 1;
-      h += head + '<div class="card ex' + (full ? ' ex-done' : '') + '" data-i="' + idx + '" id="ex-' + idx + '">' +
+      h += head + '<div class="card ex' + (full ? ' ex-done' : '') + '" data-i="' + idx + '" data-ex="' + esc(it.ex) + '" id="ex-' + idx + '">' +
         '<div class="row"><h3 class="grow" style="margin:0">' + esc(it.ex) + (it.optional ? ' <span class="meta ui">optional</span>' : '') + '</h3>' +
         '<span class="setchips ui">' + Array.apply(null, Array(Math.max(it.sets, done.length))).map(function (_, k) {
           return done[k] ? '<button class="sc on" data-edit="' + k + '" aria-label="Set ' + (k + 1) + ': ' + done[k].val + '. Tap to fix">' + done[k].val + '</button>' : '<span class="sc"></span>';
@@ -266,10 +272,10 @@
     if (qOn) qOn.onclick = function () { W.setQuick(S, true, now()); save(); renderToday(); var b = $('#wo-quick-off'); if (b) b.focus(); };
     if (qOff) qOff.onclick = function () { W.setQuick(S, false, now()); save(); renderToday(); var b = $('#wo-quick-on') || $('.logbtn'); if (b && b.focus) b.focus(); };
     var ty = $('#wo-two-yes'); if (ty) ty.onclick = function () { S.target = 2; save(); WL.toast('2 workouts a week'); renderToday(); if (WL.refreshToday) WL.refreshToday(); };
-    var py = $('#wo-press-yes'); if (py) py.onclick = function () { S.benchPress = true; save(); renderToday(); var x = $('#ex-1 .logbtn'); if (x) x.focus(); WL.toast('Day C has the bench press now. Change it in Setup.'); };
+    var py = $('#wo-press-yes'); if (py) py.onclick = function () { moves(function () { S.benchPress = true; }); save(); renderToday(); var x = $('#ex-1 .logbtn'); if (x) x.focus(); WL.toast('Day C has the bench press now. Change it in Setup.'); };
     var pn = $('#wo-press-no'); if (pn) pn.onclick = function () { S.benchAsked = W.iso(new Date()); save(); renderToday(); var x = $('#ex-1 .logbtn'); if (x) x.focus(); WL.toast('Pushups it is. You can change it in Setup.'); };
     $$('[data-bandkind]').forEach(function (b) { b.onclick = function () {
-      S.bands = b.dataset.bandkind || false; save(); renderToday(); var x = $('.logbtn'); if (x) x.focus();
+      moves(function () { S.bands = b.dataset.bandkind || false; }); save(); renderToday(); var x = $('.logbtn'); if (x) x.focus();
       WL.toast(S.bands ? bandToast() : 'No bands for now. They’re in Setup when you want them.');
     }; });
     var tn = $('#wo-two-no'); if (tn) tn.onclick = function () { S.twoAsked = W.iso(new Date()); save(); renderToday(); };
@@ -288,8 +294,11 @@
       };
       var bd = card.querySelector('.band');
       if (bd) bd.onchange = function () {
-        var o = W.openSession(S, now()), ex = W.items(o ? o.day : (dayChoice || W.nextDay(S, now())), false, S, o)[idx].ex, y = window.scrollY;
-        W.setHard(S, ex, bd.selectedIndex); save(); renderToday(); window.scrollTo(0, y);
+        W.setHard(S, card.dataset.ex, bd.selectedIndex); save();
+        if (outOfDate()) return;
+        var y = window.scrollY, typed = val && val.value !== val.defaultValue ? val.value : null;
+        renderToday(); window.scrollTo(0, y);
+        if (typed !== null) $('#ex-' + idx + ' .val').value = typed; // the reps he already put in
         var again = $('#ex-' + idx + ' .band'); if (again) again.focus();
       };
       var lb = card.querySelector('.logbtn');
@@ -298,7 +307,7 @@
         var v = +val.value; if (!(v > 0)) { val.focus(); return; }
         var day = W.openSession(S, now()) ? W.openSession(S, now()).day : (dayChoice || W.nextDay(S, now()));
         var wt = card.querySelector('.wt');
-        var ver = card.querySelector('.ver'), op = W.openSession(S, now()), exName = W.items(day, false, S, op)[idx].ex;
+        var ver = card.querySelector('.ver'), op = W.openSession(S, now()), exName = card.dataset.ex;
         // an earlier day: the version he picked, else that time's, not today's (904)
         var mod = !pastDay() ? undefined : ver ? (ver.value === '__none__' ? null : ver.value) : W.modThen(S, exName, W.last(S, exName, op && op.id, pastDay()));
         var r = W.logSet(S, day, idx, v, wt ? W.toLb(S, wt.value) : null, now(), stamp(), mod);
@@ -476,6 +485,7 @@
       return '<option value="' + esc(c.val) + '"' + (c.val === cur ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('') + '</select></label>';
   }
   var BAND_LABELS = [['loops', 'Long loops'], ['handles', 'Tubes or flat bands'], ['mini', 'Short loops (mini)']];
+  function moves(fn) { W.changeMoves(S, W.iso(new Date()), fn); }
   function bandToast() {
     var on = W.bandSwaps(S).filter(function (b) { return W.bandOn(S, b); });
     return on.length ? 'Day ' + on[0].day + ' has ' + on[0].to.toLowerCase() + ' now. Change it in Setup.' : 'Your bands are saved. Pick moves for them in Setup.';
@@ -941,10 +951,10 @@
   function wireSettings() {
     $$('[data-target]').forEach(function (b) { b.onclick = function () { if (+b.dataset.target === 2) S.target = 2; else delete S.target; save(); route(['settings']); }; });
     $$('[data-eq]').forEach(function (b) { b.onclick = function () { S.equipment = b.dataset.eq; save(); route(['settings']); }; });
-    $$('[data-bench]').forEach(function (b) { b.onclick = function () { if (b.dataset.bench === '1') delete S.bench; else S.bench = false; save(); route(['settings']); WL.toast(W.hasBench(S) ? 'Moves use your bench' : 'Moves use a chair or the floor'); }; });
-    $$('[data-press]').forEach(function (b) { b.onclick = function () { if (b.dataset.press === '1') S.benchPress = true; else { delete S.benchPress; S.benchAsked = W.iso(new Date()); } save(); route(['settings']); }; });
-    $$('[data-bands]').forEach(function (b) { b.onclick = function () { S.bands = b.dataset.bands || false; save(); route(['settings']); var x = $('[data-bands="' + b.dataset.bands + '"]'); if (x) x.focus(); WL.toast(S.bands ? bandToast() : 'No band moves'); }; });
-    $$('[data-bandmove]').forEach(function (b) { b.onclick = function () { W.setBand(S, b.dataset.bandmove, b.dataset.on === '1'); save(); route(['settings']); var x = $('[data-bandmove="' + b.dataset.bandmove + '"][data-on="' + b.dataset.on + '"]'); if (x) x.focus(); }; });
+    $$('[data-bench]').forEach(function (b) { b.onclick = function () { moves(function () { if (b.dataset.bench === '1') delete S.bench; else S.bench = false; }); save(); route(['settings']); WL.toast(W.hasBench(S) ? 'Moves use your bench' : 'Moves use a chair or the floor'); }; });
+    $$('[data-press]').forEach(function (b) { b.onclick = function () { moves(function () { if (b.dataset.press === '1') S.benchPress = true; else { delete S.benchPress; S.benchAsked = W.iso(new Date()); } }); save(); route(['settings']); }; });
+    $$('[data-bands]').forEach(function (b) { b.onclick = function () { moves(function () { S.bands = b.dataset.bands || false; }); save(); route(['settings']); var x = $('[data-bands="' + b.dataset.bands + '"]'); if (x) x.focus(); WL.toast(S.bands ? bandToast() : 'No band moves'); }; });
+    $$('[data-bandmove]').forEach(function (b) { b.onclick = function () { moves(function () { W.setBand(S, b.dataset.bandmove, b.dataset.on === '1'); }); save(); route(['settings']); var x = $('[data-bandmove="' + b.dataset.bandmove + '"][data-on="' + b.dataset.on + '"]'); if (x) x.focus(); }; });
     $$('[data-wunit]').forEach(function (b) { b.onclick = function () { if (b.dataset.wunit === 'kg') S.unit = 'kg'; else delete S.unit; save(); route(['settings']); WL.toast('Weights in ' + W.wUnit(S)); }; });
     $$('[data-wstepkg]').forEach(function (b) { b.onclick = function () { var v = +b.dataset.wstepkg; if (W.KG_STEPS.indexOf(v) >= 0) S.weightStepKg = v; else delete S.weightStepKg; save(); route(['settings']); }; });
     $$('[data-wstep]').forEach(function (b) { b.onclick = function () { var v = +b.dataset.wstep; if (v === 2.5 || v === 5) S.weightStep = v; else delete S.weightStep; save(); route(['settings']); }; });

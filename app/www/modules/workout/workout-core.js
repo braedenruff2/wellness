@@ -4,7 +4,7 @@
    - Supersets with a short transition and one real rest per round (as in the sheet); target ranges per exercise.
    - Progression: with the 10 lb pair, hitting the top of the range on every set means "make it harder" (tempo,
      pauses, a harder variation); with adjustable dumbbells it means "add weight" (double progression).
-   Storage key 'wl.workout.v1': { equipment, bench (false = none; on by default), benchPress (true: Day C has the bench press instead of pushups), benchAsked (date he said no to that), bands ('loops' | 'handles' | 'mini' = which kind he has; false = none; missing = not asked yet), bandMoves: {id: bool} his own choice per BAND_SWAPS, unit ('kg' = show and type kg; stored in lb anyway), weightStepKg, weights:{name:lb}, sessions:[{id, date, day, start, end, sets:[{ex, n, val, w, at, mod? ('' = standard; missing = logged before 904, not known)}]}],
+   Storage key 'wl.workout.v1': { equipment, bench (false = none; on by default), benchPress (true: Day C has the bench press instead of pushups), benchAsked (date he said no to that), bands ('loops' | 'handles' | 'mini' = which kind he has; false = none; missing = not asked yet), bandMoves: {id: bool} his own choice per BAND_SWAPS, swapSince: {id or 'press': date a swap was turned on; an earlier day keeps the move it had}, unit ('kg' = show and type kg; stored in lb anyway), weightStepKg, weights:{name:lb}, sessions:[{id, date, day, start, end, sets:[{ex, n, val, w, at, mod? ('' = standard; missing = logged before 904, not known)}]}],
                                   history:[...imported rows], next: {name: variation note he switched to},
                                   rest: {date: {why, at}} days he chose not to train and why, restRemoved: [{date, at}] (undone; the PC drops them) }. */
 (function (root) {
@@ -177,15 +177,26 @@
   function setBand(state, id, on) { if (!state.bandMoves) state.bandMoves = {}; state.bandMoves[id] = !!on; }
   /* Ask once which kind he has (false = he said he doesn't want them in his workouts). */
   function askBands(state) { return !!state && state.bands == null; }
-  function swapped(state, day, ex) {
-    if (day === 'C' && ex === 'Pushups' && pressOn(state)) return 'Dumbbell Bench Press';
-    var b = bandSwaps(state).filter(function (x) { return x.day === day && x.ex === ex && bandOn(state, x); })[0];
+  function swapsOn(state) { return (pressOn(state) ? ['press'] : []).concat(bandSwaps(state).filter(function (b) { return bandOn(state, b); }).map(function (b) { return b.id; })); }
+  /* 910: every change of his equipment goes through here (fn makes it), so a workout logged for a day before it keeps
+     the moves of that day. */
+  function changeMoves(state, today, fn) {
+    var was = swapsOn(state), since = state.swapSince || {}; fn();
+    var is = swapsOn(state); state.swapSince = {};
+    is.forEach(function (id) { if (was.indexOf(id) < 0) state.swapSince[id] = today; else if (since[id]) state.swapSince[id] = since[id]; });
+    if (!Object.keys(state.swapSince).length) delete state.swapSince;
+  }
+  function swapped(state, day, ex, date) {
+    var then = function (id) { var d = state && state.swapSince && state.swapSince[id]; return !d || !date || date >= d; };
+    if (day === 'C' && ex === 'Pushups' && pressOn(state) && then('press')) return 'Dumbbell Bench Press';
+    var b = bandSwaps(state).filter(function (x) { return x.day === day && x.ex === ex && bandOn(state, x) && then(x.id); })[0];
     return b ? b.to : ex;
   }
-  function items(day, quick, state, s) {
+  function items(day, quick, state, s, date) { // date: the day it's for, when there is no session yet (910)
+    if (s && s.date) date = s.date;
     var p = PROGRAM[day]; if (!p) return [];
     return p.items.map(function (it, i) {
-      var ex = swapped(state, day, it.ex);
+      var ex = swapped(state, day, it.ex, date);
       var had = s ? (s.sets || []).filter(function (x) { return x.i === i && EX[x.ex]; })[0] : null;
       if (had) ex = had.ex;
       if (!quick && ex === it.ex) return it;
@@ -478,7 +489,7 @@
   /* 900: log every set still missing on now's day (not the walk) with the suggested numbers, in workout order (round by
      round in each superset). Returns the sets added, for Undo (unfill). */
   function fillRest(state, day, now) {
-    var open = openSession(state, now), quick = open ? !!open.quick : isQuick(state, now), plan = items(day, quick, state, open), added = [], groups = [];
+    var open = openSession(state, now), quick = open ? !!open.quick : isQuick(state, now), plan = items(day, quick, state, open, iso(now || new Date())), added = [], groups = [];
     plan.forEach(function (it) { if (!it.optional && groups.indexOf(it.group) < 0) groups.push(it.group); });
     groups.forEach(function (g) {
       var most = Math.max.apply(null, plan.map(function (it) { return it.group === g ? it.sets : 0; }));
@@ -1294,6 +1305,7 @@
     if (s.bench === false) d.bench = false;
     if (s.benchPress === true) d.benchPress = true;
     if (isDate(s.benchAsked)) d.benchAsked = s.benchAsked;
+    if (s.swapSince && typeof s.swapSince === 'object') ['press'].concat(BAND_SWAPS.map(function (b) { return b.id; })).forEach(function (id) { if (isDate(s.swapSince[id])) { if (!d.swapSince) d.swapSince = {}; d.swapSince[id] = s.swapSince[id]; } });
     if (s.bands === false || BAND_KINDS.indexOf(s.bands) >= 0) d.bands = s.bands; // 908
     if (s.bandMoves && typeof s.bandMoves === 'object') BAND_SWAPS.forEach(function (b) { if (typeof s.bandMoves[b.id] === 'boolean') setBand(d, b.id, s.bandMoves[b.id]); });
     if (s.weightStep === 2.5 || s.weightStep === 5) d.weightStep = s.weightStep;
@@ -1373,7 +1385,7 @@
 
   var api = { items: items, offerQuick: offerQuick, isQuick: isQuick, setQuick: setQuick, adviceKinds: adviceKinds, lastDoneAt: lastDoneAt, fourWeeks: fourWeeks, SORE_LEVELS: SORE_LEVELS, askSore: askSore, setSore: setSore, soreOn: soreOn, targetOf: targetOf, offerTwo: offerTwo, REST_REASONS: REST_REASONS, restOn: restOn, logRest: logRest, clearRest: clearRest, restThisWeek: restThisWeek, askDumbbells: askDumbbells, today: today, EX: EX, PROGRAM: PROGRAM, ORDER: ORDER, WEEK_TARGET: WEEK_TARGET, ARCHIVE_DAYS: ARCHIVE_DAYS, defaults: defaults, nextDay: nextDay, openSession: openSession, activeTime: activeTime, finishedToday: finishedToday, reopen: reopen, editSet: editSet,
     editPastSet: editPastSet, recentFinished: recentFinished, allDays: allDays, startSession: startSession, endSession: endSession, compact: compact, restInfo: restInfo, stampAt: stampAt, suggest: suggest, progressOf: progressOf, leftOpen: leftOpen, closeAsIs: closeAsIs, closeLeft: closeLeft, fillRest: fillRest, unfill: unfill, logSet: logSet, undoSet: undoSet, performances: performances, variations: variations,
-    last: last, bestSet: bestSet, ready: ready, hardSteps: hardSteps, hardLevel: hardLevel, nextHard: nextHard, setHard: setHard, doingText: doingText, doingLabel: doingLabel, switched: switched, lastSame: lastSame, modThen: modThen, untagged: untagged, tagPast: tagPast, hasBench: hasBench, BAND_SWAPS: BAND_SWAPS, bandKind: bandKind, bandSwaps: bandSwaps, bandOn: bandOn, setBand: setBand, askBands: askBands, stepsText: stepsText, stdText: stdText, pressOn: pressOn, offerPress: offerPress, byPlates: byPlates, plateLoad: plateLoad, platesText: platesText, PLATE_LOADS: PLATE_LOADS, cueFor: cueFor, stepLabel: stepLabel, BENCH_CUES: BENCH_CUES, KG_STEPS: KG_STEPS, stepFor: stepFor, LB_PER_KG: LB_PER_KG, wUnit: wUnit, showW: showW, toLb: toLb, wText: wText, stepKg: stepKg, nextWeight: nextWeight, lighterWeight: lighterWeight, advice: advice, weekStats: weekStats, weekVolume: weekVolume, volumeAdvice: volumeAdvice, AREA: AREA, AREAS: AREAS, coach: coach, parseCsv: parseCsv, importSheetCsv: importSheetCsv,
+    last: last, bestSet: bestSet, ready: ready, hardSteps: hardSteps, hardLevel: hardLevel, nextHard: nextHard, setHard: setHard, doingText: doingText, doingLabel: doingLabel, switched: switched, lastSame: lastSame, modThen: modThen, untagged: untagged, tagPast: tagPast, hasBench: hasBench, BAND_SWAPS: BAND_SWAPS, bandKind: bandKind, bandSwaps: bandSwaps, bandOn: bandOn, setBand: setBand, changeMoves: changeMoves, askBands: askBands, stepsText: stepsText, stdText: stdText, pressOn: pressOn, offerPress: offerPress, byPlates: byPlates, plateLoad: plateLoad, platesText: platesText, PLATE_LOADS: PLATE_LOADS, cueFor: cueFor, stepLabel: stepLabel, BENCH_CUES: BENCH_CUES, KG_STEPS: KG_STEPS, stepFor: stepFor, LB_PER_KG: LB_PER_KG, wUnit: wUnit, showW: showW, toLb: toLb, wText: wText, stepKg: stepKg, nextWeight: nextWeight, lighterWeight: lighterWeight, advice: advice, weekStats: weekStats, weekVolume: weekVolume, volumeAdvice: volumeAdvice, AREA: AREA, AREAS: AREAS, coach: coach, parseCsv: parseCsv, importSheetCsv: importSheetCsv,
     AGE_NORMS: AGE_NORMS, cleanAge: cleanAge, ageBracket: ageBracket, benchmark: benchmark, weeklyTrend: weeklyTrend, exerciseSeries: exerciseSeries,
     validate: validate, iso: iso };
   root.WorkoutCore = api;
